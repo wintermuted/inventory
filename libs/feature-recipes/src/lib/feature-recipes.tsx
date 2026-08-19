@@ -318,9 +318,13 @@ export function RecipesPage({
             <input
               required
               value={draft.title}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, title: event.target.value }))
-              }
+              onChange={(event) => {
+                const title = event.currentTarget.value;
+                setDraft((current) => ({
+                  ...current,
+                  title,
+                }));
+              }}
               placeholder="e.g. Garlic fried rice"
             />
           </label>
@@ -328,12 +332,13 @@ export function RecipesPage({
             Tags
             <input
               value={draft.tags.join(', ')}
-              onChange={(event) =>
+              onChange={(event) => {
+                const tags = event.currentTarget.value.split(',');
                 setDraft((current) => ({
                   ...current,
-                  tags: event.target.value.split(','),
-                }))
-              }
+                  tags,
+                }));
+              }}
               placeholder="quick, dinner"
             />
           </label>
@@ -342,12 +347,13 @@ export function RecipesPage({
           Description
           <textarea
             value={draft.description}
-            onChange={(event) =>
+            onChange={(event) => {
+              const description = event.currentTarget.value;
               setDraft((current) => ({
                 ...current,
-                description: event.target.value,
-              }))
-            }
+                description,
+              }));
+            }}
             placeholder="What makes this recipe useful?"
             rows={2}
           />
@@ -357,12 +363,13 @@ export function RecipesPage({
           <textarea
             required
             value={draft.instructions.join('\n')}
-            onChange={(event) =>
+            onChange={(event) => {
+              const instructions = event.currentTarget.value.split('\n');
               setDraft((current) => ({
                 ...current,
-                instructions: event.target.value.split('\n'),
-              }))
-            }
+                instructions,
+              }));
+            }}
             placeholder={'One step per line\nPrepare ingredients\nCook and serve'}
             rows={5}
           />
@@ -473,7 +480,7 @@ function RequirementPicker({
             <input
               type="checkbox"
               checked={selected.includes(item.id)}
-              onChange={(event) => onToggle(item.id, event.target.checked)}
+              onChange={(event) => onToggle(item.id, event.currentTarget.checked)}
             />
             {item.name}
           </label>

@@ -46,6 +46,9 @@ function CatalogPage({
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pendingSelections, setPendingSelections] = useState<
+    Record<string, boolean>
+  >({});
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     return normalizedQuery
@@ -70,6 +73,26 @@ function CatalogPage({
     } finally {
       setSaving(false);
     }
+
+    async function toggle(id: string, selected: boolean) {
+      setError('');
+      setPendingSelections((current) => ({ ...current, [id]: selected }));
+      try {
+        await onToggle(id, selected);
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : `Unable to update ${noun} inventory.`
+        );
+      } finally {
+        setPendingSelections((current) => {
+          const next = { ...current };
+          delete next[id];
+          return next;
+        });
+      }
+    }
   }
 
   return (
@@ -91,7 +114,12 @@ function CatalogPage({
           />
         </label>
         <span className="wm-badge">
-          {items.filter((item) => item.selected).length} of {items.length}{' '}
+          {
+            items.filter(
+              (item) => pendingSelections[item.id] ?? item.selected
+            ).length
+          }{' '}
+          of {items.length}{' '}
           {noun === 'ingredient' ? 'available' : 'owned'}
         </span>
       </div>
@@ -130,8 +158,10 @@ function CatalogPage({
           <label className={`${styles.item} wm-card`} key={item.id}>
             <input
               type="checkbox"
-              checked={item.selected}
-              onChange={(event) => void onToggle(item.id, event.target.checked)}
+              checked={pendingSelections[item.id] ?? item.selected}
+              onChange={(event) =>
+                void toggle(item.id, event.currentTarget.checked)
+              }
             />
             <span>
               <strong>{item.name}</strong>
