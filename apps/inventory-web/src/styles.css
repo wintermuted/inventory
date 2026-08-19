@@ -1,4 +1,4 @@
-@import '@wintermuted/ui-theme';
+@import '@wintermuted/ui-theme/index.css';
 
 :root {
   color-scheme: light;

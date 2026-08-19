@@ -5,7 +5,7 @@ import {
   evaluateRecipe,
   normalizeName,
   validateRecipeDraft,
-} from './domain';
+} from './domain.js';
 
 const ingredient = (id: string, present: boolean): Ingredient => ({
   id,
