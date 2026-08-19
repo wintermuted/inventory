@@ -1,0 +1,10 @@
+{
+  "name": "@inventory/inventory-web-e2e",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "implicitDependencies": [
+      "@inventory/inventory-web"
+    ]
+  }
+}
