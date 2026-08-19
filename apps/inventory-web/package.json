@@ -1,0 +1,15 @@
+{
+  "name": "@inventory/inventory-web",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "tags": ["type:app", "scope:inventory"]
+  },
+  "dependencies": {
+    "@inventory/data-access": "*",
+    "@inventory/domain": "*",
+    "@inventory/feature-inventory": "*",
+    "@inventory/feature-recipes": "*",
+    "@inventory/ui": "*"
+  }
+}

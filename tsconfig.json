@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/inventory-web-e2e"
+    },
+    {
+      "path": "./apps/inventory-web"
+    },
+    {
+      "path": "./libs/domain"
+    },
+    {
+      "path": "./libs/data-access"
+    },
+    {
+      "path": "./libs/feature-inventory"
+    },
+    {
+      "path": "./libs/feature-recipes"
+    },
+    {
+      "path": "./libs/ui"
+    }
+  ]
+}
