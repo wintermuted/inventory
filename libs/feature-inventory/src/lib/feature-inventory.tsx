@@ -73,25 +73,25 @@ function CatalogPage({
     } finally {
       setSaving(false);
     }
+  }
 
-    async function toggle(id: string, selected: boolean) {
-      setError('');
-      setPendingSelections((current) => ({ ...current, [id]: selected }));
-      try {
-        await onToggle(id, selected);
-      } catch (caught) {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : `Unable to update ${noun} inventory.`
-        );
-      } finally {
-        setPendingSelections((current) => {
-          const next = { ...current };
-          delete next[id];
-          return next;
-        });
-      }
+  async function toggle(id: string, selected: boolean) {
+    setError('');
+    setPendingSelections((current) => ({ ...current, [id]: selected }));
+    try {
+      await onToggle(id, selected);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : `Unable to update ${noun} inventory.`
+      );
+    } finally {
+      setPendingSelections((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
     }
   }
 
