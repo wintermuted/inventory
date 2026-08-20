@@ -1,2 +1,57 @@
-# inventory
-Local-first cooking ingredient, tool, and recipe inventory PWA.
+# Inventory
+
+A local-first cooking inventory that tracks ingredients and kitchen tools, then
+shows which manually authored recipes are ready to cook.
+
+## MVP behavior
+
+- Ingredient availability and tool ownership are boolean.
+- A recipe is ready only when every required ingredient is available and every
+  required tool is owned.
+- Optional ingredients never block a recipe.
+- Data is stored in the browser with IndexedDB. There is no account, backend, or
+  cloud synchronization.
+- The responsive application is installable as a PWA and uses
+  `@wintermuted/ui-theme`.
+
+## Workspace
+
+This repository is an npm-based Nx TypeScript monorepo.
+
+| Project | Purpose |
+| --- | --- |
+| `apps/inventory-web` | React and Vite PWA |
+| `apps/inventory-web-e2e` | Playwright critical user flows |
+| `libs/domain` | Framework-independent entities, validation, and matching |
+| `libs/data-access` | IndexedDB schema, starter data, and repositories |
+| `libs/feature-inventory` | Ingredient and tool inventory screens |
+| `libs/feature-recipes` | Recipe authoring and discovery |
+| `libs/ui` | Wintermuted-composed application shell |
+
+## Commands
+
+```powershell
+npm start
+npm test
+npm run typecheck
+npm run lint
+npm run build
+npm run e2e
+npm run graph
+```
+
+CI runs the validation targets for pull requests. Hosting is intentionally
+deferred.
+
+## Data model
+
+Ingredient, tool, and recipe relationships use stable IDs. Display names are
+normalized only for duplicate detection, so renaming an item does not break a
+recipe. IndexedDB starts at schema version 1 and seeds a small starter catalog
+on first use.
+
+## Deferred
+
+Quantities and units, substitutions, expiration dates, shopping lists, recipe
+imports, user accounts, household sharing, synchronization, and hosted
+deployment are outside the initial release.
