@@ -1,0 +1,194 @@
+.storageGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.toolbar,
+.viewOptions,
+.search {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar {
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.viewOptions {
+  gap: 0.5rem;
+}
+
+.search {
+  position: relative;
+  flex: 1;
+  max-width: 32rem;
+}
+
+.search svg {
+  position: absolute;
+  left: 0.75rem;
+  pointer-events: none;
+}
+
+.search input {
+  padding-left: 2.5rem;
+}
+
+.storageSection,
+.leftoverList {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.sectionHeading,
+.actions,
+.dialogActions {
+  display: flex;
+  align-items: center;
+}
+
+.sectionHeading,
+.leftoverList article {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.leftoverList article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.previewImage {
+  grid-column: 1 / -1;
+  height: 9rem;
+  margin: 0;
+}
+
+.storageList {
+  grid-template-columns: 1fr;
+}
+
+.leftoverListRows article {
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+}
+
+.leftoverListRows .previewImage {
+  grid-column: auto;
+  height: 5.25rem;
+}
+
+.sectionHeading h2,
+.leftoverList h3,
+.leftoverList p,
+.dialog h2,
+.dialog p {
+  margin: 0;
+}
+
+.locationLink {
+  color: inherit;
+}
+
+.locationLink:hover,
+.leftoverLink:hover {
+  color: var(--wm-color-accent);
+}
+
+.leftoverLink {
+  color: inherit;
+}
+
+.leftoverList p,
+.dialog p {
+  margin-top: 0.25rem;
+  color: var(--wm-color-text-muted);
+}
+
+.actions,
+.dialogActions {
+  gap: 0.5rem;
+}
+
+.actions button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.dialog {
+  width: min(30rem, calc(100% - 2rem));
+  padding: 0;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 30%);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.dialog label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.dialog select {
+  width: 100%;
+}
+
+.quantityFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.dialogActions {
+  justify-content: flex-end;
+}
+
+.error {
+  color: var(--wm-color-danger, #c63c4a) !important;
+}
+
+@media (max-width: 700px) {
+  .storageGrid,
+  .quantityFields {
+    grid-template-columns: 1fr;
+  }
+
+  .leftoverListRows article {
+    grid-template-columns: 5rem minmax(0, 1fr) auto;
+  }
+
+  .leftoverListRows .previewImage {
+    height: 4rem;
+  }
+
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  .viewOptions {
+    justify-content: flex-end;
+  }
+}

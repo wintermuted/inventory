@@ -4,18 +4,24 @@ import {
   Recipe,
   RecipeDraft,
   evaluateRecipe,
+  normalizeName,
 } from '@inventory/domain';
-import { PageHeader } from '@inventory/ui';
+import { Breadcrumbs, PageHeader, RecipePreviewImage } from '@inventory/ui';
 import {
   BookOpen,
   CheckCircle2,
   ChefHat,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
+  Search,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, KeyboardEvent, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
 interface RecipeFeatureProps {
@@ -24,9 +30,18 @@ interface RecipeFeatureProps {
   recipes: Recipe[];
 }
 
-interface RecipesPageProps extends RecipeFeatureProps {
-  onSave: (draft: RecipeDraft, existingId?: string) => Promise<void>;
+interface RecipesPageProps {
+  recipes: Recipe[];
+  ingredients: Ingredient[];
+  tools: CookingTool[];
   onDelete: (id: string) => Promise<void>;
+}
+
+interface RecipeEditorPageProps {
+  ingredients: Ingredient[];
+  tools: CookingTool[];
+  recipe?: Recipe;
+  onSave: (draft: RecipeDraft, existingId?: string) => Promise<void>;
 }
 
 function namesForIds(
@@ -35,6 +50,39 @@ function namesForIds(
 ): string[] {
   const lookup = new Map(items.map((item) => [item.id, item.name]));
   return ids.map((id) => lookup.get(id) ?? 'Deleted item');
+}
+
+const presetRecipeCategories = [
+  'Breakfast',
+  'Lunch',
+  'Dinner',
+  'Snack',
+  'Dessert',
+  'Side dish',
+  'Beverage',
+  'Other',
+];
+const customCategoryValue = '__custom-category__';
+
+function ingredientDescriptions(
+  ids: string[],
+  ingredients: Ingredient[],
+  recipe: Recipe
+): string[] {
+  const ingredientNames = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient.name])
+  );
+  const quantities = new Map(
+    recipe.ingredientQuantities.map((amount) => [
+      amount.ingredientId,
+      amount,
+    ])
+  );
+  return ids.map((id) => {
+    const amount = quantities.get(id);
+    const name = ingredientNames.get(id) ?? 'Deleted item';
+    return amount ? `${amount.quantity} ${amount.unit} ${name}` : name;
+  });
 }
 
 export function DiscoverPage({
@@ -161,6 +209,10 @@ function RecipeCard({
 }: RecipeCardProps) {
   return (
     <article className={`${styles.recipeCard} wm-card`}>
+      <RecipePreviewImage
+        className={styles.cookbookImage}
+        recipe={recipe}
+      />
       <div className={styles.recipeStatus}>
         {ready ? (
           <>
@@ -178,8 +230,24 @@ function RecipeCard({
       {recipe.description ? <p>{recipe.description}</p> : null}
       <dl>
         <div>
+          <dt>Category</dt>
+          <dd>{recipe.category}</dd>
+        </div>
+        <div>
+          <dt>Serves</dt>
+          <dd>
+            {recipe.servings} {recipe.servings === 1 ? 'person' : 'people'}
+          </dd>
+        </div>
+        <div>
           <dt>Ingredients</dt>
-          <dd>{namesForIds(recipe.requiredIngredientIds, ingredients).join(', ') || 'None'}</dd>
+          <dd>
+            {ingredientDescriptions(
+              recipe.requiredIngredientIds,
+              ingredients,
+              recipe
+            ).join(', ') || 'None'}
+          </dd>
         </div>
         <div>
           <dt>Tools</dt>
@@ -205,89 +273,258 @@ function RecipeCard({
   );
 }
 
-const emptyDraft: RecipeDraft = {
-  title: '',
-  description: '',
-  instructions: [''],
-  requiredIngredientIds: [],
-  optionalIngredientIds: [],
-  requiredToolIds: [],
-  tags: [],
-};
+interface RecipeDetailPageProps {
+  recipe?: Recipe;
+  ingredients: Ingredient[];
+  tools: CookingTool[];
+}
 
-export function RecipesPage({
+export function RecipeDetailPage({
+  recipe,
   ingredients,
   tools,
+}: RecipeDetailPageProps) {
+  if (!recipe) {
+    return (
+      <>
+        <Breadcrumbs
+          items={[{ label: 'Recipes', to: '/recipes' }, { label: 'Not found' }]}
+        />
+        <div className="wm-empty-state">
+          <BookOpen aria-hidden="true" size={32} />
+          <h1>Recipe not found</h1>
+          <p>This recipe may have been deleted.</p>
+          <Link className="wm-button" to="/recipes">
+            Back to recipes
+          </Link>
+        </div>
+      </>
+    );
+  }
+
+  const match = evaluateRecipe(recipe, ingredients, tools);
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Recipes', to: '/recipes' },
+          { label: recipe.title },
+        ]}
+      />
+      <PageHeader
+        eyebrow={match.cookable ? 'Ready to cook' : 'Recipe'}
+        title={recipe.title}
+        description={
+          recipe.description || 'Follow the steps below to prepare this recipe.'
+        }
+        action={
+          <Link
+            className="wm-button"
+            to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+          >
+            <Pencil aria-hidden="true" size={16} />
+            Edit recipe
+          </Link>
+        }
+      />
+      <RecipePreviewImage recipe={recipe} variant="detail" />
+      <div className={styles.recipeDetail}>
+        <section className="wm-card">
+          <h2>What you need</h2>
+          <dl>
+            <div>
+              <dt>Category</dt>
+              <dd>{recipe.category}</dd>
+            </div>
+            <div>
+              <dt>Serves</dt>
+              <dd>
+                {recipe.servings}{' '}
+                {recipe.servings === 1 ? 'person' : 'people'}
+              </dd>
+            </div>
+            <div>
+              <dt>Required ingredients</dt>
+              <dd>
+                {ingredientDescriptions(
+                  recipe.requiredIngredientIds,
+                  ingredients,
+                  recipe
+                ).join(', ') || 'None'}
+              </dd>
+            </div>
+            {recipe.optionalIngredientIds.length > 0 ? (
+              <div>
+                <dt>Optional ingredients</dt>
+                <dd>
+                  {ingredientDescriptions(
+                    recipe.optionalIngredientIds,
+                    ingredients,
+                    recipe
+                  ).join(', ')}
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Required tools</dt>
+              <dd>
+                {namesForIds(recipe.requiredToolIds, tools).join(', ') || 'None'}
+              </dd>
+            </div>
+            <div>
+              <dt>Tags</dt>
+              <dd>{recipe.tags.join(', ') || 'None'}</dd>
+            </div>
+          </dl>
+        </section>
+        <section className="wm-card">
+          <h2>Instructions</h2>
+          <ol>
+            {recipe.instructions.map((instruction, index) => (
+              <li key={`${recipe.id}-instruction-${index}`}>{instruction}</li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </>
+  );
+}
+
+type RecipeGroupBy = 'none' | 'category' | 'tag';
+
+function recipeGroupLabels(recipe: Recipe, groupBy: RecipeGroupBy): string[] {
+  if (groupBy === 'category') {
+    return [recipe.category];
+  }
+  if (groupBy === 'tag') {
+    return recipe.tags.length > 0 ? recipe.tags : ['Untagged'];
+  }
+  return [];
+}
+
+function recipeTabId(groupBy: Exclude<RecipeGroupBy, 'none'>, value: string) {
+  return `recipe-${groupBy}-tab-${normalizeName(value).replace(/\s+/g, '-')}`;
+}
+
+export function RecipesPage({
   recipes,
-  onSave,
+  ingredients,
+  tools,
   onDelete,
 }: RecipesPageProps) {
-  const [editingId, setEditingId] = useState<string>();
-  const [draft, setDraft] = useState<RecipeDraft>(emptyDraft);
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  function edit(recipe?: Recipe) {
-    setEditingId(recipe?.id);
-    setDraft(
-      recipe
-        ? {
-            title: recipe.title,
-            description: recipe.description,
-            instructions: [...recipe.instructions],
-            requiredIngredientIds: [...recipe.requiredIngredientIds],
-            optionalIngredientIds: [...recipe.optionalIngredientIds],
-            requiredToolIds: [...recipe.requiredToolIds],
-            tags: [...recipe.tags],
-          }
-        : emptyDraft
-    );
-    setError('');
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await onSave(draft, editingId);
-      setEditingId(undefined);
-      setDraft(emptyDraft);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to save recipe.');
-    } finally {
-      setSaving(false);
+  const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
+  const [groupBy, setGroupBy] = useState<RecipeGroupBy>('none');
+  const [groupPresentation, setGroupPresentation] = useState<
+    'sections' | 'tabs'
+  >('sections');
+  const [activeGroup, setActiveGroup] = useState('all');
+  const ingredientNames = useMemo(
+    () => new Map(ingredients.map((ingredient) => [ingredient.id, ingredient.name])),
+    [ingredients]
+  );
+  const toolNames = useMemo(
+    () => new Map(tools.map((tool) => [tool.id, tool.name])),
+    [tools]
+  );
+  const filteredRecipes = useMemo(() => {
+    const normalizedQuery = normalizeName(query);
+    if (!normalizedQuery) {
+      return recipes;
     }
-  }
+    return recipes.filter((recipe) =>
+      normalizeName(
+        [
+          recipe.title,
+          recipe.description,
+          recipe.category,
+          ...recipe.tags,
+          ...recipe.requiredIngredientIds.map(
+            (id) => ingredientNames.get(id) ?? ''
+          ),
+          ...recipe.optionalIngredientIds.map(
+            (id) => ingredientNames.get(id) ?? ''
+          ),
+          ...recipe.requiredToolIds.map((id) => toolNames.get(id) ?? ''),
+        ].join(' ')
+      ).includes(normalizedQuery)
+    );
+  }, [ingredientNames, query, recipes, toolNames]);
+  const groupValues = useMemo(
+    () =>
+      groupBy === 'none'
+        ? []
+        : [
+            ...new Set(
+              recipes.flatMap((recipe) => recipeGroupLabels(recipe, groupBy))
+            ),
+          ].sort((left, right) => left.localeCompare(right)),
+    [groupBy, recipes]
+  );
+  const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
+  const recipeGroups = useMemo(() => {
+    if (groupBy !== 'none' && groupPresentation === 'sections') {
+      return groupValues
+        .map((label) => ({
+          label,
+          recipes: filteredRecipes.filter((recipe) =>
+            recipeGroupLabels(recipe, groupBy).includes(label)
+          ),
+        }))
+        .filter((group) => group.recipes.length > 0);
+    }
+    if (
+      groupBy !== 'none' &&
+      groupPresentation === 'tabs' &&
+      activeGroup !== 'all'
+    ) {
+      return [
+        {
+          label: '',
+          recipes: filteredRecipes.filter((recipe) =>
+            recipeGroupLabels(recipe, groupBy).includes(activeGroup)
+          ),
+        },
+      ];
+    }
+    return [{ label: '', recipes: filteredRecipes }];
+  }, [
+    activeGroup,
+    filteredRecipes,
+    groupBy,
+    groupPresentation,
+    groupValues,
+  ]);
 
-  function toggleId(
-    field:
-      | 'requiredIngredientIds'
-      | 'optionalIngredientIds'
-      | 'requiredToolIds',
-    id: string,
-    checked: boolean
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    tabGroup: string
   ) {
-    setDraft((current) => ({
-      ...current,
-      [field]: checked
-        ? [...current[field], id]
-        : current[field].filter((value) => value !== id),
-      ...(field === 'requiredIngredientIds' && checked
-        ? {
-            optionalIngredientIds: current.optionalIngredientIds.filter(
-              (value) => value !== id
-            ),
-          }
-        : {}),
-      ...(field === 'optionalIngredientIds' && checked
-        ? {
-            requiredIngredientIds: current.requiredIngredientIds.filter(
-              (value) => value !== id
-            ),
-          }
-        : {}),
-    }));
+    if (groupBy === 'none') {
+      return;
+    }
+    const currentIndex = tabGroups.indexOf(tabGroup);
+    let nextIndex: number | undefined;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % tabGroups.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex =
+        (currentIndex - 1 + tabGroups.length) % tabGroups.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabGroups.length - 1;
+    }
+    if (nextIndex === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const nextGroup = tabGroups[nextIndex];
+    setActiveGroup(nextGroup);
+    requestAnimationFrame(() =>
+      document.getElementById(recipeTabId(groupBy, nextGroup))?.focus()
+    );
   }
 
   return (
@@ -295,19 +532,407 @@ export function RecipesPage({
       <PageHeader
         eyebrow="Your cookbook"
         title="Recipes"
-        description="Author recipes using the ingredients and tools in your inventory."
+        description="Browse and manage recipes that use your kitchen inventory."
         action={
-          <button className="wm-button" type="button" onClick={() => edit()}>
+          <Link className="wm-button" to="/recipes/new">
             <Plus aria-hidden="true" size={18} />
             New recipe
-          </button>
+          </Link>
         }
+      />
+
+      <div className={styles.recipeToolbar}>
+        <label className={styles.recipeSearch}>
+          <Search aria-hidden="true" size={18} />
+          <span className="sr-only">Search recipes</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            placeholder="Search recipes"
+          />
+        </label>
+        <span className="wm-badge">
+          {filteredRecipes.length} of {recipes.length} recipes
+        </span>
+        <div
+          aria-label="Recipe view options"
+          className={styles.viewOptions}
+          role="group"
+        >
+          <button
+            aria-label="Tile view"
+            aria-pressed={viewMode === 'tiles'}
+            className="wm-button wm-button--ghost"
+            type="button"
+            onClick={() => setViewMode('tiles')}
+          >
+            <LayoutGrid aria-hidden="true" size={18} />
+          </button>
+          <button
+            aria-label="List view"
+            aria-pressed={viewMode === 'list'}
+            className="wm-button wm-button--ghost"
+            type="button"
+            onClick={() => setViewMode('list')}
+          >
+            <List aria-hidden="true" size={18} />
+          </button>
+          <label className={styles.groupSelect}>
+            Group by
+            <select
+              value={groupBy}
+              onChange={(event) => {
+                setActiveGroup('all');
+                setGroupBy(event.currentTarget.value as RecipeGroupBy);
+              }}
+            >
+              <option value="none">None</option>
+              <option value="category">Category</option>
+              <option value="tag">Tag</option>
+            </select>
+          </label>
+          {groupBy !== 'none' ? (
+            <>
+              <button
+                aria-pressed={groupPresentation === 'sections'}
+                className="wm-button wm-button--ghost"
+                type="button"
+                onClick={() => setGroupPresentation('sections')}
+              >
+                Grouped sections
+              </button>
+              <button
+                aria-pressed={groupPresentation === 'tabs'}
+                className="wm-button wm-button--ghost"
+                type="button"
+                onClick={() => {
+                  setActiveGroup('all');
+                  setGroupPresentation('tabs');
+                }}
+              >
+                Tabs
+              </button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {groupBy !== 'none' && groupPresentation === 'tabs' ? (
+        <div
+          aria-label={`Recipe ${groupBy} groups`}
+          className={styles.recipeTabs}
+          role="tablist"
+        >
+          {tabGroups.map((tabGroup) => {
+            const selected = activeGroup === tabGroup;
+            const count =
+              tabGroup === 'all'
+                ? filteredRecipes.length
+                : filteredRecipes.filter((recipe) =>
+                    recipeGroupLabels(recipe, groupBy).includes(tabGroup)
+                  ).length;
+            return (
+              <button
+                aria-controls="recipe-group-panel"
+                aria-selected={selected}
+                className="wm-button wm-button--ghost"
+                id={recipeTabId(groupBy, tabGroup)}
+                key={tabGroup}
+                role="tab"
+                type="button"
+                onClick={() => setActiveGroup(tabGroup)}
+                onKeyDown={(event) => handleTabKeyDown(event, tabGroup)}
+              >
+                {tabGroup === 'all' ? 'All' : tabGroup}
+                <span aria-hidden="true" className="wm-badge">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div
+        aria-labelledby={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? recipeTabId(groupBy, activeGroup)
+            : undefined
+        }
+        className={styles.recipeGroups}
+        id={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? 'recipe-group-panel'
+            : undefined
+        }
+        role={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? 'tabpanel'
+            : undefined
+        }
+      >
+        {recipeGroups.map((group) => (
+          <section
+            aria-labelledby={
+              group.label
+                ? `recipe-group-${normalizeName(group.label).replace(
+                    /\s+/g,
+                    '-'
+                  )}`
+                : undefined
+            }
+            className={styles.recipeGroup}
+            key={group.label || 'all'}
+          >
+            {group.label ? (
+              <div className={styles.recipeGroupHeading}>
+                <h2
+                  id={`recipe-group-${normalizeName(group.label).replace(
+                    /\s+/g,
+                    '-'
+                  )}`}
+                >
+                  {group.label}
+                </h2>
+                <span className="wm-badge">{group.recipes.length}</span>
+              </div>
+            ) : null}
+            <div
+              className={`${styles.cookbookGrid} ${
+                viewMode === 'list' ? styles.cookbookList : ''
+              }`}
+            >
+              {group.recipes.map((recipe) => (
+                <article className="wm-card" key={recipe.id}>
+                  <RecipePreviewImage recipe={recipe} />
+                  <div>
+                    <h3>
+                      <Link to={`/recipes/${encodeURIComponent(recipe.id)}`}>
+                        {recipe.title}
+                      </Link>
+                    </h3>
+                    <p>
+                      {recipe.category} · Serves {recipe.servings} ·{' '}
+                      {recipe.requiredIngredientIds.length} required ingredients
+                      {' · '}
+                      {recipe.requiredToolIds.length} required tools
+                    </p>
+                    {recipe.tags.length > 0 ? (
+                      <p className={styles.recipeTags}>
+                        {recipe.tags.join(' · ')}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className={styles.listActions}>
+                    <Link
+                      className="wm-button wm-button--ghost"
+                      to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+                    >
+                      <Pencil aria-hidden="true" size={16} /> Edit
+                    </Link>
+                    <button
+                      className="wm-button wm-button--ghost"
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Delete "${recipe.title}"?`)) {
+                          void onDelete(recipe.id);
+                        }
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" size={16} /> Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {filteredRecipes.length === 0 ? (
+        <div className="wm-empty-state">
+          <h2>No matching recipes</h2>
+          <p>Try another search or add a new recipe.</p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const emptyDraft: RecipeDraft = {
+  title: '',
+  category: 'Dinner',
+  description: '',
+  imageUrl: null,
+  instructions: [''],
+  servings: 2,
+  requiredIngredientIds: [],
+  optionalIngredientIds: [],
+  ingredientQuantities: [],
+  requiredToolIds: [],
+  tags: [],
+};
+
+function draftForRecipe(recipe?: Recipe): RecipeDraft {
+  return recipe
+    ? {
+        title: recipe.title,
+        category: recipe.category,
+        description: recipe.description,
+        imageUrl: recipe.imageUrl,
+        instructions: [...recipe.instructions],
+        servings: recipe.servings,
+        requiredIngredientIds: [...recipe.requiredIngredientIds],
+        optionalIngredientIds: [...recipe.optionalIngredientIds],
+        ingredientQuantities: recipe.ingredientQuantities.map((amount) => ({
+          ...amount,
+        })),
+        requiredToolIds: [...recipe.requiredToolIds],
+        tags: [...recipe.tags],
+      }
+    : emptyDraft;
+}
+
+export function RecipeEditorPage({
+  ingredients,
+  tools,
+  recipe,
+  onSave,
+}: RecipeEditorPageProps) {
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState<RecipeDraft>(() => draftForRecipe(recipe));
+  const [categoryChoice, setCategoryChoice] = useState(
+    !recipe || presetRecipeCategories.includes(recipe.category)
+      ? recipe?.category ?? 'Dinner'
+      : customCategoryValue
+  );
+  const [tagInput, setTagInput] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(draft, recipe?.id);
+      navigate('/recipes');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to save recipe.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function addTag(value: string) {
+    const tag = normalizeName(value.replace(/,$/, ''));
+    if (tag && !draft.tags.includes(tag)) {
+      setDraft((current) => ({ ...current, tags: [...current.tags, tag] }));
+    }
+    setTagInput('');
+  }
+
+  function handleTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addTag(tagInput);
+    } else if (event.key === 'Backspace' && !tagInput && draft.tags.length > 0) {
+      setDraft((current) => ({
+        ...current,
+        tags: current.tags.slice(0, -1),
+      }));
+    }
+  }
+
+  function toggleIngredient(
+    field: 'requiredIngredientIds' | 'optionalIngredientIds',
+    id: string,
+    checked: boolean
+  ) {
+    setDraft((current) => {
+      const requiredIngredientIds =
+        field === 'requiredIngredientIds'
+          ? checked
+            ? [...current.requiredIngredientIds, id]
+            : current.requiredIngredientIds.filter((value) => value !== id)
+          : checked
+          ? current.requiredIngredientIds.filter((value) => value !== id)
+          : current.requiredIngredientIds;
+      const optionalIngredientIds =
+        field === 'optionalIngredientIds'
+          ? checked
+            ? [...current.optionalIngredientIds, id]
+            : current.optionalIngredientIds.filter((value) => value !== id)
+          : checked
+          ? current.optionalIngredientIds.filter((value) => value !== id)
+          : current.optionalIngredientIds;
+      const selected =
+        requiredIngredientIds.includes(id) || optionalIngredientIds.includes(id);
+      const hasQuantity = current.ingredientQuantities.some(
+        ({ ingredientId }) => ingredientId === id
+      );
+      return {
+        ...current,
+        requiredIngredientIds,
+        optionalIngredientIds,
+        ingredientQuantities: selected
+          ? hasQuantity
+            ? current.ingredientQuantities
+            : [
+                ...current.ingredientQuantities,
+                { ingredientId: id, quantity: 1, unit: 'item' },
+              ]
+          : current.ingredientQuantities.filter(
+              ({ ingredientId }) => ingredientId !== id
+            ),
+      };
+    });
+  }
+
+  function setIngredientAmount(
+    ingredientId: string,
+    field: 'quantity' | 'unit',
+    value: string
+  ) {
+    setDraft((current) => ({
+      ...current,
+      ingredientQuantities: current.ingredientQuantities.map((amount) =>
+        amount.ingredientId === ingredientId
+          ? {
+              ...amount,
+              [field]: field === 'quantity' ? Number(value) : value,
+            }
+          : amount
+      ),
+    }));
+  }
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Recipes', to: '/recipes' },
+          ...(recipe
+            ? [
+                {
+                  label: recipe.title,
+                  to: `/recipes/${encodeURIComponent(recipe.id)}`,
+                },
+              ]
+            : []),
+          { label: recipe ? 'Edit' : 'New' },
+        ]}
+      />
+      <PageHeader
+        eyebrow="Your cookbook"
+        title={recipe ? 'Edit recipe' : 'New recipe'}
+        description="Author a recipe using the ingredients and tools in your inventory."
       />
 
       <form className={`${styles.editor} wm-card`} onSubmit={submit}>
         <div className={styles.editorHeading}>
           <div>
-            <h2>{editingId ? 'Edit recipe' : 'Add a recipe'}</h2>
+            <h2>{recipe ? 'Edit recipe' : 'Add a recipe'}</h2>
             <p>Required items determine whether this recipe is cookable.</p>
           </div>
           <BookOpen aria-hidden="true" size={24} />
@@ -329,19 +954,96 @@ export function RecipesPage({
             />
           </label>
           <label>
-            Tags
-            <input
-              value={draft.tags.join(', ')}
+            Category
+            <select
+              value={categoryChoice}
               onChange={(event) => {
-                const tags = event.currentTarget.value.split(',');
+                const category = event.currentTarget.value;
+                setCategoryChoice(category);
                 setDraft((current) => ({
                   ...current,
-                  tags,
+                  category:
+                    category === customCategoryValue ? '' : category,
                 }));
               }}
-              placeholder="quick, dinner"
+            >
+              {presetRecipeCategories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+              <option value={customCategoryValue}>
+                Add a custom category...
+              </option>
+            </select>
+          </label>
+        </div>
+        {categoryChoice === customCategoryValue ? (
+          <label>
+            Custom category
+            <input
+              required
+              value={draft.category}
+              onChange={(event) => {
+                const category = event.currentTarget.value;
+                setDraft((current) => ({ ...current, category }));
+              }}
+              placeholder="e.g. Brunch"
             />
           </label>
+        ) : null}
+        <div className={styles.formGrid}>
+          <label>
+            Serves
+            <input
+              min="1"
+              required
+              step="1"
+              type="number"
+              value={draft.servings}
+              onChange={(event) => {
+                const servings = Number(event.currentTarget.value);
+                setDraft((current) => ({ ...current, servings }));
+              }}
+            />
+          </label>
+          <div>
+            <label htmlFor="recipe-tags">Tags</label>
+            <div className={styles.tokenInput}>
+              {draft.tags.map((tag) => (
+                <span className={styles.token} key={tag}>
+                  {tag}
+                  <button
+                    aria-label={`Remove ${tag} tag`}
+                    type="button"
+                    onClick={() =>
+                      setDraft((current) => ({
+                        ...current,
+                        tags: current.tags.filter(
+                          (currentTag) => currentTag !== tag
+                        ),
+                      }))
+                    }
+                  >
+                    <X aria-hidden="true" size={14} />
+                  </button>
+                </span>
+              ))}
+              <input
+                id="recipe-tags"
+                value={tagInput}
+                onBlur={() => addTag(tagInput)}
+                onChange={(event) => setTagInput(event.currentTarget.value)}
+                onKeyDown={handleTagKeyDown}
+                placeholder={
+                  draft.tags.length ? '' : 'Type a tag and press Enter'
+                }
+              />
+            </div>
+            <p className={styles.fieldHint}>
+              Press Enter or comma to add each tag.
+            </p>
+          </div>
         </div>
         <label>
           Description
@@ -356,6 +1058,21 @@ export function RecipesPage({
             }}
             placeholder="What makes this recipe useful?"
             rows={2}
+          />
+        </label>
+        <label>
+          Preview image URL
+          <input
+            type="url"
+            value={draft.imageUrl ?? ''}
+            onChange={(event) => {
+              const imageUrl = event.currentTarget.value;
+              setDraft((current) => ({
+                ...current,
+                imageUrl: imageUrl || null,
+              }));
+            }}
+            placeholder="https://example.com/recipe.jpg"
           />
         </label>
         <label>
@@ -376,27 +1093,38 @@ export function RecipesPage({
         </label>
 
         <div className={styles.requirements}>
-          <RequirementPicker
+          <IngredientRequirementPicker
             title="Required ingredients"
             items={ingredients}
             selected={draft.requiredIngredientIds}
+            quantities={draft.ingredientQuantities}
             onToggle={(id, checked) =>
-              toggleId('requiredIngredientIds', id, checked)
+              toggleIngredient('requiredIngredientIds', id, checked)
             }
+            onAmountChange={setIngredientAmount}
           />
-          <RequirementPicker
+          <IngredientRequirementPicker
             title="Optional ingredients"
             items={ingredients}
             selected={draft.optionalIngredientIds}
+            quantities={draft.ingredientQuantities}
             onToggle={(id, checked) =>
-              toggleId('optionalIngredientIds', id, checked)
+              toggleIngredient('optionalIngredientIds', id, checked)
             }
+            onAmountChange={setIngredientAmount}
           />
           <RequirementPicker
             title="Required tools"
             items={tools}
             selected={draft.requiredToolIds}
-            onToggle={(id, checked) => toggleId('requiredToolIds', id, checked)}
+            onToggle={(id, checked) =>
+              setDraft((current) => ({
+                ...current,
+                requiredToolIds: checked
+                  ? [...current.requiredToolIds, id]
+                  : current.requiredToolIds.filter((value) => value !== id),
+              }))
+            }
           />
         </div>
 
@@ -407,54 +1135,102 @@ export function RecipesPage({
         ) : null}
         <div className={styles.actions}>
           <button className="wm-button" type="submit" disabled={saving}>
-            {saving ? 'Saving...' : editingId ? 'Update recipe' : 'Save recipe'}
+            {saving ? 'Saving...' : recipe ? 'Update recipe' : 'Save recipe'}
           </button>
-          {editingId ? (
-            <button
-              className="wm-button wm-button--ghost"
-              type="button"
-              onClick={() => edit()}
-            >
-              Cancel
-            </button>
-          ) : null}
+          <Link className="wm-button wm-button--ghost" to="/recipes">
+            Cancel
+          </Link>
         </div>
       </form>
-
-      <div className={styles.recipeList}>
-        {recipes.map((recipe) => (
-          <article className="wm-card" key={recipe.id}>
-            <div>
-              <h3>{recipe.title}</h3>
-              <p>
-                {recipe.requiredIngredientIds.length} required ingredients ·{' '}
-                {recipe.requiredToolIds.length} required tools
-              </p>
-            </div>
-            <div className={styles.listActions}>
-              <button
-                className="wm-button wm-button--ghost"
-                type="button"
-                onClick={() => edit(recipe)}
-              >
-                <Pencil aria-hidden="true" size={16} /> Edit
-              </button>
-              <button
-                className="wm-button wm-button--ghost"
-                type="button"
-                onClick={() => {
-                  if (window.confirm(`Delete "${recipe.title}"?`)) {
-                    void onDelete(recipe.id);
-                  }
-                }}
-              >
-                <Trash2 aria-hidden="true" size={16} /> Delete
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
     </>
+  );
+}
+
+interface IngredientRequirementPickerProps {
+  title: string;
+  items: Ingredient[];
+  selected: string[];
+  quantities: Recipe['ingredientQuantities'];
+  onToggle: (id: string, checked: boolean) => void;
+  onAmountChange: (
+    ingredientId: string,
+    field: 'quantity' | 'unit',
+    value: string
+  ) => void;
+}
+
+function IngredientRequirementPicker({
+  title,
+  items,
+  selected,
+  quantities,
+  onToggle,
+  onAmountChange,
+}: IngredientRequirementPickerProps) {
+  return (
+    <fieldset>
+      <legend>{title}</legend>
+      <div className={styles.picker}>
+        {items.map((item) => {
+          const isSelected = selected.includes(item.id);
+          const amount = quantities.find(
+            ({ ingredientId }) => ingredientId === item.id
+          );
+          return (
+            <div className={styles.ingredientPickerRow} key={item.id}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  checked={isSelected}
+                  type="checkbox"
+                  onChange={(event) =>
+                    onToggle(item.id, event.currentTarget.checked)
+                  }
+                />
+                {item.name}
+              </label>
+              {isSelected ? (
+                <div className={styles.amountFields}>
+                  <label>
+                    <span className="sr-only">{item.name} quantity</span>
+                    <input
+                      aria-label={`${item.name} quantity`}
+                      min="0.01"
+                      required
+                      step="any"
+                      type="number"
+                      value={amount?.quantity ?? ''}
+                      onChange={(event) =>
+                        onAmountChange(
+                          item.id,
+                          'quantity',
+                          event.currentTarget.value
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span className="sr-only">{item.name} unit</span>
+                    <input
+                      aria-label={`${item.name} unit`}
+                      required
+                      value={amount?.unit ?? ''}
+                      onChange={(event) =>
+                        onAmountChange(
+                          item.id,
+                          'unit',
+                          event.currentTarget.value
+                        )
+                      }
+                      placeholder="unit"
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

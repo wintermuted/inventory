@@ -3,5 +3,13 @@ describe('data access contract', () => {
     const api = await import('./data-access.js');
     expect(api.loadInventory).toBeTypeOf('function');
     expect(api.saveRecipe).toBeTypeOf('function');
+    expect(api.saveLeftover).toBeTypeOf('function');
+    expect(api.deleteLeftover).toBeTypeOf('function');
+    expect(api.saveLocation).toBeTypeOf('function');
+    expect(api.deleteLocation).toBeTypeOf('function');
+    expect(api.setIngredientImage).toBeTypeOf('function');
+    expect(api.setToolImage).toBeTypeOf('function');
+    expect(api.updateIngredient).toBeTypeOf('function');
+    expect(api.updateTool).toBeTypeOf('function');
   });
 });

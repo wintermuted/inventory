@@ -3,19 +3,23 @@ import {
   ChefHat,
   CookingPot,
   Moon,
+  MapPin,
   PackageSearch,
   Settings,
+  Snowflake,
   Sun,
   Utensils,
 } from 'lucide-react';
-import { PropsWithChildren, ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { PropsWithChildren, ReactNode, useEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import styles from './ui.module.css';
 
 const navigation = [
   { to: '/', label: 'Discover', icon: PackageSearch, end: true },
   { to: '/ingredients', label: 'Ingredients', icon: CookingPot },
   { to: '/tools', label: 'Tools', icon: Utensils },
+  { to: '/locations', label: 'Locations', icon: MapPin },
+  { to: '/leftovers', label: 'Leftovers', icon: Snowflake },
   { to: '/recipes', label: 'Recipes', icon: BookOpen },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -81,6 +85,25 @@ interface PageHeaderProps {
   action?: ReactNode;
 }
 
+interface BreadcrumbItem {
+  label: string;
+  to?: string;
+}
+
+export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className={styles.breadcrumbs}>
+      <ol>
+        {items.map((item, index) => (
+          <li key={`${item.label}-${index}`}>
+            {item.to ? <Link to={item.to}>{item.label}</Link> : <span>{item.label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 export function PageHeader({
   eyebrow,
   title,
@@ -115,5 +138,69 @@ export function ErrorState({ message }: { message: string }) {
       <p>{message}</p>
       <p>Your data has not been replaced. Reload to try opening it again.</p>
     </div>
+  );
+}
+
+interface PreviewImageProps {
+  name: string;
+  imageUrl: string | null;
+  variant?: 'card' | 'detail';
+  className?: string;
+}
+
+export function PreviewImage({
+  name,
+  imageUrl,
+  variant = 'card',
+  className = '',
+}: PreviewImageProps) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [imageUrl]);
+  const classes = `${styles.recipeImageBase} ${
+    variant === 'detail' ? styles.recipeImageDetail : ''
+  } ${className}`;
+
+  if (!imageUrl || failed) {
+    return (
+      <div
+        aria-label={`${name} image placeholder`}
+        className={`${classes} ${styles.recipeImagePlaceholder}`}
+        role="img"
+      >
+        <ChefHat aria-hidden="true" size={variant === 'detail' ? 48 : 32} />
+        <span>No preview image</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      alt={`${name} preview`}
+      className={classes}
+      loading="lazy"
+      src={imageUrl}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+interface RecipePreviewImageProps {
+  recipe: { title: string; imageUrl: string | null };
+  variant?: 'card' | 'detail';
+  className?: string;
+}
+
+export function RecipePreviewImage({
+  recipe,
+  variant,
+  className,
+}: RecipePreviewImageProps) {
+  return (
+    <PreviewImage
+      className={className}
+      imageUrl={recipe.imageUrl}
+      name={recipe.title}
+      variant={variant}
+    />
   );
 }

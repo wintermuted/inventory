@@ -100,6 +100,34 @@
   margin-bottom: 2rem;
 }
 
+.breadcrumbs {
+  margin-bottom: 1rem;
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  color: var(--wm-color-text-muted);
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.breadcrumbs li:not(:last-child)::after {
+  margin-left: 0.4rem;
+  content: '/';
+}
+
+.breadcrumbs a {
+  color: inherit;
+}
+
+.breadcrumbs a:hover {
+  color: var(--wm-color-accent);
+}
+
 .pageHeader h1 {
   margin: 0;
   font-size: clamp(2rem, 4vw, 3rem);
@@ -131,6 +159,35 @@
 .pulse {
   color: var(--wm-color-accent);
   animation: pulse 1.5s ease-in-out infinite;
+}
+
+.recipeImageBase {
+  width: 100%;
+  height: 11rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--wm-radius-md);
+  object-fit: cover;
+}
+
+.recipeImagePlaceholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  color: var(--wm-color-text-muted);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--wm-color-accent) 12%, transparent),
+      var(--wm-color-surface-muted)
+    );
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.recipeImageDetail {
+  height: clamp(14rem, 34vw, 28rem);
+  margin-bottom: 1rem;
 }
 
 @keyframes pulse {
