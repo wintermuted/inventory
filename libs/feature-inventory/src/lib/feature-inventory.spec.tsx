@@ -1,3 +1,4 @@
+import { Ingredient } from '@inventory/domain';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { IngredientInventory } from './feature-inventory';
@@ -42,7 +43,7 @@ describe('IngredientInventory', () => {
   });
 
   it('shows partial recipe matches with the closest recipe first', () => {
-    const ingredients = [
+    const ingredients: Ingredient[] = [
       {
         id: 'flour',
         name: 'Flour',
