@@ -126,7 +126,7 @@ describe('inventory domain', () => {
       }))
     ).toEqual([
       { id: 'recipe-more', availableIngredientCount: 2 },
-      { id: 'recipe-fewer', availableIngredientCount: 2 },
+      { id: 'recipe-fewer', availableIngredientCount: 1 },
     ]);
   });
 

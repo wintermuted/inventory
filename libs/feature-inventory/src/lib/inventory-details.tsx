@@ -95,7 +95,8 @@ function CategoryTabs({
     onSelect(tabs[nextIndex].name);
     event.currentTarget.parentElement
       ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      [nextIndex]?.focus();
+      .item(nextIndex)
+      ?.focus();
   }
 
   return (
@@ -517,13 +518,14 @@ interface IngredientEditPageProps {
     if (!ingredient) {
       return <EditorNotFound kind="ingredient" />;
     }
+    const ingredientId = ingredient.id;
 
     async function submit(event: FormEvent) {
       event.preventDefault();
       setSaving(true);
       setError('');
       try {
-        await onSave(ingredient.id, {
+        await onSave(ingredientId, {
           name,
           category,
           location,
@@ -535,7 +537,7 @@ interface IngredientEditPageProps {
           remainingQuantity:
             remainingQuantity === '' ? null : Number(remainingQuantity),
         });
-        navigate(`/ingredients/${encodeURIComponent(ingredient.id)}`);
+        navigate(`/ingredients/${encodeURIComponent(ingredientId)}`);
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : 'Unable to update ingredient.'
@@ -695,6 +697,7 @@ interface IngredientEditPageProps {
     if (!tool) {
       return <EditorNotFound kind="tool" />;
     }
+    const toolId = tool.id;
     const isContainer = normalizeName(category) === 'containers';
 
     async function submit(event: FormEvent) {
@@ -702,7 +705,7 @@ interface IngredientEditPageProps {
       setSaving(true);
       setError('');
       try {
-        await onSave(tool.id, {
+        await onSave(toolId, {
           name,
           category,
           location,
@@ -711,7 +714,7 @@ interface IngredientEditPageProps {
           capacityUnit: isContainer ? capacityUnit : null,
           capacity: isContainer ? Number(capacity) : null,
         });
-        navigate(`/tools/${encodeURIComponent(tool.id)}`);
+        navigate(`/tools/${encodeURIComponent(toolId)}`);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : 'Unable to update tool.');
       } finally {
@@ -844,14 +847,15 @@ interface IngredientEditPageProps {
     if (!location) {
       return <EditorNotFound kind="location" />;
     }
+    const locationId = location.id;
 
     async function submit(event: FormEvent) {
       event.preventDefault();
       setSaving(true);
       setError('');
       try {
-        await onSave({ name, room }, location.id);
-        navigate(`/locations/${encodeURIComponent(location.id)}`);
+        await onSave({ name, room }, locationId);
+        navigate(`/locations/${encodeURIComponent(locationId)}`);
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : 'Unable to update location.'
