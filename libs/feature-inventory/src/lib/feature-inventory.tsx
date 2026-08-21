@@ -1,18 +1,79 @@
-import { CookingTool, Ingredient } from '@inventory/domain';
-import { PageHeader } from '@inventory/ui';
-import { Plus, Search } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import {
+  CookingTool,
+  Ingredient,
+  KitchenLocation,
+  MeasurementSystem,
+  Recipe,
+  evaluateRecipe,
+  normalizeName,
+  rankPartiallyMatchedRecipes,
+} from '@inventory/domain';
+import { PageHeader, PreviewImage, RecipePreviewImage } from '@inventory/ui';
+import {
+  Image as ImageIcon,
+  LayoutGrid,
+  List,
+  Pencil,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
+import {
+  FormEvent,
+  KeyboardEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Link } from 'react-router-dom';
 import styles from './feature-inventory.module.css';
 
 interface IngredientInventoryProps {
   ingredients: Ingredient[];
-  onAdd: (name: string, category: string) => Promise<void>;
+  locations: KitchenLocation[];
+  tools: CookingTool[];
+  recipes: Recipe[];
+  onAdd: (
+    name: string,
+    category: string,
+    location: string,
+    imageUrl: string | null,
+    tags: string[],
+    measurementSystem: MeasurementSystem,
+    quantityUnit: string,
+    quantity: number,
+    remainingQuantity: number
+  ) => Promise<void>;
+  onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  onSetQuantity: (
+    id: string,
+    measurementSystem: MeasurementSystem,
+    quantityUnit: string,
+    quantity: number,
+    remainingQuantity: number
+  ) => Promise<void>;
   onToggle: (id: string, present: boolean) => Promise<void>;
 }
 
 interface ToolInventoryProps {
   tools: CookingTool[];
-  onAdd: (name: string, category: string) => Promise<void>;
+  locations: KitchenLocation[];
+  onAdd: (
+    name: string,
+    category: string,
+    location: string,
+    imageUrl: string | null,
+    measurementSystem: MeasurementSystem | null,
+    capacityUnit: string | null,
+    capacity: number | null
+  ) => Promise<void>;
+  onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  onSetCapacity: (
+    id: string,
+    measurementSystem: MeasurementSystem,
+    capacityUnit: string,
+    capacity: number
+  ) => Promise<void>;
   onToggle: (id: string, owned: boolean) => Promise<void>;
 }
 
@@ -20,6 +81,16 @@ interface CatalogItem {
   id: string;
   name: string;
   category: string;
+  location?: string;
+  imageUrl?: string | null;
+  tags?: string[];
+  measurementSystem?: MeasurementSystem;
+  quantityUnit?: string;
+  quantity?: number | null;
+  remainingQuantity?: number | null;
+  capacityMeasurementSystem?: MeasurementSystem | null;
+  capacityUnit?: string | null;
+  capacity?: number | null;
   selected: boolean;
   source: 'starter' | 'custom';
 }
@@ -29,8 +100,62 @@ interface CatalogPageProps {
   title: string;
   description: string;
   items: CatalogItem[];
-  onAdd: (name: string, category: string) => Promise<void>;
+  managedLocations: KitchenLocation[];
+  locationOptions: string[];
+  viewOptions?: boolean;
+  onAdd: (
+    name: string,
+    category: string,
+    location: string,
+    imageUrl: string | null,
+    tags: string[],
+    measurementSystem: MeasurementSystem,
+    quantityUnit: string,
+    quantity: number,
+    remainingQuantity: number,
+    capacityMeasurementSystem: MeasurementSystem,
+    capacityUnit: string,
+    capacity: number
+  ) => Promise<void>;
   onToggle: (id: string, selected: boolean) => Promise<void>;
+  onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  onEditQuantity?: (item: CatalogItem) => void;
+  onEditCapacity?: (item: CatalogItem) => void;
+}
+
+const presetCategories = {
+  ingredient: ['Baking', 'Dairy', 'Pantry', 'Produce', 'Spices', 'Other'],
+  tool: [
+    'Appliances',
+    'Containers',
+    'Cookware',
+    'Preparation',
+    'Utensils',
+    'Other',
+  ],
+} as const;
+const measurementUnits: Record<MeasurementSystem, string[]> = {
+  metric: ['g', 'kg', 'mL', 'L'],
+  imperial: ['oz', 'lb', 'fl oz', 'cup'],
+};
+const capacityUnits: Record<MeasurementSystem, string[]> = {
+  metric: ['mL', 'L'],
+  imperial: ['fl oz', 'cup'],
+};
+const customCategoryValue = '__custom__';
+const customLocationValue = '__custom-location__';
+
+function groupTabId(
+  noun: 'ingredient' | 'tool',
+  groupBy: 'category' | 'location',
+  value: string
+): string {
+  return `${noun}-${groupBy}-tab-${normalizeName(value).replace(/\s+/g, '-')}`;
+}
+
+function itemDetailPath(noun: 'ingredient' | 'tool', id: string): string {
+  const segment = noun === 'ingredient' ? 'ingredients' : 'tools';
+  return `/${segment}/${encodeURIComponent(id)}`;
 }
 
 function CatalogPage({
@@ -38,14 +163,51 @@ function CatalogPage({
   title,
   description,
   items,
+  managedLocations,
+  locationOptions,
+  viewOptions = false,
   onAdd,
   onToggle,
+  onSetImage,
+  onEditQuantity,
+  onEditCapacity,
 }: CatalogPageProps) {
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
+  const [groupBy, setGroupBy] = useState<'none' | 'category' | 'location'>(
+    'none'
+  );
+  const [groupPresentation, setGroupPresentation] = useState<
+    'sections' | 'tabs'
+  >('sections');
+  const [activeGroup, setActiveGroup] = useState('all');
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('');
-  const [error, setError] = useState('');
+  const [category, setCategory] = useState<string>('Other');
+  const [customCategory, setCustomCategory] = useState('');
+  const defaultLocation = noun === 'ingredient' ? 'Pantry' : 'Cabinet';
+  const [location, setLocation] = useState<string>(defaultLocation);
+  const [customLocation, setCustomLocation] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState('');
+  const [measurementSystem, setMeasurementSystem] =
+    useState<MeasurementSystem>('metric');
+  const [quantityUnit, setQuantityUnit] = useState('g');
+  const [quantity, setQuantity] = useState('1');
+  const [remainingQuantity, setRemainingQuantity] = useState('1');
+  const [capacityMeasurementSystem, setCapacityMeasurementSystem] =
+    useState<MeasurementSystem>('metric');
+  const [capacityUnit, setCapacityUnit] = useState('L');
+  const [capacity, setCapacity] = useState('1');
+  const [addError, setAddError] = useState('');
+  const [toggleError, setToggleError] = useState('');
   const [saving, setSaving] = useState(false);
+  const addDialog = useRef<HTMLDialogElement>(null);
+  const imageDialog = useRef<HTMLDialogElement>(null);
+  const [imageItem, setImageItem] = useState<CatalogItem>();
+  const [editedImageUrl, setEditedImageUrl] = useState('');
+  const [imageError, setImageError] = useState('');
+  const [savingImage, setSavingImage] = useState(false);
   const [pendingSelections, setPendingSelections] = useState<
     Record<string, boolean>
   >({});
@@ -55,33 +217,225 @@ function CatalogPage({
       ? items.filter(
           (item) =>
             item.name.toLocaleLowerCase().includes(normalizedQuery) ||
-            item.category.toLocaleLowerCase().includes(normalizedQuery)
+            item.category.toLocaleLowerCase().includes(normalizedQuery) ||
+            item.location?.toLocaleLowerCase().includes(normalizedQuery) ||
+            item.tags?.some((tag) => tag.includes(normalizedQuery))
         )
       : items;
   }, [items, query]);
+  const categories = useMemo(
+    () =>
+      [...new Set([...presetCategories[noun], ...items.map((item) => item.category)])]
+        .filter(Boolean)
+        .sort((left, right) => left.localeCompare(right)),
+    [items, noun]
+  );
+  const locations = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...locationOptions,
+          ...items
+            .map((item) => item.location)
+            .filter((itemLocation): itemLocation is string => Boolean(itemLocation)),
+        ]),
+      ].sort((left, right) => left.localeCompare(right)),
+    [items, locationOptions]
+  );
+  const groupValues = useMemo(() => {
+    if (groupBy === 'none') {
+      return [];
+    }
+    return [
+      ...new Set(
+        items.map((item) =>
+          groupBy === 'category'
+            ? item.category
+            : item.location || 'Unassigned'
+        )
+      ),
+    ]
+      .filter(Boolean)
+      .sort((left, right) => left.localeCompare(right));
+  }, [groupBy, items]);
+  const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
+  const itemGroups = useMemo(
+    () => {
+      if (groupBy !== 'none' && groupPresentation === 'sections') {
+        return [
+          ...new Set(
+            filteredItems.map((item) =>
+              groupBy === 'category'
+                ? item.category
+                : item.location || 'Unassigned'
+            )
+          ),
+        ]
+          .sort((left, right) => left.localeCompare(right))
+          .map((groupLabel) => ({
+            label: groupLabel,
+            items: filteredItems.filter(
+              (item) =>
+                (groupBy === 'category'
+                  ? item.category
+                  : item.location || 'Unassigned') === groupLabel
+            ),
+          }));
+      }
+      if (
+        groupBy !== 'none' &&
+        groupPresentation === 'tabs' &&
+        activeGroup !== 'all'
+      ) {
+        return [
+          {
+            label: '',
+            items: filteredItems.filter(
+              (item) =>
+                (groupBy === 'category'
+                  ? item.category
+                  : item.location || 'Unassigned') === activeGroup
+            ),
+          },
+        ];
+      }
+      return [{ label: '', items: filteredItems }];
+    },
+    [activeGroup, filteredItems, groupBy, groupPresentation]
+  );
+
+  function handleGroupTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    tabGroup: string
+  ) {
+    if (groupBy === 'none') {
+      return;
+    }
+    const currentIndex = tabGroups.indexOf(tabGroup);
+    let nextIndex: number | undefined;
+
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % tabGroups.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex =
+        (currentIndex - 1 + tabGroups.length) % tabGroups.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabGroups.length - 1;
+    }
+
+    if (nextIndex === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextGroup = tabGroups[nextIndex];
+    setActiveGroup(nextGroup);
+    requestAnimationFrame(() =>
+      document.getElementById(groupTabId(noun, groupBy, nextGroup))?.focus()
+    );
+  }
+
+  function addTag(value: string) {
+    const normalizedTag = normalizeName(value.replace(/,$/, ''));
+    if (normalizedTag && !tags.includes(normalizedTag)) {
+      setTags((current) => [...current, normalizedTag]);
+    }
+    setTagInput('');
+  }
+
+  function handleTagKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addTag(tagInput);
+    } else if (event.key === 'Backspace' && !tagInput && tags.length > 0) {
+      setTags((current) => current.slice(0, -1));
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setError('');
+    setAddError('');
     setSaving(true);
     try {
-      await onAdd(name, category);
+      const resolvedCategory =
+        category === customCategoryValue ? customCategory : category;
+      const resolvedLocation =
+        location === customLocationValue ? customLocation : location;
+      await onAdd(
+        name,
+        resolvedCategory,
+        resolvedLocation,
+        imageUrl || null,
+        tags,
+        measurementSystem,
+        quantityUnit,
+        Number(quantity),
+        Number(remainingQuantity),
+        capacityMeasurementSystem,
+        capacityUnit,
+        Number(capacity)
+      );
       setName('');
-      setCategory('');
+      setCategory('Other');
+      setCustomCategory('');
+      setLocation(defaultLocation);
+      setCustomLocation('');
+      setImageUrl('');
+      setTags([]);
+      setTagInput('');
+      setMeasurementSystem('metric');
+      setQuantityUnit('g');
+      setQuantity('1');
+      setRemainingQuantity('1');
+      setCapacityMeasurementSystem('metric');
+      setCapacityUnit('L');
+      setCapacity('1');
+      addDialog.current?.close();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : `Unable to add ${noun}.`);
+      setAddError(
+        caught instanceof Error ? caught.message : `Unable to add ${noun}.`
+      );
     } finally {
       setSaving(false);
     }
   }
 
+  function openImageEditor(item: CatalogItem) {
+    setImageItem(item);
+    setEditedImageUrl(item.imageUrl ?? '');
+    setImageError('');
+    imageDialog.current?.showModal();
+  }
+
+  async function submitImage(event: FormEvent) {
+    event.preventDefault();
+    if (!imageItem) {
+      setImageError(`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} not found.`);
+      return;
+    }
+    setSavingImage(true);
+    setImageError('');
+    try {
+      await onSetImage(imageItem.id, editedImageUrl || null);
+      imageDialog.current?.close();
+    } catch (caught) {
+      setImageError(
+        caught instanceof Error ? caught.message : `Unable to update ${noun} image.`
+      );
+    } finally {
+      setSavingImage(false);
+    }
+  }
+
   async function toggle(id: string, selected: boolean) {
-    setError('');
+    setToggleError('');
     setPendingSelections((current) => ({ ...current, [id]: selected }));
     try {
       await onToggle(id, selected);
     } catch (caught) {
-      setError(
+      setToggleError(
         caught instanceof Error
           ? caught.message
           : `Unable to update ${noun} inventory.`
@@ -101,6 +455,19 @@ function CatalogPage({
         eyebrow="Kitchen inventory"
         title={title}
         description={description}
+        action={
+          <button
+            className="wm-button"
+            type="button"
+            onClick={() => {
+              setAddError('');
+              addDialog.current?.showModal();
+            }}
+          >
+            <Plus aria-hidden="true" size={18} />
+            Add {noun}
+          </button>
+        }
       />
 
       <div className={styles.toolbar}>
@@ -122,97 +489,1020 @@ function CatalogPage({
           of {items.length}{' '}
           {noun === 'ingredient' ? 'available' : 'owned'}
         </span>
+        {viewOptions ? (
+          <div
+            aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} view options`}
+            className={styles.viewOptions}
+            role="group"
+          >
+            <button
+              aria-label="Grid view"
+              aria-pressed={viewMode === 'tiles'}
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => setViewMode('tiles')}
+            >
+              <LayoutGrid aria-hidden="true" size={18} />
+            </button>
+            <button
+              aria-label="List view"
+              aria-pressed={viewMode === 'list'}
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => setViewMode('list')}
+            >
+              <List aria-hidden="true" size={18} />
+            </button>
+            <label className={styles.groupSelect}>
+              Group by
+              <select
+                value={groupBy}
+                onChange={(event) => {
+                  setActiveGroup('all');
+                  setGroupBy(
+                    event.currentTarget.value as
+                      | 'none'
+                      | 'category'
+                      | 'location'
+                  );
+                }}
+              >
+                <option value="none">None</option>
+                <option value="category">Category</option>
+                <option value="location">Location</option>
+              </select>
+            </label>
+            {groupBy !== 'none' ? (
+              <>
+                <button
+                  aria-pressed={groupPresentation === 'sections'}
+                  className="wm-button wm-button--ghost"
+                  type="button"
+                  onClick={() => setGroupPresentation('sections')}
+                >
+                  Grouped sections
+                </button>
+                <button
+                  aria-pressed={groupPresentation === 'tabs'}
+                  className="wm-button wm-button--ghost"
+                  type="button"
+                  onClick={() => {
+                    setActiveGroup('all');
+                    setGroupPresentation('tabs');
+                  }}
+                >
+                  Tabs
+                </button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <form className={`${styles.addForm} wm-card`} onSubmit={submit}>
-        <div>
-          <h2>Add a custom {noun}</h2>
-          <p>Custom items stay on this device with the rest of your inventory.</p>
-        </div>
-        <label>
-          Name
-          <input
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={noun === 'ingredient' ? 'e.g. Gochujang' : 'e.g. Wok'}
-          />
-        </label>
-        <label>
-          Category
-          <input
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            placeholder="Other"
-          />
-        </label>
-        <button className="wm-button" type="submit" disabled={saving}>
-          <Plus aria-hidden="true" size={18} />
-          {saving ? 'Adding...' : `Add ${noun}`}
-        </button>
-        {error ? <p className={styles.error}>{error}</p> : null}
-      </form>
+      {toggleError ? (
+        <p className={styles.error} role="alert">
+          {toggleError}
+        </p>
+      ) : null}
 
-      <div className={styles.catalog}>
-        {filteredItems.map((item) => (
-          <label className={`${styles.item} wm-card`} key={item.id}>
+      <dialog
+        aria-labelledby={`add-${noun}-title`}
+        className={styles.addDialog}
+        ref={addDialog}
+        onClose={() => {
+          setName('');
+          setCategory('Other');
+          setCustomCategory('');
+          setLocation(defaultLocation);
+          setCustomLocation('');
+          setImageUrl('');
+          setTags([]);
+          setTagInput('');
+          setMeasurementSystem('metric');
+          setQuantityUnit('g');
+          setQuantity('1');
+          setRemainingQuantity('1');
+          setCapacityMeasurementSystem('metric');
+          setCapacityUnit('L');
+          setCapacity('1');
+          setAddError('');
+        }}
+      >
+        <form onSubmit={submit}>
+          <div>
+            <h2 id={`add-${noun}-title`}>Add a custom {noun}</h2>
+            <p>Custom items stay on this device with the rest of your inventory.</p>
+          </div>
+          <label>
+            Name
             <input
-              type="checkbox"
-              checked={pendingSelections[item.id] ?? item.selected}
-              onChange={(event) =>
-                void toggle(item.id, event.currentTarget.checked)
-              }
+              autoFocus
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={noun === 'ingredient' ? 'e.g. Gochujang' : 'e.g. Wok'}
             />
-            <span>
-              <strong>{item.name}</strong>
-              <small>
-                {item.category}
-                {item.source === 'custom' ? ' · custom' : ''}
-              </small>
-            </span>
           </label>
+          <label>
+            Category
+            <select
+              required
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              {categories.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+              <option value={customCategoryValue}>Add a custom category...</option>
+            </select>
+          </label>
+          {category === customCategoryValue ? (
+            <label>
+              Custom category
+              <input
+                required
+                value={customCategory}
+                onChange={(event) => setCustomCategory(event.target.value)}
+                placeholder="e.g. Fermented"
+              />
+            </label>
+          ) : null}
+          <label>
+            Location
+            <select
+              required
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+            >
+              {locations.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+              <option value={customLocationValue}>Add a custom location...</option>
+            </select>
+          </label>
+          {location === customLocationValue ? (
+            <label>
+              Custom location
+              <input
+                required
+                value={customLocation}
+                onChange={(event) => setCustomLocation(event.target.value)}
+                placeholder="e.g. Garage shelf"
+              />
+            </label>
+          ) : null}
+          <label>
+            Preview image URL
+            <input
+              type="url"
+              value={imageUrl}
+              onChange={(event) => setImageUrl(event.currentTarget.value)}
+              placeholder="https://example.com/item.jpg"
+            />
+          </label>
+          {noun === 'tool' && normalizeName(category) === 'containers' ? (
+            <CapacityFields
+              idPrefix="new-container"
+              measurementSystem={capacityMeasurementSystem}
+              capacity={capacity}
+              capacityUnit={capacityUnit}
+              onMeasurementSystemChange={(system) => {
+                setCapacityMeasurementSystem(system);
+                setCapacityUnit(capacityUnits[system][0]);
+              }}
+              onCapacityChange={setCapacity}
+              onCapacityUnitChange={setCapacityUnit}
+            />
+          ) : null}
+          {noun === 'ingredient' ? (
+            <QuantityFields
+              idPrefix="new-ingredient"
+              measurementSystem={measurementSystem}
+              quantity={quantity}
+              quantityUnit={quantityUnit}
+              remainingQuantity={remainingQuantity}
+              onMeasurementSystemChange={(system) => {
+                setMeasurementSystem(system);
+                setQuantityUnit(measurementUnits[system][0]);
+              }}
+              onQuantityChange={setQuantity}
+              onQuantityUnitChange={setQuantityUnit}
+              onRemainingQuantityChange={setRemainingQuantity}
+            />
+          ) : null}
+          {noun === 'ingredient' ? (
+            <div>
+              <label htmlFor="ingredient-tags">Tags</label>
+              <div className={styles.tokenInput}>
+                {tags.map((tag) => (
+                  <span className={styles.token} key={tag}>
+                    {tag}
+                    <button
+                      aria-label={`Remove ${tag} tag`}
+                      type="button"
+                      onClick={() =>
+                        setTags((current) =>
+                          current.filter((currentTag) => currentTag !== tag)
+                        )
+                      }
+                    >
+                      <X aria-hidden="true" size={14} />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  id="ingredient-tags"
+                  value={tagInput}
+                  onBlur={() => addTag(tagInput)}
+                  onChange={(event) => setTagInput(event.target.value)}
+                  onKeyDown={handleTagKeyDown}
+                  placeholder={tags.length ? '' : 'Type a tag and press Enter'}
+                />
+              </div>
+              <p>Press Enter or comma to add each tag.</p>
+            </div>
+          ) : null}
+          {addError ? (
+            <p className={styles.error} role="alert">
+              {addError}
+            </p>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <button
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => addDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button className="wm-button" type="submit" disabled={saving}>
+              <Plus aria-hidden="true" size={18} />
+              {saving ? 'Adding...' : `Add ${noun}`}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog
+        aria-labelledby="catalog-image-editor-title"
+        className={styles.addDialog}
+        ref={imageDialog}
+        onClose={() => {
+          setImageItem(undefined);
+          setImageError('');
+        }}
+      >
+        <form onSubmit={submitImage}>
+          <div>
+            <h2 id="catalog-image-editor-title">
+              Edit {imageItem?.name ?? noun} preview image
+            </h2>
+            <p>Leave the URL empty to use the placeholder.</p>
+          </div>
+          <label>
+            Preview image URL
+            <input
+              autoFocus
+              type="url"
+              value={editedImageUrl}
+              onChange={(event) =>
+                setEditedImageUrl(event.currentTarget.value)
+              }
+              placeholder="https://example.com/item.jpg"
+            />
+          </label>
+          {imageError ? (
+            <p className={styles.error} role="alert">
+              {imageError}
+            </p>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <button
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => imageDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button className="wm-button" disabled={savingImage} type="submit">
+              {savingImage ? 'Saving...' : 'Save image'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {groupBy !== 'none' && groupPresentation === 'tabs' ? (
+        <div
+          aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} ${groupBy} groups`}
+          className={styles.categoryTabs}
+          role="tablist"
+        >
+          {tabGroups.map((tabGroup) => {
+            const tabId = groupTabId(noun, groupBy, tabGroup);
+            const selected = activeGroup === tabGroup;
+            const count =
+              tabGroup === 'all'
+                ? filteredItems.length
+                : filteredItems.filter(
+                    (item) =>
+                      (groupBy === 'category'
+                        ? item.category
+                        : item.location || 'Unassigned') === tabGroup
+                  ).length;
+            return (
+              <button
+                aria-controls={`${noun}-group-panel`}
+                aria-selected={selected}
+                className="wm-button wm-button--ghost"
+                id={tabId}
+                key={tabGroup}
+                role="tab"
+                type="button"
+                onClick={() => setActiveGroup(tabGroup)}
+                onKeyDown={(event) =>
+                  handleGroupTabKeyDown(event, tabGroup)
+                }
+              >
+                {tabGroup === 'all' ? 'All' : tabGroup}
+                <span aria-hidden="true" className="wm-badge">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div
+        aria-labelledby={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? groupTabId(noun, groupBy, activeGroup)
+            : undefined
+        }
+        className={styles.catalogGroups}
+        id={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? `${noun}-group-panel`
+            : undefined
+        }
+        role={
+          groupBy !== 'none' && groupPresentation === 'tabs'
+            ? 'tabpanel'
+            : undefined
+        }
+      >
+        {itemGroups.map((group) => (
+          <section
+            aria-labelledby={
+              group.label
+                ? `${noun}-group-${normalizeName(group.label).replace(
+                    /\s+/g,
+                    '-'
+                  )}`
+                : undefined
+            }
+            className={styles.catalogGroup}
+            key={group.label || 'all'}
+          >
+            {group.label ? (
+              <div className={styles.groupHeading}>
+                <h2
+                  id={`${noun}-group-${normalizeName(group.label).replace(
+                    /\s+/g,
+                    '-'
+                  )}`}
+                >
+                  {group.label}
+                </h2>
+                <span className="wm-badge">{group.items.length}</span>
+              </div>
+            ) : null}
+            <div
+              className={`${styles.catalog} ${
+                viewMode === 'list' ? styles.catalogList : ''
+              }`}
+            >
+              {group.items.map((item) => {
+                const managedLocation = managedLocations.find(
+                  (location) =>
+                    location.normalizedName ===
+                    normalizeName(item.location ?? '')
+                );
+                return (
+                  <article className={`${styles.itemCard} wm-card`} key={item.id}>
+                  <PreviewImage
+                    className={styles.catalogImage}
+                    imageUrl={item.imageUrl ?? null}
+                    name={item.name}
+                  />
+                  <div className={styles.itemCardContent}>
+                    <div className={styles.item}>
+                      <input
+                        aria-label={item.name}
+                        type="checkbox"
+                        checked={pendingSelections[item.id] ?? item.selected}
+                        onChange={(event) =>
+                          void toggle(item.id, event.currentTarget.checked)
+                        }
+                      />
+                      <span>
+                        <strong>
+                          <Link
+                            className={styles.itemNameLink}
+                            to={itemDetailPath(noun, item.id)}
+                          >
+                            {item.name}
+                          </Link>
+                        </strong>
+                        <small>
+                          {item.category}
+                          {item.source === 'custom' ? ' · custom' : ''}
+                        </small>
+                        {item.location ? (
+                          <small className={styles.itemLocation}>
+                            {noun === 'tool' && managedLocation ? (
+                              <Link
+                                to={`/locations/${encodeURIComponent(
+                                  managedLocation.id
+                                )}`}
+                              >
+                                {item.location}
+                              </Link>
+                            ) : (
+                              item.location
+                            )}
+                          </small>
+                        ) : null}
+                        {item.tags?.length ? (
+                          <small className={styles.itemTags}>
+                            {item.tags.join(' · ')}
+                          </small>
+                        ) : null}
+                        {item.quantity !== undefined ? (
+                          <small className={styles.itemQuantity}>
+                            {item.quantity === null ||
+                            item.remainingQuantity === null
+                              ? 'Quantity not set'
+                              : `${item.remainingQuantity} of ${item.quantity} ${item.quantityUnit} remaining`}
+                          </small>
+                        ) : null}
+                        {item.capacity !== undefined &&
+                        item.capacity !== null ? (
+                          <small className={styles.itemQuantity}>
+                            Capacity: {item.capacity} {item.capacityUnit}
+                          </small>
+                        ) : null}
+                      </span>
+                    </div>
+                    <div className={styles.itemCardActions}>
+                      <button
+                        aria-label={`Edit image for ${item.name}`}
+                        className="wm-button wm-button--ghost"
+                        type="button"
+                        onClick={() => openImageEditor(item)}
+                      >
+                        <ImageIcon aria-hidden="true" size={16} />
+                      </button>
+                      {onEditQuantity ? (
+                        <button
+                          aria-label={`Edit quantity for ${item.name}`}
+                          className="wm-button wm-button--ghost"
+                          type="button"
+                          onClick={() => onEditQuantity(item)}
+                        >
+                          <Pencil aria-hidden="true" size={16} />
+                        </button>
+                      ) : null}
+                      {onEditCapacity && item.category === 'Containers' ? (
+                        <button
+                          aria-label={`Edit capacity for ${item.name}`}
+                          className="wm-button wm-button--ghost"
+                          type="button"
+                          onClick={() => onEditCapacity(item)}
+                        >
+                          <Pencil aria-hidden="true" size={16} />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         ))}
       </div>
 
       {filteredItems.length === 0 ? (
         <div className="wm-empty-state">
           <h2>No matching {title.toLocaleLowerCase()}</h2>
-          <p>Try another search or add the item above.</p>
+          <p>Try another search or add a custom item.</p>
         </div>
       ) : null}
     </>
   );
 }
 
-export function IngredientInventory({
-  ingredients,
-  onAdd,
-  onToggle,
-}: IngredientInventoryProps) {
+interface QuantityFieldsProps {
+  idPrefix: string;
+  measurementSystem: MeasurementSystem;
+  quantityUnit: string;
+  quantity: string;
+  remainingQuantity: string;
+  onMeasurementSystemChange: (system: MeasurementSystem) => void;
+  onQuantityUnitChange: (unit: string) => void;
+  onQuantityChange: (quantity: string) => void;
+  onRemainingQuantityChange: (quantity: string) => void;
+}
+
+function QuantityFields({
+  idPrefix,
+  measurementSystem,
+  quantityUnit,
+  quantity,
+  remainingQuantity,
+  onMeasurementSystemChange,
+  onQuantityUnitChange,
+  onQuantityChange,
+  onRemainingQuantityChange,
+}: QuantityFieldsProps) {
   return (
-    <CatalogPage
-      noun="ingredient"
-      title="Ingredients"
-      description="Mark the ingredients currently available in your kitchen."
-      items={ingredients.map((ingredient) => ({
-        ...ingredient,
-        selected: ingredient.present,
-      }))}
-      onAdd={onAdd}
-      onToggle={onToggle}
-    />
+    <fieldset className={styles.quantityFields}>
+      <legend>Quantity</legend>
+      <label htmlFor={`${idPrefix}-system`}>
+        Unit system
+        <select
+          id={`${idPrefix}-system`}
+          value={measurementSystem}
+          onChange={(event) =>
+            onMeasurementSystemChange(
+              event.currentTarget.value as MeasurementSystem
+            )
+          }
+        >
+          <option value="metric">Metric</option>
+          <option value="imperial">Imperial</option>
+        </select>
+      </label>
+      <label htmlFor={`${idPrefix}-unit`}>
+        Unit
+        <select
+          id={`${idPrefix}-unit`}
+          value={quantityUnit}
+          onChange={(event) => onQuantityUnitChange(event.currentTarget.value)}
+        >
+          {measurementUnits[measurementSystem].map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label htmlFor={`${idPrefix}-total`}>
+        Total quantity
+        <input
+          id={`${idPrefix}-total`}
+          min="0"
+          required
+          step="any"
+          type="number"
+          value={quantity}
+          onChange={(event) => onQuantityChange(event.currentTarget.value)}
+        />
+      </label>
+      <label htmlFor={`${idPrefix}-remaining`}>
+        Quantity remaining
+        <input
+          id={`${idPrefix}-remaining`}
+          min="0"
+          required
+          step="any"
+          type="number"
+          value={remainingQuantity}
+          onChange={(event) =>
+            onRemainingQuantityChange(event.currentTarget.value)
+          }
+        />
+      </label>
+    </fieldset>
   );
 }
 
-export function ToolInventory({ tools, onAdd, onToggle }: ToolInventoryProps) {
+interface CapacityFieldsProps {
+  idPrefix: string;
+  measurementSystem: MeasurementSystem;
+  capacityUnit: string;
+  capacity: string;
+  onMeasurementSystemChange: (system: MeasurementSystem) => void;
+  onCapacityUnitChange: (unit: string) => void;
+  onCapacityChange: (capacity: string) => void;
+}
+
+function CapacityFields({
+  idPrefix,
+  measurementSystem,
+  capacityUnit,
+  capacity,
+  onMeasurementSystemChange,
+  onCapacityUnitChange,
+  onCapacityChange,
+}: CapacityFieldsProps) {
   return (
-    <CatalogPage
-      noun="tool"
-      title="Cooking tools"
-      description="Track the cookware, utensils, and appliances your recipes can rely on."
-      items={tools.map((tool) => ({ ...tool, selected: tool.owned }))}
-      onAdd={onAdd}
-      onToggle={onToggle}
-    />
+    <fieldset className={styles.quantityFields}>
+      <legend>Container capacity</legend>
+      <label htmlFor={`${idPrefix}-system`}>
+        Unit system
+        <select
+          id={`${idPrefix}-system`}
+          value={measurementSystem}
+          onChange={(event) =>
+            onMeasurementSystemChange(
+              event.currentTarget.value as MeasurementSystem
+            )
+          }
+        >
+          <option value="metric">Metric</option>
+          <option value="imperial">Imperial</option>
+        </select>
+      </label>
+      <label htmlFor={`${idPrefix}-unit`}>
+        Capacity unit
+        <select
+          id={`${idPrefix}-unit`}
+          value={capacityUnit}
+          onChange={(event) => onCapacityUnitChange(event.currentTarget.value)}
+        >
+          {capacityUnits[measurementSystem].map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label htmlFor={`${idPrefix}-capacity`}>
+        Capacity
+        <input
+          id={`${idPrefix}-capacity`}
+          min="0.01"
+          required
+          step="any"
+          type="number"
+          value={capacity}
+          onChange={(event) => onCapacityChange(event.currentTarget.value)}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
+export function IngredientInventory({
+  ingredients,
+  locations,
+  tools,
+  recipes,
+  onAdd,
+  onSetImage,
+  onSetQuantity,
+  onToggle,
+}: IngredientInventoryProps) {
+  const quantityDialog = useRef<HTMLDialogElement>(null);
+  const [quantityIngredient, setQuantityIngredient] = useState<Ingredient>();
+  const [measurementSystem, setMeasurementSystem] =
+    useState<MeasurementSystem>('metric');
+  const [quantityUnit, setQuantityUnit] = useState('g');
+  const [quantity, setQuantity] = useState('0');
+  const [remainingQuantity, setRemainingQuantity] = useState('0');
+  const [quantityError, setQuantityError] = useState('');
+  const [savingQuantity, setSavingQuantity] = useState(false);
+  const ingredientNames = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient.name])
+  );
+  const partialMatches = rankPartiallyMatchedRecipes(recipes, ingredients);
+  const readyRecipes = recipes
+    .filter((recipe) => evaluateRecipe(recipe, ingredients, tools).cookable)
+    .sort((left, right) => left.title.localeCompare(right.title));
+
+  function openQuantityEditor(item: CatalogItem) {
+    const ingredient = ingredients.find(({ id }) => id === item.id);
+    if (!ingredient) {
+      setQuantityError('Ingredient not found.');
+      return;
+    }
+    setQuantityIngredient(ingredient);
+    setMeasurementSystem(ingredient.measurementSystem);
+    setQuantityUnit(ingredient.quantityUnit);
+    setQuantity(String(ingredient.quantity ?? 0));
+    setRemainingQuantity(String(ingredient.remainingQuantity ?? 0));
+    setQuantityError('');
+    quantityDialog.current?.showModal();
+  }
+
+  async function submitQuantity(event: FormEvent) {
+    event.preventDefault();
+    if (!quantityIngredient) {
+      setQuantityError('Ingredient not found.');
+      return;
+    }
+    setSavingQuantity(true);
+    setQuantityError('');
+    try {
+      await onSetQuantity(
+        quantityIngredient.id,
+        measurementSystem,
+        quantityUnit,
+        Number(quantity),
+        Number(remainingQuantity)
+      );
+      quantityDialog.current?.close();
+    } catch (caught) {
+      setQuantityError(
+        caught instanceof Error ? caught.message : 'Unable to update quantity.'
+      );
+    } finally {
+      setSavingQuantity(false);
+    }
+  }
+
+  return (
+    <>
+      <CatalogPage
+        noun="ingredient"
+        viewOptions
+        title="Ingredients"
+        description="Mark the ingredients currently available in your kitchen."
+        managedLocations={locations}
+        locationOptions={locations.map((location) => location.name)}
+        items={ingredients.map((ingredient) => ({
+          ...ingredient,
+          selected: ingredient.present,
+        }))}
+        onAdd={onAdd}
+        onSetImage={onSetImage}
+        onEditQuantity={openQuantityEditor}
+        onToggle={onToggle}
+      />
+
+      <dialog
+        aria-labelledby="edit-quantity-title"
+        className={styles.addDialog}
+        ref={quantityDialog}
+        onClose={() => {
+          setQuantityIngredient(undefined);
+          setQuantityError('');
+        }}
+      >
+        <form onSubmit={submitQuantity}>
+          <div>
+            <h2 id="edit-quantity-title">
+              Edit {quantityIngredient?.name ?? 'ingredient'} quantity
+            </h2>
+            <p>Track the total amount and how much remains.</p>
+          </div>
+          <QuantityFields
+            idPrefix="edit-ingredient"
+            measurementSystem={measurementSystem}
+            quantity={quantity}
+            quantityUnit={quantityUnit}
+            remainingQuantity={remainingQuantity}
+            onMeasurementSystemChange={(system) => {
+              setMeasurementSystem(system);
+              setQuantityUnit(measurementUnits[system][0]);
+            }}
+            onQuantityChange={setQuantity}
+            onQuantityUnitChange={setQuantityUnit}
+            onRemainingQuantityChange={setRemainingQuantity}
+          />
+          {quantityError ? (
+            <p className={styles.error} role="alert">
+              {quantityError}
+            </p>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <button
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => quantityDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button className="wm-button" disabled={savingQuantity} type="submit">
+              {savingQuantity ? 'Saving...' : 'Save quantity'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <section className={styles.partialRecipes} aria-labelledby="partial-recipes">
+        <div>
+          <h2 id="partial-recipes">Recipes from your ingredients</h2>
+          <p>
+            Start recipes that are ready now or see which ones are closest.
+          </p>
+        </div>
+        {readyRecipes.length > 0 || partialMatches.length > 0 ? (
+          <div className={styles.recipeList}>
+            {readyRecipes.map((recipe) => (
+              <article className="wm-card" key={recipe.id}>
+                <RecipePreviewImage
+                  className={styles.recipePreview}
+                  recipe={recipe}
+                />
+                <div className={styles.recipeProgress}>
+                  <div>
+                    <h3>{recipe.title}</h3>
+                    <p>Every required ingredient and tool is available.</p>
+                  </div>
+                  <Link
+                    className="wm-button"
+                    to={`/recipes/${encodeURIComponent(recipe.id)}`}
+                  >
+                    Ready to cook
+                  </Link>
+                </div>
+              </article>
+            ))}
+            {partialMatches.map((match) => (
+              <article className="wm-card" key={match.recipe.id}>
+                <RecipePreviewImage
+                  className={styles.recipePreview}
+                  recipe={match.recipe}
+                />
+                <div className={styles.recipeProgress}>
+                  <h3>{match.recipe.title}</h3>
+                  <span className="wm-badge">
+                    {match.availableIngredientCount} of{' '}
+                    {match.requiredIngredientCount} available
+                  </span>
+                </div>
+                <p>
+                  <strong>Still needed:</strong>{' '}
+                  {match.missingIngredientIds
+                    .map((id) => ingredientNames.get(id) ?? 'Unknown ingredient')
+                    .join(', ')}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="wm-empty-state">
+            <h3>No recipe matches yet</h3>
+            <p>
+              Select an ingredient to see recipes that are within reach.
+            </p>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function ToolInventory({
+  tools,
+  locations,
+  onAdd,
+  onSetImage,
+  onSetCapacity,
+  onToggle,
+}: ToolInventoryProps) {
+  const capacityDialog = useRef<HTMLDialogElement>(null);
+  const [capacityTool, setCapacityTool] = useState<CookingTool>();
+  const [measurementSystem, setMeasurementSystem] =
+    useState<MeasurementSystem>('metric');
+  const [capacityUnit, setCapacityUnit] = useState('L');
+  const [capacity, setCapacity] = useState('1');
+  const [capacityError, setCapacityError] = useState('');
+  const [savingCapacity, setSavingCapacity] = useState(false);
+
+  function openCapacityEditor(item: CatalogItem) {
+    const tool = tools.find(({ id }) => id === item.id);
+    if (!tool) {
+      setCapacityError('Tool not found.');
+      return;
+    }
+    setCapacityTool(tool);
+    setMeasurementSystem(tool.capacityMeasurementSystem ?? 'metric');
+    setCapacityUnit(tool.capacityUnit ?? 'L');
+    setCapacity(String(tool.capacity ?? 1));
+    setCapacityError('');
+    capacityDialog.current?.showModal();
+  }
+
+  async function submitCapacity(event: FormEvent) {
+    event.preventDefault();
+    if (!capacityTool) {
+      setCapacityError('Tool not found.');
+      return;
+    }
+    setSavingCapacity(true);
+    setCapacityError('');
+    try {
+      await onSetCapacity(
+        capacityTool.id,
+        measurementSystem,
+        capacityUnit,
+        Number(capacity)
+      );
+      capacityDialog.current?.close();
+    } catch (caught) {
+      setCapacityError(
+        caught instanceof Error ? caught.message : 'Unable to update capacity.'
+      );
+    } finally {
+      setSavingCapacity(false);
+    }
+  }
+
+  return (
+    <>
+      <CatalogPage
+        noun="tool"
+        title="Cooking tools"
+        description="Track the cookware, utensils, and appliances your recipes can rely on."
+        managedLocations={locations}
+        locationOptions={locations.map((location) => location.name)}
+        items={tools.map((tool) => ({ ...tool, selected: tool.owned }))}
+        viewOptions
+        onAdd={(
+          name,
+          category,
+          location,
+          imageUrl,
+          _tags,
+          _measurementSystem,
+          _quantityUnit,
+          _quantity,
+          _remainingQuantity,
+          containerMeasurementSystem,
+          containerCapacityUnit,
+          containerCapacity
+        ) =>
+          onAdd(
+            name,
+            category,
+            location,
+            imageUrl,
+            normalizeName(category) === 'containers'
+              ? containerMeasurementSystem
+              : null,
+            normalizeName(category) === 'containers' ? containerCapacityUnit : null,
+            normalizeName(category) === 'containers' ? containerCapacity : null
+          )
+        }
+        onSetImage={onSetImage}
+        onEditCapacity={openCapacityEditor}
+        onToggle={onToggle}
+      />
+      <dialog
+        aria-labelledby="edit-capacity-title"
+        className={styles.addDialog}
+        ref={capacityDialog}
+        onClose={() => {
+          setCapacityTool(undefined);
+          setCapacityError('');
+        }}
+      >
+        <form onSubmit={submitCapacity}>
+          <div>
+            <h2 id="edit-capacity-title">
+              Edit {capacityTool?.name ?? 'container'} capacity
+            </h2>
+            <p>Record how much this container can hold.</p>
+          </div>
+          <CapacityFields
+            idPrefix="edit-container"
+            measurementSystem={measurementSystem}
+            capacity={capacity}
+            capacityUnit={capacityUnit}
+            onMeasurementSystemChange={(system) => {
+              setMeasurementSystem(system);
+              setCapacityUnit(capacityUnits[system][0]);
+            }}
+            onCapacityChange={setCapacity}
+            onCapacityUnitChange={setCapacityUnit}
+          />
+          {capacityError ? (
+            <p className={styles.error} role="alert">
+              {capacityError}
+            </p>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <button
+              className="wm-button wm-button--ghost"
+              type="button"
+              onClick={() => capacityDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button className="wm-button" disabled={savingCapacity} type="submit">
+              {savingCapacity ? 'Saving...' : 'Save capacity'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }

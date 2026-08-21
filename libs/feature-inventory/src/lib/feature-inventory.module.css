@@ -1,9 +1,51 @@
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
+}
+
+.viewOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.groupSelect {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.groupSelect select {
+  min-width: 7rem;
+}
+
+.viewOptions button[aria-pressed='true'] {
+  color: var(--wm-color-text-on-accent, white);
+  background: var(--wm-color-accent);
+}
+
+.categoryTabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+}
+
+.categoryTabs button {
+  flex: 0 0 auto;
+}
+
+.categoryTabs button[aria-selected='true'] {
+  color: var(--wm-color-text-on-accent, white);
+  background: var(--wm-color-accent);
 }
 
 .search {
@@ -29,35 +71,117 @@
   box-shadow: none;
 }
 
-.addForm {
+.addDialog {
+  width: min(32rem, calc(100% - 2rem));
+  padding: 0;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 30%);
+}
+
+.addDialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.addDialog form {
   display: grid;
-  grid-template-columns: minmax(13rem, 1.3fr) repeat(2, minmax(10rem, 1fr)) auto;
-  align-items: end;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  padding: 1.25rem;
 }
 
-.addForm h2 {
+.addDialog h2 {
   margin: 0;
-  font-size: 1rem;
 }
 
-.addForm p {
+.addDialog p {
   margin: 0.25rem 0 0;
   color: var(--wm-color-text-muted);
   font-size: 0.85rem;
 }
 
-.addForm label {
+.addDialog label {
   display: grid;
   gap: 0.35rem;
   font-size: 0.8rem;
   font-weight: 700;
 }
 
+.addDialog select {
+  width: 100%;
+}
+
+.quantityFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.quantityFields legend {
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.tokenInput {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  margin-top: 0.35rem;
+  padding: 0.4rem;
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.tokenInput:focus-within {
+  border-color: var(--wm-color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wm-color-accent) 20%, transparent);
+}
+
+.tokenInput input {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  padding: 0.25rem;
+  border: 0;
+  box-shadow: none;
+}
+
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.55rem;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface-muted);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.token button {
+  padding: 0.1rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
 .error {
-  grid-column: 1 / -1;
   color: var(--wm-color-danger, #c63c4a) !important;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .catalog {
@@ -66,11 +190,75 @@
   gap: 0.75rem;
 }
 
-.item {
+.catalogGroups,
+.catalogGroup {
+  display: grid;
+  gap: 1rem;
+}
+
+.catalogGroups {
+  gap: 1.5rem;
+}
+
+.catalogList {
+  grid-template-columns: 1fr;
+}
+
+.catalogList .itemCard {
+  grid-template-columns: 9rem minmax(0, 1fr);
+  padding-block: 0.65rem;
+}
+
+.catalogList .catalogImage {
+  width: 9rem;
+  height: 7rem;
+}
+
+.groupHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.groupHeading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.itemCard {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.catalogImage {
+  height: 10rem;
+  margin: 0;
+}
+
+.itemCardContent {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  cursor: pointer;
+  min-width: 0;
+  padding-right: 4.5rem;
+}
+
+.item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.itemNameLink {
+  color: inherit;
+}
+
+.itemNameLink:hover {
+  color: var(--wm-color-accent);
 }
 
 .item input {
@@ -85,25 +273,125 @@
   display: block;
 }
 
+.itemTags {
+  color: var(--wm-color-accent) !important;
+}
+
+.itemLocation::before {
+  content: 'Location: ';
+  font-weight: 700;
+}
+
+.itemLocation a {
+  color: inherit;
+}
+
+.itemLocation a:hover {
+  color: var(--wm-color-accent);
+}
+
+.itemQuantity {
+  font-weight: 700;
+}
+
+.itemCardActions {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem;
+  background: color-mix(in srgb, var(--wm-color-surface) 88%, transparent);
+  border-radius: var(--wm-radius-md);
+  backdrop-filter: blur(6px);
+}
+
+.itemCardActions button {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
 .item small {
   margin-top: 0.2rem;
   color: var(--wm-color-text-muted);
 }
 
-@media (max-width: 900px) {
-  .addForm {
-    grid-template-columns: 1fr 1fr;
-  }
+.partialRecipes {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.partialRecipes h2,
+.partialRecipes h3,
+.partialRecipes p {
+  margin: 0;
+}
+
+.partialRecipes > div > p,
+.recipeProgress p,
+.recipeList article > p {
+  margin-top: 0.35rem;
+  color: var(--wm-color-text-muted);
+}
+
+.recipeList {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.recipePreview {
+  height: 9rem;
+}
+
+.recipeProgress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.recipeProgress > div {
+  min-width: 0;
 }
 
 @media (max-width: 560px) {
-  .toolbar,
-  .addForm {
+  .toolbar {
     align-items: stretch;
     grid-template-columns: 1fr;
   }
 
   .toolbar {
     display: grid;
+  }
+
+  .recipeProgress {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dialogActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .quantityFields {
+    grid-template-columns: 1fr;
+  }
+
+  .itemCard {
+    align-items: flex-start;
+  }
+
+  .catalogList .itemCard {
+    grid-template-columns: 1fr;
+  }
+
+  .catalogList .catalogImage {
+    width: 100%;
+    height: 10rem;
   }
 }

@@ -1,12 +1,23 @@
 export type IngredientId = string;
 export type ToolId = string;
 export type RecipeId = string;
+export type LeftoverId = string;
+export type LocationId = string;
+export type MeasurementSystem = 'metric' | 'imperial';
+export type LeftoverStorage = 'fridge' | 'freezer';
 
 export interface Ingredient {
   id: IngredientId;
   name: string;
   normalizedName: string;
   category: string;
+  location: string;
+  imageUrl: string | null;
+  tags: string[];
+  measurementSystem: MeasurementSystem;
+  quantityUnit: string;
+  quantity: number | null;
+  remainingQuantity: number | null;
   notes: string;
   present: boolean;
   source: 'starter' | 'custom';
@@ -18,23 +29,96 @@ export interface CookingTool {
   name: string;
   normalizedName: string;
   category: string;
+  location: string;
+  imageUrl: string | null;
+  capacityMeasurementSystem: MeasurementSystem | null;
+  capacityUnit: string | null;
+  capacity: number | null;
   notes: string;
   owned: boolean;
   source: 'starter' | 'custom';
   updatedAt: string;
 }
 
+export interface IngredientUpdateDraft {
+  name: string;
+  category: string;
+  location: string;
+  imageUrl: string | null;
+  tags: string[];
+  measurementSystem: MeasurementSystem;
+  quantityUnit: string;
+  quantity: number | null;
+  remainingQuantity: number | null;
+}
+
+export interface ToolUpdateDraft {
+  name: string;
+  category: string;
+  location: string;
+  imageUrl: string | null;
+  capacityMeasurementSystem: MeasurementSystem | null;
+  capacityUnit: string | null;
+  capacity: number | null;
+}
+
 export interface Recipe {
   id: RecipeId;
   title: string;
+  category: string;
   description: string;
+  imageUrl: string | null;
   instructions: string[];
+  servings: number;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
+  ingredientQuantities: RecipeIngredientQuantity[];
   requiredToolIds: ToolId[];
   tags: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RecipeIngredientQuantity {
+  ingredientId: IngredientId;
+  quantity: number;
+  unit: string;
+}
+
+export interface Leftover {
+  id: LeftoverId;
+  name: string;
+  storage: LeftoverStorage;
+  imageUrl: string | null;
+  quantity: number;
+  unit: string;
+  containerToolId: ToolId | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeftoverDraft {
+  name: string;
+  storage: LeftoverStorage;
+  imageUrl: string | null;
+  quantity: number;
+  unit: string;
+  containerToolId: ToolId | null;
+}
+
+export interface KitchenLocation {
+  id: LocationId;
+  name: string;
+  normalizedName: string;
+  room: string;
+  source: 'starter' | 'custom';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KitchenLocationDraft {
+  name: string;
+  room: string;
 }
 
 export interface RecipeMatch {
@@ -44,18 +128,31 @@ export interface RecipeMatch {
   missingToolIds: ToolId[];
 }
 
+export interface PartialRecipeMatch {
+  recipe: Recipe;
+  availableIngredientCount: number;
+  requiredIngredientCount: number;
+  missingIngredientIds: IngredientId[];
+}
+
 export interface InventorySnapshot {
   ingredients: Ingredient[];
   tools: CookingTool[];
   recipes: Recipe[];
+  leftovers: Leftover[];
+  locations: KitchenLocation[];
 }
 
 export interface RecipeDraft {
   title: string;
+  category: string;
   description: string;
+  imageUrl: string | null;
   instructions: string[];
+  servings: number;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
+  ingredientQuantities: RecipeIngredientQuantity[];
   requiredToolIds: ToolId[];
   tags: string[];
 }
@@ -65,7 +162,9 @@ export interface ValidationResult {
   errors: string[];
 }
 
-export function createId(prefix: 'ingredient' | 'tool' | 'recipe'): string {
+export function createId(
+  prefix: 'ingredient' | 'tool' | 'recipe' | 'leftover' | 'location'
+): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
@@ -95,12 +194,61 @@ export function evaluateRecipe(
   };
 }
 
+export function rankPartiallyMatchedRecipes(
+  recipes: Recipe[],
+  ingredients: Ingredient[]
+): PartialRecipeMatch[] {
+  const presentIngredientIds = new Set(
+    ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
+  );
+
+  return recipes
+    .map((recipe) => {
+      const missingIngredientIds = recipe.requiredIngredientIds.filter(
+        (id) => !presentIngredientIds.has(id)
+      );
+
+      return {
+        recipe,
+        availableIngredientCount:
+          recipe.requiredIngredientIds.length - missingIngredientIds.length,
+        requiredIngredientCount: recipe.requiredIngredientIds.length,
+        missingIngredientIds,
+      };
+    })
+    .filter(
+      ({ availableIngredientCount, missingIngredientIds }) =>
+        availableIngredientCount > 0 && missingIngredientIds.length > 0
+    )
+    .sort(
+      (left, right) =>
+        right.availableIngredientCount - left.availableIngredientCount ||
+        left.recipe.title.localeCompare(right.recipe.title)
+    );
+}
+
 export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   const errors: string[] = [];
   const instructions = draft.instructions.filter((instruction) => instruction.trim());
 
   if (!draft.title.trim()) {
     errors.push('Recipe title is required.');
+  }
+  if (!draft.category.trim()) {
+    errors.push('Recipe category is required.');
+  }
+  if (draft.imageUrl) {
+    try {
+      const imageUrl = new URL(draft.imageUrl);
+      if (imageUrl.protocol !== 'http:' && imageUrl.protocol !== 'https:') {
+        errors.push('Preview image URL must use HTTP or HTTPS.');
+      }
+    } catch {
+      errors.push('Preview image URL must be a valid URL.');
+    }
+  }
+  if (!Number.isInteger(draft.servings) || draft.servings <= 0) {
+    errors.push('Servings must be a whole number greater than zero.');
   }
   if (instructions.length === 0) {
     errors.push('Add at least one instruction.');
@@ -117,6 +265,37 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
     )
   ) {
     errors.push('An ingredient cannot be both required and optional.');
+  }
+  const selectedIngredientIds = [
+    ...draft.requiredIngredientIds,
+    ...draft.optionalIngredientIds,
+  ];
+  if (
+    new Set(draft.ingredientQuantities.map(({ ingredientId }) => ingredientId))
+      .size !== draft.ingredientQuantities.length
+  ) {
+    errors.push('Ingredient quantities cannot contain duplicates.');
+  }
+  if (
+    selectedIngredientIds.some(
+      (id) =>
+        !draft.ingredientQuantities.some(
+          ({ ingredientId }) => ingredientId === id
+        )
+    ) ||
+    draft.ingredientQuantities.some(
+      ({ ingredientId }) => !selectedIngredientIds.includes(ingredientId)
+    )
+  ) {
+    errors.push('Every selected ingredient must have one quantity.');
+  }
+  if (
+    draft.ingredientQuantities.some(
+      ({ quantity, unit }) =>
+        !Number.isFinite(quantity) || quantity <= 0 || !unit.trim()
+    )
+  ) {
+    errors.push('Ingredient quantities must be greater than zero and include a unit.');
   }
   if (new Set(draft.requiredToolIds).size !== draft.requiredToolIds.length) {
     errors.push('Required tools cannot contain duplicates.');
