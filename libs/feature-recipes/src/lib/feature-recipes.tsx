@@ -560,7 +560,7 @@ export function RecipesPage({
           role="group"
         >
           <button
-            aria-label="Tile view"
+            aria-label="Grid view"
             aria-pressed={viewMode === 'tiles'}
             className="wm-button wm-button--ghost"
             type="button"
@@ -704,7 +704,10 @@ export function RecipesPage({
             >
               {group.recipes.map((recipe) => (
                 <article className="wm-card" key={recipe.id}>
-                  <RecipePreviewImage recipe={recipe} />
+                  <RecipePreviewImage
+                    className={styles.cookbookImage}
+                    recipe={recipe}
+                  />
                   <div>
                     <h3>
                       <Link to={`/recipes/${encodeURIComponent(recipe.id)}`}>

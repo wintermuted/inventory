@@ -179,7 +179,7 @@ export function LocationsPage({
           role="group"
         >
           <button
-            aria-label="Tile view"
+            aria-label="Grid view"
             aria-pressed={viewMode === 'tiles'}
             className="wm-button wm-button--ghost"
             type="button"
