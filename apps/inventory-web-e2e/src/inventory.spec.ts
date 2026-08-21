@@ -635,6 +635,9 @@ test('spaces location tiles and switches to full-width list rows', async ({
   await expect(
     kitchen.evaluate((region) => {
       const grid = region.querySelector('[class*="locationGrid"]');
+      if (!grid) {
+        throw new Error('Location grid was not rendered.');
+      }
       const cards = [...grid.querySelectorAll('article')];
       const first = cards[0].getBoundingClientRect();
       const second = cards[1].getBoundingClientRect();
@@ -653,6 +656,9 @@ test('spaces location tiles and switches to full-width list rows', async ({
   await expect(
     kitchen.evaluate((region) => {
       const grid = region.querySelector('[class*="locationGrid"]');
+      if (!grid) {
+        throw new Error('Location grid was not rendered.');
+      }
       const gridWidth = grid.getBoundingClientRect().width;
       return [...grid.querySelectorAll('article')].every(
         (card) => Math.abs(card.getBoundingClientRect().width - gridWidth) < 1
