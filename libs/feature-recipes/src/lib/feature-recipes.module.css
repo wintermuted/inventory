@@ -105,6 +105,40 @@
   margin-top: 2.5rem;
 }
 
+.recipeDetail {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.8fr) minmax(20rem, 1.2fr);
+  gap: 1rem;
+}
+
+.recipeDetail h2 {
+  margin-top: 0;
+}
+
+.recipeDetail dl {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 0;
+}
+
+.recipeDetail dt {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.recipeDetail dd {
+  margin: 0.2rem 0 0;
+}
+
+.recipeDetail ol {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0;
+  padding-left: 1.25rem;
+}
+
 .editor {
   display: grid;
   gap: 1rem;
@@ -151,12 +185,94 @@
   overflow: auto;
 }
 
-.picker label {
+.picker .checkboxLabel {
   display: flex;
-  grid-template-columns: auto 1fr;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.5rem;
   font-weight: 500;
+}
+
+.picker input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--wm-color-accent);
+}
+
+.ingredientPickerRow {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.amountFields {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 0.4rem;
+  padding: 0 0 0.4rem 1.65rem;
+}
+
+.amountFields input {
+  min-width: 0;
+  width: 100%;
+}
+
+.tokenInput {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  margin-top: 0.35rem;
+  padding: 0.4rem;
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.tokenInput:focus-within {
+  border-color: var(--wm-color-accent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--wm-color-accent) 20%, transparent);
+}
+
+.tokenInput input {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  padding: 0.25rem;
+  border: 0;
+  box-shadow: none;
+}
+
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.55rem;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface-muted);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.token button {
+  padding: 0.1rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.fieldHint,
+.recipeTags {
+  color: var(--wm-color-text-muted);
+}
+
+.fieldHint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
 }
 
 .actions,
@@ -176,6 +292,132 @@
   gap: 0.75rem;
 }
 
+.recipeToolbar,
+.viewOptions,
+.recipeTabs,
+.recipeGroupHeading {
+  display: flex;
+  align-items: center;
+}
+
+.recipeToolbar {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.recipeSearch {
+  display: flex !important;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recipeSearch input {
+  min-width: 0;
+}
+
+.viewOptions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.groupSelect {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recipeTabs {
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.recipeTabs button {
+  flex: 0 0 auto;
+}
+
+.recipeTabs button span {
+  margin-left: 0.35rem;
+}
+
+.recipeGroups,
+.recipeGroup {
+  display: grid;
+  gap: 1rem;
+}
+
+.recipeGroups {
+  margin-bottom: 1rem;
+}
+
+.recipeGroupHeading {
+  justify-content: space-between;
+}
+
+.recipeGroupHeading h2 {
+  margin: 0;
+}
+
+.cookbookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem;
+}
+
+.cookbookGrid article {
+  display: grid;
+  align-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cookbookImage {
+  width: 100%;
+  height: 12rem;
+}
+
+.cookbookList .cookbookImage {
+  flex: 0 0 9rem;
+  width: 9rem;
+  height: 7rem;
+  margin: 0;
+}
+
+.cookbookList article > div:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cookbookGrid h3,
+.cookbookGrid p {
+  margin: 0;
+}
+
+.cookbookGrid h3 a {
+  color: inherit;
+}
+
+.cookbookGrid h3 a:hover {
+  color: var(--wm-color-accent);
+}
+
+.cookbookGrid p {
+  margin-top: 0.25rem;
+}
+
+.cookbookList {
+  grid-template-columns: 1fr;
+}
+
+.cookbookList article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 @media (max-width: 900px) {
   .stats {
     grid-template-columns: repeat(2, 1fr);
@@ -184,6 +426,11 @@
   .requirements {
     grid-template-columns: 1fr;
   }
+
+  .recipeDetail {
+    grid-template-columns: 1fr;
+  }
+
 }
 
 @media (max-width: 560px) {
@@ -195,5 +442,15 @@
   .recipeList article {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .cookbookList article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .cookbookList .cookbookImage {
+    width: 100%;
+    height: 10rem;
   }
 }

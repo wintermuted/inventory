@@ -1,0 +1,187 @@
+.roomGroups {
+  display: grid;
+  gap: 2rem;
+}
+
+.roomGroup {
+  display: grid;
+  gap: 1rem;
+}
+
+.groupHeading,
+.cardHeading,
+.actions,
+.dialogActions {
+  align-items: center;
+  display: flex;
+}
+
+.groupHeading,
+.cardHeading {
+  justify-content: space-between;
+}
+
+.groupHeading h2,
+.locationCard h3,
+.locationCard h4,
+.locationCard p {
+  margin: 0;
+}
+
+.locationGrid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  min-width: 0;
+}
+
+.locationCard {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.locationList {
+  grid-template-columns: 1fr;
+}
+
+.locationList .locationCard {
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+}
+
+.toolbar,
+.viewOptions,
+.search {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar {
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.viewOptions {
+  gap: 0.5rem;
+}
+
+.search {
+  position: relative;
+  flex: 1;
+  max-width: 32rem;
+}
+
+.search svg {
+  position: absolute;
+  left: 0.75rem;
+  pointer-events: none;
+}
+
+.search input {
+  padding-left: 2.5rem;
+}
+
+.locationLink {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.locationLink:hover {
+  color: var(--wm-color-accent);
+}
+
+.actions,
+.dialogActions {
+  gap: 0.5rem;
+}
+
+.actions button {
+  min-height: 2rem;
+  padding: 0.5rem;
+}
+
+.itemColumns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.itemColumns > div {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.itemColumns ul {
+  margin: 0;
+  min-width: 0;
+  padding-left: 1.25rem;
+}
+
+.itemColumns li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.itemColumns p {
+  color: var(--wm-color-text-muted);
+}
+
+.cardHeading > div:first-child {
+  min-width: 0;
+}
+
+.dialog {
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  color: var(--wm-color-text);
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  width: 100%;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.dialog form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.dialog label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dialogActions {
+  justify-content: flex-end;
+}
+
+.error {
+  color: var(--wm-color-danger, #c63c4a) !important;
+}
+
+@media (max-width: 40rem) {
+  .itemColumns,
+  .locationList .locationCard {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  .viewOptions {
+    justify-content: flex-end;
+  }
+}

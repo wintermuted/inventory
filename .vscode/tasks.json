@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install dependencies",
+      "type": "shell",
+      "command": "npm ci",
+      "inAgents": true,
+      "runOptions": {
+        "runOn": "worktreeCreated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start development server",
+      "type": "shell",
+      "command": "npm start -- --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}
