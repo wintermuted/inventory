@@ -4,6 +4,7 @@ import {
   Recipe,
   evaluateRecipe,
   normalizeName,
+  rankPartiallyMatchedRecipes,
   validateRecipeDraft,
 } from './domain.js';
 
@@ -12,6 +13,13 @@ const ingredient = (id: string, present: boolean): Ingredient => ({
   name: id,
   normalizedName: id,
   category: 'Test',
+  location: 'Pantry',
+  imageUrl: null,
+  tags: [],
+  measurementSystem: 'metric',
+  quantityUnit: 'g',
+  quantity: 1,
+  remainingQuantity: 1,
   notes: '',
   present,
   source: 'custom',
@@ -23,6 +31,11 @@ const tool = (id: string, owned: boolean): CookingTool => ({
   name: id,
   normalizedName: id,
   category: 'Test',
+  location: 'Cabinet',
+  imageUrl: null,
+  capacityMeasurementSystem: null,
+  capacityUnit: null,
+  capacity: null,
   notes: '',
   owned,
   source: 'custom',
@@ -32,10 +45,17 @@ const tool = (id: string, owned: boolean): CookingTool => ({
 const recipe: Recipe = {
   id: 'recipe-1',
   title: 'Test recipe',
+  category: 'Dinner',
   description: '',
+  imageUrl: null,
   instructions: ['Cook it'],
+  servings: 2,
   requiredIngredientIds: ['flour'],
   optionalIngredientIds: ['pepper'],
+  ingredientQuantities: [
+    { ingredientId: 'flour', quantity: 1, unit: 'cup' },
+    { ingredientId: 'pepper', quantity: 1, unit: 'tsp' },
+  ],
   requiredToolIds: ['pan'],
   tags: [],
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -65,18 +85,72 @@ describe('inventory domain', () => {
     ).toBe(true);
   });
 
+  it('ranks partial recipe matches by available required ingredients', () => {
+    const recipes: Recipe[] = [
+      {
+        ...recipe,
+        id: 'recipe-fewer',
+        title: 'Fewer ingredients',
+        requiredIngredientIds: ['flour', 'butter'],
+      },
+      {
+        ...recipe,
+        id: 'recipe-more',
+        title: 'More ingredients',
+        requiredIngredientIds: ['flour', 'eggs', 'butter', 'sugar'],
+      },
+      {
+        ...recipe,
+        id: 'recipe-complete',
+        title: 'Complete recipe',
+        requiredIngredientIds: ['flour'],
+      },
+      {
+        ...recipe,
+        id: 'recipe-none',
+        title: 'No matching ingredients',
+        requiredIngredientIds: ['rice'],
+      },
+    ];
+
+    expect(
+      rankPartiallyMatchedRecipes(recipes, [
+        ingredient('flour', true),
+        ingredient('eggs', true),
+        ingredient('butter', false),
+        ingredient('sugar', false),
+        ingredient('rice', false),
+      ]).map(({ recipe: matchedRecipe, availableIngredientCount }) => ({
+        id: matchedRecipe.id,
+        availableIngredientCount,
+      }))
+    ).toEqual([
+      { id: 'recipe-more', availableIngredientCount: 2 },
+      { id: 'recipe-fewer', availableIngredientCount: 1 },
+    ]);
+  });
+
   it('validates the minimum recipe shape', () => {
     const result = validateRecipeDraft({
       title: '',
+      category: '',
       description: '',
+      imageUrl: null,
       instructions: [],
+      servings: 0,
       requiredIngredientIds: [],
       optionalIngredientIds: [],
+      ingredientQuantities: [],
       requiredToolIds: [],
       tags: [],
     });
 
     expect(result.valid).toBe(false);
-    expect(result.errors).toHaveLength(2);
+    expect(result.errors).toEqual([
+      'Recipe title is required.',
+      'Recipe category is required.',
+      'Servings must be a whole number greater than zero.',
+      'Add at least one instruction.',
+    ]);
   });
 });
