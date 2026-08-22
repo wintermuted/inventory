@@ -114,7 +114,7 @@ export function LeftoversPage({
         title="Leftovers"
         description="Track prepared dishes stored in your fridge or freezer."
         action={
-          <button className="wm-button" type="button" onClick={() => openEditor()}>
+          <button className="btn btn-sm btn-primary-neutral" type="button" onClick={() => openEditor()}>
             <Plus aria-hidden="true" size={18} />
             Add leftovers
           </button>
@@ -140,7 +140,7 @@ export function LeftoversPage({
           <button
             aria-label="Grid view"
             aria-pressed={viewMode === 'grid'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('grid')}
           >
@@ -149,7 +149,7 @@ export function LeftoversPage({
           <button
             aria-label="List view"
             aria-pressed={viewMode === 'list'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('list')}
           >
@@ -234,7 +234,7 @@ export function LeftoversPage({
                       <div className={styles.actions}>
                         <button
                           aria-label={`Edit ${leftover.name}`}
-                          className="wm-button wm-button--ghost"
+                          className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => openEditor(leftover)}
                         >
@@ -242,7 +242,7 @@ export function LeftoversPage({
                         </button>
                         <button
                           aria-label={`Delete ${leftover.name}`}
-                          className="wm-button wm-button--ghost"
+                          className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => {
                             if (
@@ -387,13 +387,13 @@ export function LeftoversPage({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => dialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" disabled={saving} type="submit">
+            <button className="btn btn-sm btn-primary-neutral" disabled={saving} type="submit">
               {saving ? 'Saving...' : editing ? 'Update' : 'Add leftovers'}
             </button>
           </div>

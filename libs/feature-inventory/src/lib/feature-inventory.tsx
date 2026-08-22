@@ -457,7 +457,7 @@ function CatalogPage({
         description={description}
         action={
           <button
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             type="button"
             onClick={() => {
               setAddError('');
@@ -498,7 +498,7 @@ function CatalogPage({
             <button
               aria-label="Grid view"
               aria-pressed={viewMode === 'tiles'}
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => setViewMode('tiles')}
             >
@@ -507,7 +507,7 @@ function CatalogPage({
             <button
               aria-label="List view"
               aria-pressed={viewMode === 'list'}
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => setViewMode('list')}
             >
@@ -536,7 +536,7 @@ function CatalogPage({
               <>
                 <button
                   aria-pressed={groupPresentation === 'sections'}
-                  className="wm-button wm-button--ghost"
+                  className="btn btn-sm btn-secondary-neutral"
                   type="button"
                   onClick={() => setGroupPresentation('sections')}
                 >
@@ -544,7 +544,7 @@ function CatalogPage({
                 </button>
                 <button
                   aria-pressed={groupPresentation === 'tabs'}
-                  className="wm-button wm-button--ghost"
+                  className="btn btn-sm btn-secondary-neutral"
                   type="button"
                   onClick={() => {
                     setActiveGroup('all');
@@ -733,13 +733,13 @@ function CatalogPage({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => addDialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" type="submit" disabled={saving}>
+            <button className="btn btn-sm btn-primary-neutral" type="submit" disabled={saving}>
               <Plus aria-hidden="true" size={18} />
               {saving ? 'Adding...' : `Add ${noun}`}
             </button>
@@ -782,13 +782,13 @@ function CatalogPage({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => imageDialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" disabled={savingImage} type="submit">
+            <button className="btn btn-sm btn-primary-neutral" disabled={savingImage} type="submit">
               {savingImage ? 'Saving...' : 'Save image'}
             </button>
           </div>
@@ -817,7 +817,7 @@ function CatalogPage({
               <button
                 aria-controls={`${noun}-group-panel`}
                 aria-selected={selected}
-                className="wm-button wm-button--ghost"
+                className="btn btn-sm btn-secondary-neutral"
                 id={tabId}
                 key={tabGroup}
                 role="tab"
@@ -961,7 +961,7 @@ function CatalogPage({
                     <div className={styles.itemCardActions}>
                       <button
                         aria-label={`Edit image for ${item.name}`}
-                        className="wm-button wm-button--ghost"
+                        className="btn btn-sm btn-secondary-neutral"
                         type="button"
                         onClick={() => openImageEditor(item)}
                       >
@@ -970,7 +970,7 @@ function CatalogPage({
                       {onEditQuantity ? (
                         <button
                           aria-label={`Edit quantity for ${item.name}`}
-                          className="wm-button wm-button--ghost"
+                          className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => onEditQuantity(item)}
                         >
@@ -980,7 +980,7 @@ function CatalogPage({
                       {onEditCapacity && item.category === 'Containers' ? (
                         <button
                           aria-label={`Edit capacity for ${item.name}`}
-                          className="wm-button wm-button--ghost"
+                          className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => onEditCapacity(item)}
                         >
@@ -1283,13 +1283,13 @@ export function IngredientInventory({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => quantityDialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" disabled={savingQuantity} type="submit">
+            <button className="btn btn-sm btn-primary-neutral" disabled={savingQuantity} type="submit">
               {savingQuantity ? 'Saving...' : 'Save quantity'}
             </button>
           </div>
@@ -1317,7 +1317,7 @@ export function IngredientInventory({
                     <p>Every required ingredient and tool is available.</p>
                   </div>
                   <Link
-                    className="wm-button"
+                    className="btn btn-sm btn-primary-neutral"
                     to={`/recipes/${encodeURIComponent(recipe.id)}`}
                   >
                     Ready to cook
@@ -1491,13 +1491,13 @@ export function ToolInventory({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => capacityDialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" disabled={savingCapacity} type="submit">
+            <button className="btn btn-sm btn-primary-neutral" disabled={savingCapacity} type="submit">
               {savingCapacity ? 'Saving...' : 'Save capacity'}
             </button>
           </div>
