@@ -294,7 +294,7 @@ export function RecipeDetailPage({
           <BookOpen aria-hidden="true" size={32} />
           <h1>Recipe not found</h1>
           <p>This recipe may have been deleted.</p>
-          <Link className="wm-button" to="/recipes">
+          <Link className="btn btn-sm btn-primary-neutral" to="/recipes">
             Back to recipes
           </Link>
         </div>
@@ -320,7 +320,7 @@ export function RecipeDetailPage({
         }
         action={
           <Link
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
           >
             <Pencil aria-hidden="true" size={16} />
@@ -534,7 +534,7 @@ export function RecipesPage({
         title="Recipes"
         description="Browse and manage recipes that use your kitchen inventory."
         action={
-          <Link className="wm-button" to="/recipes/new">
+          <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
             <Plus aria-hidden="true" size={18} />
             New recipe
           </Link>
@@ -562,7 +562,7 @@ export function RecipesPage({
           <button
             aria-label="Grid view"
             aria-pressed={viewMode === 'tiles'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('tiles')}
           >
@@ -571,7 +571,7 @@ export function RecipesPage({
           <button
             aria-label="List view"
             aria-pressed={viewMode === 'list'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('list')}
           >
@@ -595,7 +595,7 @@ export function RecipesPage({
             <>
               <button
                 aria-pressed={groupPresentation === 'sections'}
-                className="wm-button wm-button--ghost"
+                className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setGroupPresentation('sections')}
               >
@@ -603,7 +603,7 @@ export function RecipesPage({
               </button>
               <button
                 aria-pressed={groupPresentation === 'tabs'}
-                className="wm-button wm-button--ghost"
+                className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => {
                   setActiveGroup('all');
@@ -635,7 +635,7 @@ export function RecipesPage({
               <button
                 aria-controls="recipe-group-panel"
                 aria-selected={selected}
-                className="wm-button wm-button--ghost"
+                className="btn btn-sm btn-secondary-neutral"
                 id={recipeTabId(groupBy, tabGroup)}
                 key={tabGroup}
                 role="tab"
@@ -728,13 +728,13 @@ export function RecipesPage({
                   </div>
                   <div className={styles.listActions}>
                     <Link
-                      className="wm-button wm-button--ghost"
+                      className="btn btn-sm btn-secondary-neutral"
                       to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
                     >
                       <Pencil aria-hidden="true" size={16} /> Edit
                     </Link>
                     <button
-                      className="wm-button wm-button--ghost"
+                      className="btn btn-sm btn-secondary-neutral"
                       type="button"
                       onClick={() => {
                         if (window.confirm(`Delete "${recipe.title}"?`)) {
@@ -1137,10 +1137,10 @@ export function RecipeEditorPage({
           </p>
         ) : null}
         <div className={styles.actions}>
-          <button className="wm-button" type="submit" disabled={saving}>
+          <button className="btn btn-sm btn-primary-neutral" type="submit" disabled={saving}>
             {saving ? 'Saving...' : recipe ? 'Update recipe' : 'Save recipe'}
           </button>
-          <Link className="wm-button wm-button--ghost" to="/recipes">
+          <Link className="btn btn-sm btn-secondary-neutral" to="/recipes">
             Cancel
           </Link>
         </div>

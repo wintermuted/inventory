@@ -105,7 +105,7 @@ function CategoryTabs({
         <button
           aria-controls={`${id}-panel`}
           aria-selected={selected === tab.name}
-          className="wm-button wm-button--ghost"
+          className="btn btn-sm btn-secondary-neutral"
           id={`${id}-${normalizeName(tab.name).replace(/\s+/g, '-')}`}
           key={tab.name}
           role="tab"
@@ -145,7 +145,7 @@ export function IngredientDetailPage({
           <CookingPot aria-hidden="true" size={32} />
           <h1>Ingredient not found</h1>
           <p>This ingredient may have been removed.</p>
-          <Link className="wm-button" to="/ingredients">
+          <Link className="btn btn-sm btn-primary-neutral" to="/ingredients">
             Back to ingredients
           </Link>
         </div>
@@ -173,7 +173,7 @@ export function IngredientDetailPage({
         description={`Stored in ${ingredient.location}.`}
         action={
           <Link
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             to={`/ingredients/${encodeURIComponent(ingredient.id)}/edit`}
           >
             <Pencil aria-hidden="true" size={16} />
@@ -225,7 +225,7 @@ export function IngredientDetailPage({
           </dl>
         </section>
       </div>
-      <Link className="wm-button wm-button--ghost" to="/ingredients">
+      <Link className="btn btn-sm btn-secondary-neutral" to="/ingredients">
         Back to ingredients
       </Link>
     </>
@@ -243,7 +243,7 @@ export function ToolDetailPage({ tool, locations }: ToolDetailPageProps) {
           <Utensils aria-hidden="true" size={32} />
           <h1>Tool not found</h1>
           <p>This tool may have been removed.</p>
-          <Link className="wm-button" to="/tools">
+          <Link className="btn btn-sm btn-primary-neutral" to="/tools">
             Back to tools
           </Link>
         </div>
@@ -269,7 +269,7 @@ export function LeftoverDetailPage({
             <Snowflake aria-hidden="true" size={32} />
             <h1>Leftover not found</h1>
             <p>This leftover may have been removed.</p>
-            <Link className="wm-button" to="/leftovers">
+            <Link className="btn btn-sm btn-primary-neutral" to="/leftovers">
               Back to leftovers
             </Link>
           </div>
@@ -303,7 +303,7 @@ export function LeftoverDetailPage({
           title={leftover.name}
           description={`${leftover.quantity} ${leftover.unit} stored in the ${leftover.storage}.`}
           action={
-            <Link className="wm-button" to="/leftovers">
+            <Link className="btn btn-sm btn-primary-neutral" to="/leftovers">
               <Pencil aria-hidden="true" size={16} />
               Manage leftovers
             </Link>
@@ -353,7 +353,7 @@ export function LeftoverDetailPage({
             </dl>
           </section>
         </div>
-        <Link className="wm-button wm-button--ghost" to="/leftovers">
+        <Link className="btn btn-sm btn-secondary-neutral" to="/leftovers">
           Back to leftovers
         </Link>
       </>
@@ -377,7 +377,7 @@ function renderToolDetail(
         description={`Stored in ${tool.location}.`}
         action={
           <Link
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             to={`/tools/${encodeURIComponent(tool.id)}/edit`}
           >
             <Pencil aria-hidden="true" size={16} />
@@ -427,7 +427,7 @@ function renderToolDetail(
           </dl>
         </section>
       </div>
-      <Link className="wm-button wm-button--ghost" to="/tools">
+      <Link className="btn btn-sm btn-secondary-neutral" to="/tools">
         Back to tools
       </Link>
     </>
@@ -457,7 +457,7 @@ export function LocationDetailPage({
           <MapPin aria-hidden="true" size={32} />
           <h1>Location not found</h1>
           <p>This location may have been removed.</p>
-          <Link className="wm-button" to="/locations">
+          <Link className="btn btn-sm btn-primary-neutral" to="/locations">
             Back to locations
           </Link>
         </div>
@@ -928,10 +928,10 @@ interface IngredientEditPageProps {
           </p>
         ) : null}
         <div className={styles.editorActions}>
-          <button className="wm-button" disabled={saving} type="submit">
+          <button className="btn btn-sm btn-primary-neutral" disabled={saving} type="submit">
             {saving ? 'Saving...' : 'Save changes'}
           </button>
-          <Link className="wm-button wm-button--ghost" to={cancelTo}>
+          <Link className="btn btn-sm btn-secondary-neutral" to={cancelTo}>
             Cancel
           </Link>
         </div>
@@ -954,7 +954,7 @@ interface IngredientEditPageProps {
         <div className="wm-empty-state">
           <h1>{kind[0].toUpperCase() + kind.slice(1)} not found</h1>
           <p>This item may have been removed.</p>
-          <Link className="wm-button" to={`/${plural}`}>
+          <Link className="btn btn-sm btn-primary-neutral" to={`/${plural}`}>
             Back to {plural}
           </Link>
         </div>
@@ -1032,7 +1032,7 @@ function renderLocationDetail(
         } assigned to this location.`}
         action={
           <Link
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             to={`/locations/${encodeURIComponent(location.id)}/edit`}
           >
             <Pencil aria-hidden="true" size={16} />
@@ -1048,7 +1048,7 @@ function renderLocationDetail(
         <button
           aria-label="Grid view"
           aria-pressed={viewMode === 'grid'}
-          className="wm-button wm-button--ghost"
+          className="btn btn-sm btn-secondary-neutral"
           type="button"
           onClick={() => setViewMode('grid')}
         >
@@ -1057,7 +1057,7 @@ function renderLocationDetail(
         <button
           aria-label="List view"
           aria-pressed={viewMode === 'list'}
-          className="wm-button wm-button--ghost"
+          className="btn btn-sm btn-secondary-neutral"
           type="button"
           onClick={() => setViewMode('list')}
         >
@@ -1198,7 +1198,7 @@ function renderLocationDetail(
           )}
         </section>
       </div>
-      <Link className="wm-button wm-button--ghost" to="/locations">
+      <Link className="btn btn-sm btn-secondary-neutral" to="/locations">
         Back to locations
       </Link>
     </>
