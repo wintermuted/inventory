@@ -7,6 +7,8 @@ describe('data access contract', () => {
     expect(api.deleteLeftover).toBeTypeOf('function');
     expect(api.saveLocation).toBeTypeOf('function');
     expect(api.deleteLocation).toBeTypeOf('function');
+    expect(api.addMealPlanEntry).toBeTypeOf('function');
+    expect(api.deleteMealPlanEntry).toBeTypeOf('function');
     expect(api.setIngredientImage).toBeTypeOf('function');
     expect(api.setToolImage).toBeTypeOf('function');
     expect(api.updateIngredient).toBeTypeOf('function');

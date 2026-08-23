@@ -1,12 +1,18 @@
 import {
   CookingTool,
   Ingredient,
+  Leftover,
   Recipe,
   RecipeDraft,
   evaluateRecipe,
   normalizeName,
 } from '@inventory/domain';
-import { Breadcrumbs, PageHeader, RecipePreviewImage } from '@inventory/ui';
+import {
+  Breadcrumbs,
+  PageHeader,
+  PreviewImage,
+  RecipePreviewImage,
+} from '@inventory/ui';
 import {
   BookOpen,
   CheckCircle2,
@@ -26,6 +32,7 @@ import styles from './feature-recipes.module.css';
 
 interface RecipeFeatureProps {
   ingredients: Ingredient[];
+  leftovers: Leftover[];
   tools: CookingTool[];
   recipes: Recipe[];
 }
@@ -87,6 +94,7 @@ function ingredientDescriptions(
 
 export function DiscoverPage({
   ingredients,
+  leftovers,
   tools,
   recipes,
 }: RecipeFeatureProps) {
@@ -126,9 +134,49 @@ export function DiscoverPage({
           <strong>{recipes.length}</strong>
           <span>saved recipes</span>
         </article>
+        <article className="wm-stat-card">
+          <strong>{leftovers.length}</strong>
+          <span>leftovers stored</span>
+        </article>
       </section>
 
-      <section>
+      <section className={styles.leftoversSection} aria-labelledby="discover-leftovers">
+        <div className={styles.sectionHeading}>
+          <div>
+            <h2 id="discover-leftovers">Leftovers</h2>
+            <p>Prepared dishes ready for another meal.</p>
+          </div>
+          <span className="wm-badge">{leftovers.length}</span>
+        </div>
+        {leftovers.length ? (
+          <div className={styles.leftoverGrid}>
+            {leftovers.map((leftover) => (
+              <article className={`${styles.leftoverCard} wm-card`} key={leftover.id}>
+                <PreviewImage
+                  className={styles.cookbookImage}
+                  imageUrl={leftover.imageUrl}
+                  name={leftover.name}
+                />
+                <h3>
+                  <Link to={`/leftovers/${encodeURIComponent(leftover.id)}`}>
+                    {leftover.name}
+                  </Link>
+                </h3>
+                <p>
+                  {leftover.quantity} {leftover.unit} in the {leftover.storage}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="wm-empty-state">
+            <h3>No leftovers stored</h3>
+            <p>Prepared dishes saved in the fridge or freezer will appear here.</p>
+          </div>
+        )}
+      </section>
+
+      <section className={styles.recipesSection}>
         <div className={styles.sectionHeading}>
           <div>
             <h2>Ready to cook</h2>
@@ -186,6 +234,7 @@ export function DiscoverPage({
           </div>
         </section>
       ) : null}
+
     </>
   );
 }
@@ -240,19 +289,29 @@ function RecipeCard({
           </dd>
         </div>
         <div>
-          <dt>Ingredients</dt>
-          <dd>
-            {ingredientDescriptions(
-              recipe.requiredIngredientIds,
-              ingredients,
-              recipe
-            ).join(', ') || 'None'}
-          </dd>
+          <dt>Cook time</dt>
+          <dd>{recipe.cookTimeMinutes} min</dd>
         </div>
-        <div>
-          <dt>Tools</dt>
-          <dd>{namesForIds(recipe.requiredToolIds, tools).join(', ') || 'None'}</dd>
-        </div>
+        {!ready ? (
+          <>
+            <div>
+              <dt>Ingredients</dt>
+              <dd>
+                {ingredientDescriptions(
+                  recipe.requiredIngredientIds,
+                  ingredients,
+                  recipe
+                ).join(', ') || 'None'}
+              </dd>
+            </div>
+            <div>
+              <dt>Tools</dt>
+              <dd>
+                {namesForIds(recipe.requiredToolIds, tools).join(', ') || 'None'}
+              </dd>
+            </div>
+          </>
+        ) : null}
       </dl>
       {!ready ? (
         <div className={styles.missing}>
@@ -303,6 +362,23 @@ export function RecipeDetailPage({
   }
 
   const match = evaluateRecipe(recipe, ingredients, tools);
+  const ingredientLookup = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient])
+  );
+  const ingredientQuantityLookup = new Map(
+    recipe.ingredientQuantities.map((amount) => [amount.ingredientId, amount])
+  );
+  const recipeIngredients = [
+    ...recipe.requiredIngredientIds.map((ingredientId) => ({
+      ingredientId,
+      optional: false,
+    })),
+    ...recipe.optionalIngredientIds.map((ingredientId) => ({
+      ingredientId,
+      optional: true,
+    })),
+  ];
+  const toolLookup = new Map(tools.map((tool) => [tool.id, tool]));
 
   return (
     <>
@@ -319,19 +395,38 @@ export function RecipeDetailPage({
           recipe.description || 'Follow the steps below to prepare this recipe.'
         }
         action={
-          <Link
-            className="btn btn-sm btn-primary-neutral"
-            to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
-          >
-            <Pencil aria-hidden="true" size={16} />
-            Edit recipe
-          </Link>
+          <div className={styles.recipeHeaderActions}>
+            <span
+              className={`${styles.recipeStatusBadge} ${
+                match.cookable ? styles.recipeReady : styles.recipeBlocked
+              }`}
+              role="status"
+            >
+              {match.cookable ? (
+                <CheckCircle2 aria-hidden="true" size={16} />
+              ) : (
+                <XCircle aria-hidden="true" size={16} />
+              )}
+              {match.cookable ? 'Ready to cook' : 'Not ready to cook'}
+            </span>
+            <Link
+              className="btn btn-sm btn-primary-neutral"
+              to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+            >
+              <Pencil aria-hidden="true" size={16} />
+              Edit recipe
+            </Link>
+          </div>
         }
       />
-      <RecipePreviewImage recipe={recipe} variant="detail" />
-      <div className={styles.recipeDetail}>
-        <section className="wm-card">
-          <h2>What you need</h2>
+      <div className={styles.recipeHero}>
+        <RecipePreviewImage
+          className={styles.recipeHeroImage}
+          recipe={recipe}
+          variant="detail"
+        />
+        <section className={`${styles.recipeMetadata} wm-card`}>
+          <h2>Recipe details</h2>
           <dl>
             <div>
               <dt>Category</dt>
@@ -345,32 +440,8 @@ export function RecipeDetailPage({
               </dd>
             </div>
             <div>
-              <dt>Required ingredients</dt>
-              <dd>
-                {ingredientDescriptions(
-                  recipe.requiredIngredientIds,
-                  ingredients,
-                  recipe
-                ).join(', ') || 'None'}
-              </dd>
-            </div>
-            {recipe.optionalIngredientIds.length > 0 ? (
-              <div>
-                <dt>Optional ingredients</dt>
-                <dd>
-                  {ingredientDescriptions(
-                    recipe.optionalIngredientIds,
-                    ingredients,
-                    recipe
-                  ).join(', ')}
-                </dd>
-              </div>
-            ) : null}
-            <div>
-              <dt>Required tools</dt>
-              <dd>
-                {namesForIds(recipe.requiredToolIds, tools).join(', ') || 'None'}
-              </dd>
+              <dt>Cook time</dt>
+              <dd>{recipe.cookTimeMinutes} min</dd>
             </div>
             <div>
               <dt>Tags</dt>
@@ -378,6 +449,111 @@ export function RecipeDetailPage({
             </div>
           </dl>
         </section>
+      </div>
+      <div className={styles.recipeDetail}>
+        <div className={styles.requirementsColumn}>
+          <section
+            aria-labelledby="recipe-ingredients"
+            className={styles.requirementSection}
+          >
+            <h2 id="recipe-ingredients">Ingredients</h2>
+            <ul className={styles.requirementList}>
+              {recipeIngredients.map(({ ingredientId, optional }) => {
+                const ingredient = ingredientLookup.get(ingredientId);
+                const amount = ingredientQuantityLookup.get(ingredientId);
+                const name = ingredient?.name ?? 'Deleted item';
+                return (
+                  <li
+                    aria-label={`${name} (${optional ? 'optional' : 'required'})`}
+                    className={`${styles.ingredientCard} wm-card`}
+                    key={`${optional ? 'optional' : 'required'}-${ingredientId}`}
+                  >
+                    <div className={styles.requirementHeading}>
+                      <h3>
+                        {ingredient ? (
+                          <Link
+                            to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+                          >
+                            {name}
+                          </Link>
+                        ) : (
+                          name
+                        )}
+                      </h3>
+                      <div className={styles.requirementBadges}>
+                        <span className="wm-badge">
+                          {optional ? 'Optional' : 'Required'}
+                        </span>
+                        <span
+                          className={`${styles.availabilityBadge} ${
+                            ingredient?.present
+                              ? styles.available
+                              : styles.unavailable
+                          }`}
+                        >
+                          {ingredient?.present ? 'Available' : 'Not available'}
+                        </span>
+                      </div>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Quantity</dt>
+                        <dd>
+                          {amount
+                            ? `${amount.quantity} ${amount.unit}`
+                            : 'Not specified'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section
+            aria-labelledby="recipe-required-tools"
+            className={styles.requirementSection}
+          >
+            <h2 id="recipe-required-tools">Required tools</h2>
+            {recipe.requiredToolIds.length > 0 ? (
+              <ul className={styles.requirementList}>
+                {recipe.requiredToolIds.map((toolId) => {
+                  const tool = toolLookup.get(toolId);
+                  const name = tool?.name ?? 'Deleted item';
+                  return (
+                    <li
+                      aria-label={name}
+                      className={`${styles.toolCard} wm-card`}
+                      key={toolId}
+                    >
+                      <div className={styles.requirementHeading}>
+                        <h3>
+                          {tool ? (
+                            <Link to={`/tools/${encodeURIComponent(tool.id)}`}>
+                              {name}
+                            </Link>
+                          ) : (
+                            name
+                          )}
+                        </h3>
+                        <span
+                          className={`${styles.availabilityBadge} ${
+                            tool?.owned ? styles.available : styles.unavailable
+                          }`}
+                        >
+                          {tool?.owned ? 'Owned' : 'Not owned'}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p>No tools required.</p>
+            )}
+          </section>
+        </div>
         <section className="wm-card">
           <h2>Instructions</h2>
           <ol>
@@ -769,6 +945,7 @@ const emptyDraft: RecipeDraft = {
   imageUrl: null,
   instructions: [''],
   servings: 2,
+  cookTimeMinutes: 30,
   requiredIngredientIds: [],
   optionalIngredientIds: [],
   ingredientQuantities: [],
@@ -785,6 +962,7 @@ function draftForRecipe(recipe?: Recipe): RecipeDraft {
         imageUrl: recipe.imageUrl,
         instructions: [...recipe.instructions],
         servings: recipe.servings,
+        cookTimeMinutes: recipe.cookTimeMinutes,
         requiredIngredientIds: [...recipe.requiredIngredientIds],
         optionalIngredientIds: [...recipe.optionalIngredientIds],
         ingredientQuantities: recipe.ingredientQuantities.map((amount) => ({
@@ -1010,7 +1188,21 @@ export function RecipeEditorPage({
               }}
             />
           </label>
-          <div>
+          <label>
+            Cook time (minutes)
+            <input
+              min="1"
+              required
+              step="1"
+              type="number"
+              value={draft.cookTimeMinutes}
+              onChange={(event) => {
+                const cookTimeMinutes = Number(event.currentTarget.value);
+                setDraft((current) => ({ ...current, cookTimeMinutes }));
+              }}
+            />
+          </label>
+          <div className={styles.tagsField}>
             <label htmlFor="recipe-tags">Tags</label>
             <div className={styles.tokenInput}>
               {draft.tags.map((tag) => (

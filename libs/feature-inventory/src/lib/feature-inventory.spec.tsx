@@ -115,6 +115,7 @@ describe('IngredientInventory', () => {
       imageUrl: null,
       instructions: ['Cook'],
       servings: 2,
+      cookTimeMinutes: 30,
       optionalIngredientIds: [],
       ingredientQuantities: [],
       requiredToolIds: [],
@@ -194,6 +195,7 @@ describe('IngredientInventory', () => {
               imageUrl: null,
               instructions: ['Cook'],
               servings: 2,
+              cookTimeMinutes: 30,
               requiredIngredientIds: ['flour'],
               optionalIngredientIds: [],
               ingredientQuantities: [

@@ -7,6 +7,7 @@ import {
   KitchenLocationDraft,
   Leftover,
   LeftoverDraft,
+  MealPlanEntry,
   MeasurementSystem,
   Recipe,
   RecipeDraft,
@@ -44,6 +45,11 @@ interface InventoryDatabase extends DBSchema {
     value: KitchenLocation;
     indexes: { 'by-normalized-name': string };
   };
+  mealPlanEntries: {
+    key: string;
+    value: MealPlanEntry;
+    indexes: { 'by-date': string };
+  };
   metadata: {
     key: string;
     value: { key: string; value: string };
@@ -51,8 +57,8 @@ interface InventoryDatabase extends DBSchema {
 }
 
 const DATABASE_NAME = 'wintermuted-inventory';
-const DATABASE_VERSION = 3;
-const STARTER_CATALOG_VERSION = 14;
+const DATABASE_VERSION = 4;
+const STARTER_CATALOG_VERSION = 15;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 
 // Default previews use CC0 images hosted by Wikimedia Commons.
@@ -189,6 +195,7 @@ interface StarterRecipe {
   description: string;
   instructions: string[];
   servings: number;
+  cookTimeMinutes: number;
   requiredIngredients: string[];
   optionalIngredients: string[];
   ingredientQuantities: Array<{
@@ -213,6 +220,7 @@ const starterRecipes: StarterRecipe[] = [
       'Cover and cook until the rice is tender, then fluff with the remaining butter.',
     ],
     servings: 4,
+    cookTimeMinutes: 30,
     requiredIngredients: ['Butter', 'Garlic', 'Rice', 'Salt'],
     optionalIngredients: ['Onion', 'Pepper'],
     ingredientQuantities: [
@@ -237,6 +245,7 @@ const starterRecipes: StarterRecipe[] = [
       'Season to taste and serve immediately.',
     ],
     servings: 1,
+    cookTimeMinutes: 10,
     requiredIngredients: ['Butter', 'Eggs'],
     optionalIngredients: ['Pepper', 'Salt'],
     ingredientQuantities: [
@@ -260,6 +269,7 @@ const starterRecipes: StarterRecipe[] = [
       'Shape into small rounds and bake until the edges are lightly golden, 10 to 12 minutes.',
     ],
     servings: 8,
+    cookTimeMinutes: 25,
     requiredIngredients: ['Butter', 'Flour', 'Sugar'],
     optionalIngredients: ['Salt'],
     ingredientQuantities: [
@@ -310,6 +320,12 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
         locations.createIndex('by-normalized-name', 'normalizedName', {
           unique: true,
         });
+      }
+      if (oldVersion < 4) {
+        const mealPlanEntries = database.createObjectStore('mealPlanEntries', {
+          keyPath: 'id',
+        });
+        mealPlanEntries.createIndex('by-date', 'date');
       }
     },
   });
@@ -534,6 +550,7 @@ async function seedStarterCatalog(
     if (
       !recipe.category ||
       !Number.isInteger(recipe.servings) ||
+      !Number.isInteger(recipe.cookTimeMinutes) ||
       !Array.isArray(recipe.ingredientQuantities) ||
       recipe.imageUrl === undefined
     ) {
@@ -552,6 +569,11 @@ async function seedStarterCatalog(
           Number.isInteger(recipe.servings) && recipe.servings > 0
             ? recipe.servings
             : starterRecipe?.servings ?? 2,
+        cookTimeMinutes:
+          Number.isInteger(recipe.cookTimeMinutes) &&
+          recipe.cookTimeMinutes > 0
+            ? recipe.cookTimeMinutes
+            : starterRecipe?.cookTimeMinutes ?? 30,
         ingredientQuantities: Array.isArray(recipe.ingredientQuantities)
           ? recipe.ingredientQuantities
           : starterRecipe
@@ -606,6 +628,7 @@ async function seedStarterCatalog(
       imageUrl: null,
       instructions: recipe.instructions,
       servings: recipe.servings,
+      cookTimeMinutes: recipe.cookTimeMinutes,
       requiredIngredientIds: resolveIds(
         recipe.requiredIngredients,
         ingredientIds,
@@ -639,13 +662,15 @@ async function seedStarterCatalog(
 
 export async function loadInventory(): Promise<InventorySnapshot> {
   const database = await getDatabase();
-  const [ingredients, tools, recipes, leftovers, locations] = await Promise.all([
-    database.getAll('ingredients'),
-    database.getAll('tools'),
-    database.getAll('recipes'),
-    database.getAll('leftovers'),
-    database.getAll('locations'),
-  ]);
+  const [ingredients, tools, recipes, leftovers, locations, mealPlanEntries] =
+    await Promise.all([
+      database.getAll('ingredients'),
+      database.getAll('tools'),
+      database.getAll('recipes'),
+      database.getAll('leftovers'),
+      database.getAll('locations'),
+      database.getAll('mealPlanEntries'),
+    ]);
 
   return {
     ingredients: sortByName(ingredients),
@@ -657,7 +682,70 @@ export async function loadInventory(): Promise<InventorySnapshot> {
       left.name.localeCompare(right.name)
     ),
     locations: sortByName(locations),
+    mealPlanEntries: [...mealPlanEntries].sort(
+      (left, right) =>
+        left.date.localeCompare(right.date) ||
+        left.createdAt.localeCompare(right.createdAt)
+    ),
   };
+}
+
+function validateMealPlanDate(date: string): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('Meal plan date must use YYYY-MM-DD format.');
+  }
+  const parsedDate = new Date(`${date}T00:00:00`);
+  const [year, month, day] = date.split('-').map(Number);
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.getFullYear() !== year ||
+    parsedDate.getMonth() + 1 !== month ||
+    parsedDate.getDate() !== day
+  ) {
+    throw new Error('Meal plan date is invalid.');
+  }
+}
+
+export async function addMealPlanEntry(
+  date: string,
+  itemType: MealPlanEntry['itemType'],
+  itemId: string
+): Promise<void> {
+  validateMealPlanDate(date);
+  const database = await getDatabase();
+  const item =
+    itemType === 'recipe'
+      ? await database.get('recipes', itemId)
+      : await database.get('leftovers', itemId);
+  if (!item) {
+    throw new Error(
+      itemType === 'recipe' ? 'Recipe not found.' : 'Leftover not found.'
+    );
+  }
+  const id = createId('meal-plan');
+  const createdAt = now();
+  if (itemType === 'recipe') {
+    await database.add('mealPlanEntries', {
+      id,
+      date,
+      itemType,
+      itemId,
+      createdAt,
+    });
+  } else {
+    await database.add('mealPlanEntries', {
+      id,
+      date,
+      itemType,
+      itemId,
+      createdAt,
+    });
+  }
+}
+
+export async function deleteMealPlanEntry(id: string): Promise<void> {
+  const database = await getDatabase();
+  await database.delete('mealPlanEntries', id);
 }
 
 async function ensureLocation(
@@ -1049,6 +1137,7 @@ export async function saveRecipe(
       .map((instruction) => instruction.trim())
       .filter(Boolean),
     servings: draft.servings,
+    cookTimeMinutes: draft.cookTimeMinutes,
     requiredIngredientIds: [...new Set(draft.requiredIngredientIds)],
     optionalIngredientIds: [...new Set(draft.optionalIngredientIds)],
     ingredientQuantities: draft.ingredientQuantities.map((amount) => ({
@@ -1069,7 +1158,20 @@ export async function saveRecipe(
 
 export async function deleteRecipe(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.delete('recipes', id);
+  const transaction = database.transaction(
+    ['recipes', 'mealPlanEntries'],
+    'readwrite'
+  );
+  const entries = await transaction.objectStore('mealPlanEntries').getAll();
+  await Promise.all([
+    transaction.objectStore('recipes').delete(id),
+    ...entries
+      .filter((entry) => entry.itemType === 'recipe' && entry.itemId === id)
+      .map((entry) =>
+        transaction.objectStore('mealPlanEntries').delete(entry.id)
+      ),
+  ]);
+  await transaction.done;
 }
 
 function validateLeftoverDraft(draft: LeftoverDraft): void {
@@ -1116,7 +1218,20 @@ export async function saveLeftover(
 
 export async function deleteLeftover(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.delete('leftovers', id);
+  const transaction = database.transaction(
+    ['leftovers', 'mealPlanEntries'],
+    'readwrite'
+  );
+  const entries = await transaction.objectStore('mealPlanEntries').getAll();
+  await Promise.all([
+    transaction.objectStore('leftovers').delete(id),
+    ...entries
+      .filter((entry) => entry.itemType === 'leftover' && entry.itemId === id)
+      .map((entry) =>
+        transaction.objectStore('mealPlanEntries').delete(entry.id)
+      ),
+  ]);
+  await transaction.done;
 }
 
 export async function saveLocation(
@@ -1225,7 +1340,15 @@ export async function deleteLocation(id: string): Promise<void> {
 export async function resetInventory(): Promise<void> {
   const database = await getDatabase();
   const transaction = database.transaction(
-    ['ingredients', 'tools', 'recipes', 'leftovers', 'locations', 'metadata'],
+    [
+      'ingredients',
+      'tools',
+      'recipes',
+      'leftovers',
+      'locations',
+      'mealPlanEntries',
+      'metadata',
+    ],
     'readwrite'
   );
   await Promise.all([
@@ -1234,6 +1357,7 @@ export async function resetInventory(): Promise<void> {
     transaction.objectStore('recipes').clear(),
     transaction.objectStore('leftovers').clear(),
     transaction.objectStore('locations').clear(),
+    transaction.objectStore('mealPlanEntries').clear(),
     transaction.objectStore('metadata').clear(),
   ]);
   await transaction.done;

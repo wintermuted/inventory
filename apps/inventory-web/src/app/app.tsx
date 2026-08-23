@@ -1,6 +1,8 @@
 import {
   addIngredient,
+  addMealPlanEntry,
   addTool,
+  deleteMealPlanEntry,
   deleteLeftover,
   deleteLocation,
   deleteRecipe,
@@ -41,6 +43,7 @@ import {
 } from '@inventory/feature-inventory';
 import {
   DiscoverPage,
+  MealPlanPage,
   RecipeDetailPage,
   RecipeEditorPage,
   RecipesPage,
@@ -138,6 +141,7 @@ export function App() {
             element={
               <DiscoverPage
                 ingredients={snapshot.ingredients}
+                leftovers={snapshot.leftovers}
                 tools={snapshot.tools}
                 recipes={snapshot.recipes}
               />
@@ -347,6 +351,21 @@ export function App() {
           <Route
             path="/recipes/:recipeId"
             element={<RecipeDetailRoute snapshot={snapshot} />}
+          />
+          <Route
+            path="/meal-plan"
+            element={
+              <MealPlanPage
+                entries={snapshot.mealPlanEntries}
+                ingredients={snapshot.ingredients}
+                leftovers={snapshot.leftovers}
+                recipes={snapshot.recipes}
+                onAdd={(date, itemType, itemId) =>
+                  mutate(() => addMealPlanEntry(date, itemType, itemId))
+                }
+                onDelete={(id) => mutate(() => deleteMealPlanEntry(id))}
+              />
+            }
           />
           <Route
             path="/settings"

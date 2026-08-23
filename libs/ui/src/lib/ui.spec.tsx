@@ -19,6 +19,7 @@ describe('AppShell', () => {
 
     expect(screen.getByText('Discover')).toBeTruthy();
     expect(screen.getByText('Ingredients')).toBeTruthy();
+    expect(screen.getByText('Meal plan')).toBeTruthy();
     expect(screen.getByLabelText('Primary navigation').tagName).toBe('NAV');
     expect(screen.getByRole('link', { name: 'Inventory home' })).toBeTruthy();
     expect(screen.getByRole('contentinfo')).toBeTruthy();
