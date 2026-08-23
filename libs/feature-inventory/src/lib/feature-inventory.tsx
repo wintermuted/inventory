@@ -924,7 +924,7 @@ function CatalogPage({
                         </small>
                         {item.location ? (
                           <small className={styles.itemLocation}>
-                            {noun === 'tool' && managedLocation ? (
+                            {managedLocation ? (
                               <Link
                                 to={`/locations/${encodeURIComponent(
                                   managedLocation.id
