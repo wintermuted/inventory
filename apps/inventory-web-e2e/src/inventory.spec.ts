@@ -104,6 +104,20 @@ test('shows a focused default preview for every starter ingredient', async ({
   }
 });
 
+test('links ingredient locations to location details', async ({ page }) => {
+  await page.getByRole('link', { name: 'Ingredients' }).click();
+
+  const flour = page.getByRole('article').filter({
+    has: page.getByRole('link', { name: 'Flour', exact: true }),
+  });
+  await flour.getByRole('link', { name: 'Pantry', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/locations\/location-/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pantry' })
+  ).toBeVisible();
+});
+
 test('adds starter previews without replacing a customized ingredient image', async ({
   page,
 }) => {

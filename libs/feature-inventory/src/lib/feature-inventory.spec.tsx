@@ -8,7 +8,17 @@ describe('IngredientInventory', () => {
     render(
       <MemoryRouter>
         <IngredientInventory
-          locations={[]}
+          locations={[
+            {
+              id: 'location-pantry',
+              name: 'Pantry',
+              normalizedName: 'pantry',
+              room: 'Kitchen',
+              source: 'starter',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
           ingredients={[
             {
               id: 'ingredient-1',
@@ -39,6 +49,9 @@ describe('IngredientInventory', () => {
     );
 
     expect(screen.getByText('Flour')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')).toBe(
+      '/locations/location-pantry'
+    );
     expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
   });
 
