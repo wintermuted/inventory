@@ -5,6 +5,54 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'What can I cook?' })).toBeVisible();
 });
 
+test('uses the shared compact app navigation at desktop and mobile widths', async ({
+  page,
+}) => {
+  const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+  const header = page.getByRole('banner');
+  const footer = page.getByRole('contentinfo');
+  await expect(navigation).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Inventory home' })).toBeVisible();
+  await expect(header.getByRole('button', { name: /Use (dark|light) theme/ })).toHaveCount(
+    0
+  );
+  await expect(
+    footer.getByRole('button', { name: /Use (dark|light) theme/ })
+  ).toHaveCount(1);
+  const flavorGroup = footer.getByRole('group', { name: 'Theme flavor' });
+  await expect(flavorGroup.getByRole('button')).toHaveCount(5);
+  await expect(flavorGroup.getByRole('button', { name: 'Neutral' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await flavorGroup.getByRole('button', { name: 'Herb' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
+  await expect(flavorGroup.getByRole('button', { name: 'Herb' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await footer.getByRole('button', { name: /Use (dark|light) theme/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
+  await expect(
+    navigation.getByRole('link', { name: 'Discover' })
+  ).toHaveAttribute('aria-current', 'page');
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(navigation.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await navigation.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset inventory' })).toHaveClass(
+    /btn-secondary-neutral/
+  );
+
+  await navigation.getByRole('link', { name: 'Recipes' }).click();
+  await expect(page.getByRole('link', { name: 'New recipe' })).toHaveClass(
+    /btn-primary-neutral/
+  );
+});
+
 test('includes baseline recipes by default', async ({ page }) => {
   await page
     .getByLabel('Primary navigation')
@@ -20,6 +68,109 @@ test('includes baseline recipes by default', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Easy Butter Cookies' })
   ).toBeVisible();
+});
+
+test('shows a focused default preview for every starter ingredient', async ({
+  page,
+}) => {
+  await page.route('https://commons.wikimedia.org/**', async (route) => {
+    await route.fulfill({
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+      contentType: 'image/svg+xml',
+    });
+  });
+  await page.reload();
+  await page.getByRole('link', { name: 'Ingredients' }).click();
+
+  const ingredientNames = [
+    'Butter',
+    'Eggs',
+    'Flour',
+    'Garlic',
+    'Olive oil',
+    'Onion',
+    'Pepper',
+    'Rice',
+    'Salt',
+    'Sugar',
+  ];
+  for (const name of ingredientNames) {
+    const preview = page.getByRole('img', { name: `${name} preview` });
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveAttribute(
+      'src',
+      /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//
+    );
+  }
+});
+
+test('adds starter previews without replacing a customized ingredient image', async ({
+  page,
+}) => {
+  await page.route(
+    /https:\/\/(commons\.wikimedia\.org|example\.com)\/.*/,
+    async (route) => {
+      await route.fulfill({
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+        contentType: 'image/svg+xml',
+      });
+    }
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('wintermuted-inventory');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction(
+            ['ingredients', 'metadata'],
+            'readwrite'
+          );
+          const ingredients = transaction.objectStore('ingredients');
+          const allIngredientsRequest = ingredients.getAll();
+          allIngredientsRequest.onerror = () =>
+            reject(allIngredientsRequest.error);
+          allIngredientsRequest.onsuccess = () => {
+            const butter = allIngredientsRequest.result.find(
+              (ingredient) => ingredient.normalizedName === 'butter'
+            );
+            const eggs = allIngredientsRequest.result.find(
+              (ingredient) => ingredient.normalizedName === 'eggs'
+            );
+            if (!butter || !eggs) {
+              reject(new Error('Starter ingredients were not found.'));
+              return;
+            }
+            ingredients.put({
+              ...butter,
+              imageUrl: 'https://example.com/custom-butter.jpg',
+            });
+            ingredients.put({ ...eggs, imageUrl: null });
+            transaction
+              .objectStore('metadata')
+              .put({ key: 'starter-catalog-version', value: '13' });
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        };
+      })
+  );
+
+  await page.reload();
+  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await expect(page.getByRole('img', { name: 'Butter preview' })).toHaveAttribute(
+    'src',
+    'https://example.com/custom-butter.jpg'
+  );
+  await expect(page.getByRole('img', { name: 'Eggs preview' })).toHaveAttribute(
+    'src',
+    /Special:FilePath\/Egg-3506222_1920\.jpg\?width=800$/
+  );
 });
 
 test('includes baseline leftovers by default', async ({ page }) => {
@@ -146,7 +297,7 @@ test('links leftover storage sections to location details', async ({ page }) => 
     locationOptions.getByRole('button', { name: 'Grid view' })
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
-    butter.getByRole('img', { name: 'Butter image placeholder' })
+    butter.getByRole('img', { name: 'Butter preview' })
   ).toBeVisible();
   await expect(
     rice.getByRole('img', {
@@ -900,12 +1051,12 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   ).toContainText('0.5 of 2 lb remaining');
 });
 
-test('shows editable ingredient and tool previews with placeholders', async ({
+test('shows editable ingredient previews and tool placeholders', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await expect(
-    page.getByRole('img', { name: 'Butter image placeholder' })
+    page.getByRole('img', { name: 'Butter preview' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   await expect(

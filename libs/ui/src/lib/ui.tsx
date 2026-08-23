@@ -24,56 +24,110 @@ const navigation = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
+export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
+
+const themeFlavors: {
+  id: ThemeFlavor;
+  label: string;
+  swatchClass: string;
+}[] = [
+  { id: 'neutral', label: 'Neutral', swatchClass: styles.flavorNeutral },
+  { id: 'herb', label: 'Herb', swatchClass: styles.flavorHerb },
+  { id: 'citrus', label: 'Citrus', swatchClass: styles.flavorCitrus },
+  { id: 'tomato', label: 'Tomato', swatchClass: styles.flavorTomato },
+  { id: 'oat', label: 'Oat', swatchClass: styles.flavorOat },
+];
+
 interface AppShellProps extends PropsWithChildren {
   theme: 'light' | 'dark';
+  flavor: ThemeFlavor;
   onToggleTheme: () => void;
+  onFlavorChange: (flavor: ThemeFlavor) => void;
 }
 
-export function AppShell({ children, theme, onToggleTheme }: AppShellProps) {
+export function AppShell({
+  children,
+  theme,
+  flavor,
+  onToggleTheme,
+  onFlavorChange,
+}: AppShellProps) {
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <NavLink className={styles.brand} to="/" aria-label="Inventory home">
-          <span className={styles.brandMark}>
-            <ChefHat aria-hidden="true" size={22} />
-          </span>
-          <span>
+      <header className={`docs-topbar ${styles.header}`}>
+        <div className={`docs-topbar-inner ${styles.headerInner}`}>
+          <NavLink
+            className={`docs-topbar-brand ${styles.brand}`}
+            to="/"
+            aria-label="Inventory home"
+          >
+            <ChefHat aria-hidden="true" size={18} />
             <strong>Inventory</strong>
-            <small>cook with what you have</small>
-          </span>
-        </NavLink>
-        <button
-          className="wm-button wm-button--ghost"
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={`Use ${theme === 'light' ? 'dark' : 'light'} theme`}
-        >
-          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-          <span className={styles.themeLabel}>
-            {theme === 'light' ? 'Dark' : 'Light'}
-          </span>
-        </button>
+          </NavLink>
+          <nav
+            className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
+            aria-label="Primary navigation"
+          >
+            {navigation.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                className={({ isActive }) =>
+                  `docs-topbar-link-devdocs ${styles.navLink} ${
+                    isActive ? 'is-active' : ''
+                  }`
+                }
+                end={end}
+                to={to}
+              >
+                <Icon aria-hidden="true" size={15} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </div>
       </header>
 
-      <aside className={styles.sidebar} aria-label="Primary navigation">
-        <nav>
-          {navigation.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              className={({ isActive }) =>
-                `${styles.navLink} ${isActive ? styles.active : ''}`
-              }
-              end={end}
-              to={to}
-            >
-              <Icon aria-hidden="true" size={19} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-
       <main className={styles.main}>{children}</main>
+
+      <footer className={styles.footer}>
+        <div className={styles.footerInner}>
+          <p>Cook with what you have. Your inventory stays in this browser.</p>
+          <div className={styles.footerControls}>
+            <div
+              className={styles.flavorGroup}
+              role="group"
+              aria-label="Theme flavor"
+            >
+              {themeFlavors.map(({ id, label, swatchClass }) => (
+                <button
+                  key={id}
+                  className={`docs-topbar-toggle ${styles.flavorButton} ${
+                    flavor === id ? styles.flavorButtonActive : ''
+                  }`}
+                  type="button"
+                  onClick={() => onFlavorChange(id)}
+                  aria-pressed={flavor === id}
+                >
+                  <span
+                    className={`${styles.flavorSwatch} ${swatchClass}`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              className="docs-topbar-toggle"
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={`Use ${theme === 'light' ? 'dark' : 'light'} theme`}
+            >
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+              <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
