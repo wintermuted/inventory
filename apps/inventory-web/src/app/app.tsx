@@ -50,6 +50,7 @@ import {
   ErrorState,
   LoadingState,
   PageHeader,
+  type ThemeFlavor,
 } from '@inventory/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { Route, Routes, useParams } from 'react-router-dom';
@@ -67,10 +68,25 @@ function initialTheme(): Theme {
     : 'light';
 }
 
+function initialFlavor(): ThemeFlavor {
+  const savedFlavor = localStorage.getItem('inventory-theme-flavor');
+  if (
+    savedFlavor === 'neutral' ||
+    savedFlavor === 'herb' ||
+    savedFlavor === 'citrus' ||
+    savedFlavor === 'tomato' ||
+    savedFlavor === 'oat'
+  ) {
+    return savedFlavor;
+  }
+  return 'neutral';
+}
+
 export function App() {
   const [snapshot, setSnapshot] = useState<InventorySnapshot>();
   const [error, setError] = useState('');
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
 
   const refresh = useCallback(async () => {
     try {
@@ -94,6 +110,11 @@ export function App() {
     localStorage.setItem('inventory-theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.dataset.flavor = flavor;
+    localStorage.setItem('inventory-theme-flavor', flavor);
+  }, [flavor]);
+
   async function mutate(action: () => Promise<void>): Promise<void> {
     await action();
     await refresh();
@@ -102,9 +123,11 @@ export function App() {
   return (
     <AppShell
       theme={theme}
+      flavor={flavor}
       onToggleTheme={() =>
         setTheme((current) => (current === 'light' ? 'dark' : 'light'))
       }
+      onFlavorChange={setFlavor}
     >
       {error ? <ErrorState message={error} /> : null}
       {!snapshot && !error ? <LoadingState /> : null}
@@ -512,7 +535,7 @@ function SettingsPage({ onReset }: { onReset: () => Promise<void> }) {
         <h2>Reset local data</h2>
         <p>Restore the starter catalog and delete custom recipes and leftovers.</p>
         <button
-          className="wm-button wm-button--ghost"
+          className="btn btn-sm btn-secondary-neutral"
           type="button"
           onClick={() => void onReset()}
         >

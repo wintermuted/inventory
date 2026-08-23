@@ -52,20 +52,73 @@ interface InventoryDatabase extends DBSchema {
 
 const DATABASE_NAME = 'wintermuted-inventory';
 const DATABASE_VERSION = 3;
-const STARTER_CATALOG_VERSION = 13;
+const STARTER_CATALOG_VERSION = 14;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 
-const starterIngredients: Array<Pick<Ingredient, 'name' | 'category'>> = [
-  { name: 'Butter', category: 'Dairy' },
-  { name: 'Eggs', category: 'Dairy' },
-  { name: 'Flour', category: 'Baking' },
-  { name: 'Garlic', category: 'Produce' },
-  { name: 'Olive oil', category: 'Pantry' },
-  { name: 'Onion', category: 'Produce' },
-  { name: 'Pepper', category: 'Spices' },
-  { name: 'Rice', category: 'Pantry' },
-  { name: 'Salt', category: 'Spices' },
-  { name: 'Sugar', category: 'Baking' },
+// Default previews use CC0 images hosted by Wikimedia Commons.
+const starterIngredients: Array<
+  Pick<Ingredient, 'name' | 'category' | 'imageUrl'>
+> = [
+  {
+    name: 'Butter',
+    category: 'Dairy',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Butter_and_Knive.jpg?width=800',
+  },
+  {
+    name: 'Eggs',
+    category: 'Dairy',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Egg-3506222_1920.jpg?width=800',
+  },
+  {
+    name: 'Flour',
+    category: 'Baking',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Wheat_flour_01.jpg?width=800',
+  },
+  {
+    name: 'Garlic',
+    category: 'Produce',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_%28Allium_sativum%29.jpg?width=800',
+  },
+  {
+    name: 'Olive oil',
+    category: 'Pantry',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Bottle_of_olive_oil.jpg?width=800',
+  },
+  {
+    name: 'Onion',
+    category: 'Produce',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Onion_spy.jpg?width=800',
+  },
+  {
+    name: 'Pepper',
+    category: 'Spices',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Tellicherry_Black_Peppercorns.jpg?width=800',
+  },
+  {
+    name: 'Rice',
+    category: 'Pantry',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Rice_In_A_Bowl.jpg?width=800',
+  },
+  {
+    name: 'Salt',
+    category: 'Spices',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Salt-crystals.jpg?width=800',
+  },
+  {
+    name: 'Sugar',
+    category: 'Baking',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Sugar-485057.jpg?width=800',
+  },
 ];
 
 function defaultIngredientLocation(category: string): string {
@@ -286,14 +339,14 @@ async function seedStarterCatalog(
     const updatedAt = now();
 
     await Promise.all([
-      ...starterIngredients.map(({ name, category }) =>
+      ...starterIngredients.map(({ name, category, imageUrl }) =>
         transaction.objectStore('ingredients').put({
           id: createId('ingredient'),
           name,
           normalizedName: normalizeName(name),
           category,
           location: defaultIngredientLocation(category),
-          imageUrl: null,
+          imageUrl,
           tags: [],
           measurementSystem: 'metric',
           quantityUnit: 'g',
@@ -364,10 +417,17 @@ async function seedStarterCatalog(
   );
 
   for (const ingredient of ingredientRecords) {
+    const starterImageUrl =
+      version < 14 && ingredient.source === 'starter' && !ingredient.imageUrl
+        ? starterIngredients.find(
+            ({ name }) => normalizeName(name) === ingredient.normalizedName
+          )?.imageUrl ?? null
+        : ingredient.imageUrl ?? null;
     if (
       !Array.isArray(ingredient.tags) ||
       !ingredient.location ||
       ingredient.imageUrl === undefined ||
+      starterImageUrl !== (ingredient.imageUrl ?? null) ||
       !ingredient.measurementSystem ||
       !ingredient.quantityUnit
     ) {
@@ -375,7 +435,7 @@ async function seedStarterCatalog(
         ...ingredient,
         location:
           ingredient.location || defaultIngredientLocation(ingredient.category),
-        imageUrl: ingredient.imageUrl ?? null,
+        imageUrl: starterImageUrl,
         tags: Array.isArray(ingredient.tags) ? ingredient.tags : [],
         measurementSystem: ingredient.measurementSystem || 'metric',
         quantityUnit: ingredient.quantityUnit || 'g',

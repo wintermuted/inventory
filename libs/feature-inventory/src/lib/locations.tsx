@@ -152,7 +152,7 @@ export function LocationsPage({
         }
         action={
           <button
-            className="wm-button"
+            className="btn btn-sm btn-primary-neutral"
             type="button"
             onClick={() => openEditor()}
           >
@@ -181,7 +181,7 @@ export function LocationsPage({
           <button
             aria-label="Grid view"
             aria-pressed={viewMode === 'tiles'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('tiles')}
           >
@@ -190,7 +190,7 @@ export function LocationsPage({
           <button
             aria-label="List view"
             aria-pressed={viewMode === 'list'}
-            className="wm-button wm-button--ghost"
+            className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setViewMode('list')}
           >
@@ -261,7 +261,7 @@ export function LocationsPage({
                         <div className={styles.actions}>
                           <button
                             aria-label={`Edit ${location.name}`}
-                            className="wm-button wm-button--ghost"
+                            className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() => openEditor(location)}
                           >
@@ -269,7 +269,7 @@ export function LocationsPage({
                           </button>
                           <button
                             aria-label={`Delete ${location.name}`}
-                            className="wm-button wm-button--ghost"
+                            className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() => void remove(location)}
                           >
@@ -394,13 +394,13 @@ export function LocationsPage({
           ) : null}
           <div className={styles.dialogActions}>
             <button
-              className="wm-button wm-button--ghost"
+              className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => dialog.current?.close()}
             >
               Cancel
             </button>
-            <button className="wm-button" disabled={saving} type="submit">
+            <button className="btn btn-sm btn-primary-neutral" disabled={saving} type="submit">
               {saving ? 'Saving...' : 'Save location'}
             </button>
           </div>
