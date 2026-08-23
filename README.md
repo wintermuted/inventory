@@ -40,8 +40,18 @@ npm run e2e
 npm run graph
 ```
 
-CI runs the validation targets for pull requests. Hosting is intentionally
-deferred.
+CI runs the validation targets for pull requests.
+
+## GitHub Pages
+
+Merges to `main` publish the application to GitHub Pages. Pull requests from
+branches in this repository publish previews under
+`/inventory/pr-preview/pr-<number>/`; the preview is removed when the pull
+request closes.
+
+Configure **Settings > Pages > Build and deployment** to deploy from the
+`gh-pages` branch at `/(root)`. The first successful production deployment
+creates that branch.
 
 ## Data model
 
@@ -53,5 +63,5 @@ on first use.
 ## Deferred
 
 Quantities and units, substitutions, expiration dates, shopping lists, recipe
-imports, user accounts, household sharing, synchronization, and hosted
-deployment are outside the initial release.
+imports, user accounts, household sharing, and synchronization are outside the
+initial release.
