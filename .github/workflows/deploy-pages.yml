@@ -1,0 +1,35 @@
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npx nx build @inventory/inventory-web
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Add Pages files
+        shell: bash
+        run: |
+          cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
+          touch apps/inventory-web/dist/.nojekyll
+      - name: Deploy
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: apps/inventory-web/dist
+          clean-exclude: pr-preview/
+          force: false
