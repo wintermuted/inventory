@@ -5,6 +5,7 @@ import {
   MeasurementSystem,
   Recipe,
   evaluateRecipe,
+  ingredientQuantityStatus,
   normalizeName,
   rankPartiallyMatchedRecipes,
 } from '@inventory/domain';
@@ -892,8 +893,24 @@ function CatalogPage({
                     location.normalizedName ===
                     normalizeName(item.location ?? '')
                 );
+                const stockStatus =
+                  noun === 'ingredient'
+                    ? ingredientQuantityStatus({
+                        quantity: item.quantity ?? null,
+                        remainingQuantity: item.remainingQuantity ?? null,
+                      })
+                    : 'known';
                 return (
-                  <article className={`${styles.itemCard} wm-card`} key={item.id}>
+                  <article
+                    className={`${styles.itemCard} wm-card ${
+                      stockStatus === 'low'
+                        ? styles.itemLowQuantity
+                        : stockStatus === 'unknown'
+                        ? styles.itemUnknownQuantity
+                        : ''
+                    }`}
+                    key={item.id}
+                  >
                   <PreviewImage
                     className={styles.catalogImage}
                     imageUrl={item.imageUrl ?? null}
@@ -943,12 +960,27 @@ function CatalogPage({
                           </small>
                         ) : null}
                         {item.quantity !== undefined ? (
-                          <small className={styles.itemQuantity}>
-                            {item.quantity === null ||
-                            item.remainingQuantity === null
-                              ? 'Quantity not set'
-                              : `${item.remainingQuantity} of ${item.quantity} ${item.quantityUnit} remaining`}
-                          </small>
+                          <>
+                            <small className={styles.itemQuantity}>
+                              {item.quantity === null ||
+                              item.remainingQuantity === null
+                                ? 'Quantity not set'
+                                : `${item.remainingQuantity} of ${item.quantity} ${item.quantityUnit} remaining`}
+                            </small>
+                            {stockStatus !== 'known' ? (
+                              <small
+                                className={`${styles.stockBadge} ${
+                                  stockStatus === 'low'
+                                    ? styles.stockLow
+                                    : styles.stockUnknown
+                                }`}
+                              >
+                                {stockStatus === 'low'
+                                  ? 'Low quantity'
+                                  : 'Quantity unknown'}
+                              </small>
+                            ) : null}
+                          </>
                         ) : null}
                         {item.capacity !== undefined &&
                         item.capacity !== null ? (

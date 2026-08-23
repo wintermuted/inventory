@@ -68,6 +68,28 @@ test('includes baseline recipes by default', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Easy Butter Cookies' })
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Pantry Pancakes' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Fluffy Milk Pancakes' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Golden Onion Rice' })
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Roasted Garlic' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Chinese Vegetable Fried Rice' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Kung Pao Chicken' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Mexican Black Bean Tacos' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Mexican Chicken Fajitas' })
+  ).toBeVisible();
 });
 
 test('shows recipe ingredients and required tools as separate cards', async ({
@@ -106,13 +128,13 @@ test('shows recipe ingredients and required tools as separate cards', async ({
   const ingredients = page.getByRole('region', { name: 'Ingredients' });
   await expect(
     ingredients.getByRole('listitem', { name: 'Butter (required)' })
-  ).toContainText('RequiredAvailableQuantity1 tbsp');
+  ).toContainText('RequiredAvailableQuantity unknownQuantity1 tbsp');
   await expect(
     ingredients.getByRole('listitem', { name: 'Eggs (required)' })
-  ).toContainText('RequiredAvailableQuantity2 items');
+  ).toContainText('RequiredAvailableQuantity unknownQuantity2 items');
   await expect(
     ingredients.getByRole('listitem', { name: 'Pepper (optional)' })
-  ).toContainText('OptionalAvailableQuantity0.25 tsp');
+  ).toContainText('OptionalAvailableQuantity unknownQuantity0.25 tsp');
 
   const requiredTools = page.getByRole('region', { name: 'Required tools' });
   await expect(
@@ -133,6 +155,70 @@ test('shows recipe ingredients and required tools as separate cards', async ({
       .getByRole('region', { name: 'Ingredients' })
       .getByRole('listitem', { name: 'Eggs (required)' })
   ).toContainText('Not available');
+});
+
+test('favorites recipes and adds recipes or ingredients to the meal plan', async ({
+  page,
+}) => {
+  await page.getByRole('link', { name: 'Ingredients' }).click();
+  const butterCard = page
+    .getByRole('article')
+    .filter({ has: page.getByRole('link', { name: 'Butter', exact: true }) });
+  await expect(butterCard).toContainText('Quantity unknown');
+
+  await page.getByRole('link', { name: 'Recipes' }).click();
+  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+
+  const editRecipe = page.getByRole('link', { name: 'Edit recipe' });
+  const readyStatus = page.getByRole('status');
+  const [editBox, statusBox] = await Promise.all([
+    editRecipe.boundingBox(),
+    readyStatus.boundingBox(),
+  ]);
+  expect(editBox).not.toBeNull();
+  expect(statusBox).not.toBeNull();
+  expect(statusBox?.x).toBeGreaterThan(editBox?.x ?? 0);
+
+  await page.getByRole('button', { name: 'Favorite' }).click();
+  await expect(page.getByRole('button', { name: 'Favorited' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Favorited' })).toBeVisible();
+
+  const ingredients = page.getByRole('region', { name: 'Ingredients' });
+  await expect(
+    ingredients.getByRole('listitem', { name: 'Butter (required)' })
+  ).toContainText('Quantity unknown');
+
+  await page.getByRole('link', { name: 'Add to meal plan' }).click();
+  const selectedRecipe = page.locator('select').filter({
+    has: page.locator('option:checked', { hasText: 'Butter-Fried Eggs' }),
+  });
+  await expect(selectedRecipe).toHaveCount(1);
+  await selectedRecipe.locator('xpath=ancestor::form').getByRole('button', {
+    name: 'Add',
+  }).click();
+  await expect(
+    page.getByRole('region', { name: 'Seven day meal calendar' }).getByRole('link', {
+      name: 'Butter-Fried Eggs',
+    })
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Recipes' }).click();
+  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+  await ingredients
+    .getByRole('link', { name: 'Add Butter to shopping list' })
+    .click();
+  const selectedIngredient = page.locator('select').filter({
+    has: page.locator('option:checked', { hasText: 'Butter' }),
+  });
+  await expect(selectedIngredient).toHaveCount(1);
+  await selectedIngredient.locator('xpath=ancestor::form').getByRole('button', {
+    name: 'Add',
+  }).click();
+  await expect(page.getByRole('complementary')).toContainText(
+    'Added ingredientNeeded by'
+  );
+  await expect(page.getByRole('complementary')).toContainText('ButterNeeded');
 });
 
 test('includes leftovers on discover', async ({ page }) => {
@@ -165,29 +251,69 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   const firstDay = calendar.getByRole('article').first();
   const mealChoice = firstDay.getByLabel('Add a meal');
 
-  await mealChoice.selectOption({ label: 'Garlic Butter Rice' });
+  await mealChoice.selectOption({ label: 'Fluffy Milk Pancakes' });
   await firstDay.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(
-    firstDay.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
-  ).toBeVisible();
+  const pancakes = firstDay
+    .getByRole('listitem')
+    .filter({ hasText: 'Fluffy Milk Pancakes' });
+  await expect(pancakes).toContainText('Needs supplies');
+  await expect(pancakes).toContainText(
+    'Missing ingredients: Flour, Milk, Eggs, Sugar, Salt'
+  );
+  await expect(pancakes).toContainText(
+    'Missing tools: Mixing bowl, Whisk, Frying pan, Spatula'
+  );
 
   const shoppingList = page
     .getByRole('heading', { name: 'Shopping list' })
     .locator('../../..');
-  await expect(shoppingList).toContainText('Butter');
-  await expect(shoppingList).toContainText('Garlic');
-  await expect(shoppingList).toContainText('Rice');
+  await expect(shoppingList).toContainText('Flour');
+  await expect(shoppingList).toContainText('Milk');
+  await expect(shoppingList).toContainText('Eggs');
+  await expect(shoppingList).toContainText('Sugar');
+  await expect(shoppingList).toContainText('Salt');
+  const secondDay = calendar.getByRole('article').nth(1);
+  await secondDay
+    .getByLabel('Add a meal')
+    .selectOption({ label: 'Chinese Vegetable Fried Rice' });
+  await secondDay.getByRole('button', { name: 'Add', exact: true }).click();
+
+  const sharedIngredients = shoppingList.getByRole('region', {
+    name: 'Shared ingredients',
+  });
+  const sharedEggs = sharedIngredients
+    .getByRole('listitem')
+    .filter({ hasText: 'Eggs' })
+    .first();
+  await expect(sharedEggs).toContainText('4 items');
+  const eggUses = sharedEggs.getByRole('list', { name: 'Eggs needed by' });
+  await expect(eggUses.getByRole('listitem')).toHaveCount(2);
+  await expect(eggUses).toContainText('Fluffy Milk Pancakes');
+  await expect(eggUses).toContainText('Chinese Vegetable Fried Rice');
+  await expect(eggUses).toContainText('Needed by');
+
+  const pancakeShopping = shoppingList.getByRole('region', {
+    name: 'Fluffy Milk Pancakes',
+  });
+  await expect(pancakeShopping).toContainText('Needed by');
+  await expect(pancakeShopping).toContainText('Milk');
 
   await mealChoice.selectOption({ label: 'Vegetable Soup' });
   await firstDay.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
   ).toBeVisible();
+  await expect(
+    secondDay.getByRole('link', {
+      name: 'Chinese Vegetable Fried Rice',
+      exact: true,
+    })
+  ).toBeVisible();
   await expect(firstDay.getByText('leftover', { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(
-    firstDay.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
+    firstDay.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
   ).toBeVisible();
   await expect(
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
@@ -200,7 +326,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
   ).toHaveCount(0);
   await expect(
-    firstDay.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
+    firstDay.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
   ).toBeVisible();
 });
 
@@ -221,6 +347,7 @@ test('shows a focused default preview for every starter ingredient', async ({
     'Eggs',
     'Flour',
     'Garlic',
+    'Milk',
     'Olive oil',
     'Onion',
     'Pepper',
@@ -235,6 +362,24 @@ test('shows a focused default preview for every starter ingredient', async ({
       'src',
       /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//
     );
+  }
+  for (const name of [
+    'Bell pepper',
+    'Black beans',
+    'Chicken breast',
+    'Cilantro',
+    'Corn tortillas',
+    'Dried chiles',
+    'Frozen peas',
+    'Lime',
+    'Peanuts',
+    'Rice vinegar',
+    'Sesame oil',
+    'Soy sauce',
+  ]) {
+    await expect(
+      page.getByRole('img', { name: `${name} image placeholder` })
+    ).toBeVisible();
   }
 });
 
@@ -688,8 +833,8 @@ test('switches ingredient layouts and groups either view by category', async ({
     'aria-selected',
     'true'
   );
-  await expect(tabs.getByRole('tab', { name: 'All' })).toContainText('10');
-  await expect(tabs.getByRole('tab', { name: 'Produce' })).toContainText('2');
+  await expect(tabs.getByRole('tab', { name: 'All' })).toContainText('23');
+  await expect(tabs.getByRole('tab', { name: 'Produce' })).toContainText('5');
   await tabs.getByRole('tab', { name: 'Produce' }).click();
   await expect(tabs.getByRole('tab', { name: 'Produce' })).toHaveAttribute(
     'aria-selected',
@@ -704,7 +849,7 @@ test('switches ingredient layouts and groups either view by category', async ({
   ).toHaveCount(0);
 
   await tabs.getByRole('tab', { name: 'Produce' }).press('ArrowRight');
-  await expect(tabs.getByRole('tab', { name: 'Spices' })).toHaveAttribute(
+  await expect(tabs.getByRole('tab', { name: 'Protein' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -714,7 +859,7 @@ test('switches ingredient layouts and groups either view by category', async ({
     name: 'Ingredient location groups',
   });
   await expect(locationTabs.getByRole('tab', { name: 'Fridge' })).toContainText(
-    '4'
+    '9'
   );
   await locationTabs.getByRole('tab', { name: 'Pantry' }).click();
   await expect(
@@ -1049,11 +1194,11 @@ test('filters location ingredients and tools by category', async ({ page }) => {
     name: 'Ingredient categories',
   });
   await expect(
-    ingredientTabs.getByRole('tab', { name: 'All 4' })
+    ingredientTabs.getByRole('tab', { name: 'All 9' })
   ).toHaveAttribute('aria-selected', 'true');
-  await ingredientTabs.getByRole('tab', { name: 'Dairy 2' }).click();
+  await ingredientTabs.getByRole('tab', { name: 'Dairy 3' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Ingredients (2)' })
+    page.getByRole('heading', { name: 'Ingredients (3)' })
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Butter', exact: true })
@@ -1068,21 +1213,21 @@ test('filters location ingredients and tools by category', async ({ page }) => {
     .click();
   await page.getByRole('link', { name: 'Cabinet', exact: true }).click();
   const toolTabs = page.getByRole('tablist', { name: 'Tool categories' });
-  await expect(toolTabs.getByRole('tab', { name: 'All 6' })).toHaveAttribute(
+  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
-  await toolTabs.getByRole('tab', { name: 'Cookware 2' }).click();
-  await expect(page.getByRole('heading', { name: 'Tools (2)' })).toBeVisible();
+  await toolTabs.getByRole('tab', { name: 'Cookware 3' }).click();
+  await expect(page.getByRole('heading', { name: 'Tools (3)' })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Frying pan', exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: "Chef's knife", exact: true })
   ).toHaveCount(0);
-  await toolTabs.getByRole('tab', { name: 'Cookware 2' }).press('Home');
-  await expect(toolTabs.getByRole('tab', { name: 'All 6' })).toBeFocused();
-  await expect(toolTabs.getByRole('tab', { name: 'All 6' })).toHaveAttribute(
+  await toolTabs.getByRole('tab', { name: 'Cookware 3' }).press('Home');
+  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toBeFocused();
+  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -1389,6 +1534,10 @@ test('classifies recipes and saves servings, tags, and ingredient amounts', asyn
     .selectOption({ label: 'Add a custom category...' });
   await page.getByLabel('Custom category', { exact: true }).fill('Brunch');
   await page.getByLabel('Serves').fill('3');
+  await page.getByLabel('Estimated cost per serving (USD)').fill('2.25');
+  await expect(page.getByRole('status')).toContainText(
+    'Estimated total for 3 servings: $6.75'
+  );
   await page.getByLabel('Tags').fill('quick');
   await page.getByLabel('Tags').press('Enter');
   await page.getByLabel('Tags').fill('family');
@@ -1403,12 +1552,14 @@ test('classifies recipes and saves servings, tags, and ingredient amounts', asyn
   await required.getByLabel('Eggs', { exact: true }).check();
   await required.getByLabel('Eggs quantity').fill('6');
   await required.getByLabel('Eggs unit').fill('items');
+  await required.getByLabel('Eggs estimated cost').fill('3');
   const optional = page.getByRole('group', {
     name: 'Optional ingredients',
   });
   await optional.getByLabel('Salt', { exact: true }).check();
   await optional.getByLabel('Salt quantity').fill('0.5');
   await optional.getByLabel('Salt unit').fill('tsp');
+  await optional.getByLabel('Salt estimated cost').fill('0.25');
   await page.getByRole('button', { name: 'Save recipe' }).click();
 
   const recipeCard = page
@@ -1424,14 +1575,23 @@ test('classifies recipes and saves servings, tags, and ingredient amounts', asyn
     page.getByRole('heading', { level: 1, name: 'Family omelet' })
   ).toBeVisible();
   await expect(page.getByText('Brunch', { exact: true })).toBeVisible();
-  await expect(page.getByText('3 people', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Servings to make')).toHaveValue('3');
+  await expect(page.getByText('$6.75 ($2.25 per serving)')).toBeVisible();
   const ingredients = page.getByRole('region', { name: 'Ingredients' });
   await expect(
     ingredients.getByRole('listitem', { name: 'Eggs (required)' })
-  ).toContainText('Quantity6 items');
+  ).toContainText('Quantity6 itemsEstimated cost$3.00');
   await expect(
     ingredients.getByRole('listitem', { name: 'Salt (optional)' })
-  ).toContainText('Quantity0.5 tsp');
+  ).toContainText('Quantity0.5 tspEstimated cost$0.25');
+  await page.getByLabel('Servings to make').fill('6');
+  await expect(page.getByText('$13.50 ($2.25 per serving)')).toBeVisible();
+  await expect(
+    ingredients.getByRole('listitem', { name: 'Eggs (required)' })
+  ).toContainText('Quantity12 itemsEstimated cost$6.00');
+  await expect(
+    ingredients.getByRole('listitem', { name: 'Salt (optional)' })
+  ).toContainText('Quantity1 tspEstimated cost$0.50');
   await expect(page.getByText('quick, family', { exact: true })).toBeVisible();
 
   await page.reload();
@@ -1439,8 +1599,8 @@ test('classifies recipes and saves servings, tags, and ingredient amounts', asyn
     page
       .getByRole('region', { name: 'Ingredients' })
       .getByRole('listitem', { name: 'Eggs (required)' })
-  ).toContainText('Quantity6 items');
-  await expect(page.getByText('3 people', { exact: true })).toBeVisible();
+  ).toContainText('Quantity6 itemsEstimated cost$3.00');
+  await expect(page.getByLabel('Servings to make')).toHaveValue('3');
 });
 
 test('searches recipes and groups tile or list views by category or tag', async ({
@@ -1464,7 +1624,7 @@ test('searches recipes and groups tile or list views by category or tag', async 
   await expect(
     page.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
   ).toHaveCount(0);
-  await expect(page.getByText('1 of 3 recipes')).toBeVisible();
+  await expect(page.getByText('5 of 11 recipes')).toBeVisible();
 
   await page.getByLabel('Search recipes').fill('');
   await options.getByLabel('Group by').selectOption('category');
@@ -1485,10 +1645,10 @@ test('searches recipes and groups tile or list views by category or tag', async 
   const categoryTabs = page.getByRole('tablist', {
     name: 'Recipe category groups',
   });
-  await expect(categoryTabs.getByRole('tab', { name: 'All' })).toContainText('3');
+  await expect(categoryTabs.getByRole('tab', { name: 'All' })).toContainText('11');
   await categoryTabs.getByRole('tab', { name: 'Breakfast' }).click();
   await categoryTabs.getByRole('tab', { name: 'Breakfast' }).press('ArrowRight');
-  await expect(categoryTabs.getByRole('tab', { name: 'Dessert' })).toHaveAttribute(
+  await expect(categoryTabs.getByRole('tab', { name: 'Brunch' })).toHaveAttribute(
     'aria-selected',
     'true'
   );

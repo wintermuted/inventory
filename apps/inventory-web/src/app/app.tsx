@@ -11,6 +11,7 @@ import {
   saveLeftover,
   saveLocation,
   saveRecipe,
+  setRecipeFavorite,
   setIngredientPresent,
   setIngredientImage,
   setIngredientQuantity,
@@ -350,7 +351,14 @@ export function App() {
           />
           <Route
             path="/recipes/:recipeId"
-            element={<RecipeDetailRoute snapshot={snapshot} />}
+            element={
+              <RecipeDetailRoute
+                snapshot={snapshot}
+                onToggleFavorite={(id, favorite) =>
+                  mutate(() => setRecipeFavorite(id, favorite))
+                }
+              />
+            }
           />
           <Route
             path="/meal-plan"
@@ -360,6 +368,7 @@ export function App() {
                 ingredients={snapshot.ingredients}
                 leftovers={snapshot.leftovers}
                 recipes={snapshot.recipes}
+                tools={snapshot.tools}
                 onAdd={(date, itemType, itemId) =>
                   mutate(() => addMealPlanEntry(date, itemType, itemId))
                 }
@@ -391,7 +400,13 @@ export function App() {
   );
 }
 
-function RecipeDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
+function RecipeDetailRoute({
+  snapshot,
+  onToggleFavorite,
+}: {
+  snapshot: InventorySnapshot;
+  onToggleFavorite: (id: string, favorite: boolean) => Promise<void>;
+}) {
   const { recipeId } = useParams();
   const recipe = snapshot.recipes.find(({ id }) => id === recipeId);
 
@@ -400,6 +415,7 @@ function RecipeDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
       recipe={recipe}
       ingredients={snapshot.ingredients}
       tools={snapshot.tools}
+      onToggleFavorite={onToggleFavorite}
     />
   );
 }

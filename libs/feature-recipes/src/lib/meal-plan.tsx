@@ -1,13 +1,17 @@
 import {
+  CookingTool,
   Ingredient,
   Leftover,
   MealPlanEntry,
   Recipe,
   buildMealPlanShoppingList,
+  evaluateRecipe,
 } from '@inventory/domain';
 import { PageHeader } from '@inventory/ui';
 import {
+  AlertCircle,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -15,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
 interface MealPlanPageProps {
@@ -23,9 +27,10 @@ interface MealPlanPageProps {
   ingredients: Ingredient[];
   leftovers: Leftover[];
   recipes: Recipe[];
+  tools: CookingTool[];
   onAdd: (
     date: string,
-    itemType: 'recipe' | 'leftover',
+    itemType: MealPlanEntry['itemType'],
     itemId: string
   ) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -41,6 +46,12 @@ const rangeFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
+});
+
+const neededByFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
 });
 
 function startOfWeek(date: Date): Date {
@@ -61,6 +72,15 @@ function dateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function dateFromKey(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function shoppingQuantity(quantity: number | null, unit: string | null): string {
+  return quantity === null ? 'Needed' : `${quantity} ${unit}`;
+}
+
 function errorMessage(caught: unknown): string {
   return caught instanceof Error
     ? caught.message
@@ -72,11 +92,22 @@ export function MealPlanPage({
   ingredients,
   leftovers,
   recipes,
+  tools,
   onAdd,
   onDelete,
 }: MealPlanPageProps) {
+  const [searchParams] = useSearchParams();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
-  const [selections, setSelections] = useState<Record<string, string>>({});
+  const [selections, setSelections] = useState<Record<string, string>>(() => {
+    const recipeId = searchParams.get('recipe');
+    const ingredientId = searchParams.get('ingredient');
+    const selection = recipeId
+      ? `recipe:${recipeId}`
+      : ingredientId
+      ? `ingredient:${ingredientId}`
+      : '';
+    return selection ? { [dateKey(new Date())]: selection } : {};
+  });
   const [error, setError] = useState('');
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
@@ -86,29 +117,69 @@ export function MealPlanPage({
   const visibleEntries = entries.filter((entry) =>
     visibleDateKeys.has(entry.date)
   );
+  const visibleMealEntries = visibleEntries.filter(
+    (entry) => entry.itemType !== 'ingredient'
+  );
   const shoppingList = buildMealPlanShoppingList(
     visibleEntries,
     recipes,
     ingredients
   );
   const recipesById = new Map(recipes.map((recipe) => [recipe.id, recipe]));
+  const ingredientsById = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient])
+  );
+  const toolsById = new Map(tools.map((tool) => [tool.id, tool]));
   const leftoversById = new Map(
     leftovers.map((leftover) => [leftover.id, leftover])
   );
+  const sharedShoppingItems = shoppingList.filter(
+    (item) => item.neededBy.length > 1
+  );
+  const dishShoppingGroups = visibleEntries.flatMap((entry) => {
+    if (entry.itemType !== 'recipe') {
+      return [];
+    }
+    const recipe = recipesById.get(entry.itemId);
+    if (!recipe) {
+      return [];
+    }
+    const items = shoppingList.filter(
+      (item) =>
+        item.neededBy.length === 1 &&
+        item.neededBy[0].mealPlanEntryId === entry.id
+    );
+    return items.length ? [{ entry, recipe, items }] : [];
+  });
+  const addedIngredientGroups = visibleEntries.flatMap((entry) => {
+    if (entry.itemType !== 'ingredient') {
+      return [];
+    }
+    const item = shoppingList.find(
+      (candidate) =>
+        candidate.neededBy.length === 1 &&
+        candidate.neededBy[0].mealPlanEntryId === entry.id
+    );
+    return item ? [{ entry, item }] : [];
+  });
 
   async function addEntry(event: FormEvent<HTMLFormElement>, date: string) {
     event.preventDefault();
     const selection = selections[date];
     if (!selection) {
-      setError('Choose a recipe or leftover before adding it.');
+      setError('Choose a recipe, leftover, or shopping ingredient before adding it.');
       return;
     }
 
     const separator = selection.indexOf(':');
     const itemType = selection.slice(0, separator);
     const itemId = selection.slice(separator + 1);
-    if (itemType !== 'recipe' && itemType !== 'leftover') {
-      setError('Choose a valid recipe or leftover.');
+    if (
+      itemType !== 'recipe' &&
+      itemType !== 'leftover' &&
+      itemType !== 'ingredient'
+    ) {
+      setError('Choose a valid recipe, leftover, or ingredient.');
       return;
     }
 
@@ -183,7 +254,7 @@ export function MealPlanPage({
         <section aria-label="Seven day meal calendar" className={styles.mealCalendar}>
           {days.map((day) => {
             const date = dateKey(day);
-            const dayEntries = visibleEntries.filter(
+            const dayEntries = visibleMealEntries.filter(
               (entry) => entry.date === date
             );
             return (
@@ -199,10 +270,26 @@ export function MealPlanPage({
                 {dayEntries.length ? (
                   <ul className={styles.plannedMeals}>
                     {dayEntries.map((entry) => {
-                      const item =
+                      const recipe =
                         entry.itemType === 'recipe'
                           ? recipesById.get(entry.itemId)
-                          : leftoversById.get(entry.itemId);
+                          : undefined;
+                      const leftover =
+                        entry.itemType === 'leftover'
+                          ? leftoversById.get(entry.itemId)
+                          : undefined;
+                      const item = recipe ?? leftover;
+                      const match = recipe
+                        ? evaluateRecipe(recipe, ingredients, tools)
+                        : undefined;
+                      const missingIngredients =
+                        match?.missingIngredientIds.map(
+                          (id) => ingredientsById.get(id)?.name ?? 'Deleted ingredient'
+                        ) ?? [];
+                      const missingTools =
+                        match?.missingToolIds.map(
+                          (id) => toolsById.get(id)?.name ?? 'Deleted tool'
+                        ) ?? [];
                       const path =
                         entry.itemType === 'recipe'
                           ? `/recipes/${encodeURIComponent(entry.itemId)}`
@@ -220,6 +307,38 @@ export function MealPlanPage({
                             ) : (
                               <span>Deleted item</span>
                             )}
+                            {match ? (
+                              <div className={styles.mealReadiness}>
+                                <span
+                                  className={`${styles.mealReadinessStatus} ${
+                                    match.cookable
+                                      ? styles.mealReady
+                                      : styles.mealBlocked
+                                  }`}
+                                >
+                                  {match.cookable ? (
+                                    <CheckCircle2 aria-hidden="true" size={14} />
+                                  ) : (
+                                    <AlertCircle aria-hidden="true" size={14} />
+                                  )}
+                                  {match.cookable
+                                    ? 'Ready to cook'
+                                    : 'Needs supplies'}
+                                </span>
+                                {missingIngredients.length ? (
+                                  <p>
+                                    <strong>Missing ingredients:</strong>{' '}
+                                    {missingIngredients.join(', ')}
+                                  </p>
+                                ) : null}
+                                {missingTools.length ? (
+                                  <p>
+                                    <strong>Missing tools:</strong>{' '}
+                                    {missingTools.join(', ')}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                           <button
                             aria-label={`Remove ${
@@ -260,7 +379,7 @@ export function MealPlanPage({
                         }));
                       }}
                     >
-                      <option value="">Choose a recipe or leftover</option>
+                      <option value="">Choose a recipe, leftover, or ingredient</option>
                       <optgroup label="Recipes">
                         {recipes.map((recipe) => (
                           <option key={recipe.id} value={`recipe:${recipe.id}`}>
@@ -275,6 +394,16 @@ export function MealPlanPage({
                             value={`leftover:${leftover.id}`}
                           >
                             {leftover.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Shopping ingredients">
+                        {ingredients.map((ingredient) => (
+                          <option
+                            key={ingredient.id}
+                            value={`ingredient:${ingredient.id}`}
+                          >
+                            {ingredient.name}
                           </option>
                         ))}
                       </optgroup>
@@ -294,22 +423,124 @@ export function MealPlanPage({
             <ShoppingCart aria-hidden="true" size={22} />
             <div>
               <h2>Shopping list</h2>
-              <p>Missing required ingredients for this week.</p>
+              <p>Missing recipe supplies and ingredients added for this week.</p>
             </div>
           </div>
           {shoppingList.length ? (
-            <ul>
-              {shoppingList.map((item) => (
-                <li key={`${item.ingredientId}-${item.unit ?? ''}`}>
-                  <span>{item.name}</span>
-                  <strong>
-                    {item.quantity === null
-                      ? 'Needed'
-                      : `${item.quantity} ${item.unit}`}
-                  </strong>
-                </li>
+            <div className={styles.shoppingGroups}>
+              {sharedShoppingItems.length ? (
+                <section
+                  aria-labelledby="shared-shopping-ingredients"
+                  className={styles.shoppingGroup}
+                >
+                  <div className={styles.shoppingGroupHeading}>
+                    <h3 id="shared-shopping-ingredients">Shared ingredients</h3>
+                    <p>Combined across multiple planned dishes.</p>
+                  </div>
+                  <ul>
+                    {sharedShoppingItems.map((item) => (
+                      <li
+                        className={styles.shoppingItem}
+                        key={`${item.ingredientId}-${item.unit ?? ''}`}
+                      >
+                        <div className={styles.shoppingItemHeading}>
+                          <span className={styles.shoppingItemName}>{item.name}</span>
+                          <strong>
+                            {shoppingQuantity(item.quantity, item.unit)}
+                          </strong>
+                        </div>
+                        <ul
+                          aria-label={`${item.name} needed by`}
+                          className={styles.shoppingNeededBy}
+                        >
+                          {item.neededBy.map((need) => (
+                            <li key={need.mealPlanEntryId}>
+                              {need.recipeId ? (
+                                <Link
+                                  to={`/recipes/${encodeURIComponent(
+                                    need.recipeId
+                                  )}`}
+                                >
+                                  {need.recipeTitle}
+                                </Link>
+                              ) : (
+                                <span>Added ingredient</span>
+                              )}
+                              <span>
+                                Needed by{' '}
+                                {neededByFormatter.format(dateFromKey(need.date))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {addedIngredientGroups.map(({ entry, item }) => (
+                <section
+                  aria-labelledby={`shopping-ingredient-${entry.id}`}
+                  className={styles.shoppingGroup}
+                  key={entry.id}
+                >
+                  <div className={styles.shoppingGroupHeading}>
+                    <h3 id={`shopping-ingredient-${entry.id}`}>
+                      Added ingredient
+                    </h3>
+                    <p>
+                      Needed by{' '}
+                      <time dateTime={entry.date}>
+                        {neededByFormatter.format(dateFromKey(entry.date))}
+                      </time>
+                    </p>
+                  </div>
+                  <ul>
+                    <li className={styles.shoppingItemHeading}>
+                      <Link
+                        className={styles.shoppingItemName}
+                        to={`/ingredients/${encodeURIComponent(item.ingredientId)}`}
+                      >
+                        {item.name}
+                      </Link>
+                      <strong>Needed</strong>
+                    </li>
+                  </ul>
+                </section>
               ))}
-            </ul>
+              {dishShoppingGroups.map(({ entry, recipe, items }) => (
+                <section
+                  aria-labelledby={`shopping-dish-${entry.id}`}
+                  className={styles.shoppingGroup}
+                  key={entry.id}
+                >
+                  <div className={styles.shoppingGroupHeading}>
+                    <h3 id={`shopping-dish-${entry.id}`}>
+                      <Link to={`/recipes/${encodeURIComponent(recipe.id)}`}>
+                        {recipe.title}
+                      </Link>
+                    </h3>
+                    <p>
+                      Needed by{' '}
+                      <time dateTime={entry.date}>
+                        {neededByFormatter.format(dateFromKey(entry.date))}
+                      </time>
+                    </p>
+                  </div>
+                  <ul>
+                    {items.map((item) => (
+                      <li
+                        className={styles.shoppingItemHeading}
+                        key={`${item.ingredientId}-${item.unit ?? ''}`}
+                      >
+                        <span className={styles.shoppingItemName}>{item.name}</span>
+                        <strong>{shoppingQuantity(item.quantity, item.unit)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
           ) : (
             <div className={styles.shoppingListEmpty}>
               <p>Nothing to buy for the meals in this week.</p>

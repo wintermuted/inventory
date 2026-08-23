@@ -58,7 +58,7 @@ interface InventoryDatabase extends DBSchema {
 
 const DATABASE_NAME = 'wintermuted-inventory';
 const DATABASE_VERSION = 4;
-const STARTER_CATALOG_VERSION = 15;
+const STARTER_CATALOG_VERSION = 21;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 
 // Default previews use CC0 images hosted by Wikimedia Commons.
@@ -89,6 +89,24 @@ const starterIngredients: Array<
     imageUrl:
       'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_%28Allium_sativum%29.jpg?width=800',
   },
+  {
+    name: 'Milk',
+    category: 'Dairy',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Glass_of_milk_on_tablecloth.jpg?width=800',
+  },
+  { name: 'Bell pepper', category: 'Produce', imageUrl: null },
+  { name: 'Black beans', category: 'Pantry', imageUrl: null },
+  { name: 'Chicken breast', category: 'Protein', imageUrl: null },
+  { name: 'Cilantro', category: 'Produce', imageUrl: null },
+  { name: 'Corn tortillas', category: 'Pantry', imageUrl: null },
+  { name: 'Dried chiles', category: 'Spices', imageUrl: null },
+  { name: 'Frozen peas', category: 'Frozen', imageUrl: null },
+  { name: 'Lime', category: 'Produce', imageUrl: null },
+  { name: 'Peanuts', category: 'Pantry', imageUrl: null },
+  { name: 'Rice vinegar', category: 'Pantry', imageUrl: null },
+  { name: 'Sesame oil', category: 'Pantry', imageUrl: null },
+  { name: 'Soy sauce', category: 'Pantry', imageUrl: null },
   {
     name: 'Olive oil',
     category: 'Pantry',
@@ -128,7 +146,12 @@ const starterIngredients: Array<
 ];
 
 function defaultIngredientLocation(category: string): string {
-  return category === 'Dairy' || category === 'Produce'
+  if (category === 'Frozen') {
+    return 'Freezer';
+  }
+  return category === 'Dairy' ||
+    category === 'Produce' ||
+    category === 'Protein'
     ? 'Fridge'
     : 'Pantry';
 }
@@ -151,6 +174,8 @@ const starterTools: Array<Pick<CookingTool, 'name' | 'category'>> = [
   { name: 'Oven', category: 'Appliances' },
   { name: 'Saucepan', category: 'Cookware' },
   { name: 'Spatula', category: 'Utensils' },
+  { name: 'Whisk', category: 'Utensils' },
+  { name: 'Wok', category: 'Cookware' },
   { name: 'Food storage container', category: 'Containers' },
 ];
 const starterLocationNames = [
@@ -196,6 +221,7 @@ interface StarterRecipe {
   instructions: string[];
   servings: number;
   cookTimeMinutes: number;
+  estimatedCostPerServing: number;
   requiredIngredients: string[];
   optionalIngredients: string[];
   ingredientQuantities: Array<{
@@ -221,6 +247,7 @@ const starterRecipes: StarterRecipe[] = [
     ],
     servings: 4,
     cookTimeMinutes: 30,
+    estimatedCostPerServing: 1.25,
     requiredIngredients: ['Butter', 'Garlic', 'Rice', 'Salt'],
     optionalIngredients: ['Onion', 'Pepper'],
     ingredientQuantities: [
@@ -246,6 +273,7 @@ const starterRecipes: StarterRecipe[] = [
     ],
     servings: 1,
     cookTimeMinutes: 10,
+    estimatedCostPerServing: 1.75,
     requiredIngredients: ['Butter', 'Eggs'],
     optionalIngredients: ['Pepper', 'Salt'],
     ingredientQuantities: [
@@ -270,6 +298,7 @@ const starterRecipes: StarterRecipe[] = [
     ],
     servings: 8,
     cookTimeMinutes: 25,
+    estimatedCostPerServing: 0.9,
     requiredIngredients: ['Butter', 'Flour', 'Sugar'],
     optionalIngredients: ['Salt'],
     ingredientQuantities: [
@@ -280,6 +309,250 @@ const starterRecipes: StarterRecipe[] = [
     ],
     requiredTools: ['Mixing bowl', 'Oven'],
     tags: ['baking', 'dessert'],
+  },
+  {
+    id: 'recipe-starter-pantry-pancakes',
+    title: 'Pantry Pancakes',
+    category: 'Brunch',
+    description: 'Simple pancakes that exercise both ingredient and tool readiness.',
+    instructions: [
+      'Whisk the flour, eggs, sugar, salt, and water in a mixing bowl.',
+      'Heat a frying pan over medium heat.',
+      'Cook each pancake until bubbles form, then flip and finish the second side.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 1.1,
+    requiredIngredients: ['Flour', 'Eggs', 'Sugar', 'Salt'],
+    optionalIngredients: ['Butter'],
+    ingredientQuantities: [
+      { ingredient: 'Flour', quantity: 1.5, unit: 'cups' },
+      { ingredient: 'Eggs', quantity: 2, unit: 'items' },
+      { ingredient: 'Sugar', quantity: 2, unit: 'tbsp' },
+      { ingredient: 'Salt', quantity: 0.25, unit: 'tsp' },
+      { ingredient: 'Butter', quantity: 1, unit: 'tbsp' },
+    ],
+    requiredTools: ['Mixing bowl', 'Frying pan', 'Spatula'],
+    tags: ['test case', 'brunch'],
+  },
+  {
+    id: 'recipe-starter-golden-onion-rice',
+    title: 'Golden Onion Rice',
+    category: 'Main dish',
+    description: 'A pantry meal for testing several missing ingredients and tools.',
+    instructions: [
+      'Dice the onion on a cutting board.',
+      'Cook the onion in olive oil until golden.',
+      'Add the rice, salt, and water, then simmer until tender.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 35,
+    estimatedCostPerServing: 1.6,
+    requiredIngredients: ['Onion', 'Olive oil', 'Rice', 'Salt'],
+    optionalIngredients: ['Pepper'],
+    ingredientQuantities: [
+      { ingredient: 'Onion', quantity: 1, unit: 'item' },
+      { ingredient: 'Olive oil', quantity: 2, unit: 'tbsp' },
+      { ingredient: 'Rice', quantity: 1, unit: 'cup' },
+      { ingredient: 'Salt', quantity: 0.5, unit: 'tsp' },
+      { ingredient: 'Pepper', quantity: 0.25, unit: 'tsp' },
+    ],
+    requiredTools: ["Chef's knife", 'Cutting board', 'Saucepan'],
+    tags: ['test case', 'pantry'],
+  },
+  {
+    id: 'recipe-starter-roasted-garlic',
+    title: 'Roasted Garlic',
+    category: 'Appetizer',
+    description: 'A small recipe for testing a short shopping list and one missing tool.',
+    instructions: [
+      'Coat the garlic with olive oil and salt.',
+      'Roast until soft and golden.',
+    ],
+    servings: 2,
+    cookTimeMinutes: 45,
+    estimatedCostPerServing: 1.4,
+    requiredIngredients: ['Garlic', 'Olive oil', 'Salt'],
+    optionalIngredients: ['Pepper'],
+    ingredientQuantities: [
+      { ingredient: 'Garlic', quantity: 1, unit: 'head' },
+      { ingredient: 'Olive oil', quantity: 1, unit: 'tbsp' },
+      { ingredient: 'Salt', quantity: 0.25, unit: 'tsp' },
+      { ingredient: 'Pepper', quantity: 0.25, unit: 'tsp' },
+    ],
+    requiredTools: ['Oven'],
+    tags: ['test case', 'appetizer'],
+  },
+  {
+    id: 'recipe-starter-fluffy-milk-pancakes',
+    title: 'Fluffy Milk Pancakes',
+    category: 'Brunch',
+    description:
+      'A readiness test recipe with a newly seeded ingredient and tool.',
+    instructions: [
+      'Whisk the flour, milk, eggs, sugar, and salt in a mixing bowl.',
+      'Cook portions in a frying pan until golden on both sides.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 1.5,
+    requiredIngredients: ['Flour', 'Milk', 'Eggs', 'Sugar', 'Salt'],
+    optionalIngredients: ['Butter'],
+    ingredientQuantities: [
+      { ingredient: 'Flour', quantity: 1.5, unit: 'cups' },
+      { ingredient: 'Milk', quantity: 1.25, unit: 'cups' },
+      { ingredient: 'Eggs', quantity: 2, unit: 'items' },
+      { ingredient: 'Sugar', quantity: 2, unit: 'tbsp' },
+      { ingredient: 'Salt', quantity: 0.25, unit: 'tsp' },
+      { ingredient: 'Butter', quantity: 1, unit: 'tbsp' },
+    ],
+    requiredTools: ['Mixing bowl', 'Whisk', 'Frying pan', 'Spatula'],
+    tags: ['test case', 'brunch'],
+  },
+  {
+    id: 'recipe-starter-vegetable-fried-rice',
+    title: 'Chinese Vegetable Fried Rice',
+    category: 'Chinese',
+    description:
+      'A weeknight fried rice recipe with pantry sauces and frozen vegetables.',
+    instructions: [
+      'Stir-fry the onion, garlic, and frozen peas in sesame oil.',
+      'Add the eggs and scramble until just set.',
+      'Add the rice and soy sauce, then toss over high heat until hot.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 25,
+    estimatedCostPerServing: 2.25,
+    requiredIngredients: [
+      'Rice',
+      'Eggs',
+      'Frozen peas',
+      'Soy sauce',
+      'Sesame oil',
+      'Onion',
+      'Garlic',
+    ],
+    optionalIngredients: ['Pepper'],
+    ingredientQuantities: [
+      { ingredient: 'Rice', quantity: 3, unit: 'cups cooked' },
+      { ingredient: 'Eggs', quantity: 2, unit: 'items' },
+      { ingredient: 'Frozen peas', quantity: 1, unit: 'cup' },
+      { ingredient: 'Soy sauce', quantity: 3, unit: 'tbsp' },
+      { ingredient: 'Sesame oil', quantity: 1, unit: 'tbsp' },
+      { ingredient: 'Onion', quantity: 0.5, unit: 'item' },
+      { ingredient: 'Garlic', quantity: 2, unit: 'cloves' },
+      { ingredient: 'Pepper', quantity: 0.25, unit: 'tsp' },
+    ],
+    requiredTools: ['Wok', 'Spatula'],
+    tags: ['chinese', 'test case'],
+  },
+  {
+    id: 'recipe-starter-kung-pao-chicken',
+    title: 'Kung Pao Chicken',
+    category: 'Chinese',
+    description:
+      'A savory, tangy chicken stir-fry with peanuts and dried chiles.',
+    instructions: [
+      'Stir together the soy sauce and rice vinegar.',
+      'Stir-fry the chicken in the wok until nearly cooked.',
+      'Add the sauce, peanuts, and dried chiles, then cook until glossy.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 30,
+    estimatedCostPerServing: 3.75,
+    requiredIngredients: [
+      'Chicken breast',
+      'Peanuts',
+      'Soy sauce',
+      'Rice vinegar',
+      'Dried chiles',
+      'Garlic',
+    ],
+    optionalIngredients: ['Onion'],
+    ingredientQuantities: [
+      { ingredient: 'Chicken breast', quantity: 1, unit: 'lb' },
+      { ingredient: 'Peanuts', quantity: 0.5, unit: 'cup' },
+      { ingredient: 'Soy sauce', quantity: 3, unit: 'tbsp' },
+      { ingredient: 'Rice vinegar', quantity: 2, unit: 'tbsp' },
+      { ingredient: 'Dried chiles', quantity: 6, unit: 'items' },
+      { ingredient: 'Garlic', quantity: 2, unit: 'cloves' },
+      { ingredient: 'Onion', quantity: 0.5, unit: 'item' },
+    ],
+    requiredTools: ['Wok', "Chef's knife", 'Cutting board', 'Spatula'],
+    tags: ['chinese', 'test case'],
+  },
+  {
+    id: 'recipe-starter-black-bean-tacos',
+    title: 'Mexican Black Bean Tacos',
+    category: 'Mexican',
+    description:
+      'Quick corn tortilla tacos filled with seasoned black beans and herbs.',
+    instructions: [
+      'Warm the black beans with onion and salt.',
+      'Warm the corn tortillas in a frying pan.',
+      'Fill the tortillas and finish with lime and cilantro.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 1.8,
+    requiredIngredients: [
+      'Corn tortillas',
+      'Black beans',
+      'Lime',
+      'Cilantro',
+      'Onion',
+      'Salt',
+    ],
+    optionalIngredients: ['Pepper'],
+    ingredientQuantities: [
+      { ingredient: 'Corn tortillas', quantity: 8, unit: 'items' },
+      { ingredient: 'Black beans', quantity: 2, unit: 'cups' },
+      { ingredient: 'Lime', quantity: 1, unit: 'item' },
+      { ingredient: 'Cilantro', quantity: 0.5, unit: 'cup' },
+      { ingredient: 'Onion', quantity: 0.5, unit: 'item' },
+      { ingredient: 'Salt', quantity: 0.5, unit: 'tsp' },
+      { ingredient: 'Pepper', quantity: 0.25, unit: 'tsp' },
+    ],
+    requiredTools: ['Frying pan'],
+    tags: ['mexican', 'test case'],
+  },
+  {
+    id: 'recipe-starter-chicken-fajitas',
+    title: 'Mexican Chicken Fajitas',
+    category: 'Mexican',
+    description:
+      'Sizzling chicken, peppers, and onions served in warm corn tortillas.',
+    instructions: [
+      'Slice the chicken, bell pepper, and onion.',
+      'Cook everything in a hot frying pan until browned and tender.',
+      'Season with lime and serve in warm corn tortillas.',
+    ],
+    servings: 4,
+    cookTimeMinutes: 30,
+    estimatedCostPerServing: 3.25,
+    requiredIngredients: [
+      'Chicken breast',
+      'Bell pepper',
+      'Onion',
+      'Lime',
+      'Corn tortillas',
+      'Olive oil',
+      'Salt',
+    ],
+    optionalIngredients: ['Pepper', 'Cilantro'],
+    ingredientQuantities: [
+      { ingredient: 'Chicken breast', quantity: 1, unit: 'lb' },
+      { ingredient: 'Bell pepper', quantity: 2, unit: 'items' },
+      { ingredient: 'Onion', quantity: 1, unit: 'item' },
+      { ingredient: 'Lime', quantity: 1, unit: 'item' },
+      { ingredient: 'Corn tortillas', quantity: 8, unit: 'items' },
+      { ingredient: 'Olive oil', quantity: 2, unit: 'tbsp' },
+      { ingredient: 'Salt', quantity: 0.5, unit: 'tsp' },
+      { ingredient: 'Pepper', quantity: 0.25, unit: 'tsp' },
+      { ingredient: 'Cilantro', quantity: 0.25, unit: 'cup' },
+    ],
+    requiredTools: ["Chef's knife", 'Cutting board', 'Frying pan'],
+    tags: ['mexican', 'test case'],
   },
 ];
 
@@ -397,6 +670,61 @@ async function seedStarterCatalog(
         .put({ key: 'starter-catalog-version', value: '1' }),
     ]);
 
+    await transaction.done;
+  }
+
+  if (version < 18) {
+    const transaction = database.transaction(['ingredients', 'tools'], 'readwrite');
+    const ingredients = transaction.objectStore('ingredients');
+    const tools = transaction.objectStore('tools');
+    for (const ingredient of starterIngredients) {
+      if (
+        await ingredients
+          .index('by-normalized-name')
+          .get(normalizeName(ingredient.name))
+      ) {
+        continue;
+      }
+      await ingredients.add({
+        id: createId('ingredient'),
+        name: ingredient.name,
+        normalizedName: normalizeName(ingredient.name),
+        category: ingredient.category,
+        location: defaultIngredientLocation(ingredient.category),
+        imageUrl: ingredient.imageUrl,
+        tags: [],
+        measurementSystem: 'metric',
+        quantityUnit: ingredient.name === 'Milk' ? 'mL' : 'g',
+        quantity: null,
+        remainingQuantity: null,
+        notes: '',
+        present: false,
+        source: 'starter',
+        updatedAt: now(),
+      });
+    }
+    for (const tool of starterTools) {
+      if (
+        await tools.index('by-normalized-name').get(normalizeName(tool.name))
+      ) {
+        continue;
+      }
+      await tools.add({
+        id: createId('tool'),
+        name: tool.name,
+        normalizedName: normalizeName(tool.name),
+        category: tool.category,
+        location: defaultToolLocation(tool.category),
+        imageUrl: null,
+        capacityMeasurementSystem: null,
+        capacityUnit: null,
+        capacity: null,
+        notes: '',
+        owned: false,
+        source: 'starter',
+        updatedAt: now(),
+      });
+    }
     await transaction.done;
   }
 
@@ -547,11 +875,31 @@ async function seedStarterCatalog(
     }
   }
   for (const recipe of recipeRecords) {
+    const ingredientCount = Math.max(recipe.ingredientQuantities?.length ?? 0, 1);
+    const ingredientCostFallback =
+      Math.round(
+        ((Number.isFinite(recipe.estimatedCostPerServing) &&
+        recipe.estimatedCostPerServing > 0
+          ? recipe.estimatedCostPerServing
+          : 2.5) *
+          (Number.isInteger(recipe.servings) && recipe.servings > 0
+            ? recipe.servings
+            : 2) *
+          100) /
+          ingredientCount
+      ) / 100;
     if (
       !recipe.category ||
       !Number.isInteger(recipe.servings) ||
       !Number.isInteger(recipe.cookTimeMinutes) ||
+      !Number.isFinite(recipe.estimatedCostPerServing) ||
+      recipe.estimatedCostPerServing <= 0 ||
+      typeof recipe.favorite !== 'boolean' ||
       !Array.isArray(recipe.ingredientQuantities) ||
+      recipe.ingredientQuantities.some(
+        (amount) =>
+          !Number.isFinite(amount.estimatedCost) || amount.estimatedCost < 0
+      ) ||
       recipe.imageUrl === undefined
     ) {
       const starterRecipe = starterRecipes.find(
@@ -565,6 +913,7 @@ async function seedStarterCatalog(
         ...recipe,
         category: recipe.category || starterRecipe?.category || 'Other',
         imageUrl: recipe.imageUrl ?? null,
+        favorite: recipe.favorite === true,
         servings:
           Number.isInteger(recipe.servings) && recipe.servings > 0
             ? recipe.servings
@@ -574,8 +923,19 @@ async function seedStarterCatalog(
           recipe.cookTimeMinutes > 0
             ? recipe.cookTimeMinutes
             : starterRecipe?.cookTimeMinutes ?? 30,
+        estimatedCostPerServing:
+          Number.isFinite(recipe.estimatedCostPerServing) &&
+          recipe.estimatedCostPerServing > 0
+            ? recipe.estimatedCostPerServing
+            : starterRecipe?.estimatedCostPerServing ?? 2.5,
         ingredientQuantities: Array.isArray(recipe.ingredientQuantities)
-          ? recipe.ingredientQuantities
+          ? recipe.ingredientQuantities.map((amount) => ({
+              ...amount,
+              estimatedCost:
+                Number.isFinite(amount.estimatedCost) && amount.estimatedCost >= 0
+                  ? amount.estimatedCost
+                  : ingredientCostFallback,
+            }))
           : starterRecipe
           ? starterRecipe.ingredientQuantities.map((amount) => ({
               ingredientId: resolveIds(
@@ -585,11 +945,19 @@ async function seedStarterCatalog(
               )[0],
               quantity: amount.quantity,
               unit: amount.unit,
+              estimatedCost:
+                Math.round(
+                  (starterRecipe.estimatedCostPerServing *
+                    starterRecipe.servings *
+                    100) /
+                    starterRecipe.ingredientQuantities.length
+                ) / 100,
             }))
           : selectedIngredientIds.map((ingredientId) => ({
               ingredientId,
               quantity: 1,
               unit: 'item',
+              estimatedCost: ingredientCostFallback,
             })),
       });
     }
@@ -629,6 +997,8 @@ async function seedStarterCatalog(
       instructions: recipe.instructions,
       servings: recipe.servings,
       cookTimeMinutes: recipe.cookTimeMinutes,
+      estimatedCostPerServing: recipe.estimatedCostPerServing,
+      favorite: false,
       requiredIngredientIds: resolveIds(
         recipe.requiredIngredients,
         ingredientIds,
@@ -647,6 +1017,13 @@ async function seedStarterCatalog(
         )[0],
         quantity: amount.quantity,
         unit: amount.unit,
+        estimatedCost:
+          Math.round(
+            (recipe.estimatedCostPerServing *
+              recipe.servings *
+              100) /
+              recipe.ingredientQuantities.length
+          ) / 100,
       })),
       requiredToolIds: resolveIds(recipe.requiredTools, toolIds, 'tool'),
       tags: recipe.tags,
@@ -716,31 +1093,27 @@ export async function addMealPlanEntry(
   const item =
     itemType === 'recipe'
       ? await database.get('recipes', itemId)
-      : await database.get('leftovers', itemId);
+      : itemType === 'leftover'
+      ? await database.get('leftovers', itemId)
+      : await database.get('ingredients', itemId);
   if (!item) {
     throw new Error(
-      itemType === 'recipe' ? 'Recipe not found.' : 'Leftover not found.'
+      itemType === 'recipe'
+        ? 'Recipe not found.'
+        : itemType === 'leftover'
+        ? 'Leftover not found.'
+        : 'Ingredient not found.'
     );
   }
   const id = createId('meal-plan');
   const createdAt = now();
-  if (itemType === 'recipe') {
-    await database.add('mealPlanEntries', {
-      id,
-      date,
-      itemType,
-      itemId,
-      createdAt,
-    });
-  } else {
-    await database.add('mealPlanEntries', {
-      id,
-      date,
-      itemType,
-      itemId,
-      createdAt,
-    });
-  }
+  await database.add('mealPlanEntries', {
+    id,
+    date,
+    itemType,
+    itemId,
+    createdAt,
+  });
 }
 
 export async function deleteMealPlanEntry(id: string): Promise<void> {
@@ -1138,12 +1511,15 @@ export async function saveRecipe(
       .filter(Boolean),
     servings: draft.servings,
     cookTimeMinutes: draft.cookTimeMinutes,
+    estimatedCostPerServing: draft.estimatedCostPerServing,
+    favorite: existing?.favorite ?? false,
     requiredIngredientIds: [...new Set(draft.requiredIngredientIds)],
     optionalIngredientIds: [...new Set(draft.optionalIngredientIds)],
     ingredientQuantities: draft.ingredientQuantities.map((amount) => ({
       ingredientId: amount.ingredientId,
       quantity: amount.quantity,
       unit: amount.unit.trim(),
+      estimatedCost: amount.estimatedCost,
     })),
     requiredToolIds: [...new Set(draft.requiredToolIds)],
     tags: [
@@ -1153,6 +1529,22 @@ export async function saveRecipe(
     ],
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
+  });
+}
+
+export async function setRecipeFavorite(
+  id: string,
+  favorite: boolean
+): Promise<void> {
+  const database = await getDatabase();
+  const recipe = await database.get('recipes', id);
+  if (!recipe) {
+    throw new Error('Recipe not found.');
+  }
+  await database.put('recipes', {
+    ...recipe,
+    favorite,
+    updatedAt: now(),
   });
 }
 
