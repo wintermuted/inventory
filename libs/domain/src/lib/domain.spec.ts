@@ -2,6 +2,7 @@ import {
   CookingTool,
   Ingredient,
   Recipe,
+  buildMealPlanShoppingList,
   evaluateRecipe,
   normalizeName,
   rankPartiallyMatchedRecipes,
@@ -50,6 +51,7 @@ const recipe: Recipe = {
   imageUrl: null,
   instructions: ['Cook it'],
   servings: 2,
+  cookTimeMinutes: 30,
   requiredIngredientIds: ['flour'],
   optionalIngredientIds: ['pepper'],
   ingredientQuantities: [
@@ -83,6 +85,45 @@ describe('inventory domain', () => {
       evaluateRecipe(recipe, [ingredient('flour', true)], [tool('pan', true)])
         .cookable
     ).toBe(true);
+  });
+
+  it('builds a shopping list from missing required ingredients in planned recipes', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-1',
+            date: '2026-08-24',
+            itemType: 'recipe',
+            itemId: recipe.id,
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+          {
+            id: 'meal-2',
+            date: '2026-08-25',
+            itemType: 'recipe',
+            itemId: recipe.id,
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+          {
+            id: 'meal-3',
+            date: '2026-08-26',
+            itemType: 'leftover',
+            itemId: 'leftover-1',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [recipe],
+        [ingredient('flour', false), ingredient('pepper', false)]
+      )
+    ).toEqual([
+      {
+        ingredientId: 'flour',
+        name: 'flour',
+        quantity: 2,
+        unit: 'cup',
+      },
+    ]);
   });
 
   it('ranks partial recipe matches by available required ingredients', () => {
@@ -138,6 +179,7 @@ describe('inventory domain', () => {
       imageUrl: null,
       instructions: [],
       servings: 0,
+      cookTimeMinutes: 0,
       requiredIngredientIds: [],
       optionalIngredientIds: [],
       ingredientQuantities: [],
@@ -150,6 +192,7 @@ describe('inventory domain', () => {
       'Recipe title is required.',
       'Recipe category is required.',
       'Servings must be a whole number greater than zero.',
+      'Cook time must be a whole number greater than zero.',
       'Add at least one instruction.',
     ]);
   });

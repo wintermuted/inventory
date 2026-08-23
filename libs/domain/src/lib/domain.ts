@@ -3,6 +3,7 @@ export type ToolId = string;
 export type RecipeId = string;
 export type LeftoverId = string;
 export type LocationId = string;
+export type MealPlanEntryId = string;
 export type MeasurementSystem = 'metric' | 'imperial';
 export type LeftoverStorage = 'fridge' | 'freezer';
 
@@ -70,6 +71,7 @@ export interface Recipe {
   imageUrl: string | null;
   instructions: string[];
   servings: number;
+  cookTimeMinutes: number;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -104,6 +106,22 @@ export interface LeftoverDraft {
   quantity: number;
   unit: string;
   containerToolId: ToolId | null;
+}
+
+export type MealPlanEntry = {
+  id: MealPlanEntryId;
+  date: string;
+  createdAt: string;
+} & (
+  | { itemType: 'recipe'; itemId: RecipeId }
+  | { itemType: 'leftover'; itemId: LeftoverId }
+);
+
+export interface MealPlanShoppingItem {
+  ingredientId: IngredientId;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
 }
 
 export interface KitchenLocation {
@@ -141,6 +159,7 @@ export interface InventorySnapshot {
   recipes: Recipe[];
   leftovers: Leftover[];
   locations: KitchenLocation[];
+  mealPlanEntries: MealPlanEntry[];
 }
 
 export interface RecipeDraft {
@@ -150,6 +169,7 @@ export interface RecipeDraft {
   imageUrl: string | null;
   instructions: string[];
   servings: number;
+  cookTimeMinutes: number;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -163,9 +183,67 @@ export interface ValidationResult {
 }
 
 export function createId(
-  prefix: 'ingredient' | 'tool' | 'recipe' | 'leftover' | 'location'
+  prefix:
+    | 'ingredient'
+    | 'tool'
+    | 'recipe'
+    | 'leftover'
+    | 'location'
+    | 'meal-plan'
 ): string {
   return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function buildMealPlanShoppingList(
+  entries: MealPlanEntry[],
+  recipes: Recipe[],
+  ingredients: Ingredient[]
+): MealPlanShoppingItem[] {
+  const recipeLookup = new Map(recipes.map((recipe) => [recipe.id, recipe]));
+  const ingredientLookup = new Map(
+    ingredients.map((ingredient) => [ingredient.id, ingredient])
+  );
+  const shoppingItems = new Map<string, MealPlanShoppingItem>();
+
+  for (const entry of entries) {
+    if (entry.itemType !== 'recipe') {
+      continue;
+    }
+    const recipe = recipeLookup.get(entry.itemId);
+    if (!recipe) {
+      continue;
+    }
+    const quantityLookup = new Map(
+      recipe.ingredientQuantities.map((amount) => [amount.ingredientId, amount])
+    );
+    for (const ingredientId of recipe.requiredIngredientIds) {
+      const ingredient = ingredientLookup.get(ingredientId);
+      if (ingredient?.present) {
+        continue;
+      }
+      const amount = quantityLookup.get(ingredientId);
+      const unit = amount?.unit ?? null;
+      const key = `${ingredientId}:${unit ?? ''}`;
+      const existing = shoppingItems.get(key);
+      shoppingItems.set(key, {
+        ingredientId,
+        name: ingredient?.name ?? 'Deleted ingredient',
+        quantity:
+          existing?.quantity !== undefined &&
+          existing.quantity !== null &&
+          amount
+            ? existing.quantity + amount.quantity
+            : amount?.quantity ?? null,
+        unit,
+      });
+    }
+  }
+
+  return [...shoppingItems.values()].sort(
+    (left, right) =>
+      left.name.localeCompare(right.name) ||
+      (left.unit ?? '').localeCompare(right.unit ?? '')
+  );
 }
 
 export function normalizeName(value: string): string {
@@ -249,6 +327,9 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   }
   if (!Number.isInteger(draft.servings) || draft.servings <= 0) {
     errors.push('Servings must be a whole number greater than zero.');
+  }
+  if (!Number.isInteger(draft.cookTimeMinutes) || draft.cookTimeMinutes <= 0) {
+    errors.push('Cook time must be a whole number greater than zero.');
   }
   if (instructions.length === 0) {
     errors.push('Add at least one instruction.');

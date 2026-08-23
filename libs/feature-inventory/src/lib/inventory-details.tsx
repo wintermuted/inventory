@@ -369,7 +369,18 @@ function renderToolDetail(
   return (
     <>
       <Breadcrumbs
-        items={[{ label: 'Tools', to: '/tools' }, { label: tool.name }]}
+        items={[
+          { label: 'Tools', to: '/tools' },
+          ...(location
+            ? [
+                {
+                  label: location.name,
+                  to: `/locations/${encodeURIComponent(location.id)}`,
+                },
+              ]
+            : []),
+          { label: tool.name },
+        ]}
       />
       <PageHeader
         eyebrow={tool.owned ? 'Owned tool' : 'Cooking tool'}
@@ -698,6 +709,7 @@ interface IngredientEditPageProps {
       return <EditorNotFound kind="tool" />;
     }
     const toolId = tool.id;
+    const toolLocation = locationForName(tool.location, locations);
     const isContainer = normalizeName(category) === 'containers';
 
     async function submit(event: FormEvent) {
@@ -727,6 +739,14 @@ interface IngredientEditPageProps {
         <Breadcrumbs
           items={[
             { label: 'Tools', to: '/tools' },
+            ...(toolLocation
+              ? [
+                  {
+                    label: toolLocation.name,
+                    to: `/locations/${encodeURIComponent(toolLocation.id)}`,
+                  },
+                ]
+              : []),
             {
               label: tool.name,
               to: `/tools/${encodeURIComponent(tool.id)}`,

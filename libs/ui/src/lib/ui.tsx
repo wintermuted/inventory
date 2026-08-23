@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CalendarDays,
   ChefHat,
   CookingPot,
   Moon,
@@ -21,6 +22,7 @@ const navigation = [
   { to: '/locations', label: 'Locations', icon: MapPin },
   { to: '/leftovers', label: 'Leftovers', icon: Snowflake },
   { to: '/recipes', label: 'Recipes', icon: BookOpen },
+  { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
