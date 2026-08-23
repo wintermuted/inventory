@@ -297,7 +297,7 @@ test('links leftover storage sections to location details', async ({ page }) => 
     locationOptions.getByRole('button', { name: 'Grid view' })
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
-    butter.getByRole('img', { name: 'Butter image placeholder' })
+    butter.getByRole('img', { name: 'Butter preview' })
   ).toBeVisible();
   await expect(
     rice.getByRole('img', {
@@ -1051,12 +1051,12 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   ).toContainText('0.5 of 2 lb remaining');
 });
 
-test('shows editable ingredient and tool previews with placeholders', async ({
+test('shows editable ingredient previews and tool placeholders', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await expect(
-    page.getByRole('img', { name: 'Butter image placeholder' })
+    page.getByRole('img', { name: 'Butter preview' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   await expect(
