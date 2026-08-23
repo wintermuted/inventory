@@ -4,8 +4,11 @@ import {
   Leftover,
   Recipe,
   RecipeDraft,
+  estimatedRecipeCost,
   evaluateRecipe,
+  ingredientQuantityStatus,
   normalizeName,
+  scaleRecipeIngredient,
 } from '@inventory/domain';
 import {
   Breadcrumbs,
@@ -15,18 +18,21 @@ import {
 } from '@inventory/ui';
 import {
   BookOpen,
+  CalendarPlus,
   CheckCircle2,
   ChefHat,
+  Heart,
   LayoutGrid,
   List,
   Pencil,
   Plus,
   Search,
+  ShoppingCart,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
-import { FormEvent, KeyboardEvent, useMemo, useState } from 'react';
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
@@ -70,6 +76,17 @@ const presetRecipeCategories = [
   'Other',
 ];
 const customCategoryValue = '__custom-category__';
+const currencyFormatter = new Intl.NumberFormat(undefined, {
+  style: 'currency',
+  currency: 'USD',
+});
+
+function recipeCost(
+  recipe: Pick<Recipe, 'estimatedCostPerServing' | 'servings'>,
+  servings = recipe.servings
+) {
+  return currencyFormatter.format(estimatedRecipeCost(recipe, servings));
+}
 
 function ingredientDescriptions(
   ids: string[],
@@ -292,6 +309,10 @@ function RecipeCard({
           <dt>Cook time</dt>
           <dd>{recipe.cookTimeMinutes} min</dd>
         </div>
+        <div>
+          <dt>Estimated cost</dt>
+          <dd>{recipeCost(recipe)}</dd>
+        </div>
         {!ready ? (
           <>
             <div>
@@ -336,13 +357,23 @@ interface RecipeDetailPageProps {
   recipe?: Recipe;
   ingredients: Ingredient[];
   tools: CookingTool[];
+  onToggleFavorite?: (id: string, favorite: boolean) => Promise<void>;
 }
 
 export function RecipeDetailPage({
   recipe,
   ingredients,
   tools,
+  onToggleFavorite,
 }: RecipeDetailPageProps) {
+  const [requestedServings, setRequestedServings] = useState(
+    recipe?.servings ?? 1
+  );
+
+  useEffect(() => {
+    setRequestedServings(recipe?.servings ?? 1);
+  }, [recipe]);
+
   if (!recipe) {
     return (
       <>
@@ -396,6 +427,35 @@ export function RecipeDetailPage({
         }
         action={
           <div className={styles.recipeHeaderActions}>
+            <Link
+              className="btn btn-sm btn-secondary-neutral"
+              to={`/meal-plan?recipe=${encodeURIComponent(recipe.id)}`}
+            >
+              <CalendarPlus aria-hidden="true" size={16} />
+              Add to meal plan
+            </Link>
+            <button
+              aria-pressed={recipe.favorite}
+              className="btn btn-sm btn-secondary-neutral"
+              type="button"
+              onClick={() =>
+                void onToggleFavorite?.(recipe.id, !recipe.favorite)
+              }
+            >
+              <Heart
+                aria-hidden="true"
+                fill={recipe.favorite ? 'currentColor' : 'none'}
+                size={16}
+              />
+              {recipe.favorite ? 'Favorited' : 'Favorite'}
+            </button>
+            <Link
+              className="btn btn-sm btn-primary-neutral"
+              to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+            >
+              <Pencil aria-hidden="true" size={16} />
+              Edit recipe
+            </Link>
             <span
               className={`${styles.recipeStatusBadge} ${
                 match.cookable ? styles.recipeReady : styles.recipeBlocked
@@ -409,13 +469,6 @@ export function RecipeDetailPage({
               )}
               {match.cookable ? 'Ready to cook' : 'Not ready to cook'}
             </span>
-            <Link
-              className="btn btn-sm btn-primary-neutral"
-              to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
-            >
-              <Pencil aria-hidden="true" size={16} />
-              Edit recipe
-            </Link>
           </div>
         }
       />
@@ -435,13 +488,35 @@ export function RecipeDetailPage({
             <div>
               <dt>Serves</dt>
               <dd>
-                {recipe.servings}{' '}
-                {recipe.servings === 1 ? 'person' : 'people'}
+                <label className={styles.servingControl}>
+                  <span className="sr-only">Servings to make</span>
+                  <input
+                    aria-label="Servings to make"
+                    min="1"
+                    step="1"
+                    type="number"
+                    value={requestedServings}
+                    onChange={(event) =>
+                      setRequestedServings(
+                        Math.max(1, Number(event.currentTarget.value))
+                      )
+                    }
+                  />
+                  {requestedServings === 1 ? 'person' : 'people'}
+                </label>
               </dd>
             </div>
             <div>
               <dt>Cook time</dt>
               <dd>{recipe.cookTimeMinutes} min</dd>
+            </div>
+            <div>
+              <dt>Estimated cost</dt>
+              <dd>
+                {recipeCost(recipe, requestedServings)} ({currencyFormatter.format(
+                  recipe.estimatedCostPerServing
+                )} per serving)
+              </dd>
             </div>
             <div>
               <dt>Tags</dt>
@@ -461,7 +536,17 @@ export function RecipeDetailPage({
               {recipeIngredients.map(({ ingredientId, optional }) => {
                 const ingredient = ingredientLookup.get(ingredientId);
                 const amount = ingredientQuantityLookup.get(ingredientId);
+                const scaledAmount = amount
+                  ? scaleRecipeIngredient(
+                      amount,
+                      recipe.servings,
+                      requestedServings
+                    )
+                  : undefined;
                 const name = ingredient?.name ?? 'Deleted item';
+                const quantityStatus = ingredient
+                  ? ingredientQuantityStatus(ingredient)
+                  : 'unknown';
                 return (
                   <li
                     aria-label={`${name} (${optional ? 'optional' : 'required'})`}
@@ -493,18 +578,51 @@ export function RecipeDetailPage({
                         >
                           {ingredient?.present ? 'Available' : 'Not available'}
                         </span>
+                        {quantityStatus !== 'known' ? (
+                          <span
+                            className={`${styles.quantityBadge} ${
+                              quantityStatus === 'low'
+                                ? styles.quantityLow
+                                : styles.quantityUnknown
+                            }`}
+                          >
+                            {quantityStatus === 'low'
+                              ? 'Low quantity'
+                              : 'Quantity unknown'}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <dl>
                       <div>
                         <dt>Quantity</dt>
                         <dd>
-                          {amount
-                            ? `${amount.quantity} ${amount.unit}`
+                          {scaledAmount
+                            ? `${scaledAmount.quantity} ${scaledAmount.unit}`
+                            : 'Not specified'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Estimated cost</dt>
+                        <dd>
+                          {scaledAmount
+                            ? currencyFormatter.format(scaledAmount.estimatedCost)
                             : 'Not specified'}
                         </dd>
                       </div>
                     </dl>
+                    {ingredient ? (
+                      <Link
+                        aria-label={`Add ${name} to shopping list`}
+                        className="btn btn-sm btn-secondary-neutral"
+                        to={`/meal-plan?ingredient=${encodeURIComponent(
+                          ingredient.id
+                        )}`}
+                      >
+                        <ShoppingCart aria-hidden="true" size={15} />
+                        Add to shopping list
+                      </Link>
+                    ) : null}
                   </li>
                 );
               })}
@@ -892,6 +1010,7 @@ export function RecipesPage({
                     </h3>
                     <p>
                       {recipe.category} · Serves {recipe.servings} ·{' '}
+                      {recipeCost(recipe)} estimated ·{' '}
                       {recipe.requiredIngredientIds.length} required ingredients
                       {' · '}
                       {recipe.requiredToolIds.length} required tools
@@ -946,6 +1065,7 @@ const emptyDraft: RecipeDraft = {
   instructions: [''],
   servings: 2,
   cookTimeMinutes: 30,
+  estimatedCostPerServing: 2.5,
   requiredIngredientIds: [],
   optionalIngredientIds: [],
   ingredientQuantities: [],
@@ -963,6 +1083,7 @@ function draftForRecipe(recipe?: Recipe): RecipeDraft {
         instructions: [...recipe.instructions],
         servings: recipe.servings,
         cookTimeMinutes: recipe.cookTimeMinutes,
+        estimatedCostPerServing: recipe.estimatedCostPerServing,
         requiredIngredientIds: [...recipe.requiredIngredientIds],
         optionalIngredientIds: [...recipe.optionalIngredientIds],
         ingredientQuantities: recipe.ingredientQuantities.map((amount) => ({
@@ -1061,7 +1182,12 @@ export function RecipeEditorPage({
             ? current.ingredientQuantities
             : [
                 ...current.ingredientQuantities,
-                { ingredientId: id, quantity: 1, unit: 'item' },
+                {
+                  ingredientId: id,
+                  quantity: 1,
+                  unit: 'item',
+                  estimatedCost: 0,
+                },
               ]
           : current.ingredientQuantities.filter(
               ({ ingredientId }) => ingredientId !== id
@@ -1072,7 +1198,7 @@ export function RecipeEditorPage({
 
   function setIngredientAmount(
     ingredientId: string,
-    field: 'quantity' | 'unit',
+    field: 'quantity' | 'unit' | 'estimatedCost',
     value: string
   ) {
     setDraft((current) => ({
@@ -1081,7 +1207,7 @@ export function RecipeEditorPage({
         amount.ingredientId === ingredientId
           ? {
               ...amount,
-              [field]: field === 'quantity' ? Number(value) : value,
+              [field]: field === 'unit' ? value : Number(value),
             }
           : amount
       ),
@@ -1118,7 +1244,7 @@ export function RecipeEditorPage({
           </div>
           <BookOpen aria-hidden="true" size={24} />
         </div>
-        <div className={styles.formGrid}>
+        <div className={`${styles.formGrid} ${styles.recipeMetrics}`}>
           <label>
             Recipe title
             <input
@@ -1201,6 +1327,32 @@ export function RecipeEditorPage({
                 setDraft((current) => ({ ...current, cookTimeMinutes }));
               }}
             />
+          </label>
+          <label>
+            Estimated cost per serving (USD)
+            <input
+              min="0.01"
+              required
+              step="0.01"
+              type="number"
+              value={draft.estimatedCostPerServing}
+              onChange={(event) => {
+                const estimatedCostPerServing = Number(event.currentTarget.value);
+                setDraft((current) => ({
+                  ...current,
+                  estimatedCostPerServing,
+                }));
+              }}
+            />
+            <span className={styles.fieldHint} role="status">
+              Estimated total for {draft.servings}{' '}
+              {draft.servings === 1 ? 'serving' : 'servings'}:{' '}
+              {currencyFormatter.format(
+                Math.round(
+                  draft.estimatedCostPerServing * draft.servings * 100
+                ) / 100
+              )}
+            </span>
           </label>
           <div className={styles.tagsField}>
             <label htmlFor="recipe-tags">Tags</label>
@@ -1349,7 +1501,7 @@ interface IngredientRequirementPickerProps {
   onToggle: (id: string, checked: boolean) => void;
   onAmountChange: (
     ingredientId: string,
-    field: 'quantity' | 'unit',
+    field: 'quantity' | 'unit' | 'estimatedCost',
     value: string
   ) => void;
 }
@@ -1417,6 +1569,27 @@ function IngredientRequirementPicker({
                         )
                       }
                       placeholder="unit"
+                    />
+                  </label>
+                  <label>
+                    <span className="sr-only">
+                      {item.name} estimated cost
+                    </span>
+                    <input
+                      aria-label={`${item.name} estimated cost`}
+                      min="0"
+                      required
+                      step="0.01"
+                      type="number"
+                      value={amount?.estimatedCost ?? ''}
+                      onChange={(event) =>
+                        onAmountChange(
+                          item.id,
+                          'estimatedCost',
+                          event.currentTarget.value
+                        )
+                      }
+                      placeholder="cost"
                     />
                   </label>
                 </div>

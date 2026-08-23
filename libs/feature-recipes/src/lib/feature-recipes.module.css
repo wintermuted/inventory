@@ -231,13 +231,28 @@
   gap: 0.35rem;
 }
 
-.availabilityBadge {
+.availabilityBadge,
+.quantityBadge {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.45rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 800;
+}
+
+.quantityLow {
+  color: var(--wm-color-warning, #9a6700);
+  background: color-mix(
+    in srgb,
+    var(--wm-color-warning, #9a6700) 14%,
+    transparent
+  );
+}
+
+.quantityUnknown {
+  color: var(--wm-color-text-muted);
+  background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
 .available {
@@ -311,6 +326,20 @@
   gap: 1rem;
 }
 
+.recipeMetrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.servingControl {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.servingControl input {
+  width: 5rem;
+}
+
 .tagsField {
   grid-column: 1 / -1;
 }
@@ -319,6 +348,10 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
+}
+
+.recipeMetrics {
+  grid-template-columns: 1fr;
 }
 
 .requirements fieldset {
@@ -365,7 +398,7 @@
 
 .amountFields {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 0.8fr);
   gap: 0.4rem;
   padding: 0 0 0.4rem 1.65rem;
 }
@@ -651,7 +684,7 @@
 }
 
 .plannedMeals li,
-.shoppingList li {
+.shoppingItemHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -660,6 +693,7 @@
 
 .plannedMeals li > div {
   display: grid;
+  gap: 0.15rem;
   min-width: 0;
 }
 
@@ -668,6 +702,35 @@
   font-size: 0.68rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.mealReadiness {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.3rem;
+}
+
+.mealReadinessStatus {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.mealReady {
+  color: var(--wm-color-accent);
+}
+
+.mealBlocked {
+  color: var(--wm-color-danger, #c63c4a);
+}
+
+.mealReadiness p {
+  margin: 0;
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
 }
 
 .addMealForm {
@@ -701,13 +764,53 @@
   margin-bottom: 1rem;
 }
 
-.shoppingList li {
-  padding: 0.65rem 0;
+.shoppingGroups,
+.shoppingItem {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.shoppingGroup {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.shoppingGroup + .shoppingGroup {
+  padding-top: 1rem;
   border-top: 1px solid var(--wm-color-border);
 }
 
-.shoppingList li span {
+.shoppingGroupHeading h3,
+.shoppingGroupHeading p {
+  margin: 0;
+}
+
+.shoppingGroupHeading h3 {
+  font-size: 0.95rem;
+}
+
+.shoppingItemHeading {
+  padding: 0.15rem 0;
+}
+
+.shoppingItemName {
   text-transform: capitalize;
+}
+
+.shoppingNeededBy {
+  gap: 0.35rem !important;
+  padding-left: 0.75rem !important;
+  border-left: 2px solid var(--wm-color-border);
+}
+
+.shoppingNeededBy li {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.shoppingNeededBy span {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
 }
 
 .shoppingListEmpty {

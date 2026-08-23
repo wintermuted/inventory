@@ -233,6 +233,14 @@
   min-width: 0;
 }
 
+.itemLowQuantity {
+  border-color: var(--wm-color-warning, #9a6700);
+}
+
+.itemUnknownQuantity {
+  border-style: dashed;
+}
+
 .catalogImage {
   height: 10rem;
   margin: 0;
@@ -292,6 +300,29 @@
 
 .itemQuantity {
   font-weight: 700;
+}
+
+.stockBadge {
+  width: fit-content;
+  margin-top: 0.25rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.stockLow {
+  color: var(--wm-color-warning, #9a6700);
+  background: color-mix(
+    in srgb,
+    var(--wm-color-warning, #9a6700) 14%,
+    transparent
+  );
+}
+
+.stockUnknown {
+  color: var(--wm-color-text-muted);
+  background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
 .itemCardActions {

@@ -72,6 +72,8 @@ export interface Recipe {
   instructions: string[];
   servings: number;
   cookTimeMinutes: number;
+  estimatedCostPerServing: number;
+  favorite: boolean;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -85,6 +87,7 @@ export interface RecipeIngredientQuantity {
   ingredientId: IngredientId;
   quantity: number;
   unit: string;
+  estimatedCost: number;
 }
 
 export interface Leftover {
@@ -115,6 +118,7 @@ export type MealPlanEntry = {
 } & (
   | { itemType: 'recipe'; itemId: RecipeId }
   | { itemType: 'leftover'; itemId: LeftoverId }
+  | { itemType: 'ingredient'; itemId: IngredientId }
 );
 
 export interface MealPlanShoppingItem {
@@ -122,6 +126,14 @@ export interface MealPlanShoppingItem {
   name: string;
   quantity: number | null;
   unit: string | null;
+  neededBy: MealPlanShoppingNeed[];
+}
+
+export interface MealPlanShoppingNeed {
+  mealPlanEntryId: MealPlanEntryId;
+  recipeId: RecipeId | null;
+  recipeTitle: string;
+  date: string;
 }
 
 export interface KitchenLocation {
@@ -170,6 +182,7 @@ export interface RecipeDraft {
   instructions: string[];
   servings: number;
   cookTimeMinutes: number;
+  estimatedCostPerServing: number;
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -206,6 +219,28 @@ export function buildMealPlanShoppingList(
   const shoppingItems = new Map<string, MealPlanShoppingItem>();
 
   for (const entry of entries) {
+    if (entry.itemType === 'ingredient') {
+      const ingredient = ingredientLookup.get(entry.itemId);
+      if (!ingredient) {
+        continue;
+      }
+      const key = `${ingredient.id}:`;
+      const existing = shoppingItems.get(key);
+      const neededBy = {
+        mealPlanEntryId: entry.id,
+        recipeId: null,
+        recipeTitle: 'Shopping list',
+        date: entry.date,
+      };
+      shoppingItems.set(key, {
+        ingredientId: ingredient.id,
+        name: ingredient.name,
+        quantity: null,
+        unit: null,
+        neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
+      });
+      continue;
+    }
     if (entry.itemType !== 'recipe') {
       continue;
     }
@@ -225,6 +260,12 @@ export function buildMealPlanShoppingList(
       const unit = amount?.unit ?? null;
       const key = `${ingredientId}:${unit ?? ''}`;
       const existing = shoppingItems.get(key);
+      const neededBy = {
+        mealPlanEntryId: entry.id,
+        recipeId: recipe.id,
+        recipeTitle: recipe.title,
+        date: entry.date,
+      };
       shoppingItems.set(key, {
         ingredientId,
         name: ingredient?.name ?? 'Deleted ingredient',
@@ -235,6 +276,7 @@ export function buildMealPlanShoppingList(
             ? existing.quantity + amount.quantity
             : amount?.quantity ?? null,
         unit,
+        neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
     }
   }
@@ -248,6 +290,39 @@ export function buildMealPlanShoppingList(
 
 export function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
+export type IngredientQuantityStatus = 'known' | 'low' | 'unknown';
+
+export function ingredientQuantityStatus(
+  ingredient: Pick<Ingredient, 'quantity' | 'remainingQuantity'>
+): IngredientQuantityStatus {
+  if (ingredient.quantity === null || ingredient.remainingQuantity === null) {
+    return 'unknown';
+  }
+  return ingredient.remainingQuantity <= ingredient.quantity * 0.25
+    ? 'low'
+    : 'known';
+}
+
+export function estimatedRecipeCost(
+  recipe: Pick<Recipe, 'estimatedCostPerServing' | 'servings'>,
+  servings = recipe.servings
+): number {
+  return Math.round(recipe.estimatedCostPerServing * servings * 100) / 100;
+}
+
+export function scaleRecipeIngredient(
+  amount: RecipeIngredientQuantity,
+  recipeServings: number,
+  requestedServings: number
+): RecipeIngredientQuantity {
+  const scale = requestedServings / recipeServings;
+  return {
+    ...amount,
+    quantity: Math.round(amount.quantity * scale * 100) / 100,
+    estimatedCost: Math.round(amount.estimatedCost * scale * 100) / 100,
+  };
 }
 
 export function evaluateRecipe(
@@ -331,6 +406,12 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   if (!Number.isInteger(draft.cookTimeMinutes) || draft.cookTimeMinutes <= 0) {
     errors.push('Cook time must be a whole number greater than zero.');
   }
+  if (
+    !Number.isFinite(draft.estimatedCostPerServing) ||
+    draft.estimatedCostPerServing <= 0
+  ) {
+    errors.push('Estimated cost per serving must be greater than zero.');
+  }
   if (instructions.length === 0) {
     errors.push('Add at least one instruction.');
   }
@@ -372,11 +453,17 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   }
   if (
     draft.ingredientQuantities.some(
-      ({ quantity, unit }) =>
-        !Number.isFinite(quantity) || quantity <= 0 || !unit.trim()
+      ({ quantity, unit, estimatedCost }) =>
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !unit.trim() ||
+        !Number.isFinite(estimatedCost) ||
+        estimatedCost < 0
     )
   ) {
-    errors.push('Ingredient quantities must be greater than zero and include a unit.');
+    errors.push(
+      'Ingredient quantities must be greater than zero and include a unit and non-negative estimated cost.'
+    );
   }
   if (new Set(draft.requiredToolIds).size !== draft.requiredToolIds.length) {
     errors.push('Required tools cannot contain duplicates.');

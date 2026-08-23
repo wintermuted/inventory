@@ -3,9 +3,12 @@ import {
   Ingredient,
   Recipe,
   buildMealPlanShoppingList,
+  estimatedRecipeCost,
   evaluateRecipe,
+  ingredientQuantityStatus,
   normalizeName,
   rankPartiallyMatchedRecipes,
+  scaleRecipeIngredient,
   validateRecipeDraft,
 } from './domain.js';
 
@@ -52,11 +55,13 @@ const recipe: Recipe = {
   instructions: ['Cook it'],
   servings: 2,
   cookTimeMinutes: 30,
+  estimatedCostPerServing: 2.5,
+  favorite: false,
   requiredIngredientIds: ['flour'],
   optionalIngredientIds: ['pepper'],
   ingredientQuantities: [
-    { ingredientId: 'flour', quantity: 1, unit: 'cup' },
-    { ingredientId: 'pepper', quantity: 1, unit: 'tsp' },
+    { ingredientId: 'flour', quantity: 1, unit: 'cup', estimatedCost: 3 },
+    { ingredientId: 'pepper', quantity: 1, unit: 'tsp', estimatedCost: 0.5 },
   ],
   requiredToolIds: ['pan'],
   tags: [],
@@ -67,6 +72,29 @@ const recipe: Recipe = {
 describe('inventory domain', () => {
   it('normalizes names for duplicate detection', () => {
     expect(normalizeName('  Olive   Oil ')).toBe('olive oil');
+  });
+
+  it('identifies unknown and low ingredient quantities', () => {
+    expect(
+      ingredientQuantityStatus({ quantity: null, remainingQuantity: null })
+    ).toBe('unknown');
+    expect(
+      ingredientQuantityStatus({ quantity: 8, remainingQuantity: 2 })
+    ).toBe('low');
+    expect(
+      ingredientQuantityStatus({ quantity: 8, remainingQuantity: 3 })
+    ).toBe('known');
+  });
+
+  it('scales estimated recipe cost with servings', () => {
+    expect(estimatedRecipeCost(recipe)).toBe(5);
+    expect(estimatedRecipeCost(recipe, 6)).toBe(15);
+    expect(scaleRecipeIngredient(recipe.ingredientQuantities[0], 2, 6)).toEqual({
+      ingredientId: 'flour',
+      quantity: 3,
+      unit: 'cup',
+      estimatedCost: 9,
+    });
   });
 
   it('requires every required ingredient and tool', () => {
@@ -122,6 +150,20 @@ describe('inventory domain', () => {
         name: 'flour',
         quantity: 2,
         unit: 'cup',
+        neededBy: [
+          {
+            mealPlanEntryId: 'meal-1',
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+            date: '2026-08-24',
+          },
+          {
+            mealPlanEntryId: 'meal-2',
+            recipeId: recipe.id,
+            recipeTitle: recipe.title,
+            date: '2026-08-25',
+          },
+        ],
       },
     ]);
   });
@@ -180,6 +222,7 @@ describe('inventory domain', () => {
       instructions: [],
       servings: 0,
       cookTimeMinutes: 0,
+      estimatedCostPerServing: 0,
       requiredIngredientIds: [],
       optionalIngredientIds: [],
       ingredientQuantities: [],
@@ -193,6 +236,7 @@ describe('inventory domain', () => {
       'Recipe category is required.',
       'Servings must be a whole number greater than zero.',
       'Cook time must be a whole number greater than zero.',
+      'Estimated cost per serving must be greater than zero.',
       'Add at least one instruction.',
     ]);
   });
