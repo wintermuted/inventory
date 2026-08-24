@@ -150,6 +150,7 @@ export function LocationsPage({
         description={
           'Manage storage locations, classify their rooms, and see what is stored in each one.'
         }
+        navigationPath="/locations"
         action={
           <button
             className="btn btn-sm btn-primary-neutral"

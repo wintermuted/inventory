@@ -1,4 +1,6 @@
 .shell {
+  --footer-clearance: 4.75rem;
+
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -9,8 +11,8 @@
 }
 
 .headerInner {
-  width: min(100%, 88rem);
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
 }
 
 .brand {
@@ -40,22 +42,33 @@
   flex: 1 0 auto;
   width: min(100%, 88rem);
   margin: 0 auto;
-  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2.5vw, 2.5rem) 3rem;
+  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2.5vw, 2.5rem)
+    var(--footer-clearance);
+}
+
+.mainFullWidth {
+  width: 100%;
+  max-width: none;
 }
 
 .footer {
-  flex: 0 0 auto;
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border-top: 1px solid var(--wm-color-border);
   background: var(--wm-color-bg);
+  box-shadow: 0 -0.35rem 1rem rgb(0 0 0 / 8%);
 }
 
 .footerInner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: min(100%, 88rem);
+  width: 100%;
+  max-width: none;
   min-height: 3.25rem;
-  margin: 0 auto;
   padding: 0.6rem clamp(1rem, 2.5vw, 2.5rem);
   color: var(--wm-color-text-muted);
   font-size: 0.8rem;
@@ -146,7 +159,18 @@
   color: var(--wm-color-accent);
 }
 
-.pageHeader h1 {
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.pageTitle svg {
+  flex: 0 0 auto;
+  color: var(--wm-color-accent);
+}
+
+.pageTitle h1 {
   margin: 0;
   font-size: clamp(1.65rem, 3vw, 2.25rem);
   letter-spacing: -0.02em;
@@ -194,12 +218,11 @@
   justify-items: center;
   gap: 0.5rem;
   color: var(--wm-color-text-muted);
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--wm-color-accent) 12%, transparent),
-      var(--wm-color-surface-muted)
-    );
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--wm-color-accent) 12%, transparent),
+    var(--wm-color-surface-muted)
+  );
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -217,6 +240,10 @@
 }
 
 @media (max-width: 760px) {
+  .shell {
+    --footer-clearance: 9rem;
+  }
+
   .headerInner {
     display: grid;
     grid-template-columns: 1fr;

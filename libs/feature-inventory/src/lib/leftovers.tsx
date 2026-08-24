@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  DefrostTimeField,
+  formatDefrostTime,
+  requiresDefrost,
+} from './defrost-time';
 import styles from './leftovers.module.css';
 
 interface LeftoversPageProps {
@@ -29,6 +34,28 @@ interface LeftoversPageProps {
 }
 
 const quantityUnits = ['servings', 'portions', 'containers', 'cups'];
+
+const leftoverDateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+function dateInputValue(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+function displayDate(date: string): string {
+  return leftoverDateFormatter.format(new Date(`${date}T00:00:00`));
+}
 
 export function LeftoversPage({
   leftovers,
@@ -45,6 +72,9 @@ export function LeftoversPage({
   const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('servings');
   const [containerToolId, setContainerToolId] = useState('');
+  const [cookedOn, setCookedOn] = useState(() => dateInputValue(new Date()));
+  const [eatBy, setEatBy] = useState(() => dateInputValue(addDays(new Date(), 4)));
+  const [defrostTimeMinutes, setDefrostTimeMinutes] = useState('480');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,6 +94,8 @@ export function LeftoversPage({
           leftover.name,
           leftover.storage,
           leftover.unit,
+          leftover.cookedOn,
+          leftover.eatBy,
           containerName,
         ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
       })
@@ -77,6 +109,16 @@ export function LeftoversPage({
     setQuantity(String(leftover?.quantity ?? 1));
     setUnit(leftover?.unit ?? 'servings');
     setContainerToolId(leftover?.containerToolId ?? '');
+    setCookedOn(leftover?.cookedOn ?? dateInputValue(new Date()));
+    setEatBy(
+      leftover?.eatBy ?? dateInputValue(addDays(new Date(), 4))
+    );
+    setDefrostTimeMinutes(
+      leftover?.defrostTimeMinutes === null ||
+        leftover?.defrostTimeMinutes === undefined
+        ? '480'
+        : String(leftover.defrostTimeMinutes)
+    );
     setError('');
     dialog.current?.showModal();
   }
@@ -94,6 +136,11 @@ export function LeftoversPage({
           quantity: Number(quantity),
           unit,
           containerToolId: containerToolId || null,
+          cookedOn,
+          eatBy,
+          defrostTimeMinutes: requiresDefrost(storage)
+            ? Number(defrostTimeMinutes)
+            : null,
         },
         editing?.id
       );
@@ -113,6 +160,7 @@ export function LeftoversPage({
         eyebrow="Prepared food"
         title="Leftovers"
         description="Track prepared dishes stored in your fridge or freezer."
+        navigationPath="/leftovers"
         action={
           <button className="btn btn-sm btn-primary-neutral" type="button" onClick={() => openEditor()}>
             <Plus aria-hidden="true" size={18} />
@@ -219,6 +267,16 @@ export function LeftoversPage({
                         <p>
                           {leftover.quantity} {leftover.unit}
                         </p>
+                        <p>
+                          Cooked {displayDate(leftover.cookedOn)} · Eat by{' '}
+                          {displayDate(leftover.eatBy)}
+                        </p>
+                        {requiresDefrost(leftover.storage) ? (
+                          <p>
+                            Defrost time:{' '}
+                            {formatDefrostTime(leftover.defrostTimeMinutes)}
+                          </p>
+                        ) : null}
                         {leftover.containerToolId ? (
                           <p>
                             Container:{' '}
@@ -356,6 +414,34 @@ export function LeftoversPage({
               </select>
             </label>
           </div>
+          <div className={styles.quantityFields}>
+            <label>
+              Cooked on
+              <input
+                max={eatBy}
+                required
+                type="date"
+                value={cookedOn}
+                onChange={(event) => setCookedOn(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              Eat by
+              <input
+                min={cookedOn}
+                required
+                type="date"
+                value={eatBy}
+                onChange={(event) => setEatBy(event.currentTarget.value)}
+              />
+            </label>
+          </div>
+          {requiresDefrost(storage) ? (
+            <DefrostTimeField
+              value={defrostTimeMinutes}
+              onChange={setDefrostTimeMinutes}
+            />
+          ) : null}
           <label>
             Container
             <select

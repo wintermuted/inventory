@@ -28,6 +28,12 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './feature-inventory.module.css';
+import {
+  DefrostTimeField,
+  formatDefrostTime,
+  requiresDefrost,
+} from './defrost-time';
+import { QuantityFields, measurementUnits } from './quantity-fields';
 
 interface IngredientInventoryProps {
   ingredients: Ingredient[];
@@ -43,8 +49,10 @@ interface IngredientInventoryProps {
     measurementSystem: MeasurementSystem,
     quantityUnit: string,
     quantity: number,
-    remainingQuantity: number
+    remainingQuantity: number,
+    defrostTimeMinutes: number | null
   ) => Promise<void>;
+  onAddFromCatalog: (id: string) => Promise<void>;
   onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
   onSetQuantity: (
     id: string,
@@ -89,6 +97,8 @@ interface CatalogItem {
   quantityUnit?: string;
   quantity?: number | null;
   remainingQuantity?: number | null;
+  defrostTimeMinutes?: number | null;
+  inKitchen?: boolean;
   capacityMeasurementSystem?: MeasurementSystem | null;
   capacityUnit?: string | null;
   capacity?: number | null;
@@ -114,11 +124,13 @@ interface CatalogPageProps {
     quantityUnit: string,
     quantity: number,
     remainingQuantity: number,
+    defrostTimeMinutes: number | null,
     capacityMeasurementSystem: MeasurementSystem,
     capacityUnit: string,
     capacity: number
   ) => Promise<void>;
   onToggle: (id: string, selected: boolean) => Promise<void>;
+  onAddExisting?: (id: string) => Promise<void>;
   onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
   onEditQuantity?: (item: CatalogItem) => void;
   onEditCapacity?: (item: CatalogItem) => void;
@@ -135,10 +147,6 @@ const presetCategories = {
     'Other',
   ],
 } as const;
-const measurementUnits: Record<MeasurementSystem, string[]> = {
-  metric: ['g', 'kg', 'mL', 'L'],
-  imperial: ['oz', 'lb', 'fl oz', 'cup'],
-};
 const capacityUnits: Record<MeasurementSystem, string[]> = {
   metric: ['mL', 'L'],
   imperial: ['fl oz', 'cup'],
@@ -168,6 +176,7 @@ function CatalogPage({
   locationOptions,
   viewOptions = false,
   onAdd,
+  onAddExisting,
   onToggle,
   onSetImage,
   onEditQuantity,
@@ -196,6 +205,7 @@ function CatalogPage({
   const [quantityUnit, setQuantityUnit] = useState('g');
   const [quantity, setQuantity] = useState('1');
   const [remainingQuantity, setRemainingQuantity] = useState('1');
+  const [defrostTimeMinutes, setDefrostTimeMinutes] = useState('30');
   const [capacityMeasurementSystem, setCapacityMeasurementSystem] =
     useState<MeasurementSystem>('metric');
   const [capacityUnit, setCapacityUnit] = useState('L');
@@ -203,6 +213,8 @@ function CatalogPage({
   const [addError, setAddError] = useState('');
   const [toggleError, setToggleError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [addTab, setAddTab] = useState<'catalog' | 'custom'>('catalog');
+  const [addingCatalogItemId, setAddingCatalogItemId] = useState<string>();
   const addDialog = useRef<HTMLDialogElement>(null);
   const imageDialog = useRef<HTMLDialogElement>(null);
   const [imageItem, setImageItem] = useState<CatalogItem>();
@@ -212,18 +224,30 @@ function CatalogPage({
   const [pendingSelections, setPendingSelections] = useState<
     Record<string, boolean>
   >({});
+  const kitchenItems = useMemo(
+    () =>
+      noun === 'ingredient'
+        ? items.filter((item) => item.inKitchen !== false)
+        : items,
+    [items, noun]
+  );
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     return normalizedQuery
-      ? items.filter(
+      ? kitchenItems.filter(
           (item) =>
             item.name.toLocaleLowerCase().includes(normalizedQuery) ||
             item.category.toLocaleLowerCase().includes(normalizedQuery) ||
             item.location?.toLocaleLowerCase().includes(normalizedQuery) ||
             item.tags?.some((tag) => tag.includes(normalizedQuery))
         )
-      : items;
-  }, [items, query]);
+      : kitchenItems;
+  }, [kitchenItems, query]);
+  const availableCatalogItems = items.filter(
+    (item) =>
+      item.inKitchen === false &&
+      !(pendingSelections[item.id] ?? false)
+  );
   const categories = useMemo(
     () =>
       [...new Set([...presetCategories[noun], ...items.map((item) => item.category)])]
@@ -249,7 +273,7 @@ function CatalogPage({
     }
     return [
       ...new Set(
-        items.map((item) =>
+        kitchenItems.map((item) =>
           groupBy === 'category'
             ? item.category
             : item.location || 'Unassigned'
@@ -258,7 +282,7 @@ function CatalogPage({
     ]
       .filter(Boolean)
       .sort((left, right) => left.localeCompare(right));
-  }, [groupBy, items]);
+  }, [groupBy, kitchenItems]);
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
   const itemGroups = useMemo(
     () => {
@@ -374,6 +398,7 @@ function CatalogPage({
         quantityUnit,
         Number(quantity),
         Number(remainingQuantity),
+        requiresDefrost(resolvedLocation) ? Number(defrostTimeMinutes) : null,
         capacityMeasurementSystem,
         capacityUnit,
         Number(capacity)
@@ -390,6 +415,7 @@ function CatalogPage({
       setQuantityUnit('g');
       setQuantity('1');
       setRemainingQuantity('1');
+      setDefrostTimeMinutes('30');
       setCapacityMeasurementSystem('metric');
       setCapacityUnit('L');
       setCapacity('1');
@@ -450,18 +476,45 @@ function CatalogPage({
     }
   }
 
+  async function addCatalogItem(id: string) {
+    setAddError('');
+    setAddingCatalogItemId(id);
+    setPendingSelections((current) => ({ ...current, [id]: true }));
+    try {
+      if (!onAddExisting) {
+        throw new Error('Adding existing ingredients is not configured.');
+      }
+      await onAddExisting(id);
+    } catch (caught) {
+      setAddError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to add ingredient to your kitchen.'
+      );
+    } finally {
+      setAddingCatalogItemId(undefined);
+      setPendingSelections((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    }
+  }
+
   return (
     <>
       <PageHeader
         eyebrow="Kitchen inventory"
         title={title}
         description={description}
+        navigationPath={noun === 'ingredient' ? '/ingredients' : '/tools'}
         action={
           <button
             className="btn btn-sm btn-primary-neutral"
             type="button"
             onClick={() => {
               setAddError('');
+              setAddTab('catalog');
               addDialog.current?.showModal();
             }}
           >
@@ -583,21 +636,139 @@ function CatalogPage({
           setQuantityUnit('g');
           setQuantity('1');
           setRemainingQuantity('1');
+          setDefrostTimeMinutes('30');
           setCapacityMeasurementSystem('metric');
           setCapacityUnit('L');
           setCapacity('1');
           setAddError('');
+          setAddTab('catalog');
         }}
       >
-        <form onSubmit={submit}>
+        <div>
+          <h2 id={`add-${noun}-title`}>
+            {noun === 'ingredient' ? 'Add ingredient' : 'Add a custom tool'}
+          </h2>
+          <p>
+            {noun === 'ingredient'
+              ? 'Choose an ingredient from the catalog or define your own.'
+              : 'Custom items stay on this device with the rest of your inventory.'}
+          </p>
+        </div>
+        {noun === 'ingredient' ? (
+          <>
+            <div
+              aria-label="Add ingredient options"
+              className={styles.addTabs}
+              role="tablist"
+            >
+              <button
+                aria-controls="ingredient-catalog-panel"
+                aria-selected={addTab === 'catalog'}
+                className={addTab === 'catalog' ? styles.activeAddTab : ''}
+                id="ingredient-catalog-tab"
+                role="tab"
+                type="button"
+                onClick={() => {
+                  setAddError('');
+                  setAddTab('catalog');
+                }}
+              >
+                Ingredient catalog
+              </button>
+              <button
+                aria-controls="custom-ingredient-panel"
+                aria-selected={addTab === 'custom'}
+                className={addTab === 'custom' ? styles.activeAddTab : ''}
+                id="custom-ingredient-tab"
+                role="tab"
+                type="button"
+                onClick={() => {
+                  setAddError('');
+                  setAddTab('custom');
+                  requestAnimationFrame(() =>
+                    document.getElementById('custom-ingredient-name')?.focus()
+                  );
+                }}
+              >
+                Custom ingredient
+              </button>
+            </div>
+            <section
+              aria-labelledby="ingredient-catalog-tab"
+              className={styles.addCatalogPanel}
+              hidden={addTab !== 'catalog'}
+              id="ingredient-catalog-panel"
+              role="tabpanel"
+            >
+              {availableCatalogItems.length ? (
+                <ul className={styles.addCatalogList}>
+                  {availableCatalogItems.map((item) => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>
+                          <Link
+                            to={`/ingredients/${encodeURIComponent(item.id)}`}
+                          >
+                            {item.name}
+                          </Link>
+                        </strong>
+                        <span>
+                          {item.category} · {item.location}
+                        </span>
+                      </div>
+                      <button
+                        aria-label={`Add ${item.name} to kitchen`}
+                        className="btn btn-sm btn-primary-neutral"
+                        disabled={addingCatalogItemId === item.id}
+                        type="button"
+                        onClick={() => void addCatalogItem(item.id)}
+                      >
+                        <Plus aria-hidden="true" size={16} />
+                        {addingCatalogItemId === item.id ? 'Adding...' : 'Add'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="wm-empty-state">
+                  <p>Every catalog ingredient is already in your kitchen.</p>
+                </div>
+              )}
+              {addError ? (
+                <p className={styles.error} role="alert">
+                  {addError}
+                </p>
+              ) : null}
+              <div className={styles.dialogActions}>
+                <button
+                  className="btn btn-sm btn-secondary-neutral"
+                  type="button"
+                  onClick={() => addDialog.current?.close()}
+                >
+                  Done
+                </button>
+              </div>
+            </section>
+          </>
+        ) : null}
+        <form
+          hidden={noun === 'ingredient' && addTab !== 'custom'}
+          id={noun === 'ingredient' ? 'custom-ingredient-panel' : undefined}
+          role={noun === 'ingredient' ? 'tabpanel' : undefined}
+          aria-labelledby={
+            noun === 'ingredient' ? 'custom-ingredient-tab' : undefined
+          }
+          onSubmit={submit}
+        >
           <div>
-            <h2 id={`add-${noun}-title`}>Add a custom {noun}</h2>
+            <h3>Define a custom {noun}</h3>
             <p>Custom items stay on this device with the rest of your inventory.</p>
           </div>
           <label>
             Name
             <input
-              autoFocus
+              autoFocus={noun === 'tool'}
+              id={`custom-${noun}-name`}
               required
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -693,6 +864,15 @@ function CatalogPage({
               onQuantityChange={setQuantity}
               onQuantityUnitChange={setQuantityUnit}
               onRemainingQuantityChange={setRemainingQuantity}
+            />
+          ) : null}
+          {noun === 'ingredient' &&
+          requiresDefrost(
+            location === customLocationValue ? customLocation : location
+          ) ? (
+            <DefrostTimeField
+              value={defrostTimeMinutes}
+              onChange={setDefrostTimeMinutes}
             />
           ) : null}
           {noun === 'ingredient' ? (
@@ -980,6 +1160,13 @@ function CatalogPage({
                                   : 'Quantity unknown'}
                               </small>
                             ) : null}
+                            {noun === 'ingredient' &&
+                            requiresDefrost(item.location ?? '') ? (
+                              <small className={styles.itemQuantity}>
+                                Defrost time:{' '}
+                                {formatDefrostTime(item.defrostTimeMinutes ?? null)}
+                              </small>
+                            ) : null}
                           </>
                         ) : null}
                         {item.capacity !== undefined &&
@@ -1036,91 +1223,6 @@ function CatalogPage({
         </div>
       ) : null}
     </>
-  );
-}
-
-interface QuantityFieldsProps {
-  idPrefix: string;
-  measurementSystem: MeasurementSystem;
-  quantityUnit: string;
-  quantity: string;
-  remainingQuantity: string;
-  onMeasurementSystemChange: (system: MeasurementSystem) => void;
-  onQuantityUnitChange: (unit: string) => void;
-  onQuantityChange: (quantity: string) => void;
-  onRemainingQuantityChange: (quantity: string) => void;
-}
-
-function QuantityFields({
-  idPrefix,
-  measurementSystem,
-  quantityUnit,
-  quantity,
-  remainingQuantity,
-  onMeasurementSystemChange,
-  onQuantityUnitChange,
-  onQuantityChange,
-  onRemainingQuantityChange,
-}: QuantityFieldsProps) {
-  return (
-    <fieldset className={styles.quantityFields}>
-      <legend>Quantity</legend>
-      <label htmlFor={`${idPrefix}-system`}>
-        Unit system
-        <select
-          id={`${idPrefix}-system`}
-          value={measurementSystem}
-          onChange={(event) =>
-            onMeasurementSystemChange(
-              event.currentTarget.value as MeasurementSystem
-            )
-          }
-        >
-          <option value="metric">Metric</option>
-          <option value="imperial">Imperial</option>
-        </select>
-      </label>
-      <label htmlFor={`${idPrefix}-unit`}>
-        Unit
-        <select
-          id={`${idPrefix}-unit`}
-          value={quantityUnit}
-          onChange={(event) => onQuantityUnitChange(event.currentTarget.value)}
-        >
-          {measurementUnits[measurementSystem].map((unit) => (
-            <option key={unit} value={unit}>
-              {unit}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label htmlFor={`${idPrefix}-total`}>
-        Total quantity
-        <input
-          id={`${idPrefix}-total`}
-          min="0"
-          required
-          step="any"
-          type="number"
-          value={quantity}
-          onChange={(event) => onQuantityChange(event.currentTarget.value)}
-        />
-      </label>
-      <label htmlFor={`${idPrefix}-remaining`}>
-        Quantity remaining
-        <input
-          id={`${idPrefix}-remaining`}
-          min="0"
-          required
-          step="any"
-          type="number"
-          value={remainingQuantity}
-          onChange={(event) =>
-            onRemainingQuantityChange(event.currentTarget.value)
-          }
-        />
-      </label>
-    </fieldset>
   );
 }
 
@@ -1197,6 +1299,7 @@ export function IngredientInventory({
   tools,
   recipes,
   onAdd,
+  onAddFromCatalog,
   onSetImage,
   onSetQuantity,
   onToggle,
@@ -1273,6 +1376,7 @@ export function IngredientInventory({
           selected: ingredient.present,
         }))}
         onAdd={onAdd}
+        onAddExisting={onAddFromCatalog}
         onSetImage={onSetImage}
         onEditQuantity={openQuantityEditor}
         onToggle={onToggle}
@@ -1468,6 +1572,7 @@ export function ToolInventory({
           _quantityUnit,
           _quantity,
           _remainingQuantity,
+          _defrostTimeMinutes,
           containerMeasurementSystem,
           containerCapacityUnit,
           containerCapacity

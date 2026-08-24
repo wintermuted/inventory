@@ -7,8 +7,11 @@ import {
   evaluateRecipe,
   ingredientQuantityStatus,
   normalizeName,
+  orderedChapterRecipeIds,
   rankPartiallyMatchedRecipes,
   scaleRecipeIngredient,
+  summarizeTags,
+  validateRecipeBookDraft,
   validateRecipeDraft,
 } from './domain.js';
 
@@ -24,10 +27,62 @@ const ingredient = (id: string, present: boolean): Ingredient => ({
   quantityUnit: 'g',
   quantity: 1,
   remainingQuantity: 1,
+  defrostTimeMinutes: null,
   notes: '',
+  inKitchen: true,
   present,
   source: 'custom',
   updatedAt: '2026-01-01T00:00:00.000Z',
+});
+
+describe('validateRecipeBookDraft', () => {
+  it('validates publication details and unique chapter membership', () => {
+    const result = validateRecipeBookDraft({
+      title: 'A cookbook',
+      description: 'A useful collection.',
+      coverImageUrl: 'https://example.com/cover.jpg',
+      category: 'Dinner',
+      tags: ['weeknight'],
+      chapters: [
+        { title: 'First', recipeIds: ['recipe-1'], pageNumbers: {} },
+        { title: 'Second', recipeIds: ['recipe-1'], pageNumbers: {} },
+      ],
+      publication: { author: '', publisher: '', year: 999 },
+    });
+
+    expect(result.errors).toEqual([
+      'A recipe can only belong to one chapter in a recipe book.',
+      'Published recipe books require an author.',
+      'Published recipe books require a publisher.',
+      'Publication year must be a valid year.',
+    ]);
+  });
+});
+
+describe('orderedChapterRecipeIds', () => {
+  it('uses page order before manual order', () => {
+    expect(
+      orderedChapterRecipeIds({
+        recipeIds: ['manual-1', 'page-20', 'page-10', 'manual-2'],
+        pageNumbers: { 'page-20': 20, 'page-10': 10 },
+      })
+    ).toEqual(['page-10', 'page-20', 'manual-1', 'manual-2']);
+  });
+});
+
+describe('summarizeTags', () => {
+  it('normalizes, deduplicates, counts, and ranks tags', () => {
+    expect(
+      summarizeTags([
+        { tags: ['Weeknight', 'quick', 'weeknight'] },
+        { tags: ['Quick', 'family'] },
+      ])
+    ).toEqual([
+      { tag: 'quick', count: 2 },
+      { tag: 'family', count: 1 },
+      { tag: 'weeknight', count: 1 },
+    ]);
+  });
 });
 
 const tool = (id: string, owned: boolean): CookingTool => ({
@@ -54,9 +109,11 @@ const recipe: Recipe = {
   imageUrl: null,
   instructions: ['Cook it'],
   servings: 2,
+  prepTimeMinutes: 10,
   cookTimeMinutes: 30,
   estimatedCostPerServing: 2.5,
   favorite: false,
+  bookIds: [],
   requiredIngredientIds: ['flour'],
   optionalIngredientIds: ['pepper'],
   ingredientQuantities: [
@@ -89,12 +146,14 @@ describe('inventory domain', () => {
   it('scales estimated recipe cost with servings', () => {
     expect(estimatedRecipeCost(recipe)).toBe(5);
     expect(estimatedRecipeCost(recipe, 6)).toBe(15);
-    expect(scaleRecipeIngredient(recipe.ingredientQuantities[0], 2, 6)).toEqual({
-      ingredientId: 'flour',
-      quantity: 3,
-      unit: 'cup',
-      estimatedCost: 9,
-    });
+    expect(scaleRecipeIngredient(recipe.ingredientQuantities[0], 2, 6)).toEqual(
+      {
+        ingredientId: 'flour',
+        quantity: 3,
+        unit: 'cup',
+        estimatedCost: 9,
+      }
+    );
   });
 
   it('requires every required ingredient and tool', () => {
@@ -124,6 +183,7 @@ describe('inventory domain', () => {
             date: '2026-08-24',
             itemType: 'recipe',
             itemId: recipe.id,
+            mealTime: 'breakfast',
             createdAt: '2026-08-22T00:00:00.000Z',
           },
           {
@@ -131,6 +191,7 @@ describe('inventory domain', () => {
             date: '2026-08-25',
             itemType: 'recipe',
             itemId: recipe.id,
+            mealTime: 'dinner',
             createdAt: '2026-08-22T00:00:00.000Z',
           },
           {
@@ -138,6 +199,8 @@ describe('inventory domain', () => {
             date: '2026-08-26',
             itemType: 'leftover',
             itemId: 'leftover-1',
+            mealTime: 'lunch',
+            portionQuantity: 1,
             createdAt: '2026-08-22T00:00:00.000Z',
           },
         ],
@@ -221,12 +284,14 @@ describe('inventory domain', () => {
       imageUrl: null,
       instructions: [],
       servings: 0,
+      prepTimeMinutes: 0,
       cookTimeMinutes: 0,
       estimatedCostPerServing: 0,
       requiredIngredientIds: [],
       optionalIngredientIds: [],
       ingredientQuantities: [],
       requiredToolIds: [],
+      bookIds: [],
       tags: [],
     });
 
@@ -235,9 +300,32 @@ describe('inventory domain', () => {
       'Recipe title is required.',
       'Recipe category is required.',
       'Servings must be a whole number greater than zero.',
+      'Prep time must be a whole number greater than zero.',
       'Cook time must be a whole number greater than zero.',
       'Estimated cost per serving must be greater than zero.',
       'Add at least one instruction.',
     ]);
+  });
+
+  it('rejects duplicate recipe book memberships', () => {
+    const result = validateRecipeDraft({
+      title: 'Book test',
+      category: 'Dinner',
+      description: '',
+      imageUrl: null,
+      instructions: ['Cook'],
+      servings: 2,
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 30,
+      estimatedCostPerServing: 2,
+      requiredIngredientIds: [],
+      optionalIngredientIds: [],
+      ingredientQuantities: [],
+      requiredToolIds: [],
+      bookIds: ['book-1', 'book-1'],
+      tags: [],
+    });
+
+    expect(result.errors).toContain('Recipe books cannot contain duplicates.');
   });
 });

@@ -2,35 +2,81 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'What can I cook?' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'What can I cook?' })
+  ).toBeVisible();
+});
+
+test('shows live leftover and ready recipe counts in navigation', async ({
+  page,
+}) => {
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  });
+  const leftoversLink = navigation.getByRole('link', { name: /Leftovers/ });
+  const recipesLink = navigation.getByRole('link', { name: /Recipes/ });
+
+  expect(
+    await navigation.getByRole('link').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href'))
+    )
+  ).toEqual([
+    '/',
+    '/leftovers',
+    '/recipes',
+    '/meal-plan',
+    '/ingredients',
+    '/tools',
+    '/locations',
+    '/settings',
+  ]);
+  await expect(leftoversLink.getByLabel('3 leftovers')).toHaveText('3');
+
+  await recipesLink.click();
+  const readyTab = page.getByRole('tab', { name: /Ready to cook/ });
+  const readyCount = (await readyTab.textContent())?.match(/\d+/)?.[0];
+  expect(readyCount).toBeTruthy();
+  await expect(
+    recipesLink.getByLabel(`${readyCount} ready recipes`)
+  ).toHaveText(readyCount ?? '');
+
+  await leftoversLink.click();
+  await page.getByRole('button', { name: 'Add leftovers' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
+  await dialog.getByLabel('Dish name').fill('Badge test leftovers');
+  await dialog.getByRole('button', { name: 'Add leftovers' }).click();
+
+  await expect(leftoversLink.getByLabel('4 leftovers')).toHaveText('4');
 });
 
 test('uses the shared compact app navigation at desktop and mobile widths', async ({
   page,
 }) => {
-  const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  });
   const header = page.getByRole('banner');
   const footer = page.getByRole('contentinfo');
   await expect(navigation).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Inventory home' })).toBeVisible();
-  await expect(header.getByRole('button', { name: /Use (dark|light) theme/ })).toHaveCount(
-    0
-  );
+  await expect(
+    page.getByRole('link', { name: 'Inventory home' })
+  ).toBeVisible();
+  await expect(
+    header.getByRole('button', { name: /Use (dark|light) theme/ })
+  ).toHaveCount(0);
   await expect(
     footer.getByRole('button', { name: /Use (dark|light) theme/ })
   ).toHaveCount(1);
   const flavorGroup = footer.getByRole('group', { name: 'Theme flavor' });
   await expect(flavorGroup.getByRole('button')).toHaveCount(5);
-  await expect(flavorGroup.getByRole('button', { name: 'Neutral' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    flavorGroup.getByRole('button', { name: 'Neutral' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await flavorGroup.getByRole('button', { name: 'Herb' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
-  await expect(flavorGroup.getByRole('button', { name: 'Herb' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    flavorGroup.getByRole('button', { name: 'Herb' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await footer.getByRole('button', { name: /Use (dark|light) theme/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
   await page.reload();
@@ -38,19 +84,54 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(
     navigation.getByRole('link', { name: 'Discover' })
   ).toHaveAttribute('aria-current', 'page');
+  const desktopViewport = page.viewportSize();
+  const desktopFooterBox = await footer.boundingBox();
+  expect(desktopViewport).not.toBeNull();
+  expect(desktopFooterBox).not.toBeNull();
+  expect(
+    Math.abs(
+      (desktopFooterBox?.y ?? 0) +
+        (desktopFooterBox?.height ?? 0) -
+        (desktopViewport?.height ?? 0)
+    )
+  ).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 375, height: 667 });
-  await expect(navigation.getByRole('link', { name: 'Settings' })).toBeVisible();
+  const mobileFooterBox = await footer.boundingBox();
+  expect(mobileFooterBox).not.toBeNull();
+  expect(
+    Math.abs((mobileFooterBox?.y ?? 0) + (mobileFooterBox?.height ?? 0) - 667)
+  ).toBeLessThanOrEqual(1);
+  await expect(
+    navigation.getByRole('link', { name: 'Settings' })
+  ).toBeVisible();
   await navigation.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reset inventory' })).toHaveClass(
-    /btn-secondary-neutral/
-  );
+  await expect(
+    page.getByRole('button', { name: 'Reset inventory' })
+  ).toHaveClass(/btn-secondary-neutral/);
 
   await navigation.getByRole('link', { name: 'Recipes' }).click();
-  await expect(page.getByRole('link', { name: 'New recipe' })).toHaveClass(
-    /btn-primary-neutral/
-  );
+  const recipesTitle = page.getByRole('heading', { level: 1, name: 'Recipes' });
+  const newRecipe = page.getByRole('link', { name: 'New recipe' });
+  const recipeTabs = page.getByRole('tablist', { name: 'Recipe sections' });
+  const [recipesTitleBox, newRecipeBox, recipeTabsBox] = await Promise.all([
+    recipesTitle.boundingBox(),
+    newRecipe.boundingBox(),
+    recipeTabs.boundingBox(),
+  ]);
+  expect(recipesTitleBox).not.toBeNull();
+  expect(newRecipeBox).not.toBeNull();
+  expect(recipeTabsBox).not.toBeNull();
+  expect(
+    Math.abs((recipesTitleBox?.y ?? 0) - (newRecipeBox?.y ?? 0))
+  ).toBeLessThan(8);
+  expect(
+    (recipeTabsBox?.y ?? 0) -
+      ((recipesTitleBox?.y ?? 0) + (recipesTitleBox?.height ?? 0))
+  ).toBeGreaterThanOrEqual(20);
+  await expect(page.getByText('Your cookbook', { exact: true })).toHaveCount(0);
+  await expect(newRecipe).toHaveClass(/btn-primary-neutral/);
 });
 
 test('includes baseline recipes by default', async ({ page }) => {
@@ -77,10 +158,20 @@ test('includes baseline recipes by default', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Golden Onion Rice' })
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Roasted Garlic' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Roasted Garlic' })
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Chinese Vegetable Fried Rice' })
   ).toBeVisible();
+  const recipeCards = page
+    .getByRole('tabpanel', { name: /All recipes/ })
+    .locator('article');
+  await expect(recipeCards).toHaveCount(15);
+  await expect(
+    recipeCards.getByLabel(/required ingredients available/)
+  ).toHaveCount(15);
+  await expect(recipeCards.getByLabel(/required tools owned/)).toHaveCount(15);
   await expect(
     page.getByRole('heading', { name: 'Kung Pao Chicken' })
   ).toBeVisible();
@@ -89,6 +180,35 @@ test('includes baseline recipes by default', async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Mexican Chicken Fajitas' })
+  ).toBeVisible();
+  const tabs = page.getByRole('tablist', { name: 'Recipe sections' });
+  await expect(tabs.getByRole('tab', { name: 'Ready to cook' })).toContainText(
+    /\d+/
+  );
+  await expect(tabs.getByRole('tab', { name: 'All recipes' })).toContainText(
+    '15'
+  );
+  await expect(tabs.getByRole('tab', { name: 'Favorites' })).toContainText('0');
+  await expect(tabs.getByRole('tab', { name: 'Cookbooks' })).toContainText('2');
+  await expect(
+    tabs.getByRole('tab', { name: 'Cookbook library' })
+  ).toContainText('2');
+  await expect(tabs.getByRole('tab', { name: 'All recipes' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await tabs.getByRole('tab', { name: 'Cookbooks' }).click();
+  await expect(
+    page.getByRole('img', { name: 'Chinese Favorites cover preview' })
+  ).toBeVisible();
+  const chineseBook = page
+    .getByRole('article')
+    .filter({ hasText: 'Chinese Favorites' });
+  await expect(chineseBook).toContainText('Chinese');
+  await expect(chineseBook).toContainText('Inventory Test Kitchen');
+  await expect(chineseBook).toContainText('2025');
+  await expect(
+    page.getByRole('img', { name: 'Mexican Favorites cover preview' })
   ).toBeVisible();
 });
 
@@ -106,7 +226,9 @@ test('shows recipe ingredients and required tools as separate cards', async ({
     await page.getByRole('checkbox', { name: toolName, exact: true }).check();
   }
   await page.getByRole('link', { name: 'Recipes' }).click();
-  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+  await page
+    .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
+    .click();
 
   const preview = page.getByRole('img', {
     name: 'Butter-Fried Eggs image placeholder',
@@ -146,8 +268,11 @@ test('shows recipe ingredients and required tools as separate cards', async ({
 
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await page.getByRole('checkbox', { name: 'Eggs', exact: true }).uncheck();
+
   await page.getByRole('link', { name: 'Recipes' }).click();
-  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+  await page
+    .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
+    .click();
 
   await expect(page.getByRole('status')).toContainText('Not ready to cook');
   await expect(
@@ -167,7 +292,9 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   await expect(butterCard).toContainText('Quantity unknown');
 
   await page.getByRole('link', { name: 'Recipes' }).click();
-  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+  await page
+    .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
+    .click();
 
   const editRecipe = page.getByRole('link', { name: 'Edit recipe' });
   const readyStatus = page.getByRole('status');
@@ -190,31 +317,39 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   ).toContainText('Quantity unknown');
 
   await page.getByRole('link', { name: 'Add to meal plan' }).click();
-  const selectedRecipe = page.locator('select').filter({
-    has: page.locator('option:checked', { hasText: 'Butter-Fried Eggs' }),
-  });
-  await expect(selectedRecipe).toHaveCount(1);
-  await selectedRecipe.locator('xpath=ancestor::form').getByRole('button', {
-    name: 'Add',
-  }).click();
+  let mealDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
   await expect(
-    page.getByRole('region', { name: 'Seven day meal calendar' }).getByRole('link', {
-      name: 'Butter-Fried Eggs',
-    })
+    mealDialog.getByPlaceholder('Search leftovers and recipes')
+  ).toHaveValue('Butter-Fried Eggs');
+  await mealDialog
+    .getByRole('button', { name: 'Add Butter-Fried Eggs' })
+    .click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Seven day meal calendar' })
+      .getByRole('link', {
+        name: 'Butter-Fried Eggs',
+      })
   ).toBeVisible();
 
   await page.getByRole('link', { name: 'Recipes' }).click();
-  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
+  await page
+    .getByRole('tablist', { name: 'Recipe sections' })
+    .getByRole('tab', { name: 'Favorites' })
+    .click();
+  await page
+    .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
+    .click();
   await ingredients
     .getByRole('link', { name: 'Add Butter to shopping list' })
     .click();
-  const selectedIngredient = page.locator('select').filter({
-    has: page.locator('option:checked', { hasText: 'Butter' }),
-  });
-  await expect(selectedIngredient).toHaveCount(1);
-  await selectedIngredient.locator('xpath=ancestor::form').getByRole('button', {
-    name: 'Add',
-  }).click();
+  mealDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
+  await expect(
+    mealDialog.getByPlaceholder('Search leftovers and recipes')
+  ).toHaveValue('Butter');
+  await mealDialog
+    .getByRole('button', { name: 'Add Butter', exact: true })
+    .click();
   await expect(page.getByRole('complementary')).toContainText(
     'Added ingredientNeeded by'
   );
@@ -236,6 +371,7 @@ test('includes leftovers on discover', async ({ page }) => {
 test('plans recipes and leftovers for the week and builds a shopping list', async ({
   page,
 }) => {
+  await page.clock.setFixedTime(new Date('2026-04-02T15:30:00'));
   await page
     .getByLabel('Primary navigation')
     .getByRole('link', { name: 'Meal plan' })
@@ -244,26 +380,223 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await expect(
     page.getByRole('heading', { level: 1, name: 'Meal plan' })
   ).toBeVisible();
+  const fullWidthLayout = await page.evaluate(() => ({
+    footerWidth:
+      document.querySelector('footer > div')?.getBoundingClientRect().width ?? 0,
+    headerWidth:
+      document.querySelector('header > div')?.getBoundingClientRect().width ?? 0,
+    mainWidth: document.querySelector('main')?.getBoundingClientRect().width ?? 0,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(fullWidthLayout.headerWidth).toBe(fullWidthLayout.viewportWidth);
+  expect(fullWidthLayout.footerWidth).toBe(fullWidthLayout.viewportWidth);
+  expect(fullWidthLayout.mainWidth).toBe(fullWidthLayout.viewportWidth);
+  await expect(page.getByText('Plan ahead', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText(
+      'Schedule recipes and leftovers for the week, then use the shopping list to fill the gaps.',
+      { exact: true }
+    )
+  ).toHaveCount(0);
+  const sidebar = page.getByRole('complementary');
+  const sidebarTabs = sidebar.getByRole('tablist', {
+    name: 'Meal plan sidebar',
+  });
+  const sidebarTabButtons = sidebarTabs.getByRole('tab');
+  await expect(sidebarTabButtons.first()).toContainText('Meal ideas');
+  await expect(
+    sidebarTabs.getByRole('tab', { name: 'Meal ideas' })
+  ).toHaveAttribute('aria-selected', 'true');
+  const defaultIdeasPanel = sidebar.getByRole('tabpanel', {
+    name: 'Meal ideas',
+  });
+  const longMealIdeaTitle = defaultIdeasPanel.getByRole('link', {
+    name: 'Chinese Vegetable Fried Rice',
+    exact: true,
+  });
+  await expect(longMealIdeaTitle).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(longMealIdeaTitle).toHaveCSS('white-space', 'nowrap');
+  const sidebarScrollState = await defaultIdeasPanel.evaluate((panel) => ({
+    clientHeight: panel.clientHeight,
+    overflowY: getComputedStyle(panel).overflowY,
+    scrollHeight: panel.scrollHeight,
+  }));
+  expect(sidebarScrollState.overflowY).toBe('auto');
+  expect(sidebarScrollState.scrollHeight).toBeGreaterThan(
+    sidebarScrollState.clientHeight
+  );
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).overflow)
+  ).toBe('hidden');
+  const tabsTopBeforeScroll = (await sidebarTabs.boundingBox())?.y;
+  await defaultIdeasPanel.evaluate((panel) => {
+    panel.scrollTop = 120;
+  });
+  expect((await sidebarTabs.boundingBox())?.y).toBe(tabsTopBeforeScroll);
+
+  const candidateArea = page.getByRole('region', {
+    name: 'Meal plan candidates',
+  });
+  const initialCandidateBounds = await candidateArea.boundingBox();
+  const viewportHeight = await page.evaluate(() => window.innerHeight);
+  expect(
+    (initialCandidateBounds?.y ?? 0) + (initialCandidateBounds?.height ?? 0)
+  ).toBeLessThanOrEqual(viewportHeight - 75);
+
   const calendar = page.getByRole('region', {
     name: 'Seven day meal calendar',
   });
+  const calendarScrollState = await calendar.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    scrollHeight: element.scrollHeight,
+  }));
+  expect(calendarScrollState.overflowY).toBe('auto');
+  expect(calendarScrollState.scrollHeight).toBeGreaterThan(
+    calendarScrollState.clientHeight
+  );
+  const candidateTopBeforeCalendarScroll = (
+    await candidateArea.boundingBox()
+  )?.y;
+  await calendar.evaluate((element) => {
+    element.scrollTop = 120;
+  });
+  expect(await calendar.evaluate((element) => element.scrollTop)).toBeGreaterThan(
+    0
+  );
+  expect((await candidateArea.boundingBox())?.y).toBe(
+    candidateTopBeforeCalendarScroll
+  );
+
   await expect(calendar.getByRole('article')).toHaveCount(7);
   const firstDay = calendar.getByRole('article').first();
-  const mealChoice = firstDay.getByLabel('Add a meal');
+  const todayDate = await page.evaluate(() => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(today.getDate()).padStart(2, '0')}`;
+  });
+  await expect(firstDay.locator('time')).toHaveAttribute('datetime', todayDate);
+  const breakfastLane = firstDay.getByRole('region', { name: 'Breakfast' });
+  const lunchLane = firstDay.getByRole('region', { name: 'Lunch' });
+  const dinnerLane = firstDay.getByRole('region', { name: 'Dinner' });
+  const breakfastLaneToggle = calendar.getByRole('button', {
+    name: 'Collapse Breakfast swim lane',
+  });
+  await expect(
+    breakfastLaneToggle
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole('button', { name: 'Collapse Lunch swim lane' })
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole('button', { name: 'Collapse Dinner swim lane' })
+  ).toBeVisible();
+  await expect(
+    firstDay.getByRole('button', { name: /Breakfast swim lane/ })
+  ).toHaveCount(0);
+  await breakfastLaneToggle.click();
+  await expect(
+    calendar.getByRole('button', { name: 'Expand Breakfast swim lane' })
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole('region', { name: 'Breakfast' }).getByRole('button', {
+      name: 'Add',
+    })
+  ).toHaveCount(0);
+  await calendar
+    .getByRole('button', { name: 'Expand Breakfast swim lane' })
+    .click();
+  const firstDayBounds = await firstDay.boundingBox();
+  const secondDay = calendar.getByRole('article').nth(1);
+  const secondDayBounds = await secondDay.boundingBox();
+  const breakfastBounds = await breakfastLane.boundingBox();
+  const lunchBounds = await lunchLane.boundingBox();
+  const dinnerBounds = await dinnerLane.boundingBox();
+  const secondDayBreakfastBounds = await secondDay
+    .getByRole('region', { name: 'Breakfast' })
+    .boundingBox();
+  const secondDayLunchBounds = await secondDay
+    .getByRole('region', { name: 'Lunch' })
+    .boundingBox();
+  const secondDayDinnerBounds = await secondDay
+    .getByRole('region', { name: 'Dinner' })
+    .boundingBox();
+  const breakfastLabelBounds = await calendar
+    .getByText('Breakfast', { exact: true })
+    .boundingBox();
+  expect(secondDayBounds?.x).toBeGreaterThan(firstDayBounds?.x ?? 0);
+  expect(lunchBounds?.y).toBeGreaterThan(breakfastBounds?.y ?? 0);
+  expect(dinnerBounds?.y).toBeGreaterThan(lunchBounds?.y ?? 0);
+  expect(secondDayBreakfastBounds?.y).toBe(breakfastBounds?.y);
+  expect(secondDayLunchBounds?.y).toBe(lunchBounds?.y);
+  expect(secondDayDinnerBounds?.y).toBe(dinnerBounds?.y);
+  expect(
+    Math.abs((breakfastLabelBounds?.y ?? 0) - (breakfastBounds?.y ?? 0))
+  ).toBeLessThanOrEqual(16);
+  const laneSurfaceColors = await firstDay.evaluate((day) => ({
+    day: getComputedStyle(day).backgroundColor,
+    lane: getComputedStyle(day.querySelector('section') as HTMLElement)
+      .backgroundColor,
+  }));
+  expect(laneSurfaceColors.day).toBe('rgba(0, 0, 0, 0)');
+  expect(laneSurfaceColors.lane).not.toBe(laneSurfaceColors.day);
 
-  await mealChoice.selectOption({ label: 'Fluffy Milk Pancakes' });
-  await firstDay.getByRole('button', { name: 'Add', exact: true }).click();
+  await breakfastLane.getByRole('button', { name: 'Add' }).click();
+  let addDialog = page.getByRole('dialog', { name: 'Add to Breakfast' });
+  await expect(addDialog.getByText('Leftovers', { exact: true })).toBeVisible();
+  await expect(
+    addDialog.getByText('Ready recipes', { exact: true })
+  ).toBeVisible();
+  await expect(
+    addDialog.getByText('Recipe library', { exact: true })
+  ).toBeVisible();
+  const chooserSoup = addDialog
+    .locator('article')
+    .filter({ hasText: 'Vegetable Soup' });
+  await expect(chooserSoup).toContainText(/Eat by/);
+  await expect(chooserSoup).toContainText(/Start defrosting by/);
+  await expect(chooserSoup).toContainText('8 hr');
+  const recipeLibrary = addDialog
+    .locator('details')
+    .filter({ hasText: 'Recipe library' });
+  await recipeLibrary.locator('summary').click();
+  await expect(recipeLibrary).not.toHaveAttribute('open', '');
+  await recipeLibrary.locator('summary').click();
+  const mealSearch = addDialog.getByPlaceholder(
+    'Search leftovers and recipes'
+  );
+  await mealSearch.fill('Fluffy Milk Pancakes');
+  await expect(
+    addDialog.getByRole('button', { name: 'Add Chinese Vegetable Fried Rice' })
+  ).toHaveCount(0);
+  await addDialog
+    .getByRole('button', { name: 'Add Fluffy Milk Pancakes' })
+    .click();
   const pancakes = firstDay
     .getByRole('listitem')
     .filter({ hasText: 'Fluffy Milk Pancakes' });
-  await expect(pancakes).toContainText('Needs supplies');
-  await expect(pancakes).toContainText(
+  const suppliesWarning = pancakes.getByRole('button', {
+    name: 'Needs supplies',
+  });
+  await expect(suppliesWarning).toBeVisible();
+  await expect(pancakes.getByText(/Missing ingredients:/)).toHaveCount(0);
+  await expect(pancakes.getByText(/Missing tools:/)).toHaveCount(0);
+  await suppliesWarning.click();
+  const suppliesPopover = page.getByRole('dialog', {
+    name: 'Missing supplies for Fluffy Milk Pancakes',
+  });
+  await expect(suppliesPopover).toContainText(
     'Missing ingredients: Flour, Milk, Eggs, Sugar, Salt'
   );
-  await expect(pancakes).toContainText(
+  await expect(suppliesPopover).toContainText(
     'Missing tools: Mixing bowl, Whisk, Frying pan, Spatula'
   );
+  await page.keyboard.press('Escape');
+  await expect(suppliesPopover).toHaveCount(0);
 
+  await sidebar.getByRole('tab', { name: 'Shopping list' }).click();
   const shoppingList = page
     .getByRole('heading', { name: 'Shopping list' })
     .locator('../../..');
@@ -272,11 +605,37 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await expect(shoppingList).toContainText('Eggs');
   await expect(shoppingList).toContainText('Sugar');
   await expect(shoppingList).toContainText('Salt');
-  const secondDay = calendar.getByRole('article').nth(1);
-  await secondDay
-    .getByLabel('Add a meal')
-    .selectOption({ label: 'Chinese Vegetable Fried Rice' });
-  await secondDay.getByRole('button', { name: 'Add', exact: true }).click();
+  const secondDayBreakfast = secondDay.getByRole('region', {
+    name: 'Breakfast',
+  });
+  const secondDayDinner = secondDay.getByRole('region', { name: 'Dinner' });
+  await secondDayDinner.getByRole('button', { name: 'Add' }).click();
+  addDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
+  await addDialog
+    .getByPlaceholder('Search leftovers and recipes')
+    .fill('Chinese Vegetable Fried Rice');
+  await addDialog
+    .getByRole('button', { name: 'Add Chinese Vegetable Fried Rice' })
+    .click();
+
+  await secondDayDinner.getByRole('button', { name: 'Add' }).click();
+  addDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
+  await addDialog
+    .getByPlaceholder('Search leftovers and recipes')
+    .fill('Slow Cooker Pulled Pork');
+  await addDialog
+    .getByRole('button', { name: 'Add Slow Cooker Pulled Pork' })
+    .click();
+  await expect(
+    secondDayBreakfast
+      .getByRole('list', { name: 'Breakfast preparation reminders' })
+      .getByText('Start Slow Cooker Pulled Pork for Dinner')
+  ).toBeVisible();
+  await expect(
+    secondDayBreakfast.getByRole('list', {
+      name: 'Breakfast preparation reminders',
+    })
+  ).toContainText('30 min prep · 8 hr cook');
 
   const sharedIngredients = shoppingList.getByRole('region', {
     name: 'Shared ingredients',
@@ -298,30 +657,267 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await expect(pancakeShopping).toContainText('Needed by');
   await expect(pancakeShopping).toContainText('Milk');
 
-  await mealChoice.selectOption({ label: 'Vegetable Soup' });
-  await firstDay.getByRole('button', { name: 'Add', exact: true }).click();
+  const shoppingCount = sidebar.getByLabel(/shopping list items$/);
+  const mealIdeaCount = sidebar.getByLabel(/meal ideas$/);
+  await expect(shoppingCount).toHaveText(/^\d+$/);
+  await expect(mealIdeaCount).toHaveText(/^\d+$/);
+  expect(Number(await shoppingCount.textContent())).toBeGreaterThan(0);
+  expect(Number(await mealIdeaCount.textContent())).toBeGreaterThan(0);
+  await sidebar.getByRole('tab', { name: 'Meal ideas' }).click();
+  const ideasPanel = sidebar.getByRole('tabpanel', { name: 'Meal ideas' });
+  await expect(
+    ideasPanel.getByText('Available leftovers', { exact: true })
+  ).toBeVisible();
+  await expect(
+    ideasPanel.getByText('Ready recipes', { exact: true })
+  ).toBeVisible();
+  await expect(
+    ideasPanel.getByText('Recipe library', { exact: true })
+  ).toBeVisible();
+  await ideasPanel
+    .getByRole('link', { name: 'Vegetable Soup', exact: true })
+    .click();
+  let previewDialog = page.getByRole('dialog', { name: 'Vegetable Soup' });
+  await expect(previewDialog.getByText('Leftover preview')).toBeVisible();
+  await expect(
+    previewDialog.getByRole('link', { name: 'View full leftover' })
+  ).toHaveAttribute('href', /\/leftovers\/leftover-starter-vegetable-soup$/);
+  await previewDialog.getByRole('button', { name: 'Close preview' }).click();
+
+  await ideasPanel
+    .getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
+    .click();
+  previewDialog = page.getByRole('dialog', { name: 'Fluffy Milk Pancakes' });
+  await expect(previewDialog.getByText('Recipe preview')).toBeVisible();
+  await expect(
+    previewDialog.getByRole('link', { name: 'View full recipe' })
+  ).toHaveAttribute('href', /\/recipes\/recipe-/);
+  await previewDialog.getByRole('button', { name: 'Close preview' }).click();
+
+  await page.setViewportSize({
+    width: page.viewportSize()?.width ?? 1280,
+    height: 1400,
+  });
+  const availableLeftovers = ideasPanel
+    .locator('details')
+    .filter({ hasText: 'Available leftovers' });
+  const cookieIdea = availableLeftovers
+    .locator('[draggable="true"]')
+    .filter({ hasText: 'Easy Butter Cookies' });
+  await cookieIdea.dragTo(candidateArea);
+  await expect(
+    candidateArea.getByRole('link', {
+      name: 'Easy Butter Cookies',
+      exact: true,
+    })
+  ).toBeVisible();
+
+  await candidateArea
+    .getByRole('listitem')
+    .filter({ hasText: 'Easy Butter Cookies' })
+    .dragTo(lunchLane);
+  let portionDialog = page.getByRole('dialog', {
+    name: 'Easy Butter Cookies',
+  });
+  const portionDialogPadding = await portionDialog.evaluate((dialog) =>
+    Number.parseFloat(getComputedStyle(dialog).paddingLeft)
+  );
+  expect(portionDialogPadding).toBeGreaterThanOrEqual(16);
+  await expect(
+    portionDialog.getByLabel('Portion allocation slider')
+  ).toBeVisible();
+  await expect(
+    portionDialog.getByText(
+      'Container measurement unavailable. Assign a container with capacity to use percentage allocation.'
+    )
+  ).toBeVisible();
+  await portionDialog.getByLabel('portions to use').fill('6');
+  await portionDialog.getByRole('button', { name: 'Add to meal plan' }).click();
+  await expect(
+    lunchLane.getByRole('link', {
+      name: 'Easy Butter Cookies',
+      exact: true,
+    })
+  ).toBeVisible();
+  await lunchLane
+    .getByRole('listitem')
+    .filter({ hasText: 'Easy Butter Cookies' })
+    .dragTo(candidateArea);
+  await expect(
+    candidateArea.getByRole('link', {
+      name: 'Easy Butter Cookies',
+      exact: true,
+    })
+  ).toBeVisible();
+  await expect(
+    candidateArea.getByRole('listitem').filter({ hasText: 'Easy Butter Cookies' })
+  ).toContainText('6 portions');
+  const allocatedCookieCandidate = candidateArea
+    .getByRole('listitem')
+    .filter({ hasText: 'Easy Butter Cookies' });
+  await expect(allocatedCookieCandidate).toContainText('Fully allocated');
+  const editCandidateAllocations = allocatedCookieCandidate.getByRole(
+    'button',
+    { name: 'Edit allocations for Easy Butter Cookies' }
+  );
+  await expect(editCandidateAllocations.locator('svg')).toHaveCount(1);
+  await expect(editCandidateAllocations).not.toContainText('Edit allocations');
+  await editCandidateAllocations.click();
+  const allocationDialog = page.getByRole('dialog', {
+    name: 'Edit allocations for Easy Butter Cookies',
+  });
+  await expect(allocationDialog).toContainText('6 of 6 portions allocated');
+  await allocationDialog
+    .getByRole('button', { name: 'Reset allocations' })
+    .click();
+  await expect(allocatedCookieCandidate).not.toContainText('Fully allocated');
+  await expect(allocatedCookieCandidate).not.toContainText('6 portions');
+  await candidateArea
+    .getByRole('button', {
+      name: 'Remove Easy Butter Cookies from meal plan candidates',
+    })
+    .click();
+  await expect(
+    candidateArea.getByRole('link', {
+      name: 'Easy Butter Cookies',
+      exact: true,
+    })
+  ).toHaveCount(0);
+
+  const soupCard = ideasPanel
+    .locator('[draggable="true"]')
+    .filter({ hasText: 'Vegetable Soup' });
+  await expect(soupCard).toContainText(/Eat by/);
+  await expect(soupCard).toContainText('8 hr defrost required');
+  await breakfastLane.getByRole('button', { name: 'Add' }).click();
+  addDialog = page.getByRole('dialog', { name: 'Add to Breakfast' });
+  await addDialog
+    .getByPlaceholder('Search leftovers and recipes')
+    .fill('Vegetable Soup');
+  await addDialog
+    .getByRole('button', { name: 'Add Vegetable Soup' })
+    .click();
+  portionDialog = page.getByRole('dialog', { name: 'Vegetable Soup' });
+  await portionDialog.getByLabel('servings to use').fill('1');
+  await portionDialog.getByRole('button', { name: 'Add to meal plan' }).click();
   await expect(
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
   ).toBeVisible();
+  const plannedSoup = breakfastLane
+    .locator('[draggable="true"]')
+    .filter({ hasText: 'Vegetable Soup' });
+  await expect(plannedSoup).toContainText(/Eat by/);
+  await expect(plannedSoup).toContainText(/Start defrosting by/);
+  await expect(plannedSoup).toContainText('1 servings');
+  await expect(
+    breakfastLane
+      .getByRole('list', { name: 'Breakfast defrost reminders' })
+      .getByText('Defrost Vegetable Soup for Breakfast')
+  ).toBeVisible();
+
+  await dinnerLane.getByRole('button', { name: 'Add' }).click();
+  addDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
+  await addDialog
+    .getByPlaceholder('Search leftovers and recipes')
+    .fill('Vegetable Soup');
+  await addDialog
+    .getByRole('button', { name: 'Add Vegetable Soup' })
+    .click();
+  portionDialog = page.getByRole('dialog', { name: 'Vegetable Soup' });
+  await expect(portionDialog).toContainText('2 servings available to allocate');
+  await portionDialog.getByLabel('servings to use').fill('2');
+  await portionDialog.getByRole('button', { name: 'Add to meal plan' }).click();
+  await expect(
+    dinnerLane.getByRole('listitem').filter({ hasText: 'Vegetable Soup' })
+  ).toContainText('2 servings');
+  await expect(
+    lunchLane
+      .getByRole('list', { name: 'Lunch defrost reminders' })
+      .getByText('Defrost Vegetable Soup for Dinner')
+  ).toBeVisible();
+  const availableLeftoverSection = ideasPanel
+    .locator('details')
+    .filter({ hasText: 'Available leftovers' });
+  await expect(
+    availableLeftoverSection.getByRole('link', {
+      name: 'Vegetable Soup',
+      exact: true,
+    })
+  ).toHaveCount(0);
+  const plannedForUseSection = ideasPanel
+    .locator('details')
+    .filter({ hasText: 'Planned for use' });
+  await expect(plannedForUseSection).not.toHaveAttribute('open', '');
+  await plannedForUseSection.locator('summary').click();
+  await expect(
+    plannedForUseSection.getByRole('link', {
+      name: 'Vegetable Soup',
+      exact: true,
+    })
+  ).toBeVisible();
+  await expect(
+    plannedForUseSection
+      .getByRole('article')
+      .filter({ hasText: 'Vegetable Soup' })
+  ).toContainText('3 servings planned for use');
   await expect(
     secondDay.getByRole('link', {
       name: 'Chinese Vegetable Fried Rice',
       exact: true,
     })
   ).toBeVisible();
-  await expect(firstDay.getByText('leftover', { exact: true })).toBeVisible();
+  await expect(firstDay.getByText('leftover', { exact: true })).toHaveCount(2);
+
+  const pancakeCard = breakfastLane
+    .locator('[draggable="true"]')
+    .filter({ hasText: 'Fluffy Milk Pancakes' });
+  const pancakeCardSizing = await pancakeCard.evaluate((card) => ({
+    cardHeight: card.getBoundingClientRect().height,
+    laneHeight: card.closest('section')?.getBoundingClientRect().height ?? 0,
+    listFlexGrow: getComputedStyle(card.parentElement as HTMLElement).flexGrow,
+  }));
+  expect(pancakeCardSizing.listFlexGrow).toBe('0');
+  expect(pancakeCardSizing.cardHeight).toBeLessThan(
+    pancakeCardSizing.laneHeight - 60
+  );
+  const dragData = await page.evaluateHandle(() => new DataTransfer());
+  await pancakeCard.dispatchEvent('dragstart', { dataTransfer: dragData });
+  await lunchLane.dispatchEvent('dragenter', { dataTransfer: dragData });
+  await lunchLane.dispatchEvent('dragover', { dataTransfer: dragData });
+  await lunchLane.dispatchEvent('drop', { dataTransfer: dragData });
+  await expect(
+    lunchLane.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
+  ).toBeVisible();
+  await expect(
+    breakfastLane.getByRole('link', {
+      name: 'Fluffy Milk Pancakes',
+      exact: true,
+    })
+  ).toHaveCount(0);
 
   await page.reload();
   await expect(
-    firstDay.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
+    calendar.getByRole('button', { name: 'Collapse Breakfast swim lane' })
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole('button', { name: 'Collapse Lunch swim lane' })
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole('button', { name: 'Collapse Dinner swim lane' })
+  ).toBeVisible();
+  await expect(
+    lunchLane.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })
   ).toBeVisible();
   await expect(
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
-  ).toBeVisible();
+  ).toHaveCount(2);
 
-  await firstDay
-    .getByRole('button', { name: /Remove Vegetable Soup/ })
-    .click();
+  const removeSoupButtons = firstDay.getByRole('button', {
+    name: /Remove Vegetable Soup/,
+  });
+  await removeSoupButtons.first().click();
+  await expect(removeSoupButtons).toHaveCount(1);
+  await removeSoupButtons.first().click();
   await expect(
     firstDay.getByRole('link', { name: 'Vegetable Soup', exact: true })
   ).toHaveCount(0);
@@ -347,7 +943,6 @@ test('shows a focused default preview for every starter ingredient', async ({
     'Eggs',
     'Flour',
     'Garlic',
-    'Milk',
     'Olive oil',
     'Onion',
     'Pepper',
@@ -379,7 +974,7 @@ test('shows a focused default preview for every starter ingredient', async ({
   ]) {
     await expect(
       page.getByRole('img', { name: `${name} image placeholder` })
-    ).toBeVisible();
+    ).toHaveCount(0);
   }
 });
 
@@ -456,10 +1051,9 @@ test('adds starter previews without replacing a customized ingredient image', as
 
   await page.reload();
   await page.getByRole('link', { name: 'Ingredients' }).click();
-  await expect(page.getByRole('img', { name: 'Butter preview' })).toHaveAttribute(
-    'src',
-    'https://example.com/custom-butter.jpg'
-  );
+  await expect(
+    page.getByRole('img', { name: 'Butter preview' })
+  ).toHaveAttribute('src', 'https://example.com/custom-butter.jpg');
   await expect(page.getByRole('img', { name: 'Eggs preview' })).toHaveAttribute(
     'src',
     /Special:FilePath\/Egg-3506222_1920\.jpg\?width=800$/
@@ -525,15 +1119,16 @@ test('switches all leftovers between image grid and list layouts', async ({
 }) => {
   await page.getByRole('link', { name: 'Leftovers' }).click();
   const options = page.getByRole('group', { name: 'Leftover view options' });
-  const riceCard = page.getByRole('article').filter({ hasText: 'Garlic Butter Rice' });
+  const riceCard = page
+    .getByRole('article')
+    .filter({ hasText: 'Garlic Butter Rice' });
   const cookieCard = page
     .getByRole('article')
     .filter({ hasText: 'Easy Butter Cookies' });
 
-  await expect(options.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'Grid view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     riceCard.getByRole('img', {
       name: 'Garlic Butter Rice image placeholder',
@@ -545,23 +1140,30 @@ test('switches all leftovers between image grid and list layouts', async ({
     })
   ).toBeVisible();
   await expect(
-    riceCard.getByRole('img').evaluate((image) => image.getBoundingClientRect().height)
+    riceCard
+      .getByRole('img')
+      .evaluate((image) => image.getBoundingClientRect().height)
   ).resolves.toBe(144);
 
   await options.getByRole('button', { name: 'List view' }).click();
-  await expect(options.getByRole('button', { name: 'List view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   await expect(
-    riceCard.getByRole('img').evaluate((image) => image.getBoundingClientRect().width)
+    options.getByRole('button', { name: 'List view' })
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    riceCard
+      .getByRole('img')
+      .evaluate((image) => image.getBoundingClientRect().width)
   ).resolves.toBe(112);
   await expect(
-    cookieCard.getByRole('img').evaluate((image) => image.getBoundingClientRect().width)
+    cookieCard
+      .getByRole('img')
+      .evaluate((image) => image.getBoundingClientRect().width)
   ).resolves.toBe(112);
 });
 
-test('links leftover storage sections to location details', async ({ page }) => {
+test('links leftover storage sections to location details', async ({
+  page,
+}) => {
   await page.getByRole('link', { name: 'Leftovers' }).click();
 
   await page.getByRole('link', { name: 'In the fridge' }).click();
@@ -581,11 +1183,9 @@ test('links leftover storage sections to location details', async ({ page }) => 
   const butter = page.getByRole('listitem').filter({
     has: page.getByRole('link', { name: 'Butter', exact: true }),
   });
-  const rice = page
-    .getByRole('listitem')
-    .filter({
-      has: page.getByRole('link', { name: 'Garlic Butter Rice', exact: true }),
-    });
+  const rice = page.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: 'Garlic Butter Rice', exact: true }),
+  });
   await expect(
     locationOptions.getByRole('button', { name: 'Grid view' })
   ).toHaveAttribute('aria-pressed', 'true');
@@ -602,10 +1202,14 @@ test('links leftover storage sections to location details', async ({ page }) => 
     locationOptions.getByRole('button', { name: 'List view' })
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
-    butter.getByRole('img').evaluate((image) => image.getBoundingClientRect().width)
+    butter
+      .getByRole('img')
+      .evaluate((image) => image.getBoundingClientRect().width)
   ).resolves.toBe(112);
   await expect(
-    rice.getByRole('img').evaluate((image) => image.getBoundingClientRect().width)
+    rice
+      .getByRole('img')
+      .evaluate((image) => image.getBoundingClientRect().width)
   ).resolves.toBe(112);
   await page
     .getByRole('link', { name: 'Garlic Butter Rice', exact: true })
@@ -654,7 +1258,9 @@ test('links leftover storage sections to location details', async ({ page }) => 
   ).toBeVisible();
 });
 
-test('adds and edits leftover preview images with a fallback', async ({ page }) => {
+test('adds and edits leftover preview images with a fallback', async ({
+  page,
+}) => {
   await page.getByRole('link', { name: 'Leftovers' }).click();
   await page.getByRole('button', { name: 'Add leftovers' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
@@ -668,7 +1274,9 @@ test('adds and edits leftover preview images with a fallback', async ({ page }) 
   ).toBeVisible();
   await page.getByRole('button', { name: 'Edit Illustrated curry' }).click();
   const editDialog = page.getByRole('dialog', { name: 'Edit leftovers' });
-  await expect(editDialog.getByLabel('Preview image URL')).toHaveValue(imageUrl);
+  await expect(editDialog.getByLabel('Preview image URL')).toHaveValue(
+    imageUrl
+  );
   await editDialog
     .getByLabel('Preview image URL')
     .fill(new URL('/missing-leftover-image.jpg', page.url()).href);
@@ -680,27 +1288,154 @@ test('adds and edits leftover preview images with a fallback', async ({ page }) 
   ).toBeVisible();
 });
 
+test('edits every leftover field inline from its detail page', async ({
+  page,
+}) => {
+  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await page
+    .getByRole('link', { name: 'Vegetable Soup', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Edit leftover' }).click();
+
+  const details = page.getByRole('region', { name: 'Leftover details' });
+  await expect(
+    details.getByRole('heading', { name: 'Leftover details' })
+  ).toHaveCount(0);
+  await expect(details.getByLabel('Dish name')).toHaveValue('Vegetable Soup');
+  await expect(details.getByLabel('Preview image URL')).toBeEditable();
+  await expect(details.getByLabel('Stored in')).toHaveValue('freezer');
+  await expect(details.getByLabel('Quantity', { exact: true })).toHaveValue('3');
+  await expect(details.getByLabel('Unit', { exact: true })).toHaveValue(
+    'servings'
+  );
+  await expect(details.getByLabel('Cooked on')).toBeEditable();
+  await expect(details.getByLabel('Eat by')).toBeEditable();
+  await expect(
+    details.getByLabel('Defrost time required (minutes)')
+  ).toBeEditable();
+  await expect(details.getByLabel('Container')).toBeEditable();
+  const summaryFieldBoxes = await Promise.all(
+    ['Stored in', 'Container', 'Quantity'].map((label) =>
+      details.getByLabel(label, { exact: true }).boundingBox()
+    )
+  );
+  expect(summaryFieldBoxes.every((box) => box !== null)).toBe(true);
+  const summaryFieldYPositions = summaryFieldBoxes.map((box) => box?.y ?? 0);
+  expect(
+    Math.max(...summaryFieldYPositions) - Math.min(...summaryFieldYPositions)
+  ).toBeLessThanOrEqual(4);
+  const [cookedOnBox, eatByBox] = await Promise.all([
+    details.getByLabel('Cooked on').boundingBox(),
+    details.getByLabel('Eat by').boundingBox(),
+  ]);
+  expect(cookedOnBox).not.toBeNull();
+  expect(eatByBox).not.toBeNull();
+  expect(Math.abs((cookedOnBox?.y ?? 0) - (eatByBox?.y ?? 0))).toBeLessThanOrEqual(
+    4
+  );
+
+  const imageUrl = new URL('/icon.svg', page.url()).href;
+  await details.getByLabel('Dish name').fill('Vegetable Soup Deluxe');
+  await details.getByLabel('Preview image URL').fill(imageUrl);
+  await details.getByLabel('Quantity', { exact: true }).fill('4');
+  await details.getByLabel('Unit', { exact: true }).fill('bowls');
+  await details.getByLabel('Cooked on').fill('2026-08-20');
+  await details.getByLabel('Eat by').fill('2026-10-20');
+  await details.getByLabel('Defrost time required (minutes)').fill('300');
+  await details.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Vegetable Soup Deluxe' })
+  ).toBeVisible();
+  await expect(page.getByText('4 bowls', { exact: true })).toBeVisible();
+  await expect(page.getByText('5 hr', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Vegetable Soup Deluxe preview' })
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Vegetable Soup Deluxe' })
+  ).toBeVisible();
+  await expect(page.getByText('October 20, 2026', { exact: true })).toBeVisible();
+  await expect(page.getByText(imageUrl, { exact: true })).toBeVisible();
+});
+
 test('navigates detail breadcrumbs and edits items at stable deep links', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await page.getByRole('link', { name: 'Butter', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'IngredientsButter'
-  );
-  await page.getByRole('link', { name: 'Edit ingredient' }).click();
+  const ingredientBreadcrumb = page.getByRole('navigation', {
+    name: 'Breadcrumb',
+  });
+  await expect(ingredientBreadcrumb).toContainText('IngredientsFridgeButter');
+  await expect(
+    ingredientBreadcrumb.getByRole('link', { name: 'Fridge', exact: true })
+  ).toHaveAttribute('href', /\/locations\/location-/);
+  const [ingredientImageBox, ingredientDetailsBox] = await Promise.all([
+    page.getByRole('img', { name: 'Butter preview' }).boundingBox(),
+    page.getByRole('heading', { name: 'Inventory details' }).boundingBox(),
+  ]);
+  expect(ingredientImageBox).not.toBeNull();
+  expect(ingredientDetailsBox).not.toBeNull();
+  const ingredientDetailGutter =
+    (ingredientDetailsBox?.x ?? 0) -
+    ((ingredientImageBox?.x ?? 0) + (ingredientImageBox?.width ?? 0));
+  expect(ingredientDetailGutter).toBeGreaterThanOrEqual(24);
+  await expect(page.getByText('Available ingredient')).toHaveCount(0);
+  await expect(page.getByText('Stored in Fridge.')).toHaveCount(0);
+  const [ingredientTitleBox, updateQuantityBox] = await Promise.all([
+    page.getByRole('heading', { level: 1, name: 'Butter' }).boundingBox(),
+    page.getByRole('button', { name: 'Update quantity' }).boundingBox(),
+  ]);
+  expect(ingredientTitleBox).not.toBeNull();
+  expect(updateQuantityBox).not.toBeNull();
+  expect(
+    Math.abs((ingredientTitleBox?.y ?? 0) - (updateQuantityBox?.y ?? 0))
+  ).toBeLessThanOrEqual(8);
+  await page.getByRole('button', { name: 'Add to shopping list' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Added to shopping list' })
+  ).toBeDisabled();
+  await page.getByRole('link', { name: 'Meal plan' }).click();
+  const shoppingList = page
+    .getByRole('heading', { name: 'Shopping list' })
+    .locator('../../..');
+  await expect(shoppingList).toContainText('Butter');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Update quantity' }).click();
+  const quantityDialog = page.getByRole('dialog', {
+    name: 'Update Butter quantity',
+  });
+  await expect(quantityDialog).toBeVisible();
+  await expect(quantityDialog.getByLabel('Name')).toHaveCount(0);
+  await quantityDialog.getByLabel('Total quantity').fill('4');
+  await quantityDialog.getByLabel('Quantity remaining').fill('3');
+  await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+  await expect(quantityDialog).toBeHidden();
+  await expect(page.getByText('3 of 4 g remaining')).toBeVisible();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   const ingredientId = new URL(page.url()).pathname.split('/')[2];
   await page.getByLabel('Tags').fill('dairy, favorite');
+  await page.getByLabel('Location').selectOption({ label: 'Freezer' });
+  await page
+    .getByLabel('Defrost time required (minutes)')
+    .fill('20');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page).toHaveURL(new RegExp(`/ingredients/${ingredientId}$`));
   await expect(page.getByText('dairy, favorite')).toBeVisible();
+  await expect(
+    page.getByRole('definition').filter({ hasText: '20 min' })
+  ).toBeVisible();
 
   await page.getByRole('link', { name: 'Tools' }).click();
   await page
     .getByRole('link', { name: 'Food storage container', exact: true })
     .click();
   const toolBreadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
-  await expect(toolBreadcrumb).toContainText('ToolsCabinetFood storage container');
+  await expect(toolBreadcrumb).toContainText(
+    'ToolsCabinetFood storage container'
+  );
   await expect(
     toolBreadcrumb.getByRole('link', { name: 'Cabinet', exact: true })
   ).toHaveAttribute('href', /\/locations\/location-/);
@@ -709,16 +1444,18 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
     'ToolsCabinetFood storage containerEdit'
   );
   const toolId = new URL(page.url()).pathname.split('/')[2];
-  await page.getByRole('spinbutton', { name: 'Capacity', exact: true }).fill('2.5');
+  await page
+    .getByRole('spinbutton', { name: 'Capacity', exact: true })
+    .fill('2.5');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page).toHaveURL(new RegExp(`/tools/${toolId}$`));
   await expect(page.getByText('2.5 L')).toBeVisible();
 
   await page.getByRole('link', { name: 'Locations' }).click();
   await page.getByRole('link', { name: 'Counter', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'LocationsCounter'
-  );
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('LocationsCounter');
   await page.getByRole('link', { name: 'Edit location' }).click();
   const locationId = new URL(page.url()).pathname.split('/')[2];
   await page.getByLabel('Room', { exact: true }).fill('Main kitchen');
@@ -727,14 +1464,16 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
   await expect(page.getByText('Main kitchen')).toBeVisible();
 
   await page.getByRole('link', { name: 'Recipes' }).click();
-  await page.getByRole('link', { name: 'Butter-Fried Eggs', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'RecipesButter-Fried Eggs'
-  );
+  await page
+    .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
+    .click();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('RecipesButter-Fried Eggs');
   await page.getByRole('link', { name: 'Edit recipe' }).click();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'RecipesButter-Fried EggsEdit'
-  );
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('RecipesButter-Fried EggsEdit');
   const recipeEditUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL(recipeEditUrl);
@@ -746,10 +1485,45 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
 test('adds custom catalog items from a modal', async ({ page }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await expect(page.getByLabel('Name')).toBeHidden();
+  await expect(
+    page.getByRole('checkbox', { name: 'Milk', exact: true })
+  ).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Add ingredient' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a custom ingredient' });
+  const dialog = page.getByRole('dialog', { name: 'Add ingredient' });
   await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('tab', { name: 'Ingredient catalog' })
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByLabel('Name')).toBeHidden();
+  await dialog.getByRole('link', { name: 'Milk', exact: true }).click();
+  await expect(page).toHaveURL(/\/ingredients\/ingredient-/);
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('IngredientsDairyMilk');
+  await expect(
+    page.getByRole('button', { name: 'Add to kitchen' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add to shopping list' })
+  ).toBeVisible();
+
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Ingredients', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Add ingredient' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add Milk to kitchen' }).click();
+  await expect(dialog.getByText('Milk', { exact: true })).toBeHidden();
+  await expect(
+    page.getByRole('checkbox', { name: 'Milk', exact: true })
+  ).toBeChecked();
+
+  await dialog.getByRole('tab', { name: 'Custom ingredient' }).click();
+  await expect(
+    dialog.getByRole('tab', { name: 'Custom ingredient' })
+  ).toHaveAttribute('aria-selected', 'true');
   await expect(dialog.getByLabel('Name')).toBeFocused();
   await dialog.getByLabel('Name').fill('Tomato');
   await expect(
@@ -758,14 +1532,18 @@ test('adds custom catalog items from a modal', async ({ page }) => {
   await dialog
     .getByLabel('Category')
     .selectOption({ label: 'Add a custom category...' });
-  await dialog.getByLabel('Custom category', { exact: true }).fill('Nightshades');
+  await dialog
+    .getByLabel('Custom category', { exact: true })
+    .fill('Nightshades');
   await expect(
     dialog.getByLabel('Location').getByRole('option', { name: 'Fridge' })
   ).toHaveCount(1);
   await dialog
     .getByLabel('Location')
     .selectOption({ label: 'Add a custom location...' });
-  await dialog.getByLabel('Custom location', { exact: true }).fill('Root cellar');
+  await dialog
+    .getByLabel('Custom location', { exact: true })
+    .fill('Root cellar');
   await expect(dialog.getByLabel('Unit system')).toHaveValue('metric');
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
@@ -792,10 +1570,9 @@ test('switches ingredient layouts and groups either view by category', async ({
   await page.getByRole('link', { name: 'Ingredients' }).click();
   const options = page.getByRole('group', { name: 'Ingredient view options' });
 
-  await expect(options.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'Grid view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(options.getByLabel('Group by')).toHaveValue('none');
   await expect(
     options.getByRole('button', { name: 'Grouped sections' })
@@ -814,10 +1591,9 @@ test('switches ingredient layouts and groups either view by category', async ({
   ).toContainText('2');
 
   await options.getByRole('button', { name: 'List view' }).click();
-  await expect(options.getByRole('button', { name: 'List view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'List view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('region', { name: 'Produce' })).toBeVisible();
   await expect(
     page
@@ -833,8 +1609,8 @@ test('switches ingredient layouts and groups either view by category', async ({
     'aria-selected',
     'true'
   );
-  await expect(tabs.getByRole('tab', { name: 'All' })).toContainText('23');
-  await expect(tabs.getByRole('tab', { name: 'Produce' })).toContainText('5');
+  await expect(tabs.getByRole('tab', { name: 'All' })).toContainText('10');
+  await expect(tabs.getByRole('tab', { name: 'Produce' })).toContainText('2');
   await tabs.getByRole('tab', { name: 'Produce' }).click();
   await expect(tabs.getByRole('tab', { name: 'Produce' })).toHaveAttribute(
     'aria-selected',
@@ -849,7 +1625,7 @@ test('switches ingredient layouts and groups either view by category', async ({
   ).toHaveCount(0);
 
   await tabs.getByRole('tab', { name: 'Produce' }).press('ArrowRight');
-  await expect(tabs.getByRole('tab', { name: 'Protein' })).toHaveAttribute(
+  await expect(tabs.getByRole('tab', { name: 'Spices' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -859,7 +1635,7 @@ test('switches ingredient layouts and groups either view by category', async ({
     name: 'Ingredient location groups',
   });
   await expect(locationTabs.getByRole('tab', { name: 'Fridge' })).toContainText(
-    '9'
+    '4'
   );
   await locationTabs.getByRole('tab', { name: 'Pantry' }).click();
   await expect(
@@ -892,10 +1668,9 @@ test('assigns tool locations and organizes tools by category or location', async
     .click();
   const options = page.getByRole('group', { name: 'Tool view options' });
 
-  await expect(options.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'Grid view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(options.getByLabel('Group by')).toHaveValue('none');
 
   await page.getByRole('button', { name: 'Add tool' }).click();
@@ -932,10 +1707,9 @@ test('assigns tool locations and organizes tools by category or location', async
   ).toContainText('2');
 
   await options.getByRole('button', { name: 'List view' }).click();
-  await expect(options.getByRole('button', { name: 'List view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'List view' })
+  ).toHaveAttribute('aria-pressed', 'true');
 
   await options.getByLabel('Group by').selectOption('location');
   await options.getByRole('button', { name: 'Tabs' }).click();
@@ -964,8 +1738,11 @@ test('manages locations, rooms, and assigned inventory', async ({ page }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   const ingredientDialog = page.getByRole('dialog', {
-    name: 'Add a custom ingredient',
+    name: 'Add ingredient',
   });
+  await ingredientDialog
+    .getByRole('tab', { name: 'Custom ingredient' })
+    .click();
   await ingredientDialog.getByLabel('Name').fill('Cocoa powder');
   await ingredientDialog.getByLabel('Category').selectOption('Baking');
   await ingredientDialog
@@ -974,7 +1751,9 @@ test('manages locations, rooms, and assigned inventory', async ({ page }) => {
   await ingredientDialog
     .getByLabel('Custom location', { exact: true })
     .fill('Baking cabinet');
-  await ingredientDialog.getByRole('button', { name: 'Add ingredient' }).click();
+  await ingredientDialog
+    .getByRole('button', { name: 'Add ingredient' })
+    .click();
 
   await page.getByRole('link', { name: 'Locations' }).click();
   await expect(
@@ -1048,8 +1827,9 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   const dialog = page.getByRole('dialog', {
-    name: 'Add a custom ingredient',
+    name: 'Add ingredient',
   });
+  await dialog.getByRole('tab', { name: 'Custom ingredient' }).click();
   await dialog.getByLabel('Name').fill(longName);
   await dialog.getByLabel('Category').selectOption('Pantry');
   await dialog.getByLabel('Location').selectOption('Pantry');
@@ -1076,10 +1856,9 @@ test('spaces location tiles and switches to full-width list rows', async ({
 }) => {
   await page.getByRole('link', { name: 'Locations' }).click();
   const options = page.getByRole('group', { name: 'Location view options' });
-  await expect(options.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'Grid view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   const kitchen = page.getByRole('region', { name: 'Kitchen' });
   await expect(
     kitchen.evaluate((region) => {
@@ -1098,10 +1877,9 @@ test('spaces location tiles and switches to full-width list rows', async ({
   ).resolves.toEqual({ gap: '16px', horizontalGutter: 16 });
 
   await options.getByRole('button', { name: 'List view' }).click();
-  await expect(options.getByRole('button', { name: 'List view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'List view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     kitchen.evaluate((region) => {
       const grid = region.querySelector('[class*="locationGrid"]');
@@ -1290,7 +2068,9 @@ test('opens stable ingredient, tool, and location detail links', async ({
   ).toBeVisible();
 
   await page.getByRole('link', { name: 'Ingredients' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Butter' })).not.toBeChecked();
+  await expect(
+    page.getByRole('checkbox', { name: 'Butter' })
+  ).not.toBeChecked();
   await page.getByRole('link', { name: 'Tools' }).click();
   await page
     .getByRole('link', { name: 'Food storage container', exact: true })
@@ -1343,9 +2123,7 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
 
   await expect(dialog).toBeHidden();
   await expect(
-    page
-      .getByRole('checkbox', { name: /^Butter/ })
-      .locator('..')
+    page.getByRole('checkbox', { name: /^Butter/ }).locator('..')
   ).toContainText('0.5 of 2 lb remaining');
 });
 
@@ -1353,19 +2131,18 @@ test('shows editable ingredient previews and tool placeholders', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
-  await expect(
-    page.getByRole('img', { name: 'Butter preview' })
-  ).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Butter preview' })).toBeVisible();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Add a custom ingredient' })
-      .getByLabel('Preview image URL')
-  ).toBeVisible();
-  await page
-    .getByRole('dialog', { name: 'Add a custom ingredient' })
-    .getByRole('button', { name: 'Cancel' })
+  const addIngredientDialog = page.getByRole('dialog', {
+    name: 'Add ingredient',
+  });
+  await addIngredientDialog
+    .getByRole('tab', { name: 'Custom ingredient' })
     .click();
+  await expect(
+    addIngredientDialog.getByLabel('Preview image URL')
+  ).toBeVisible();
+  await addIngredientDialog.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Edit image for Butter' }).click();
   const ingredientDialog = page.getByRole('dialog', {
@@ -1451,6 +2228,8 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   await addDialog.getByLabel('Stored in').selectOption('fridge');
   await addDialog.getByLabel('Quantity').fill('3');
   await addDialog.getByLabel('Unit').selectOption('servings');
+  await addDialog.getByLabel('Cooked on').fill('2026-08-20');
+  await addDialog.getByLabel('Eat by').fill('2026-08-24');
   await addDialog
     .getByRole('combobox', { name: 'Container', exact: true })
     .selectOption({ label: 'Food storage container - 1.5 L' });
@@ -1462,6 +2241,9 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   ).toBeVisible();
   await expect(fridge.getByText('3 servings')).toBeVisible();
   await expect(
+    fridge.getByText('Cooked Aug 20, 2026 · Eat by Aug 24, 2026')
+  ).toBeVisible();
+  await expect(
     fridge.getByText('Container: Food storage container (1.5 L)')
   ).toBeVisible();
 
@@ -1470,6 +2252,11 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   await editDialog.getByLabel('Stored in').selectOption('freezer');
   await editDialog.getByLabel('Quantity').fill('2');
   await editDialog.getByLabel('Unit').selectOption('containers');
+  await editDialog
+    .getByLabel('Defrost time required (minutes)')
+    .fill('360');
+  await expect(editDialog.getByLabel('Cooked on')).toHaveValue('2026-08-20');
+  await editDialog.getByLabel('Eat by').fill('2026-08-25');
   await editDialog.getByRole('button', { name: 'Update' }).click();
 
   const freezer = page.getByRole('region', { name: 'In the freezer' });
@@ -1477,15 +2264,74 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
     freezer.getByRole('heading', { name: 'Vegetable curry' })
   ).toBeVisible();
   await expect(freezer.getByText('2 containers')).toBeVisible();
+  await expect(
+    freezer.getByText('Cooked Aug 20, 2026 · Eat by Aug 25, 2026')
+  ).toBeVisible();
+  await expect(freezer.getByText('Defrost time: 6 hr')).toBeVisible();
   await page.reload();
   await expect(
     page
       .getByRole('region', { name: 'In the freezer' })
       .getByText('2 containers')
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'In the freezer' })
+      .getByText('Cooked Aug 20, 2026 · Eat by Aug 25, 2026')
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'In the freezer' })
+      .getByText('Defrost time: 6 hr')
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Meal plan' }).click();
+  const firstDinner = page
+    .getByRole('region', { name: 'Seven day meal calendar' })
+    .getByRole('article')
+    .first()
+    .getByRole('region', { name: 'Dinner' });
+  await firstDinner.getByRole('button', { name: 'Add' }).click();
+  const mealDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
+  await mealDialog
+    .getByPlaceholder('Search leftovers and recipes')
+    .fill('Vegetable curry');
+  await mealDialog
+    .getByRole('button', { name: 'Add Vegetable curry' })
+    .click();
+  const allocationDialog = page.getByRole('dialog', {
+    name: 'Vegetable curry',
+  });
+  await expect(
+    allocationDialog.getByRole('button', { name: 'Container %' })
+  ).toHaveAttribute('aria-pressed', 'true');
+  const percentageSlider = allocationDialog.getByRole('slider', {
+    name: 'Container percentage',
+  });
+  await percentageSlider.evaluate((slider) => {
+    const input = slider as HTMLInputElement;
+    const valueSetter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )?.set;
+    valueSetter?.call(input, '25');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(allocationDialog).toContainText('0.5 containers');
+  await expect(allocationDialog).toContainText(
+    '25% of Food storage container = 0.38 L of 1.5 L'
+  );
+  await allocationDialog.getByRole('button', { name: 'Portions' }).click();
+  await allocationDialog.getByLabel('containers to use').fill('1');
+  await expect(allocationDialog).toContainText(
+    '50% of Food storage container = 0.75 L of 1.5 L'
+  );
 });
 
-test('ranks partial recipe matches by available ingredients', async ({ page }) => {
+test('ranks partial recipe matches by available ingredients', async ({
+  page,
+}) => {
   await page.getByRole('link', { name: 'Ingredients' }).click();
   await page.getByRole('checkbox', { name: 'Butter', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Garlic', exact: true }).check();
@@ -1519,7 +2365,9 @@ test('opens a ready recipe from the ingredients page', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'Butter-Fried Eggs' })
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Instructions' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Instructions' })
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/recipes\/recipe-starter-fried-eggs$/);
 });
 
@@ -1608,10 +2456,9 @@ test('searches recipes and groups tile or list views by category or tag', async 
 }) => {
   await page.getByRole('link', { name: 'Recipes' }).click();
   const options = page.getByRole('group', { name: 'Recipe view options' });
-  await expect(options.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'Grid view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(options.getByLabel('Group by')).toHaveValue('none');
   await expect(
     options.getByRole('button', { name: 'Grouped sections' })
@@ -1637,21 +2484,23 @@ test('searches recipes and groups tile or list views by category or tag', async 
   ).toContainText('1');
 
   await options.getByRole('button', { name: 'List view' }).click();
-  await expect(options.getByRole('button', { name: 'List view' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(
+    options.getByRole('button', { name: 'List view' })
+  ).toHaveAttribute('aria-pressed', 'true');
   await options.getByRole('button', { name: 'Tabs' }).click();
   const categoryTabs = page.getByRole('tablist', {
     name: 'Recipe category groups',
   });
-  await expect(categoryTabs.getByRole('tab', { name: 'All' })).toContainText('11');
-  await categoryTabs.getByRole('tab', { name: 'Breakfast' }).click();
-  await categoryTabs.getByRole('tab', { name: 'Breakfast' }).press('ArrowRight');
-  await expect(categoryTabs.getByRole('tab', { name: 'Brunch' })).toHaveAttribute(
-    'aria-selected',
-    'true'
+  await expect(categoryTabs.getByRole('tab', { name: 'All' })).toContainText(
+    '15'
   );
+  await categoryTabs.getByRole('tab', { name: 'Breakfast' }).click();
+  await categoryTabs
+    .getByRole('tab', { name: 'Breakfast' })
+    .press('ArrowRight');
+  await expect(
+    categoryTabs.getByRole('tab', { name: 'Brunch' })
+  ).toHaveAttribute('aria-selected', 'true');
 
   await options.getByLabel('Group by').selectOption('tag');
   const tagTabs = page.getByRole('tablist', { name: 'Recipe tag groups' });
@@ -1712,7 +2561,9 @@ test('shows recipe preview images with placeholders and broken-image fallback', 
   await listViewButton.click();
   await expect(listViewButton).toHaveAttribute('aria-pressed', 'true');
   await expect
-    .poll(() => cardImage.evaluate((image) => image.getBoundingClientRect().width))
+    .poll(() =>
+      cardImage.evaluate((image) => image.getBoundingClientRect().width)
+    )
     .toBe(144);
   await card
     .getByRole('link', { name: 'Illustrated soup', exact: true })
@@ -1765,8 +2616,11 @@ test('tracks inventory and makes a recipe cookable', async ({ page }) => {
   await page.getByRole('link', { name: 'New recipe' }).click();
   await expect(page).toHaveURL(/\/recipes\/new$/);
   await page.getByLabel('Recipe title').fill('Simple pancakes');
+  await page.getByLabel('Prep time (minutes)').fill('15');
   await page.getByLabel('Cook time (minutes)').fill('20');
-  await page.getByLabel('Instructions').fill('Mix ingredients\nCook in the pan');
+  await page
+    .getByLabel('Instructions')
+    .fill('Mix ingredients\nCook in the pan');
   await page
     .getByRole('group', { name: 'Required ingredients' })
     .getByLabel('Flour')
@@ -1786,14 +2640,289 @@ test('tracks inventory and makes a recipe cookable', async ({ page }) => {
     has: page.getByRole('heading', { name: 'Simple pancakes' }),
   });
   await expect(pancakeCard.getByText('Dinner', { exact: true })).toBeVisible();
-  await expect(pancakeCard.getByText('2 people', { exact: true })).toBeVisible();
+  await expect(
+    pancakeCard.getByText('2 people', { exact: true })
+  ).toBeVisible();
+  await expect(pancakeCard.getByText('15 min', { exact: true })).toBeVisible();
   await expect(pancakeCard.getByText('20 min', { exact: true })).toBeVisible();
-  await expect(pancakeCard.getByRole('term', { name: 'Ingredients' })).toHaveCount(
-    0
-  );
+  await expect(pancakeCard.getByText('35 min', { exact: true })).toBeVisible();
+  await expect(
+    pancakeCard.getByRole('term', { name: 'Ingredients' })
+  ).toHaveCount(0);
   await expect(pancakeCard.getByRole('term', { name: 'Tools' })).toHaveCount(0);
   await expect(pancakeCard.getByText('Ready', { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Simple pancakes' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Simple pancakes' })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Recipes' }).click();
+  await page
+    .getByRole('tablist', { name: 'Recipe sections' })
+    .getByRole('tab', { name: 'Ready to cook' })
+    .click();
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toBeVisible();
+  const timeType = page.getByLabel('Recipe time type');
+  const maximumMinutes = page.getByLabel('Maximum minutes');
+  await timeType.selectOption('prep');
+  await maximumMinutes.fill('14');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toHaveCount(0);
+  await maximumMinutes.fill('15');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toBeVisible();
+  await timeType.selectOption('cook');
+  await maximumMinutes.fill('19');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toHaveCount(0);
+  await maximumMinutes.fill('20');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toBeVisible();
+  await timeType.selectOption('total');
+  await maximumMinutes.fill('34');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toHaveCount(0);
+  await maximumMinutes.fill('35');
+  await expect(
+    page.getByRole('link', { name: 'Simple pancakes', exact: true })
+  ).toBeVisible();
+});
+
+test('organizes recipes into library, custom, and standalone books', async ({
+  page,
+}) => {
+  await page.getByRole('link', { name: 'Recipes' }).click();
+  const tabs = page.getByRole('tablist', { name: 'Recipe sections' });
+  await tabs.getByRole('tab', { name: 'Cookbook library' }).click();
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Breakfast & Brunch' })
+    .getByRole('button', { name: 'Add to collection' })
+    .click();
+
+  await tabs.getByRole('tab', { name: 'Cookbooks' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Breakfast & Brunch' })
+  ).toBeVisible();
+  const chineseBook = page
+    .getByRole('article')
+    .filter({ hasText: 'Chinese Favorites' });
+  await expect(chineseBook).toContainText('6 recipes');
+  await expect(chineseBook).toContainText(/\d+ ready to cook/);
+  const cookbookCards = page
+    .getByRole('tabpanel')
+    .filter({ has: page.getByRole('heading', { name: 'Cookbooks' }) })
+    .getByRole('article');
+  const firstCardBounds = await cookbookCards.nth(0).boundingBox();
+  const secondCardBounds = await cookbookCards.nth(1).boundingBox();
+  expect(firstCardBounds).not.toBeNull();
+  expect(secondCardBounds).not.toBeNull();
+  if (firstCardBounds && secondCardBounds) {
+    const cardsShareRow = Math.abs(secondCardBounds.y - firstCardBounds.y) < 1;
+    const cardGap =
+      cardsShareRow
+        ? secondCardBounds.x - (firstCardBounds.x + firstCardBounds.width)
+        : secondCardBounds.y - (firstCardBounds.y + firstCardBounds.height);
+    expect(cardGap).toBeGreaterThanOrEqual(20);
+  }
+  await expect(
+    page.getByRole('link', { name: 'Kung Pao Chicken' })
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Create cookbook' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create cookbook' });
+  await dialog.getByLabel('Title').fill('Weeknight Wins');
+  await dialog
+    .getByLabel('Description')
+    .fill('Favorite recipes for busy weeknights.');
+  await dialog.getByLabel('Category').fill('Dinner');
+  await dialog.getByLabel('Tags').fill('weeknight, favorites');
+  await dialog
+    .getByLabel('Digital edition of a published cookbook')
+    .check();
+  await dialog.getByLabel('Author').fill('Alex Cook');
+  await dialog.getByLabel('Publisher').fill('Kitchen Press');
+  await dialog.getByLabel('Publication year').fill('2024');
+  await dialog
+    .getByLabel('Cover image URL')
+    .fill(
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Rice_In_A_Bowl.jpg?width=800'
+    );
+  await dialog.getByRole('button', { name: 'Create recipe book' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Weeknight Wins' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Weeknight Wins cover preview' })
+  ).toBeVisible();
+
+  await chineseBook.getByRole('link', { name: 'Chinese Favorites' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Chicken favorites' })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Vegetable dishes' }).click();
+  await expect(page).toHaveURL(
+    /\/recipe-books\/recipe-book-library-chinese\/chapters\/chapter-chinese-vegetables$/
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Vegetable dishes', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', {
+      name: 'Sweet and Sour Peppers image placeholder',
+    })
+  ).toBeVisible();
+  await expect(page.getByText('Page 82', { exact: true })).toBeVisible();
+  await page.goBack();
+  const chineseChapter = page.locator(
+    '#chapter-chapter-chinese-chicken'
+  );
+  const chapterRecipes = chineseChapter.getByRole('article');
+  await expect(chapterRecipes.nth(0)).toContainText('Soy Garlic Chicken');
+  await expect(chapterRecipes.nth(0)).toContainText('Page 50');
+  await expect(chapterRecipes.nth(1)).toContainText('Kung Pao Chicken');
+  await expect(chapterRecipes.nth(1)).toContainText('Page 58');
+  await expect(chapterRecipes.nth(2)).toContainText(
+    'Peanut Chicken Stir-Fry'
+  );
+  await expect(chapterRecipes.nth(2)).toContainText('Page 64');
+  await expect(
+    page.getByText('Inventory Test Kitchen', { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText('Wintermuted Digital', { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText('2025', { exact: true })).toBeVisible();
+  const coverBounds = await page
+    .getByRole('img', { name: 'Chinese Favorites cover preview' })
+    .boundingBox();
+  const metadataBounds = await page.getByText('Category').boundingBox();
+  expect(coverBounds).not.toBeNull();
+  expect(metadataBounds).not.toBeNull();
+  if (coverBounds && metadataBounds) {
+    expect(metadataBounds.x).toBeGreaterThan(coverBounds.x + coverBounds.width);
+  }
+  await page.getByRole('link', { name: 'chinese', exact: true }).click();
+  await expect(page).toHaveURL(/\/tags\/chinese$/);
+  await expect(
+    page.getByRole('heading', { name: 'chinese', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Chinese Favorites' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Chinese Vegetable Fried Rice' })
+  ).toBeVisible();
+  const chineseTag = page.getByRole('link', { name: 'chinese, 7 items' });
+  const familyTag = page.getByRole('link', {
+    name: 'family-style, 1 item',
+  });
+  await expect(chineseTag).toBeVisible();
+  await expect(familyTag).toBeVisible();
+  const chineseFontSize = await chineseTag.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).fontSize)
+  );
+  const familyFontSize = await familyTag.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).fontSize)
+  );
+  expect(chineseFontSize).toBeGreaterThan(familyFontSize);
+  await page.goBack();
+  await page.getByRole('link', { name: 'Kung Pao Chicken' }).click();
+  const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(
+    breadcrumb.getByRole('link', { name: 'Chinese Favorites' })
+  ).toBeVisible();
+  await expect(
+    breadcrumb.getByRole('link', { name: 'Chicken favorites' })
+  ).toBeVisible();
+  const cookbookNavigation = page.getByRole('complementary');
+  await expect(
+    cookbookNavigation.getByRole('link', {
+      name: 'Soy Garlic Chicken (p. 50)',
+    })
+  ).toBeVisible();
+  await expect(
+    cookbookNavigation.getByRole('link', {
+      name: 'Kung Pao Chicken (p. 58)',
+    })
+  ).toHaveAttribute('aria-current', 'page');
+  const expandedSidebarBounds = await cookbookNavigation.boundingBox();
+  await cookbookNavigation
+    .getByRole('button', { name: 'Collapse cookbook navigation' })
+    .click();
+  const collapsedSidebarBounds = await cookbookNavigation.boundingBox();
+  expect(expandedSidebarBounds).not.toBeNull();
+  expect(collapsedSidebarBounds).not.toBeNull();
+  if (expandedSidebarBounds && collapsedSidebarBounds) {
+    expect(collapsedSidebarBounds.width).toBeLessThan(
+      expandedSidebarBounds.width
+    );
+  }
+  await cookbookNavigation
+    .getByRole('button', { name: 'Expand cookbook navigation' })
+    .click();
+  await cookbookNavigation
+    .getByRole('link', { name: 'Chicken favorites' })
+    .click();
+  await expect(page).toHaveURL(
+    /\/recipe-books\/recipe-book-library-chinese\/chapters\/chapter-chinese-chicken$/
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Chicken favorites', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', {
+      name: 'Soy Garlic Chicken image placeholder',
+    })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Kung Pao Chicken' }).click();
+  await page.getByRole('link', { name: 'Edit recipe' }).click();
+  const books = page.getByRole('group', { name: 'Recipe books' });
+  await expect(books.getByLabel('Chinese Favorites')).toBeChecked();
+  await books.getByLabel('Weeknight Wins').check();
+  await page.getByRole('button', { name: 'Update recipe' }).click();
+
+  await page
+    .getByLabel('Primary navigation')
+    .getByRole('link', { name: 'Recipes' })
+    .click();
+  await page
+    .getByRole('tablist', { name: 'Recipe sections' })
+    .getByRole('tab', { name: 'Cookbooks' })
+    .click();
+  await page.getByRole('link', { name: 'Weeknight Wins' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Kung Pao Chicken' })
+  ).toBeVisible();
+  await expect(page.getByText('Dinner', { exact: true })).toBeVisible();
+  await expect(page.getByText('Alex Cook', { exact: true })).toBeVisible();
+  await expect(page.getByText('Kitchen Press', { exact: true })).toBeVisible();
+  await expect(page.getByText('2024', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit cookbook' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit cookbook' });
+  await editDialog.getByRole('button', { name: 'Add chapter' }).click();
+  await editDialog.getByLabel('Chapter title').fill('Fast favorites');
+  await editDialog.getByLabel('Kung Pao Chicken').check();
+  await editDialog.getByLabel('Kung Pao Chicken page number').fill('77');
+  await editDialog.getByRole('button', { name: 'Save cookbook' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Fast favorites' })
+  ).toBeVisible();
+  await expect(page.getByText('Page 77', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Fast favorites' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Kung Pao Chicken' })
+  ).toBeVisible();
 });

@@ -12,19 +12,21 @@ import {
   Utensils,
 } from 'lucide-react';
 import { PropsWithChildren, ReactNode, useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import styles from './ui.module.css';
 
 const navigation = [
   { to: '/', label: 'Discover', icon: PackageSearch, end: true },
-  { to: '/ingredients', label: 'Ingredients', icon: CookingPot },
-  { to: '/tools', label: 'Tools', icon: Utensils },
-  { to: '/locations', label: 'Locations', icon: MapPin },
-  { to: '/leftovers', label: 'Leftovers', icon: Snowflake },
-  { to: '/recipes', label: 'Recipes', icon: BookOpen },
-  { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
+  { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
+  { to: '/recipes', label: 'Recipes', icon: BookOpen, end: false },
+  { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays, end: false },
+  { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
+  { to: '/tools', label: 'Tools', icon: Utensils, end: false },
+  { to: '/locations', label: 'Locations', icon: MapPin, end: false },
+  { to: '/settings', label: 'Settings', icon: Settings, end: false },
+] as const;
+
+export type NavigationPath = (typeof navigation)[number]['to'];
 
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
@@ -43,6 +45,8 @@ const themeFlavors: {
 interface AppShellProps extends PropsWithChildren {
   theme: 'light' | 'dark';
   flavor: ThemeFlavor;
+  leftoverCount: number;
+  readyRecipeCount: number;
   onToggleTheme: () => void;
   onFlavorChange: (flavor: ThemeFlavor) => void;
 }
@@ -51,9 +55,34 @@ export function AppShell({
   children,
   theme,
   flavor,
+  leftoverCount,
+  readyRecipeCount,
   onToggleTheme,
   onFlavorChange,
 }: AppShellProps) {
+  const { pathname } = useLocation();
+  const isFullWidthPage = pathname === '/meal-plan';
+  const navigationCounts = new Map([
+    [
+      '/leftovers',
+      {
+        count: leftoverCount,
+        accessibleLabel: `${leftoverCount} ${
+          leftoverCount === 1 ? 'leftover' : 'leftovers'
+        }`,
+      },
+    ],
+    [
+      '/recipes',
+      {
+        count: readyRecipeCount,
+        accessibleLabel: `${readyRecipeCount} ready ${
+          readyRecipeCount === 1 ? 'recipe' : 'recipes'
+        }`,
+      },
+    ],
+  ]);
+
   return (
     <div className={styles.shell}>
       <header className={`docs-topbar ${styles.header}`}>
@@ -70,26 +99,43 @@ export function AppShell({
             className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
             aria-label="Primary navigation"
           >
-            {navigation.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                className={({ isActive }) =>
-                  `docs-topbar-link-devdocs ${styles.navLink} ${
-                    isActive ? 'is-active' : ''
-                  }`
-                }
-                end={end}
-                to={to}
-              >
-                <Icon aria-hidden="true" size={15} />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+            {navigation.map(({ to, label, icon: Icon, end }) => {
+              const count = navigationCounts.get(to);
+              return (
+                <NavLink
+                  key={to}
+                  className={({ isActive }) =>
+                    `docs-topbar-link-devdocs ${styles.navLink} ${
+                      isActive ? 'is-active' : ''
+                    }`
+                  }
+                  end={end}
+                  to={to}
+                >
+                  <Icon aria-hidden="true" size={15} />
+                  <span>{label}</span>
+                  {count ? (
+                    <span
+                      aria-label={count.accessibleLabel}
+                      className="wm-badge"
+                    >
+                      {count.count}
+                    </span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
       </header>
 
-      <main className={styles.main}>{children}</main>
+      <main
+        className={`${styles.main} ${
+          isFullWidthPage ? styles.mainFullWidth : ''
+        }`}
+      >
+        {children}
+      </main>
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
@@ -137,8 +183,9 @@ export function AppShell({
 interface PageHeaderProps {
   eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  navigationPath?: NavigationPath;
 }
 
 interface BreadcrumbItem {
@@ -165,17 +212,39 @@ export function PageHeader({
   title,
   description,
   action,
+  navigationPath,
 }: PageHeaderProps) {
+  const navigationItem = navigation.find((item) => item.to === navigationPath);
+  const TitleIcon = navigationItem?.icon;
+
   return (
     <header className={styles.pageHeader}>
       <div>
         {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
-        <h1>{title}</h1>
-        <p>{description}</p>
+        <div className={styles.pageTitle}>
+          {TitleIcon ? <TitleIcon aria-hidden="true" size={28} /> : null}
+          <h1>{title}</h1>
+        </div>
+        {description ? <p>{description}</p> : null}
       </div>
       {action ? <div>{action}</div> : null}
     </header>
   );
+}
+
+export function NavigationPageIcon({
+  path,
+  size = 28,
+}: {
+  path: NavigationPath;
+  size?: number;
+}) {
+  const navigationItem = navigation.find((item) => item.to === path);
+  if (!navigationItem) {
+    return null;
+  }
+  const Icon = navigationItem.icon;
+  return <Icon aria-hidden="true" size={size} />;
 }
 
 export function LoadingState() {

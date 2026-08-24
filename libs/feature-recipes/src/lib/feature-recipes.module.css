@@ -484,6 +484,7 @@
 
 .recipeToolbar,
 .viewOptions,
+.pageTabs,
 .recipeTabs,
 .recipeGroupHeading {
   display: flex;
@@ -494,6 +495,420 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 1rem;
+}
+
+.recipesPageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wm-space-3);
+  margin-bottom: 1.5rem;
+}
+
+.recipesPageHeader h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  letter-spacing: -0.015em;
+}
+
+.recipesPageTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.recipesPageTitle svg {
+  flex: 0 0 auto;
+  color: var(--wm-color-accent);
+}
+
+.headerActions,
+.sectionHeading,
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wm-space-3);
+}
+
+.bookSection {
+  margin-bottom: var(--wm-space-8);
+}
+
+.pageTabs {
+  gap: 0.5rem;
+  margin-bottom: var(--wm-space-6);
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.pageTabs button {
+  flex: 0 0 auto;
+}
+
+.pageTabs button span {
+  margin-left: 0.35rem;
+}
+
+.pageTabs button[aria-selected='true'] {
+  color: var(--wm-color-accent-contrast, white);
+  background: var(--wm-color-accent);
+  border-color: var(--wm-color-accent);
+}
+
+.sectionHeading {
+  margin-bottom: var(--wm-space-4);
+}
+
+.sectionHeading h2,
+.modalHeader h2 {
+  margin: 0;
+}
+
+.bookGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.5rem;
+}
+
+.bookGrid article {
+  display: grid;
+  align-content: start;
+  gap: var(--wm-space-2);
+}
+
+.bookGrid article > * {
+  margin: 0;
+}
+
+.bookBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.bookGrid article .bookCover {
+  width: 100%;
+  max-width: none;
+  height: 11rem;
+  margin: 0 0 var(--wm-space-2);
+  border-radius: var(--wm-radius-md);
+  object-fit: cover;
+}
+
+.libraryBookCover {
+  flex: 0 0 5rem;
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+}
+
+.bookOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
+  align-items: stretch;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.bookDetailCover {
+  width: 100%;
+  height: 100%;
+  min-height: 20rem;
+  max-height: 28rem;
+  object-fit: cover;
+}
+
+.bookMetadata {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  margin: 0;
+}
+
+.bookMetadata div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.bookMetadata dt {
+  color: var(--wm-color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bookMetadata dd {
+  margin: 0;
+}
+
+.tagLinks {
+  display: inline;
+}
+
+.tagLinks > span {
+  white-space: nowrap;
+}
+
+.tagLinks a {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tagLinks a:hover {
+  color: var(--wm-color-accent);
+  border-color: var(--wm-color-accent);
+}
+
+.tagCloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  background: var(--wm-color-surface);
+}
+
+.tagCloud a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--wm-color-text);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.tagCloud a:hover,
+.tagCloud a[aria-current='page'] {
+  color: var(--wm-color-accent);
+}
+
+.tagCloud a span {
+  display: inline-grid;
+  min-width: 1.45rem;
+  min-height: 1.45rem;
+  place-items: center;
+  padding: 0.15rem 0.35rem;
+  border-radius: 999px;
+  background: var(--wm-color-surface-muted);
+  font-size: 0.75rem;
+}
+
+.tagResults {
+  display: grid;
+  gap: 1rem;
+}
+
+.tagResultGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.tagResultGrid article {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.tagResultGrid article > * {
+  margin: 0;
+}
+
+.publicationFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.checkboxLabel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkboxLabel input {
+  width: auto;
+}
+
+.chapterEditor,
+.recipeBookSections {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.chapterEditor fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.chapterHeading {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.chapterHeading label {
+  flex: 1;
+}
+
+.chapterRecipes {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.chapterRecipeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-sm);
+}
+
+.chapterRecipeControls {
+  display: flex;
+  align-items: end;
+  gap: 0.4rem;
+}
+
+.chapterRecipeControls label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.chapterRecipeControls input {
+  width: 5rem;
+}
+
+.recipeBookSections > section > h2 {
+  margin: 0 0 1rem;
+}
+
+.bookRecipeLayout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.bookRecipeLayoutCollapsed {
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+}
+
+.bookRecipeSidebar {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 8rem);
+  overflow: auto;
+}
+
+.bookRecipeSidebarCollapsed {
+  display: grid;
+  place-items: start center;
+  padding: 0.5rem;
+  overflow: visible;
+}
+
+.bookRecipeSidebarHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bookRecipeSidebar nav,
+.bookRecipeSidebar section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bookRecipeSidebar nav {
+  margin-top: 1rem;
+}
+
+.bookRecipeSidebar h2 {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.bookRecipeSidebar h2 a {
+  color: inherit;
+}
+
+.bookRecipeSidebar ol {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.bookRecipeSidebar a[aria-current='page'] {
+  color: var(--wm-color-accent);
+  font-weight: 800;
+}
+
+.bookRecipeContent {
+  min-width: 0;
+}
+
+.modalBackdrop {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--wm-space-4);
+  background: rgb(0 0 0 / 55%);
+}
+
+.modal {
+  width: min(42rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: var(--wm-space-6);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  background: var(--wm-color-surface);
+  box-shadow: var(--wm-shadow-lg);
+}
+
+.libraryList,
+.bookForm {
+  display: grid;
+  gap: var(--wm-space-4);
+  margin-top: var(--wm-space-4);
+}
+
+.libraryList article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wm-space-4);
+}
+
+.libraryList article h3,
+.libraryList article p {
+  margin: 0;
+}
+
+.bookForm label {
+  display: grid;
+  gap: var(--wm-space-2);
 }
 
 .recipeSearch {
@@ -516,6 +931,10 @@
   display: flex !important;
   align-items: center;
   gap: 0.5rem;
+}
+
+.timeLimit {
+  width: 6rem;
 }
 
 .recipeTabs {
@@ -554,7 +973,7 @@
 .cookbookGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 0.75rem;
+  gap: 1.5rem;
 }
 
 .cookbookGrid article {
@@ -634,26 +1053,224 @@
 
 .mealPlanLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.32fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 0.18fr);
+  align-items: stretch;
   gap: 1rem;
+  height: var(--meal-plan-workspace-height, calc(100vh - 20rem));
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mealPlanMain {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 1rem;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .mealCalendar {
   display: grid;
+  grid-template-columns: 5.5rem repeat(7, minmax(20rem, 1fr));
+  grid-template-rows: auto repeat(3, minmax(15rem, auto));
+  align-items: stretch;
+  align-content: start;
   gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
-.mealDay {
+.mealLaneLabels {
+  position: sticky;
+  left: 0;
+  z-index: 3;
   display: grid;
-  grid-template-columns: minmax(12rem, 0.28fr) minmax(14rem, 1fr) minmax(18rem, 0.7fr);
-  align-items: center;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  gap: 0.75rem;
+  min-width: 5.5rem;
+  background: var(--wm-color-bg);
+}
+
+.mealLaneLabelSpacer,
+.mealLaneLabel {
+  padding: 0.75rem 0.65rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+}
+
+.mealLaneLabelSpacer {
+  align-content: center;
+  color: var(--wm-color-text-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mealLaneLabel {
+  padding: 0;
+  color: var(--wm-color-text);
+}
+
+.mealLaneLabel button {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mealLaneLabel button:hover {
+  background: color-mix(in srgb, var(--wm-color-accent) 10%, transparent);
+}
+
+.mealLaneLabel button:focus-visible {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
+.mealLaneLabel button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mealLaneLabel button > svg {
+  flex: 0 0 auto;
+  margin-top: 0.05rem;
+  transform: rotate(-90deg);
+  transition: transform 120ms ease;
+}
+
+.mealLaneLabel button > .mealLaneToggleExpanded {
+  transform: rotate(0);
+}
+
+.mealLaneLabel strong {
+  font-size: 0.82rem;
+}
+
+.mealLaneLabel small {
+  color: var(--wm-color-text-muted);
+  font-size: 0.72rem;
+}
+
+.mealPlanCandidates {
+  z-index: 2;
+  display: grid;
   gap: 1rem;
+  min-height: 9rem;
+  max-height: min(18rem, 40vh);
+  overflow-y: auto;
+  box-shadow: var(--wm-shadow-lg);
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.mealPlanCandidatesHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.mealPlanCandidatesHeading h2,
+.mealPlanCandidatesHeading p,
+.mealPlanCandidatesEmpty {
+  margin: 0;
+}
+
+.mealPlanCandidatesHeading p,
+.mealPlanCandidatesEmpty {
+  margin-top: 0.25rem;
+  color: var(--wm-color-text-muted);
+  font-size: 0.82rem;
+}
+
+.mealPlanCandidateList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mealPlanCandidateList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+  cursor: grab;
+}
+
+.mealPlanCandidateList li:active {
+  cursor: grabbing;
+}
+
+.mealPlanCandidateList li > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.mealPlanCandidateList .candidateActions {
+  display: flex;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fullyAllocatedBadge {
+  justify-self: start;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wm-color-accent) 14%, transparent);
+  color: var(--wm-color-accent);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.mealCalendar .mealDay {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 0.75rem;
+  min-width: 20rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .mealDayHeading {
   justify-content: space-between;
   gap: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  background: var(--wm-color-surface);
+  box-shadow: var(--wm-shadow-sm);
 }
 
 .mealDayHeading h2,
@@ -667,6 +1284,37 @@
   font-size: 1rem;
 }
 
+.mealLane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 15rem;
+  padding: 0.9rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+  box-shadow: var(--wm-shadow-sm);
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.mealLaneCollapsed {
+  min-height: 0;
+}
+
+.mealLaneDropTarget {
+  background: color-mix(in srgb, var(--wm-color-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 2px var(--wm-color-accent);
+}
+
+.mealLaneHeading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .mealDayHeading time,
 .mealDayEmpty,
 .shoppingList p {
@@ -675,6 +1323,7 @@
 }
 
 .plannedMeals,
+.defrostReminders,
 .shoppingList ul {
   display: grid;
   gap: 0.5rem;
@@ -683,12 +1332,75 @@
   list-style: none;
 }
 
+.plannedMeals {
+  flex: 0 0 auto;
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
+.defrostReminders li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--wm-color-accent) 40%, transparent);
+  border-radius: var(--wm-radius-md);
+  background: color-mix(in srgb, var(--wm-color-accent) 10%, transparent);
+  color: var(--wm-color-accent);
+}
+
+.defrostReminders li > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.defrostReminders strong {
+  font-size: 0.78rem;
+}
+
+.defrostReminders span {
+  color: var(--wm-color-text-muted);
+  font-size: 0.72rem;
+}
+
+.preparationReminders li {
+  border-color: color-mix(
+    in srgb,
+    var(--wm-color-warning, #a86600) 45%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--wm-color-warning, #a86600) 10%,
+    transparent
+  );
+  color: var(--wm-color-warning, #a86600);
+}
+
 .plannedMeals li,
 .shoppingItemHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.plannedMeals li {
+  align-self: start;
+  padding: 0.5rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+  cursor: grab;
+}
+
+.plannedMeals li:active {
+  cursor: grabbing;
+}
+
+.plannedMealDragging {
+  opacity: 0.45;
 }
 
 .plannedMeals li > div {
@@ -704,7 +1416,14 @@
   text-transform: uppercase;
 }
 
+.mealPortion {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .mealReadiness {
+  position: relative;
   display: grid;
   gap: 0.2rem;
   margin-top: 0.3rem;
@@ -727,41 +1446,481 @@
   color: var(--wm-color-danger, #c63c4a);
 }
 
+.mealSupplyWarning {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.2rem;
+}
+
+.mealSupplyWarning:hover {
+  text-decoration-style: solid;
+}
+
+.mealSupplyWarning:focus-visible {
+  border-radius: var(--wm-radius-sm);
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.mealSupplyPopover {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 10;
+  display: grid;
+  gap: 0.65rem;
+  width: min(18rem, calc(100vw - 3rem));
+  padding: 0.75rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-bg);
+  box-shadow: var(--wm-shadow-lg);
+}
+
+.mealSupplyPopoverHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .mealReadiness p {
   margin: 0;
   color: var(--wm-color-text-muted);
   font-size: 0.75rem;
 }
 
-.addMealForm {
-  display: flex;
-  align-items: end;
-  gap: 0.5rem;
+.foodTiming {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.3rem;
 }
 
-.addMealForm label {
-  display: grid;
-  flex: 1 1 auto;
-  gap: 0.25rem;
-  min-width: 0;
+.foodTiming p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--wm-color-text-muted);
   font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.foodTiming p svg {
+  flex: 0 0 auto;
+  margin-top: 0.05rem;
+}
+
+.foodTiming .foodTimingWarning {
+  color: var(--wm-color-warning, #a86600);
   font-weight: 700;
 }
 
-.addMealForm select {
+.foodTiming .foodTimingDanger {
+  color: var(--wm-color-danger, #c63c4a);
+  font-weight: 800;
+}
+
+.addMealButton {
+  justify-content: center;
+  width: 100%;
+  margin-top: auto;
+}
+
+.mealChooserModal {
+  display: grid;
+  gap: 1.25rem;
+  width: min(46rem, 100%);
+  padding: 1.5rem;
+}
+
+.mealChooserModal .modalHeader {
+  align-items: flex-start;
+}
+
+.mealChooserModal .modalHeader p {
+  margin: 0.35rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.mealChooserSearch {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+}
+
+.mealChooserSearch input {
   min-width: 0;
   width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mealChooserSearch input:focus {
+  outline: 0;
+}
+
+.mealChooserSections {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mealChooserSections details {
+  overflow: hidden;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.mealChooserSections summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  background: color-mix(in srgb, var(--wm-color-surface) 88%, var(--wm-color-border));
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.mealChooserList {
+  display: grid;
+  gap: 0;
+  padding: 0 1rem;
+}
+
+.mealChooserList article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+}
+
+.mealChooserList article + article {
+  border-top: 1px solid var(--wm-color-border);
+}
+
+.mealChooserList h3,
+.mealChooserList p {
+  margin: 0;
+}
+
+.mealChooserList h3 {
+  font-size: 0.95rem;
+}
+
+.mealChooserList p,
+.mealChooserEmpty {
+  color: var(--wm-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.mealChooserList article button {
+  flex: 0 0 auto;
+}
+
+.mealChooserEmpty {
+  margin: 0;
+  padding: 1rem 0;
 }
 
 .shoppingList {
-  position: sticky;
-  top: 1rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-self: start;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebarTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.sidebarTabPanel {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  overscroll-behavior: contain;
+}
+
+.sidebarTabs button[aria-selected='true'] {
+  border-color: var(--wm-color-accent);
+  color: var(--wm-color-accent);
+}
+
+.sidebarTabs button {
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.sidebarTabs button > span:first-child,
+.mealIdeaSections summary > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebarTabs button > span:last-child,
+.mealIdeaSections summary > span:last-child {
+  flex: 0 0 auto;
 }
 
 .shoppingListHeading {
   align-items: flex-start;
   gap: 0.65rem;
   margin-bottom: 1rem;
+}
+
+.mealIdeaSections {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mealIdeaSections details {
+  overflow: hidden;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.mealIdeaSections summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.mealIdeaList {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.mealIdeaList article {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface);
+  cursor: grab;
+}
+
+.mealIdeaList article:active {
+  cursor: grabbing;
+}
+
+.mealIdeaTitle {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wm-color-text);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mealIdeaList article span,
+.mealIdeaList > p {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+}
+
+.mealIdeaList > p {
+  margin: 0;
+}
+
+.mealIdeaPreviewModal {
+  display: grid;
+  gap: 1rem;
+  width: min(36rem, 100%);
+}
+
+.mealIdeaPreviewModal .modalHeader {
+  align-items: flex-start;
+}
+
+.mealIdeaPreviewModal .modalHeader p,
+.mealIdeaPreviewDescription {
+  margin: 0;
+  color: var(--wm-color-text-muted);
+}
+
+.mealIdeaPreviewModal .modalHeader p {
+  margin-bottom: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mealIdeaPreviewImage {
+  width: 100%;
+  min-height: 15rem;
+  max-height: 20rem;
+}
+
+.mealIdeaPreviewDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.mealIdeaPreviewDetails > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.mealIdeaPreviewDetails dt {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.mealIdeaPreviewDetails dd {
+  margin: 0;
+}
+
+.mealIdeaPreviewActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.modal.leftoverPortionModal {
+  display: grid;
+  gap: 1rem;
+  width: min(30rem, 100%);
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.leftoverPortionModal .modalHeader {
+  align-items: flex-start;
+}
+
+.leftoverPortionModal .modalHeader p,
+.leftoverPortionModal > p,
+.leftoverPortionForm p {
+  margin: 0;
+}
+
+.leftoverPortionModal .modalHeader p,
+.leftoverPortionForm p {
+  color: var(--wm-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.leftoverPortionModal > p {
+  line-height: 1.5;
+}
+
+.leftoverPortionForm,
+.leftoverPortionForm label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.leftoverAllocationMode {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.leftoverAllocationMode legend {
+  margin-bottom: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.leftoverAllocationMode > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.leftoverAllocationMode button[aria-pressed='true'] {
+  border-color: var(--wm-color-accent);
+  color: var(--wm-color-accent);
+}
+
+.leftoverAllocationSlider > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.leftoverAllocationSlider output {
+  color: var(--wm-color-accent);
+}
+
+.leftoverAllocationSlider input[type='range'] {
+  width: 100%;
+  accent-color: var(--wm-color-accent);
+}
+
+.leftoverAllocationEquivalent {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-color-surface-muted);
+}
+
+.leftoverAllocationEquivalent strong {
+  color: var(--wm-color-accent);
+}
+
+.leftoverAllocationEquivalent span {
+  color: var(--wm-color-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.leftoverPortionForm input {
+  width: 100%;
+}
+
+.allocationList {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.allocationList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
 }
 
 .shoppingGroups,
@@ -786,15 +1945,42 @@
 }
 
 .shoppingGroupHeading h3 {
+  min-width: 0;
+  overflow: hidden;
   font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shoppingGroupHeading h3 a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .shoppingItemHeading {
+  min-width: 0;
   padding: 0.15rem 0;
 }
 
 .shoppingItemName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.shoppingItemHeading strong {
+  flex: 0 0 auto;
+}
+
+.shoppingNeededBy a {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shoppingNeededBy {
@@ -820,6 +2006,28 @@
 }
 
 @media (max-width: 900px) {
+  .bookRecipeLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .bookRecipeSidebar {
+    position: static;
+    max-height: none;
+  }
+
+  .bookOverview {
+    grid-template-columns: 1fr;
+  }
+
+  .bookDetailCover {
+    height: min(24rem, 65vw);
+    min-height: 14rem;
+  }
+
+  .publicationFields {
+    grid-template-columns: 1fr;
+  }
+
   .stats {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -838,18 +2046,23 @@
 
   .mealPlanLayout {
     grid-template-columns: 1fr;
-  }
-
-  .mealDay {
-    grid-template-columns: minmax(10rem, 0.35fr) minmax(14rem, 1fr);
-  }
-
-  .addMealForm {
-    grid-column: 1 / -1;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
   }
 
   .shoppingList {
-    position: static;
+    align-self: stretch;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sidebarTabPanel {
+    overflow-y: visible;
+  }
+
+  .mealPlanCandidates {
+    max-height: none;
   }
 }
 
@@ -875,18 +2088,15 @@
   }
 
   .mealPlanToolbar,
-  .mealDay,
-  .addMealForm {
+  .mealDay {
     align-items: stretch;
   }
 
-  .mealPlanToolbar,
-  .mealDay {
+  .mealPlanToolbar {
     grid-template-columns: 1fr;
   }
 
-  .mealPlanToolbar,
-  .addMealForm {
+  .mealPlanToolbar {
     flex-direction: column;
   }
 }

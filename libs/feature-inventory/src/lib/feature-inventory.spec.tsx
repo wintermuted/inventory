@@ -1,9 +1,172 @@
 import { Ingredient } from '@inventory/domain';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import { IngredientInventory } from './feature-inventory';
+import { IngredientDetailPage } from './inventory-details';
+
+const detailIngredient: Ingredient = {
+  id: 'ingredient-detail',
+  name: 'Butter',
+  normalizedName: 'butter',
+  category: 'Dairy',
+  location: 'Fridge',
+  imageUrl: null,
+  tags: [],
+  measurementSystem: 'metric',
+  quantityUnit: 'g',
+  quantity: null,
+  remainingQuantity: null,
+  defrostTimeMinutes: null,
+  notes: '',
+  inKitchen: true,
+  present: true,
+  source: 'starter',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+describe('IngredientDetailPage', () => {
+  it('uses the linked inventory location and provides quantity actions', async () => {
+    const onSetQuantity = vi.fn(async () => undefined);
+    const onAddToShoppingList = vi.fn(async () => undefined);
+    render(
+      <MemoryRouter>
+        <IngredientDetailPage
+          ingredient={detailIngredient}
+          onAddToKitchen={async () => undefined}
+          onAddToShoppingList={onAddToShoppingList}
+          onSetQuantity={onSetQuantity}
+          locations={[
+            {
+              id: 'location-fridge',
+              name: 'Fridge',
+              normalizedName: 'fridge',
+              room: 'Kitchen',
+              source: 'starter',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+        />
+      </MemoryRouter>
+    );
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.textContent).toBe('IngredientsFridgeButter');
+    expect(screen.queryByText('Available ingredient')).toBeNull();
+    expect(screen.queryByText('Stored in Fridge.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveProperty(
+      'pathname',
+      '/ingredients/ingredient-detail/edit'
+    );
+    expect(
+      breadcrumb.getElementsByTagName('a').item(1)?.getAttribute('href')
+    ).toBe('/locations/location-fridge');
+    const details = screen
+      .getByRole('heading', { name: 'Inventory details' })
+      .closest('section');
+    expect(
+      details?.parentElement?.querySelector(
+        '[aria-label="Butter image placeholder"]'
+      )
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add to shopping list' })
+    );
+    await waitFor(() =>
+      expect(onAddToShoppingList).toHaveBeenCalledWith('ingredient-detail')
+    );
+    expect(
+      screen.getByRole('button', { name: 'Added to shopping list' })
+    ).toHaveProperty('disabled', true);
+    const dialogElement = document.querySelector('dialog') as HTMLDialogElement;
+    dialogElement.showModal = vi.fn(() => dialogElement.setAttribute('open', ''));
+    dialogElement.close = vi.fn(() => dialogElement.removeAttribute('open'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update quantity' }));
+    const quantityDialog = screen.getByRole('dialog', {
+      name: 'Update Butter quantity',
+    });
+    expect(quantityDialog.querySelector('[aria-label="Name"]')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Total quantity'), {
+      target: { value: '4' },
+    });
+    fireEvent.change(screen.getByLabelText('Quantity remaining'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
+    await waitFor(() =>
+      expect(onSetQuantity).toHaveBeenCalledWith(
+        'ingredient-detail',
+        'metric',
+        'g',
+        4,
+        3
+      )
+    );
+  });
+
+  it('uses the category and provides an add-to-kitchen action for catalog ingredients', async () => {
+    const onAddToKitchen = vi.fn(async () => undefined);
+    render(
+      <MemoryRouter>
+        <IngredientDetailPage
+          ingredient={{
+            ...detailIngredient,
+            inKitchen: false,
+            present: false,
+          }}
+          locations={[]}
+          onAddToKitchen={onAddToKitchen}
+          onAddToShoppingList={async () => undefined}
+          onSetQuantity={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.textContent).toBe('IngredientsDairyButter');
+    expect(screen.queryByRole('link', { name: 'Dairy' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Update quantity' })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to kitchen' }));
+    await waitFor(() =>
+      expect(onAddToKitchen).toHaveBeenCalledWith('ingredient-detail')
+    );
+  });
+});
 
 describe('IngredientInventory', () => {
+  it('links catalog ingredients in the add dialog to their detail pages', () => {
+    render(
+      <MemoryRouter>
+        <IngredientInventory
+          locations={[]}
+          ingredients={[
+            {
+              ...detailIngredient,
+              inKitchen: false,
+              present: false,
+            },
+          ]}
+          tools={[]}
+          recipes={[]}
+          onAdd={async () => undefined}
+          onAddFromCatalog={async () => undefined}
+          onSetImage={async () => undefined}
+          onSetQuantity={async () => undefined}
+          onToggle={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen
+        .getByRole('link', { name: 'Butter', hidden: true })
+        .getAttribute('href')
+    ).toBe('/ingredients/ingredient-detail');
+  });
+
   it('renders inventory items', () => {
     render(
       <MemoryRouter>
@@ -32,7 +195,9 @@ describe('IngredientInventory', () => {
               quantityUnit: 'g',
               quantity: 1,
               remainingQuantity: 1,
+              defrostTimeMinutes: null,
               notes: '',
+              inKitchen: true,
               present: true,
               source: 'starter',
               updatedAt: '2026-01-01T00:00:00.000Z',
@@ -41,6 +206,7 @@ describe('IngredientInventory', () => {
           tools={[]}
           recipes={[]}
           onAdd={async () => undefined}
+          onAddFromCatalog={async () => undefined}
           onSetImage={async () => undefined}
           onSetQuantity={async () => undefined}
           onToggle={async () => undefined}
@@ -49,9 +215,9 @@ describe('IngredientInventory', () => {
     );
 
     expect(screen.getByText('Flour')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')).toBe(
-      '/locations/location-pantry'
-    );
+    expect(
+      screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')
+    ).toBe('/locations/location-pantry');
     expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
   });
 
@@ -69,7 +235,9 @@ describe('IngredientInventory', () => {
         quantityUnit: 'g',
         quantity: 1,
         remainingQuantity: 1,
+        defrostTimeMinutes: null,
         notes: '',
+        inKitchen: true,
         present: true,
         source: 'starter' as const,
         updatedAt: '2026-01-01T00:00:00.000Z',
@@ -86,7 +254,9 @@ describe('IngredientInventory', () => {
         quantityUnit: 'g',
         quantity: 1,
         remainingQuantity: 1,
+        defrostTimeMinutes: null,
         notes: '',
+        inKitchen: true,
         present: true,
         source: 'starter' as const,
         updatedAt: '2026-01-01T00:00:00.000Z',
@@ -103,7 +273,9 @@ describe('IngredientInventory', () => {
         quantityUnit: 'g',
         quantity: 1,
         remainingQuantity: 1,
+        defrostTimeMinutes: null,
         notes: '',
+        inKitchen: false,
         present: false,
         source: 'starter' as const,
         updatedAt: '2026-01-01T00:00:00.000Z',
@@ -115,7 +287,11 @@ describe('IngredientInventory', () => {
       imageUrl: null,
       instructions: ['Cook'],
       servings: 2,
+      prepTimeMinutes: 10,
       cookTimeMinutes: 30,
+      estimatedCostPerServing: 2.5,
+      favorite: false,
+      bookIds: [],
       optionalIngredientIds: [],
       ingredientQuantities: [],
       requiredToolIds: [],
@@ -145,6 +321,7 @@ describe('IngredientInventory', () => {
             },
           ]}
           onAdd={async () => undefined}
+          onAddFromCatalog={async () => undefined}
           onSetImage={async () => undefined}
           onSetQuantity={async () => undefined}
           onToggle={async () => undefined}
@@ -156,9 +333,10 @@ describe('IngredientInventory', () => {
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
     expect(recipeHeadings).toEqual(['Two available', 'One available']);
-    expect(screen.getAllByText('Still needed:')[0]?.parentElement?.textContent).toContain(
-      'Butter'
-    );
+    expect(
+      screen.getAllByText('Still needed:')[0]?.parentElement?.textContent
+    ).toContain('Butter');
+    expect(screen.queryByRole('checkbox', { name: /^Butter$/ })).toBeNull();
   });
 
   it('links ready recipes to their detail page', () => {
@@ -179,7 +357,9 @@ describe('IngredientInventory', () => {
               quantityUnit: 'g',
               quantity: 1,
               remainingQuantity: 1,
+              defrostTimeMinutes: null,
               notes: '',
+              inKitchen: true,
               present: true,
               source: 'starter',
               updatedAt: '2026-01-01T00:00:00.000Z',
@@ -195,11 +375,20 @@ describe('IngredientInventory', () => {
               imageUrl: null,
               instructions: ['Cook'],
               servings: 2,
+              prepTimeMinutes: 10,
               cookTimeMinutes: 30,
+              estimatedCostPerServing: 2.5,
+              favorite: false,
+              bookIds: [],
               requiredIngredientIds: ['flour'],
               optionalIngredientIds: [],
               ingredientQuantities: [
-                { ingredientId: 'flour', quantity: 1, unit: 'cup' },
+                {
+                  ingredientId: 'flour',
+                  quantity: 1,
+                  unit: 'cup',
+                  estimatedCost: 1,
+                },
               ],
               requiredToolIds: [],
               tags: [],
@@ -208,6 +397,7 @@ describe('IngredientInventory', () => {
             },
           ]}
           onAdd={async () => undefined}
+          onAddFromCatalog={async () => undefined}
           onSetImage={async () => undefined}
           onSetQuantity={async () => undefined}
           onToggle={async () => undefined}
