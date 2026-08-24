@@ -1,6 +1,7 @@
 export type IngredientId = string;
 export type ToolId = string;
 export type RecipeId = string;
+export type RecipeBookId = string;
 export type LeftoverId = string;
 export type LocationId = string;
 export type MealPlanEntryId = string;
@@ -19,7 +20,9 @@ export interface Ingredient {
   quantityUnit: string;
   quantity: number | null;
   remainingQuantity: number | null;
+  defrostTimeMinutes: number | null;
   notes: string;
+  inKitchen: boolean;
   present: boolean;
   source: 'starter' | 'custom';
   updatedAt: string;
@@ -51,6 +54,7 @@ export interface IngredientUpdateDraft {
   quantityUnit: string;
   quantity: number | null;
   remainingQuantity: number | null;
+  defrostTimeMinutes: number | null;
 }
 
 export interface ToolUpdateDraft {
@@ -71,9 +75,11 @@ export interface Recipe {
   imageUrl: string | null;
   instructions: string[];
   servings: number;
+  prepTimeMinutes: number;
   cookTimeMinutes: number;
   estimatedCostPerServing: number;
   favorite: boolean;
+  bookIds: RecipeBookId[];
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -90,6 +96,50 @@ export interface RecipeIngredientQuantity {
   estimatedCost: number;
 }
 
+export interface RecipeBook {
+  id: RecipeBookId;
+  title: string;
+  normalizedTitle: string;
+  description: string;
+  coverImageUrl: string | null;
+  category: string;
+  tags: string[];
+  chapters: RecipeBookChapter[];
+  publication: RecipeBookPublication | null;
+  source: 'library' | 'custom';
+  inCollection: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecipeBookChapter {
+  id: string;
+  title: string;
+  recipeIds: RecipeId[];
+  pageNumbers: Record<RecipeId, number>;
+}
+
+export interface RecipeBookPublication {
+  author: string;
+  publisher: string;
+  year: number;
+}
+
+export interface RecipeBookDraft {
+  title: string;
+  description: string;
+  coverImageUrl: string | null;
+  category: string;
+  tags: string[];
+  chapters: Array<{
+    id?: string;
+    title: string;
+    recipeIds: RecipeId[];
+    pageNumbers: Record<RecipeId, number>;
+  }>;
+  publication: RecipeBookPublication | null;
+}
+
 export interface Leftover {
   id: LeftoverId;
   name: string;
@@ -98,6 +148,9 @@ export interface Leftover {
   quantity: number;
   unit: string;
   containerToolId: ToolId | null;
+  cookedOn: string;
+  eatBy: string;
+  defrostTimeMinutes: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,16 +162,38 @@ export interface LeftoverDraft {
   quantity: number;
   unit: string;
   containerToolId: ToolId | null;
+  cookedOn: string;
+  eatBy: string;
+  defrostTimeMinutes: number | null;
 }
+
+export type MealTime = 'breakfast' | 'lunch' | 'dinner';
 
 export type MealPlanEntry = {
   id: MealPlanEntryId;
   date: string;
   createdAt: string;
 } & (
-  | { itemType: 'recipe'; itemId: RecipeId }
-  | { itemType: 'leftover'; itemId: LeftoverId }
+  | { itemType: 'recipe'; itemId: RecipeId; mealTime: MealTime }
+  | {
+      itemType: 'leftover';
+      itemId: LeftoverId;
+      mealTime: MealTime;
+      portionQuantity: number;
+    }
   | { itemType: 'ingredient'; itemId: IngredientId }
+);
+
+export type MealPlanCandidate = {
+  id: MealPlanEntryId;
+  createdAt: string;
+} & (
+  | { itemType: 'recipe'; itemId: RecipeId }
+  | {
+      itemType: 'leftover';
+      itemId: LeftoverId;
+      portionQuantity: number | null;
+    }
 );
 
 export interface MealPlanShoppingItem {
@@ -169,9 +244,11 @@ export interface InventorySnapshot {
   ingredients: Ingredient[];
   tools: CookingTool[];
   recipes: Recipe[];
+  recipeBooks: RecipeBook[];
   leftovers: Leftover[];
   locations: KitchenLocation[];
   mealPlanEntries: MealPlanEntry[];
+  mealPlanCandidates: MealPlanCandidate[];
 }
 
 export interface RecipeDraft {
@@ -181,8 +258,10 @@ export interface RecipeDraft {
   imageUrl: string | null;
   instructions: string[];
   servings: number;
+  prepTimeMinutes: number;
   cookTimeMinutes: number;
   estimatedCostPerServing: number;
+  bookIds: RecipeBookId[];
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
   ingredientQuantities: RecipeIngredientQuantity[];
@@ -195,16 +274,65 @@ export interface ValidationResult {
   errors: string[];
 }
 
+export interface TagSummary {
+  tag: string;
+  count: number;
+}
+
+export function summarizeTags(
+  items: Array<{ tags: string[] }>
+): TagSummary[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    for (const tag of new Set(item.tags.map(normalizeName).filter(Boolean))) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.tag.localeCompare(right.tag)
+    );
+}
+
+export function orderedChapterRecipeIds(
+  chapter: Pick<RecipeBookChapter, 'recipeIds' | 'pageNumbers'>
+): RecipeId[] {
+  return chapter.recipeIds
+    .map((recipeId, index) => ({
+      recipeId,
+      index,
+      pageNumber: chapter.pageNumbers[recipeId] ?? null,
+    }))
+    .sort(
+      (left, right) =>
+        (left.pageNumber === null ? 1 : 0) -
+          (right.pageNumber === null ? 1 : 0) ||
+        (left.pageNumber ?? 0) - (right.pageNumber ?? 0) ||
+        left.index - right.index
+    )
+    .map(({ recipeId }) => recipeId);
+}
+
 export function createId(
   prefix:
     | 'ingredient'
     | 'tool'
     | 'recipe'
+    | 'recipe-book'
+    | 'recipe-book-chapter'
     | 'leftover'
     | 'location'
     | 'meal-plan'
 ): string {
   return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function recipeTotalTimeMinutes(
+  recipe: Pick<Recipe, 'prepTimeMinutes' | 'cookTimeMinutes'>
+): number {
+  return recipe.prepTimeMinutes + recipe.cookTimeMinutes;
 }
 
 export function buildMealPlanShoppingList(
@@ -333,11 +461,15 @@ export function evaluateRecipe(
   const presentIngredients = new Set(
     ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
   );
-  const ownedTools = new Set(tools.filter((tool) => tool.owned).map(({ id }) => id));
+  const ownedTools = new Set(
+    tools.filter((tool) => tool.owned).map(({ id }) => id)
+  );
   const missingIngredientIds = recipe.requiredIngredientIds.filter(
     (id) => !presentIngredients.has(id)
   );
-  const missingToolIds = recipe.requiredToolIds.filter((id) => !ownedTools.has(id));
+  const missingToolIds = recipe.requiredToolIds.filter(
+    (id) => !ownedTools.has(id)
+  );
 
   return {
     recipeId: recipe.id,
@@ -382,11 +514,14 @@ export function rankPartiallyMatchedRecipes(
 
 export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   const errors: string[] = [];
-  const instructions = draft.instructions.filter((instruction) => instruction.trim());
+  const instructions = draft.instructions.filter((instruction) =>
+    instruction.trim()
+  );
 
   if (!draft.title.trim()) {
     errors.push('Recipe title is required.');
   }
+
   if (!draft.category.trim()) {
     errors.push('Recipe category is required.');
   }
@@ -403,6 +538,9 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   if (!Number.isInteger(draft.servings) || draft.servings <= 0) {
     errors.push('Servings must be a whole number greater than zero.');
   }
+  if (!Number.isInteger(draft.prepTimeMinutes) || draft.prepTimeMinutes <= 0) {
+    errors.push('Prep time must be a whole number greater than zero.');
+  }
   if (!Number.isInteger(draft.cookTimeMinutes) || draft.cookTimeMinutes <= 0) {
     errors.push('Cook time must be a whole number greater than zero.');
   }
@@ -415,11 +553,20 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   if (instructions.length === 0) {
     errors.push('Add at least one instruction.');
   }
-  if (new Set(draft.requiredIngredientIds).size !== draft.requiredIngredientIds.length) {
+  if (
+    new Set(draft.requiredIngredientIds).size !==
+    draft.requiredIngredientIds.length
+  ) {
     errors.push('Required ingredients cannot contain duplicates.');
   }
-  if (new Set(draft.optionalIngredientIds).size !== draft.optionalIngredientIds.length) {
+  if (
+    new Set(draft.optionalIngredientIds).size !==
+    draft.optionalIngredientIds.length
+  ) {
     errors.push('Optional ingredients cannot contain duplicates.');
+  }
+  if (new Set(draft.bookIds).size !== draft.bookIds.length) {
+    errors.push('Recipe books cannot contain duplicates.');
   }
   if (
     draft.requiredIngredientIds.some((id) =>
@@ -469,6 +616,82 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
     errors.push('Required tools cannot contain duplicates.');
   }
 
+  return { valid: errors.length === 0, errors };
+}
+
+export function validateRecipeBookDraft(
+  draft: RecipeBookDraft
+): ValidationResult {
+  const errors: string[] = [];
+  if (!draft.title.trim()) {
+    errors.push('Recipe book title is required.');
+  }
+  if (!draft.description.trim()) {
+    errors.push('Recipe book description is required.');
+  }
+  if (!draft.category.trim()) {
+    errors.push('Recipe book category is required.');
+  }
+  if (!draft.coverImageUrl) {
+    errors.push('Recipe book cover image is required.');
+  } else {
+    try {
+      const imageUrl = new URL(draft.coverImageUrl);
+      if (imageUrl.protocol !== 'http:' && imageUrl.protocol !== 'https:') {
+        errors.push('Recipe book cover image URL must use HTTP or HTTPS.');
+      }
+    } catch {
+      errors.push('Recipe book cover image URL must be a valid URL.');
+    }
+  }
+  const chapterTitles = draft.chapters.map(({ title }) =>
+    normalizeName(title)
+  );
+  if (chapterTitles.some((title) => !title)) {
+    errors.push('Every chapter must have a title.');
+  }
+  if (new Set(chapterTitles).size !== chapterTitles.length) {
+    errors.push('Chapter titles cannot contain duplicates.');
+  }
+  const chapterIds = draft.chapters
+    .map(({ id }) => id)
+    .filter((id): id is string => Boolean(id));
+  if (new Set(chapterIds).size !== chapterIds.length) {
+    errors.push('Chapters cannot contain duplicate IDs.');
+  }
+  const chapterRecipeIds = draft.chapters.flatMap(({ recipeIds }) => recipeIds);
+  if (new Set(chapterRecipeIds).size !== chapterRecipeIds.length) {
+    errors.push('A recipe can only belong to one chapter in a recipe book.');
+  }
+  if (
+    draft.chapters.some((chapter) =>
+      Object.entries(chapter.pageNumbers).some(
+        ([recipeId, pageNumber]) =>
+          !chapter.recipeIds.includes(recipeId) ||
+          !Number.isInteger(pageNumber) ||
+          pageNumber <= 0
+      )
+    )
+  ) {
+    errors.push(
+      'Chapter page numbers must be positive whole numbers for recipes in that chapter.'
+    );
+  }
+  if (draft.publication) {
+    if (!draft.publication.author.trim()) {
+      errors.push('Published recipe books require an author.');
+    }
+    if (!draft.publication.publisher.trim()) {
+      errors.push('Published recipe books require a publisher.');
+    }
+    if (
+      !Number.isInteger(draft.publication.year) ||
+      draft.publication.year < 1000 ||
+      draft.publication.year > new Date().getFullYear()
+    ) {
+      errors.push('Publication year must be a valid year.');
+    }
+  }
   return { valid: errors.length === 0, errors };
 }
 

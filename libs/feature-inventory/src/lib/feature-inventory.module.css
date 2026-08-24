@@ -91,6 +91,14 @@
   padding: 1.25rem;
 }
 
+.addDialog form[hidden] {
+  display: none;
+}
+
+.addDialog > div:first-child {
+  padding: 1.25rem 1.25rem 0;
+}
+
 .addDialog h2 {
   margin: 0;
 }
@@ -182,6 +190,73 @@
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.addTabs {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background: var(--wm-color-surface-muted);
+  border-radius: var(--wm-radius-md);
+  margin: 1rem 1.25rem 0;
+}
+
+.addTabs button {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  color: var(--wm-color-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--wm-radius-md) - 0.2rem);
+  font-weight: 800;
+}
+
+.addTabs .activeAddTab {
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface);
+  box-shadow: var(--wm-shadow-sm);
+}
+
+.addCatalogPanel {
+  display: grid;
+  gap: 1rem;
+  min-height: 12rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.addCatalogPanel[hidden] {
+  display: none;
+}
+
+.addCatalogList {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(24rem, 55vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.addCatalogList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.addCatalogList li div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.addCatalogList li span {
+  color: var(--wm-color-text-muted);
+  font-size: 0.78rem;
 }
 
 .catalog {

@@ -5,6 +5,8 @@ import {
   KitchenLocation,
   KitchenLocationDraft,
   Leftover,
+  LeftoverDraft,
+  LeftoverStorage,
   MeasurementSystem,
   ToolUpdateDraft,
   normalizeName,
@@ -16,12 +18,27 @@ import {
   List,
   MapPin,
   Pencil,
+  Plus,
+  Scale,
+  ShoppingCart,
   Snowflake,
   Utensils,
 } from 'lucide-react';
-import { FormEvent, KeyboardEvent, useEffect, useState } from 'react';
+import {
+  FormEvent,
+  KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './inventory-details.module.css';
+import {
+  DefrostTimeField,
+  formatDefrostTime,
+  requiresDefrost,
+} from './defrost-time';
+import { QuantityFields, measurementUnits } from './quantity-fields';
 
 interface ItemDetailProps {
   locations: KitchenLocation[];
@@ -29,6 +46,15 @@ interface ItemDetailProps {
 
 interface IngredientDetailPageProps extends ItemDetailProps {
   ingredient?: Ingredient;
+  onAddToKitchen: (id: string) => Promise<void>;
+  onAddToShoppingList: (id: string) => Promise<void>;
+  onSetQuantity: (
+    id: string,
+    measurementSystem: MeasurementSystem,
+    quantityUnit: string,
+    quantity: number,
+    remainingQuantity: number
+  ) => Promise<void>;
 }
 
 interface ToolDetailPageProps extends ItemDetailProps {
@@ -46,6 +72,7 @@ interface LeftoverDetailPageProps {
   leftover?: Leftover;
   locations: KitchenLocation[];
   tools: CookingTool[];
+  onSave: (draft: LeftoverDraft, existingId?: string) => Promise<void>;
 }
 
 interface CategoryTabsProps {
@@ -134,7 +161,22 @@ function locationForName(
 export function IngredientDetailPage({
   ingredient,
   locations,
+  onAddToKitchen,
+  onAddToShoppingList,
+  onSetQuantity,
 }: IngredientDetailPageProps) {
+  const quantityDialog = useRef<HTMLDialogElement>(null);
+  const [measurementSystem, setMeasurementSystem] =
+    useState<MeasurementSystem>('metric');
+  const [quantityUnit, setQuantityUnit] = useState('g');
+  const [quantity, setQuantity] = useState('0');
+  const [remainingQuantity, setRemainingQuantity] = useState('0');
+  const [actionError, setActionError] = useState('');
+  const [addingToKitchen, setAddingToKitchen] = useState(false);
+  const [addingToShoppingList, setAddingToShoppingList] = useState(false);
+  const [addedToShoppingList, setAddedToShoppingList] = useState(false);
+  const [savingQuantity, setSavingQuantity] = useState(false);
+
   if (!ingredient) {
     return (
       <>
@@ -153,40 +195,154 @@ export function IngredientDetailPage({
     );
   }
 
-  const location = locationForName(ingredient.location, locations);
+  const resolvedIngredient = ingredient;
+  const location = locationForName(resolvedIngredient.location, locations);
+  const contextBreadcrumb = resolvedIngredient.inKitchen
+    ? {
+        label: location?.name ?? resolvedIngredient.location,
+        to: location
+          ? `/locations/${encodeURIComponent(location.id)}`
+          : undefined,
+      }
+    : { label: resolvedIngredient.category };
   const quantityDescription =
-    ingredient.quantity === null || ingredient.remainingQuantity === null
+    resolvedIngredient.quantity === null ||
+    resolvedIngredient.remainingQuantity === null
       ? 'Not set'
-      : `${ingredient.remainingQuantity} of ${ingredient.quantity} ${ingredient.quantityUnit} remaining`;
+      : `${resolvedIngredient.remainingQuantity} of ${resolvedIngredient.quantity} ${resolvedIngredient.quantityUnit} remaining`;
+
+  function openQuantityDialog() {
+    setMeasurementSystem(resolvedIngredient.measurementSystem);
+    setQuantityUnit(resolvedIngredient.quantityUnit);
+    setQuantity(String(resolvedIngredient.quantity ?? 0));
+    setRemainingQuantity(String(resolvedIngredient.remainingQuantity ?? 0));
+    setActionError('');
+    quantityDialog.current?.showModal();
+  }
+
+  async function addToKitchen() {
+    setAddingToKitchen(true);
+    setActionError('');
+    try {
+      await onAddToKitchen(resolvedIngredient.id);
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to add ingredient to the kitchen.'
+      );
+    } finally {
+      setAddingToKitchen(false);
+    }
+  }
+
+  async function addToShoppingList() {
+    setAddingToShoppingList(true);
+    setActionError('');
+    try {
+      await onAddToShoppingList(resolvedIngredient.id);
+      setAddedToShoppingList(true);
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to add ingredient to the shopping list.'
+      );
+    } finally {
+      setAddingToShoppingList(false);
+    }
+  }
+
+  async function submitQuantity(event: FormEvent) {
+    event.preventDefault();
+    setSavingQuantity(true);
+    setActionError('');
+    try {
+      await onSetQuantity(
+        resolvedIngredient.id,
+        measurementSystem,
+        quantityUnit,
+        Number(quantity),
+        Number(remainingQuantity)
+      );
+      quantityDialog.current?.close();
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error ? caught.message : 'Unable to update quantity.'
+      );
+    } finally {
+      setSavingQuantity(false);
+    }
+  }
 
   return (
     <>
       <Breadcrumbs
         items={[
           { label: 'Ingredients', to: '/ingredients' },
+          contextBreadcrumb,
           { label: ingredient.name },
         ]}
       />
       <PageHeader
-        eyebrow={ingredient.present ? 'Available ingredient' : 'Ingredient'}
         title={ingredient.name}
-        description={`Stored in ${ingredient.location}.`}
+        navigationPath="/ingredients"
         action={
-          <Link
-            className="btn btn-sm btn-primary-neutral"
-            to={`/ingredients/${encodeURIComponent(ingredient.id)}/edit`}
-          >
-            <Pencil aria-hidden="true" size={16} />
-            Edit ingredient
-          </Link>
+          <div className={styles.headerActions}>
+            {!ingredient.inKitchen ? (
+              <button
+                className="btn btn-sm btn-primary-neutral"
+                disabled={addingToKitchen}
+                type="button"
+                onClick={() => void addToKitchen()}
+              >
+                <Plus aria-hidden="true" size={16} />
+                {addingToKitchen ? 'Adding...' : 'Add to kitchen'}
+              </button>
+            ) : (
+              <button
+                className="btn btn-sm btn-primary-neutral"
+                type="button"
+                onClick={openQuantityDialog}
+              >
+                <Scale aria-hidden="true" size={16} />
+                Update quantity
+              </button>
+            )}
+            <button
+              className="btn btn-sm btn-secondary-neutral"
+              disabled={addingToShoppingList || addedToShoppingList}
+              type="button"
+              onClick={() => void addToShoppingList()}
+            >
+              <ShoppingCart aria-hidden="true" size={16} />
+              {addingToShoppingList
+                ? 'Adding...'
+                : addedToShoppingList
+                ? 'Added to shopping list'
+                : 'Add to shopping list'}
+            </button>
+            <Link
+              className="btn btn-sm btn-secondary-neutral"
+              to={`/ingredients/${encodeURIComponent(ingredient.id)}/edit`}
+            >
+              <Pencil aria-hidden="true" size={16} />
+              Edit
+            </Link>
+          </div>
         }
       />
-      <PreviewImage
-        imageUrl={ingredient.imageUrl}
-        name={ingredient.name}
-        variant="detail"
-      />
+      {actionError ? (
+        <p className={styles.actionError} role="alert">
+          {actionError}
+        </p>
+      ) : null}
       <div className={styles.detailLayout}>
+        <PreviewImage
+          imageUrl={ingredient.imageUrl}
+          name={ingredient.name}
+          variant="detail"
+        />
         <section className="wm-card">
           <h2>Inventory details</h2>
           <dl className={styles.details}>
@@ -218,9 +374,29 @@ export function IngredientDetailPage({
               <dt>Unit system</dt>
               <dd>{ingredient.measurementSystem}</dd>
             </div>
+            {requiresDefrost(ingredient.location) ? (
+              <div>
+                <dt>Defrost time required</dt>
+                <dd>{formatDefrostTime(ingredient.defrostTimeMinutes)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Tags</dt>
-              <dd>{ingredient.tags.join(', ') || 'None'}</dd>
+              <dd>
+                {ingredient.tags.length > 0
+                  ? ingredient.tags.map((tag, index) => (
+                      <span key={tag}>
+                        {index > 0 ? ', ' : null}
+                        <Link
+                          className="wm-badge"
+                          to={`/tags/${encodeURIComponent(normalizeName(tag))}`}
+                        >
+                          {tag}
+                        </Link>
+                      </span>
+                    ))
+                  : 'None'}
+              </dd>
             </div>
           </dl>
         </section>
@@ -228,6 +404,56 @@ export function IngredientDetailPage({
       <Link className="btn btn-sm btn-secondary-neutral" to="/ingredients">
         Back to ingredients
       </Link>
+      <dialog
+        aria-labelledby="ingredient-quantity-dialog-title"
+        className={styles.actionDialog}
+        ref={quantityDialog}
+        onClose={() => setActionError('')}
+      >
+        <form onSubmit={submitQuantity}>
+          <div>
+            <h2 id="ingredient-quantity-dialog-title">
+              Update {ingredient.name} quantity
+            </h2>
+            <p>Track the total amount and how much remains.</p>
+          </div>
+          <QuantityFields
+            idPrefix="detail-ingredient"
+            measurementSystem={measurementSystem}
+            quantity={quantity}
+            quantityUnit={quantityUnit}
+            remainingQuantity={remainingQuantity}
+            onMeasurementSystemChange={(system) => {
+              setMeasurementSystem(system);
+              setQuantityUnit(measurementUnits[system][0]);
+            }}
+            onQuantityChange={setQuantity}
+            onQuantityUnitChange={setQuantityUnit}
+            onRemainingQuantityChange={setRemainingQuantity}
+          />
+          {actionError ? (
+            <p className={styles.actionError} role="alert">
+              {actionError}
+            </p>
+          ) : null}
+          <div className={styles.dialogActions}>
+            <button
+              className="btn btn-sm btn-secondary-neutral"
+              type="button"
+              onClick={() => quantityDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingQuantity}
+              type="submit"
+            >
+              {savingQuantity ? 'Saving...' : 'Save quantity'}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </>
   );
 }
@@ -255,76 +481,355 @@ export function ToolDetailPage({ tool, locations }: ToolDetailPageProps) {
 }
 
 export function LeftoverDetailPage({
-    leftover,
-    locations,
-    tools,
-  }: LeftoverDetailPageProps) {
-    if (!leftover) {
-      return (
-        <>
-          <Breadcrumbs
-            items={[{ label: 'Leftovers', to: '/leftovers' }, { label: 'Not found' }]}
-          />
-          <div className="wm-empty-state">
-            <Snowflake aria-hidden="true" size={32} />
-            <h1>Leftover not found</h1>
-            <p>This leftover may have been removed.</p>
-            <Link className="btn btn-sm btn-primary-neutral" to="/leftovers">
-              Back to leftovers
-            </Link>
-          </div>
-        </>
-      );
-    }
-
-    const storageLocation = locationForName(leftover.storage, locations);
-    const container = leftover.containerToolId
-      ? tools.find((tool) => tool.id === leftover.containerToolId)
-      : undefined;
-
+  leftover,
+  locations,
+  tools,
+  onSave,
+}: LeftoverDetailPageProps) {
+  if (!leftover) {
     return (
       <>
         <Breadcrumbs
-          items={[
-            { label: 'Leftovers', to: '/leftovers' },
-            ...(storageLocation
-              ? [
-                  {
-                    label: storageLocation.name,
-                    to: `/locations/${encodeURIComponent(storageLocation.id)}`,
-                  },
-                ]
-              : []),
-            { label: leftover.name },
-          ]}
+          items={[{ label: 'Leftovers', to: '/leftovers' }, { label: 'Not found' }]}
         />
-        <PageHeader
-          eyebrow={leftover.storage}
-          title={leftover.name}
-          description={`${leftover.quantity} ${leftover.unit} stored in the ${leftover.storage}.`}
-          action={
-            <Link className="btn btn-sm btn-primary-neutral" to="/leftovers">
+        <div className="wm-empty-state">
+          <Snowflake aria-hidden="true" size={32} />
+          <h1>Leftover not found</h1>
+          <p>This leftover may have been removed.</p>
+          <Link className="btn btn-sm btn-primary-neutral" to="/leftovers">
+            Back to leftovers
+          </Link>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <EditableLeftoverDetail
+      leftover={leftover}
+      locations={locations}
+      tools={tools}
+      onSave={onSave}
+    />
+  );
+}
+
+const leftoverDateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+function EditableLeftoverDetail({
+  leftover,
+  locations,
+  tools,
+  onSave,
+}: Required<Pick<LeftoverDetailPageProps, 'leftover'>> &
+  Omit<LeftoverDetailPageProps, 'leftover'>) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(leftover.name);
+  const [storage, setStorage] = useState<LeftoverStorage>(leftover.storage);
+  const [imageUrl, setImageUrl] = useState(leftover.imageUrl ?? '');
+  const [quantity, setQuantity] = useState(String(leftover.quantity));
+  const [unit, setUnit] = useState(leftover.unit);
+  const [containerToolId, setContainerToolId] = useState(
+    leftover.containerToolId ?? ''
+  );
+  const [cookedOn, setCookedOn] = useState(leftover.cookedOn);
+  const [eatBy, setEatBy] = useState(leftover.eatBy);
+  const [defrostTimeMinutes, setDefrostTimeMinutes] = useState(
+    leftover.defrostTimeMinutes === null
+      ? ''
+      : String(leftover.defrostTimeMinutes)
+  );
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const storageLocation = locationForName(leftover.storage, locations);
+  const container = leftover.containerToolId
+    ? tools.find((tool) => tool.id === leftover.containerToolId)
+    : undefined;
+  const containers = tools.filter(
+    (tool) => tool.owned && normalizeName(tool.category) === 'containers'
+  );
+
+  function resetDraft() {
+    setName(leftover.name);
+    setStorage(leftover.storage);
+    setImageUrl(leftover.imageUrl ?? '');
+    setQuantity(String(leftover.quantity));
+    setUnit(leftover.unit);
+    setContainerToolId(leftover.containerToolId ?? '');
+    setCookedOn(leftover.cookedOn);
+    setEatBy(leftover.eatBy);
+    setDefrostTimeMinutes(
+      leftover.defrostTimeMinutes === null
+        ? ''
+        : String(leftover.defrostTimeMinutes)
+    );
+    setError('');
+  }
+
+  function startEditing() {
+    resetDraft();
+    setIsEditing(true);
+  }
+
+  function cancelEditing() {
+    resetDraft();
+    setIsEditing(false);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(
+        {
+          name,
+          storage,
+          imageUrl: imageUrl.trim() || null,
+          quantity: Number(quantity),
+          unit,
+          containerToolId: containerToolId || null,
+          cookedOn,
+          eatBy,
+          defrostTimeMinutes: requiresDefrost(storage)
+            ? Number(defrostTimeMinutes)
+            : null,
+        },
+        leftover.id
+      );
+      setIsEditing(false);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Unable to save leftovers.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Leftovers', to: '/leftovers' },
+          ...(storageLocation
+            ? [
+                {
+                  label: storageLocation.name,
+                  to: `/locations/${encodeURIComponent(storageLocation.id)}`,
+                },
+              ]
+            : []),
+          { label: leftover.name },
+        ]}
+      />
+      <PageHeader
+        eyebrow={leftover.storage}
+        title={leftover.name}
+        description={`${leftover.quantity} ${leftover.unit} stored in the ${leftover.storage}.`}
+        navigationPath="/leftovers"
+        action={
+          <div className={styles.headerActions}>
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={isEditing}
+              type="button"
+              onClick={startEditing}
+            >
               <Pencil aria-hidden="true" size={16} />
+              {isEditing ? 'Editing' : 'Edit leftover'}
+            </button>
+            <Link className="btn btn-sm btn-secondary-neutral" to="/leftovers">
               Manage leftovers
             </Link>
-          }
+          </div>
+        }
+      />
+      <div className={styles.detailLayout}>
+        <PreviewImage
+          imageUrl={isEditing ? imageUrl || null : leftover.imageUrl}
+          name={isEditing ? name || leftover.name : leftover.name}
+          variant="detail"
         />
-        <div className={styles.detailLayout}>
-          <PreviewImage
-            imageUrl={leftover.imageUrl}
-            name={leftover.name}
-            variant="detail"
-          />
-          <section className="wm-card">
-            <h2>Leftover details</h2>
-            <dl className={styles.details}>
+        <section
+          aria-label="Leftover details"
+          className={`wm-card ${styles.leftoverDetailCard}`}
+        >
+          {isEditing ? (
+            <form className={styles.inlineEditForm} onSubmit={submit}>
+              <dl className={`${styles.details} ${styles.leftoverDetails}`}>
+                <div>
+                  <dt>
+                    <label htmlFor="leftover-detail-name">Dish name</label>
+                  </dt>
+                  <dd>
+                    <input
+                      autoFocus
+                      id="leftover-detail-name"
+                      required
+                      value={name}
+                      onChange={(event) => setName(event.currentTarget.value)}
+                    />
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    <label htmlFor="leftover-detail-image">Preview image URL</label>
+                  </dt>
+                  <dd>
+                    <input
+                      id="leftover-detail-image"
+                      type="url"
+                      value={imageUrl}
+                      onChange={(event) => setImageUrl(event.currentTarget.value)}
+                    />
+                  </dd>
+                </div>
+                <div className={styles.leftoverSummaryField}>
+                  <dt>
+                    <label htmlFor="leftover-detail-storage">Stored in</label>
+                  </dt>
+                  <dd>
+                    <select
+                      id="leftover-detail-storage"
+                      value={storage}
+                      onChange={(event) =>
+                        setStorage(event.currentTarget.value as LeftoverStorage)
+                      }
+                    >
+                      <option value="fridge">Fridge</option>
+                      <option value="freezer">Freezer</option>
+                    </select>
+                  </dd>
+                </div>
+                <div className={styles.leftoverSummaryField}>
+                  <dt>
+                    <label htmlFor="leftover-detail-container">Container</label>
+                  </dt>
+                  <dd>
+                    <select
+                      id="leftover-detail-container"
+                      value={containerToolId}
+                      onChange={(event) =>
+                        setContainerToolId(event.currentTarget.value)
+                      }
+                    >
+                      <option value="">No container selected</option>
+                      {containers.map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          {candidate.name}
+                          {candidate.capacity !== null
+                            ? ` - ${candidate.capacity} ${candidate.capacityUnit}`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </dd>
+                </div>
+                <div className={styles.leftoverSummaryField}>
+                  <dt>
+                    <label htmlFor="leftover-detail-quantity">Quantity</label>
+                  </dt>
+                  <dd className={styles.inlineFieldGroup}>
+                    <input
+                      id="leftover-detail-quantity"
+                      min="0.01"
+                      required
+                      step="any"
+                      type="number"
+                      value={quantity}
+                      onChange={(event) => setQuantity(event.currentTarget.value)}
+                    />
+                    <label>
+                      <span className="sr-only">Unit</span>
+                      <input
+                        required
+                        value={unit}
+                        onChange={(event) => setUnit(event.currentTarget.value)}
+                      />
+                    </label>
+                  </dd>
+                </div>
+                <div className={styles.leftoverDateField}>
+                  <dt>
+                    <label htmlFor="leftover-detail-cooked">Cooked on</label>
+                  </dt>
+                  <dd>
+                    <input
+                      id="leftover-detail-cooked"
+                      max={eatBy}
+                      required
+                      type="date"
+                      value={cookedOn}
+                      onChange={(event) => setCookedOn(event.currentTarget.value)}
+                    />
+                  </dd>
+                </div>
+                <div className={styles.leftoverDateField}>
+                  <dt>
+                    <label htmlFor="leftover-detail-eat-by">Eat by</label>
+                  </dt>
+                  <dd>
+                    <input
+                      id="leftover-detail-eat-by"
+                      min={cookedOn}
+                      required
+                      type="date"
+                      value={eatBy}
+                      onChange={(event) => setEatBy(event.currentTarget.value)}
+                    />
+                  </dd>
+                </div>
+                {requiresDefrost(storage) ? (
+                  <div>
+                    <dt>Defrost time</dt>
+                    <dd>
+                      <DefrostTimeField
+                        value={defrostTimeMinutes}
+                        onChange={setDefrostTimeMinutes}
+                      />
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+              {error ? (
+                <p className={styles.actionError} role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <div className={styles.inlineEditActions}>
+                <button
+                  className="btn btn-sm btn-secondary-neutral"
+                  disabled={saving}
+                  type="button"
+                  onClick={cancelEditing}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn btn-sm btn-primary-neutral"
+                  disabled={saving}
+                  type="submit"
+                >
+                  {saving ? 'Saving...' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <dl className={`${styles.details} ${styles.leftoverDetails}`}>
               <div>
-                <dt>Quantity</dt>
-                <dd>
-                  {leftover.quantity} {leftover.unit}
-                </dd>
+                <dt>Dish name</dt>
+                <dd>{leftover.name}</dd>
               </div>
               <div>
+                <dt>Preview image URL</dt>
+                <dd>{leftover.imageUrl ?? 'None'}</dd>
+              </div>
+              <div className={styles.leftoverSummaryField}>
                 <dt>Stored in</dt>
                 <dd>
                   {storageLocation ? (
@@ -338,7 +843,7 @@ export function LeftoverDetailPage({
                   )}
                 </dd>
               </div>
-              <div>
+              <div className={styles.leftoverSummaryField}>
                 <dt>Container</dt>
                 <dd>
                   {container ? (
@@ -350,15 +855,48 @@ export function LeftoverDetailPage({
                   )}
                 </dd>
               </div>
+              <div className={styles.leftoverSummaryField}>
+                <dt>Quantity</dt>
+                <dd>
+                  {leftover.quantity} {leftover.unit}
+                </dd>
+              </div>
+              <div className={styles.leftoverDateField}>
+                <dt>Cooked on</dt>
+                <dd>
+                  <time dateTime={leftover.cookedOn}>
+                    {leftoverDateFormatter.format(
+                      new Date(`${leftover.cookedOn}T00:00:00`)
+                    )}
+                  </time>
+                </dd>
+              </div>
+              <div className={styles.leftoverDateField}>
+                <dt>Eat by</dt>
+                <dd>
+                  <time dateTime={leftover.eatBy}>
+                    {leftoverDateFormatter.format(
+                      new Date(`${leftover.eatBy}T00:00:00`)
+                    )}
+                  </time>
+                </dd>
+              </div>
+              {requiresDefrost(leftover.storage) ? (
+                <div>
+                  <dt>Defrost time required</dt>
+                  <dd>{formatDefrostTime(leftover.defrostTimeMinutes)}</dd>
+                </div>
+              ) : null}
             </dl>
-          </section>
-        </div>
-        <Link className="btn btn-sm btn-secondary-neutral" to="/leftovers">
-          Back to leftovers
-        </Link>
-      </>
-    );
-  }
+          )}
+        </section>
+      </div>
+      <Link className="btn btn-sm btn-secondary-neutral" to="/leftovers">
+        Back to leftovers
+      </Link>
+    </>
+  );
+}
 
 function renderToolDetail(
   tool: CookingTool,
@@ -386,6 +924,7 @@ function renderToolDetail(
         eyebrow={tool.owned ? 'Owned tool' : 'Cooking tool'}
         title={tool.name}
         description={`Stored in ${tool.location}.`}
+        navigationPath="/tools"
         action={
           <Link
             className="btn btn-sm btn-primary-neutral"
@@ -523,6 +1062,12 @@ interface IngredientEditPageProps {
         ? ''
         : String(ingredient.remainingQuantity)
     );
+    const [defrostTimeMinutes, setDefrostTimeMinutes] = useState(
+      ingredient?.defrostTimeMinutes === null ||
+        ingredient?.defrostTimeMinutes === undefined
+        ? ''
+        : String(ingredient.defrostTimeMinutes)
+    );
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
 
@@ -547,6 +1092,9 @@ interface IngredientEditPageProps {
           quantity: quantity === '' ? null : Number(quantity),
           remainingQuantity:
             remainingQuantity === '' ? null : Number(remainingQuantity),
+          defrostTimeMinutes: requiresDefrost(location)
+            ? Number(defrostTimeMinutes)
+            : null,
         });
         navigate(`/ingredients/${encodeURIComponent(ingredientId)}`);
       } catch (caught) {
@@ -574,6 +1122,7 @@ interface IngredientEditPageProps {
           eyebrow="Kitchen inventory"
           title={`Edit ${ingredient.name}`}
           description="Update this ingredient while preserving its stable inventory ID."
+          navigationPath="/ingredients"
         />
         <form className={`${styles.editor} wm-card`} onSubmit={submit}>
           <div className={styles.formGrid}>
@@ -585,6 +1134,12 @@ interface IngredientEditPageProps {
                 onChange={(event) => setName(event.currentTarget.value)}
               />
             </label>
+            {requiresDefrost(location) ? (
+              <DefrostTimeField
+                value={defrostTimeMinutes}
+                onChange={setDefrostTimeMinutes}
+              />
+            ) : null}
             <label>
               Category
               <input
@@ -758,6 +1313,7 @@ interface IngredientEditPageProps {
           eyebrow="Kitchen inventory"
           title={`Edit ${tool.name}`}
           description="Update this tool while preserving its stable inventory ID."
+          navigationPath="/tools"
         />
         <form className={`${styles.editor} wm-card`} onSubmit={submit}>
           <div className={styles.formGrid}>
@@ -901,6 +1457,7 @@ interface IngredientEditPageProps {
           eyebrow="Kitchen organization"
           title={`Edit ${location.name}`}
           description="Update this location and its room classification."
+          navigationPath="/locations"
         />
         <form className={`${styles.editor} wm-card`} onSubmit={submit}>
           <div className={styles.formGrid}>
@@ -1050,6 +1607,7 @@ function renderLocationDetail(
         description={`${itemCount} ${
           itemCount === 1 ? 'item is' : 'items are'
         } assigned to this location.`}
+        navigationPath="/locations"
         action={
           <Link
             className="btn btn-sm btn-primary-neutral"

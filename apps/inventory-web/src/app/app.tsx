@@ -1,16 +1,28 @@
 import {
   addIngredient,
+  addIngredientToKitchen,
+  addMealPlanCandidate,
   addMealPlanEntry,
+  addRecipeBookToCollection,
   addTool,
   deleteMealPlanEntry,
+  deleteMealPlanCandidate,
   deleteLeftover,
   deleteLocation,
   deleteRecipe,
+  deleteRecipeBook,
   loadInventory,
+  moveMealPlanEntry,
+  moveMealPlanEntryToCandidates,
   resetInventory,
+  resetLeftoverMealPlanAllocations,
+  scheduleMealPlanCandidate,
   saveLeftover,
   saveLocation,
   saveRecipe,
+  saveRecipeBook,
+  updateRecipeBook,
+  removeRecipeBookFromCollection,
   setRecipeFavorite,
   setIngredientPresent,
   setIngredientImage,
@@ -22,11 +34,13 @@ import {
   updateTool,
 } from '@inventory/data-access';
 import {
+  evaluateRecipe,
   InventorySnapshot,
   IngredientUpdateDraft,
   KitchenLocationDraft,
   LeftoverDraft,
   RecipeDraft,
+  RecipeBookDraft,
   ToolUpdateDraft,
 } from '@inventory/domain';
 import {
@@ -45,9 +59,12 @@ import {
 import {
   DiscoverPage,
   MealPlanPage,
+  RecipeBookChapterPage,
   RecipeDetailPage,
+  RecipeBookDetailPage,
   RecipeEditorPage,
   RecipesPage,
+  TagExplorerPage,
 } from '@inventory/feature-recipes';
 import {
   AppShell,
@@ -57,7 +74,7 @@ import {
   type ThemeFlavor,
 } from '@inventory/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { Route, Routes, useParams } from 'react-router-dom';
+import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 
 type Theme = 'light' | 'dark';
 
@@ -84,6 +101,13 @@ function initialFlavor(): ThemeFlavor {
     return savedFlavor;
   }
   return 'neutral';
+}
+
+function localDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function App() {
@@ -128,6 +152,13 @@ export function App() {
     <AppShell
       theme={theme}
       flavor={flavor}
+      leftoverCount={snapshot?.leftovers.length ?? 0}
+      readyRecipeCount={
+        snapshot?.recipes.filter(
+          (recipe) =>
+            evaluateRecipe(recipe, snapshot.ingredients, snapshot.tools).cookable
+        ).length ?? 0
+      }
       onToggleTheme={() =>
         setTheme((current) => (current === 'light' ? 'dark' : 'light'))
       }
@@ -165,7 +196,8 @@ export function App() {
                   measurementSystem,
                   quantityUnit,
                   quantity,
-                  remainingQuantity
+                  remainingQuantity,
+                  defrostTimeMinutes
                 ) =>
                   mutate(() =>
                     addIngredient(
@@ -177,9 +209,13 @@ export function App() {
                       measurementSystem,
                       quantityUnit,
                       quantity,
-                      remainingQuantity
+                      remainingQuantity,
+                      defrostTimeMinutes
                     )
                   )
+                }
+                onAddFromCatalog={(id) =>
+                  mutate(() => addIngredientToKitchen(id))
                 }
                 onSetImage={(id, imageUrl) =>
                   mutate(() => setIngredientImage(id, imageUrl))
@@ -220,7 +256,36 @@ export function App() {
           />
           <Route
             path="/ingredients/:ingredientId"
-            element={<IngredientDetailRoute snapshot={snapshot} />}
+            element={
+              <IngredientDetailRoute
+                snapshot={snapshot}
+                onAddToKitchen={(id) =>
+                  mutate(() => addIngredientToKitchen(id))
+                }
+                onAddToShoppingList={(id) =>
+                  mutate(() =>
+                    addMealPlanEntry(localDateKey(new Date()), 'ingredient', id)
+                  )
+                }
+                onSetQuantity={(
+                  id,
+                  measurementSystem,
+                  quantityUnit,
+                  quantity,
+                  remainingQuantity
+                ) =>
+                  mutate(() =>
+                    setIngredientQuantity(
+                      id,
+                      measurementSystem,
+                      quantityUnit,
+                      quantity,
+                      remainingQuantity
+                    )
+                  )
+                }
+              />
+            }
           />
           <Route
             path="/tools"
@@ -315,16 +380,30 @@ export function App() {
           />
           <Route
             path="/leftovers/:leftoverId"
-            element={<LeftoverDetailRoute snapshot={snapshot} />}
+            element={
+              <LeftoverDetailRoute
+                snapshot={snapshot}
+                onSave={(draft, id) =>
+                  mutate(() => saveLeftover(draft, id))
+                }
+              />
+            }
           />
           <Route
             path="/recipes"
             element={
               <RecipesPage
                 recipes={snapshot.recipes}
+                recipeBooks={snapshot.recipeBooks}
                 ingredients={snapshot.ingredients}
                 tools={snapshot.tools}
                 onDelete={(id) => mutate(() => deleteRecipe(id))}
+                onAddLibraryBook={(id) =>
+                  mutate(() => addRecipeBookToCollection(id))
+                }
+                onCreateBook={(draft: RecipeBookDraft) =>
+                  mutate(() => saveRecipeBook(draft))
+                }
               />
             }
           />
@@ -334,9 +413,10 @@ export function App() {
               <RecipeEditorPage
                 ingredients={snapshot.ingredients}
                 tools={snapshot.tools}
-                onSave={(draft: RecipeDraft) =>
-                  mutate(() => saveRecipe(draft))
-                }
+                recipeBooks={snapshot.recipeBooks.filter(
+                  (book) => book.inCollection
+                )}
+                onSave={(draft: RecipeDraft) => mutate(() => saveRecipe(draft))}
               />
             }
           />
@@ -346,6 +426,28 @@ export function App() {
               <RecipeEditorRoute
                 snapshot={snapshot}
                 onSave={(draft, id) => mutate(() => saveRecipe(draft, id))}
+              />
+            }
+          />
+          <Route
+            path="/recipe-books/:recipeBookId/chapters/:chapterId"
+            element={<RecipeBookChapterRoute snapshot={snapshot} />}
+          />
+          <Route
+            path="/recipe-books/:recipeBookId"
+            element={
+              <RecipeBookDetailRoute
+                snapshot={snapshot}
+                onRemove={(id, source) =>
+                  mutate(() =>
+                    source === 'library'
+                      ? removeRecipeBookFromCollection(id)
+                      : deleteRecipeBook(id)
+                  )
+                }
+                onSave={(id, draft) =>
+                  mutate(() => updateRecipeBook(id, draft))
+                }
               />
             }
           />
@@ -364,17 +466,59 @@ export function App() {
             path="/meal-plan"
             element={
               <MealPlanPage
+                candidates={snapshot.mealPlanCandidates}
                 entries={snapshot.mealPlanEntries}
                 ingredients={snapshot.ingredients}
                 leftovers={snapshot.leftovers}
                 recipes={snapshot.recipes}
                 tools={snapshot.tools}
-                onAdd={(date, itemType, itemId) =>
-                  mutate(() => addMealPlanEntry(date, itemType, itemId))
+                onAdd={(date, itemType, itemId, mealTime, portionQuantity) =>
+                  mutate(() =>
+                    addMealPlanEntry(
+                      date,
+                      itemType,
+                      itemId,
+                      mealTime,
+                      portionQuantity
+                    )
+                  )
+                }
+                onAddCandidate={(itemType, itemId) =>
+                  mutate(() => addMealPlanCandidate(itemType, itemId))
+                }
+                onDeleteCandidate={(id) =>
+                  mutate(() => deleteMealPlanCandidate(id))
                 }
                 onDelete={(id) => mutate(() => deleteMealPlanEntry(id))}
+                onMove={(id, date, mealTime) =>
+                  mutate(() => moveMealPlanEntry(id, date, mealTime))
+                }
+                onMoveToCandidates={(id) =>
+                  mutate(() => moveMealPlanEntryToCandidates(id))
+                }
+                onResetLeftoverAllocations={(leftoverId) =>
+                  mutate(() => resetLeftoverMealPlanAllocations(leftoverId))
+                }
+                onScheduleCandidate={(id, date, mealTime, portionQuantity) =>
+                  mutate(() =>
+                    scheduleMealPlanCandidate(
+                      id,
+                      date,
+                      mealTime,
+                      portionQuantity
+                    )
+                  )
+                }
               />
             }
+          />
+          <Route
+            path="/tags"
+            element={<TagExplorerRoute snapshot={snapshot} />}
+          />
+          <Route
+            path="/tags/:tag"
+            element={<TagExplorerRoute snapshot={snapshot} />}
           />
           <Route
             path="/settings"
@@ -408,6 +552,7 @@ function RecipeDetailRoute({
   onToggleFavorite: (id: string, favorite: boolean) => Promise<void>;
 }) {
   const { recipeId } = useParams();
+  const [searchParams] = useSearchParams();
   const recipe = snapshot.recipes.find(({ id }) => id === recipeId);
 
   return (
@@ -415,21 +560,94 @@ function RecipeDetailRoute({
       recipe={recipe}
       ingredients={snapshot.ingredients}
       tools={snapshot.tools}
+      recipes={snapshot.recipes}
+      recipeBooks={snapshot.recipeBooks}
+      activeBookId={searchParams.get('book') ?? undefined}
       onToggleFavorite={onToggleFavorite}
+    />
+  );
+}
+
+function RecipeBookDetailRoute({
+  snapshot,
+  onRemove,
+  onSave,
+}: {
+  snapshot: InventorySnapshot;
+  onRemove: (id: string, source: 'library' | 'custom') => Promise<void>;
+  onSave: (id: string, draft: RecipeBookDraft) => Promise<void>;
+}) {
+  const { recipeBookId } = useParams();
+  const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
+  if (!book?.inCollection) {
+    return <ErrorState message="Recipe book not found." />;
+  }
+  return (
+    <RecipeBookDetailPage
+      book={book}
+      recipes={snapshot.recipes}
+      onRemove={(id) => onRemove(id, book.source)}
+      onSave={onSave}
+    />
+  );
+}
+
+function RecipeBookChapterRoute({
+  snapshot,
+}: {
+  snapshot: InventorySnapshot;
+}) {
+  const { chapterId, recipeBookId } = useParams();
+  const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
+  if (!book?.inCollection || !chapterId) {
+    return <ErrorState message="Recipe book chapter not found." />;
+  }
+  return (
+    <RecipeBookChapterPage
+      book={book}
+      chapterId={chapterId}
+      recipes={snapshot.recipes}
+    />
+  );
+}
+
+function TagExplorerRoute({ snapshot }: { snapshot: InventorySnapshot }) {
+  const { tag } = useParams();
+  return (
+    <TagExplorerPage
+      ingredients={snapshot.ingredients}
+      recipes={snapshot.recipes}
+      recipeBooks={snapshot.recipeBooks}
+      selectedTag={tag ?? null}
     />
   );
 }
 
 function IngredientDetailRoute({
   snapshot,
+  onAddToKitchen,
+  onAddToShoppingList,
+  onSetQuantity,
 }: {
   snapshot: InventorySnapshot;
+  onAddToKitchen: (id: string) => Promise<void>;
+  onAddToShoppingList: (id: string) => Promise<void>;
+  onSetQuantity: (
+    id: string,
+    measurementSystem: InventorySnapshot['ingredients'][number]['measurementSystem'],
+    quantityUnit: string,
+    quantity: number,
+    remainingQuantity: number
+  ) => Promise<void>;
 }) {
   const { ingredientId } = useParams();
   return (
     <IngredientDetailPage
       ingredient={snapshot.ingredients.find(({ id }) => id === ingredientId)}
       locations={snapshot.locations}
+      onAddToKitchen={onAddToKitchen}
+      onAddToShoppingList={onAddToShoppingList}
+      onSetQuantity={onSetQuantity}
     />
   );
 }
@@ -506,13 +724,20 @@ function LocationEditRoute({
   );
 }
 
-function LeftoverDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
+function LeftoverDetailRoute({
+  snapshot,
+  onSave,
+}: {
+  snapshot: InventorySnapshot;
+  onSave: (draft: LeftoverDraft, id?: string) => Promise<void>;
+}) {
   const { leftoverId } = useParams();
   return (
     <LeftoverDetailPage
       leftover={snapshot.leftovers.find(({ id }) => id === leftoverId)}
       locations={snapshot.locations}
       tools={snapshot.tools}
+      onSave={onSave}
     />
   );
 }
@@ -532,6 +757,8 @@ function RecipeEditorRoute({
       <RecipeDetailPage
         ingredients={snapshot.ingredients}
         tools={snapshot.tools}
+        recipes={snapshot.recipes}
+        recipeBooks={snapshot.recipeBooks}
       />
     );
   }
@@ -540,6 +767,7 @@ function RecipeEditorRoute({
     <RecipeEditorPage
       ingredients={snapshot.ingredients}
       tools={snapshot.tools}
+      recipeBooks={snapshot.recipeBooks.filter((book) => book.inCollection)}
       recipe={recipe}
       onSave={onSave}
     />
@@ -553,6 +781,7 @@ function SettingsPage({ onReset }: { onReset: () => Promise<void> }) {
         eyebrow="Local-first"
         title="Settings"
         description="Inventory data is stored only in this browser using IndexedDB."
+        navigationPath="/settings"
       />
       <section className="wm-card settings-card">
         <h2>About this application</h2>
@@ -562,13 +791,15 @@ function SettingsPage({ onReset }: { onReset: () => Promise<void> }) {
           ingredients never block a recipe.
         </p>
         <p>
-          There is no account or cloud synchronization in this version.
-          Clearing site data will remove your inventory.
+          There is no account or cloud synchronization in this version. Clearing
+          site data will remove your inventory.
         </p>
       </section>
       <section className="wm-card settings-card">
         <h2>Reset local data</h2>
-        <p>Restore the starter catalog and delete custom recipes and leftovers.</p>
+        <p>
+          Restore the starter catalog and delete custom recipes and leftovers.
+        </p>
         <button
           className="btn btn-sm btn-secondary-neutral"
           type="button"
