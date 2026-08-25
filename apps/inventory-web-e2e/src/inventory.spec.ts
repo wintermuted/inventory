@@ -1706,7 +1706,7 @@ test('assigns tool locations and organizes tools by category or location', async
   ).toBeVisible();
   await expect(
     applianceGroup.getByRole('heading', { name: 'Appliances' }).locator('..')
-  ).toContainText('2');
+  ).toContainText('3');
 
   await options.getByRole('button', { name: 'List view' }).click();
   await expect(
@@ -1974,7 +1974,7 @@ test('filters location ingredients and tools by category', async ({ page }) => {
     name: 'Ingredient categories',
   });
   await expect(
-    ingredientTabs.getByRole('tab', { name: 'All 9' })
+    ingredientTabs.getByRole('tab', { name: 'All 12' })
   ).toHaveAttribute('aria-selected', 'true');
   await ingredientTabs.getByRole('tab', { name: 'Dairy 3' }).click();
   await expect(
@@ -1993,21 +1993,21 @@ test('filters location ingredients and tools by category', async ({ page }) => {
     .click();
   await page.getByRole('link', { name: 'Cabinet', exact: true }).click();
   const toolTabs = page.getByRole('tablist', { name: 'Tool categories' });
-  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toHaveAttribute(
+  await expect(toolTabs.getByRole('tab', { name: 'All 8' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
-  await toolTabs.getByRole('tab', { name: 'Cookware 3' }).click();
-  await expect(page.getByRole('heading', { name: 'Tools (3)' })).toBeVisible();
+  await toolTabs.getByRole('tab', { name: 'Cookware 4' }).click();
+  await expect(page.getByRole('heading', { name: 'Tools (4)' })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Frying pan', exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: "Chef's knife", exact: true })
   ).toHaveCount(0);
-  await toolTabs.getByRole('tab', { name: 'Cookware 3' }).press('Home');
-  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toBeFocused();
-  await expect(toolTabs.getByRole('tab', { name: 'All 7' })).toHaveAttribute(
+  await toolTabs.getByRole('tab', { name: 'Cookware 4' }).press('Home');
+  await expect(toolTabs.getByRole('tab', { name: 'All 8' })).toBeFocused();
+  await expect(toolTabs.getByRole('tab', { name: 'All 8' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -2060,7 +2060,10 @@ test('opens stable ingredient, tool, and location detail links', async ({
     page.getByRole('heading', { name: 'Butter', exact: true })
   ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Fridge', exact: true }).click();
+  await page
+    .locator('dl')
+    .getByRole('link', { name: 'Fridge', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/locations\/location-/);
   await expect(
     page.getByRole('heading', { name: 'Fridge', exact: true })
@@ -2473,7 +2476,7 @@ test('searches recipes and groups tile or list views by category or tag', async 
   await expect(
     page.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
   ).toHaveCount(0);
-  await expect(page.getByText('5 of 11 recipes')).toBeVisible();
+  await expect(page.getByText('5 of 18 recipes')).toBeVisible();
 
   await page.getByLabel('Search recipes').fill('');
   await options.getByLabel('Group by').selectOption('category');
@@ -2494,7 +2497,7 @@ test('searches recipes and groups tile or list views by category or tag', async 
     name: 'Recipe category groups',
   });
   await expect(categoryTabs.getByRole('tab', { name: 'All' })).toContainText(
-    '15'
+    '18'
   );
   await categoryTabs.getByRole('tab', { name: 'Breakfast' }).click();
   await categoryTabs
@@ -2506,7 +2509,7 @@ test('searches recipes and groups tile or list views by category or tag', async 
 
   await options.getByLabel('Group by').selectOption('tag');
   const tagTabs = page.getByRole('tablist', { name: 'Recipe tag groups' });
-  await expect(tagTabs.getByRole('tab', { name: 'quick' })).toContainText('2');
+  await expect(tagTabs.getByRole('tab', { name: 'quick' })).toContainText('3');
   await tagTabs.getByRole('tab', { name: 'quick' }).click();
   const quickPanel = page.getByRole('tabpanel', { name: 'quick' });
   await expect(
