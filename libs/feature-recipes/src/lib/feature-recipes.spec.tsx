@@ -1,11 +1,49 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { DiscoverPage, RecipesPage } from './feature-recipes';
+import { vi } from 'vitest';
+import { DiscoverPage, RecipeDetailPage, RecipesPage } from './feature-recipes';
+import { MealPlanPage } from './meal-plan';
 
 describe('DiscoverPage', () => {
   it('shows an empty state without recipes', () => {
-    render(<DiscoverPage ingredients={[]} tools={[]} recipes={[]} />);
+    render(
+      <DiscoverPage ingredients={[]} leftovers={[]} tools={[]} recipes={[]} />
+    );
     expect(screen.getByText('No recipes are ready yet')).toBeTruthy();
+    expect(screen.getByText('No leftovers stored')).toBeTruthy();
+  });
+
+  it('links stored leftovers to their detail pages', () => {
+    render(
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[]}
+          leftovers={[
+            {
+              id: 'leftover-rice',
+              name: 'Garlic rice',
+              storage: 'fridge',
+              imageUrl: null,
+              quantity: 2,
+              unit: 'servings',
+              containerToolId: null,
+              cookedOn: '2026-01-01',
+              eatBy: '2026-01-05',
+              defrostTimeMinutes: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Garlic rice' }).getAttribute('href')
+    ).toBe('/leftovers/leftover-rice');
+    expect(screen.getByText('2 servings in the fridge')).toBeTruthy();
   });
 });
 
@@ -15,9 +53,12 @@ describe('RecipesPage', () => {
       <MemoryRouter>
         <RecipesPage
           recipes={[]}
+          recipeBooks={[]}
           ingredients={[]}
           tools={[]}
           onDelete={async () => undefined}
+          onAddLibraryBook={async () => undefined}
+          onCreateBook={async () => undefined}
         />
       </MemoryRouter>
     );
@@ -26,5 +67,464 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('link', { name: 'New recipe' }).getAttribute('href')
     ).toBe('/recipes/new');
+    expect(
+      within(screen.getByRole('tablist', { name: 'Recipe sections' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent)
+    ).toEqual([
+      'Ready to cook0',
+      'All recipes0',
+      'Favorites0',
+      'Cookbooks0',
+      'Cookbook library0',
+    ]);
+    expect(
+      screen
+        .getByRole('tab', { name: 'All recipes' })
+        .getAttribute('aria-selected')
+    ).toBe('true');
+  });
+
+  it('shows available-to-required ingredient and tool ratios on recipe cards', () => {
+    render(
+      <MemoryRouter>
+        <RecipesPage
+          recipes={[
+            {
+              id: 'recipe-ratios',
+              title: 'Ratio recipe',
+              category: 'Test',
+              description: '',
+              imageUrl: null,
+              instructions: ['Cook'],
+              servings: 2,
+              prepTimeMinutes: 5,
+              cookTimeMinutes: 10,
+              estimatedCostPerServing: 2,
+              favorite: false,
+              bookIds: [],
+              requiredIngredientIds: ['available', 'missing'],
+              optionalIngredientIds: [],
+              ingredientQuantities: [],
+              requiredToolIds: ['owned', 'missing-tool'],
+              tags: [],
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          recipeBooks={[]}
+          ingredients={[
+            {
+              id: 'available',
+              name: 'Available ingredient',
+              normalizedName: 'available ingredient',
+              category: 'Test',
+              location: 'Pantry',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'g',
+              quantity: null,
+              remainingQuantity: null,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: true,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          tools={[
+            {
+              id: 'owned',
+              name: 'Owned tool',
+              normalizedName: 'owned tool',
+              category: 'Test',
+              location: 'Cabinet',
+              imageUrl: null,
+              capacityMeasurementSystem: null,
+              capacityUnit: null,
+              capacity: null,
+              notes: '',
+              owned: true,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          onDelete={async () => undefined}
+          onAddLibraryBook={async () => undefined}
+          onCreateBook={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByLabelText('1 of 2 required ingredients available').textContent
+    ).toBe('Ingredients 1/2');
+    expect(
+      screen.getByLabelText('1 of 2 required tools owned').textContent
+    ).toBe('Tools 1/2');
+    const recipeCard = screen
+      .getByRole('link', { name: 'Ratio recipe' })
+      .closest('article');
+    expect(recipeCard?.textContent).toContain('5 min prep');
+    expect(recipeCard?.textContent).toContain('10 min cook');
+    expect(recipeCard?.textContent).toContain('15 min total');
+
+    const timeType = screen.getByLabelText('Recipe time type');
+    const maximumMinutes = screen.getByLabelText('Maximum minutes');
+    fireEvent.change(timeType, { target: { value: 'prep' } });
+    fireEvent.change(maximumMinutes, { target: { value: '5' } });
+    expect(screen.getByText('1 of 1 recipes')).toBeTruthy();
+    fireEvent.change(maximumMinutes, { target: { value: '4' } });
+    expect(screen.getByText('0 of 1 recipes')).toBeTruthy();
+    fireEvent.change(timeType, { target: { value: 'cook' } });
+    fireEvent.change(maximumMinutes, { target: { value: '10' } });
+    expect(screen.getByText('1 of 1 recipes')).toBeTruthy();
+    fireEvent.change(timeType, { target: { value: 'total' } });
+    fireEvent.change(maximumMinutes, { target: { value: '14' } });
+    expect(screen.getByText('0 of 1 recipes')).toBeTruthy();
+    fireEvent.change(maximumMinutes, { target: { value: '15' } });
+    expect(screen.getByText('1 of 1 recipes')).toBeTruthy();
+  });
+
+  describe('MealPlanPage', () => {
+    it('renders seven days and derives a shopping list for the visible week', () => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(
+        today.getMonth() + 1
+      ).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+      render(
+        <MemoryRouter>
+          <MealPlanPage
+            candidates={[]}
+            entries={[
+              {
+                id: 'meal-1',
+                date,
+                itemType: 'recipe',
+                itemId: 'recipe-1',
+                mealTime: 'breakfast',
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            ingredients={[
+              {
+                id: 'flour',
+                name: 'Flour',
+                normalizedName: 'flour',
+                category: 'Baking',
+                location: 'Pantry',
+                imageUrl: null,
+                tags: [],
+                measurementSystem: 'imperial',
+                quantityUnit: 'cup',
+                quantity: 0,
+                remainingQuantity: 0,
+                defrostTimeMinutes: null,
+                notes: '',
+                inKitchen: true,
+                present: false,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            leftovers={[]}
+            recipes={[
+              {
+                id: 'recipe-1',
+                title: 'Bread',
+                category: 'Baking',
+                description: '',
+                imageUrl: null,
+                instructions: ['Bake'],
+                servings: 4,
+                prepTimeMinutes: 15,
+                cookTimeMinutes: 30,
+                estimatedCostPerServing: 1.5,
+                favorite: false,
+                bookIds: [],
+                requiredIngredientIds: ['flour'],
+                optionalIngredientIds: [],
+                ingredientQuantities: [
+                  {
+                    ingredientId: 'flour',
+                    quantity: 2,
+                    unit: 'cups',
+                    estimatedCost: 4,
+                  },
+                ],
+                requiredToolIds: ['pan'],
+                tags: [],
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            tools={[
+              {
+                id: 'pan',
+                name: 'Baking pan',
+                normalizedName: 'baking pan',
+                category: 'Cookware',
+                location: 'Cabinet',
+                imageUrl: null,
+                capacityMeasurementSystem: null,
+                capacityUnit: null,
+                capacity: null,
+                notes: '',
+                owned: false,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            onAdd={async () => undefined}
+            onAddCandidate={async () => undefined}
+            onDeleteCandidate={async () => undefined}
+            onDelete={async () => undefined}
+            onMove={async () => undefined}
+            onMoveToCandidates={async () => undefined}
+            onResetLeftoverAllocations={async () => undefined}
+            onScheduleCandidate={async () => undefined}
+          />
+        </MemoryRouter>
+      );
+
+      expect(
+        screen
+          .getByRole('region', { name: 'Seven day meal calendar' })
+          .querySelectorAll('article')
+      ).toHaveLength(7);
+      const breadLinks = screen.getAllByRole('link', { name: 'Bread' });
+      expect(breadLinks).toHaveLength(2);
+      expect(
+        breadLinks.every(
+          (link) => link.getAttribute('href') === '/recipes/recipe-1'
+        )
+      ).toBe(true);
+      fireEvent.click(screen.getByRole('tab', { name: /Shopping list/ }));
+      expect(
+        within(screen.getByRole('complementary')).getByText('Flour')
+      ).toBeTruthy();
+      expect(screen.getByText('2 cups')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Needs supplies' }));
+      expect(
+        screen.getByText('Missing ingredients:').parentElement?.textContent
+      ).toBe('Missing ingredients: Flour');
+      expect(
+        screen.getByText('Missing tools:').parentElement?.textContent
+      ).toBe('Missing tools: Baking pan');
+      expect(screen.getByRole('complementary').textContent).toContain(
+        'Needed by'
+      );
+    });
+
+    it('shows eat-by warnings and defrost deadlines for planned food', () => {
+      const today = new Date();
+      const date = `${today.getFullYear()}-${String(
+        today.getMonth() + 1
+      ).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const yesterdayDate = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() - 1
+      );
+      const yesterday = `${yesterdayDate.getFullYear()}-${String(
+        yesterdayDate.getMonth() + 1
+      ).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+      render(
+        <MemoryRouter>
+          <MealPlanPage
+            candidates={[]}
+            entries={[
+              {
+                id: 'meal-recipe',
+                date,
+                itemType: 'recipe',
+                itemId: 'recipe-frozen',
+                mealTime: 'dinner',
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+              {
+                id: 'meal-leftover',
+                date,
+                itemType: 'leftover',
+                itemId: 'leftover-frozen',
+                mealTime: 'lunch',
+                portionQuantity: 1,
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            ingredients={[
+              {
+                id: 'peas',
+                name: 'Peas',
+                normalizedName: 'peas',
+                category: 'Produce',
+                location: 'Freezer',
+                imageUrl: null,
+                tags: [],
+                measurementSystem: 'metric',
+                quantityUnit: 'g',
+                quantity: 500,
+                remainingQuantity: 500,
+                defrostTimeMinutes: 90,
+                notes: '',
+                inKitchen: true,
+                present: true,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            leftovers={[
+              {
+                id: 'leftover-frozen',
+                name: 'Frozen stew',
+                storage: 'freezer',
+                imageUrl: null,
+                quantity: 2,
+                unit: 'servings',
+                containerToolId: null,
+                cookedOn: yesterday,
+                eatBy: yesterday,
+                defrostTimeMinutes: 480,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            recipes={[
+              {
+                id: 'recipe-frozen',
+                title: 'Pea soup',
+                category: 'Soup',
+                description: '',
+                imageUrl: null,
+                instructions: ['Heat'],
+                servings: 2,
+                prepTimeMinutes: 10,
+                cookTimeMinutes: 20,
+                estimatedCostPerServing: 1,
+                favorite: false,
+                bookIds: [],
+                requiredIngredientIds: ['peas'],
+                optionalIngredientIds: [],
+                ingredientQuantities: [],
+                requiredToolIds: [],
+                tags: [],
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            tools={[]}
+            onAdd={async () => undefined}
+            onAddCandidate={async () => undefined}
+            onDeleteCandidate={async () => undefined}
+            onDelete={async () => undefined}
+            onMove={async () => undefined}
+            onMoveToCandidates={async () => undefined}
+            onResetLeftoverAllocations={async () => undefined}
+            onScheduleCandidate={async () => undefined}
+          />
+        </MemoryRouter>
+      );
+
+      expect(
+        screen.getByText(/Scheduled after eat-by date/)
+      ).toBeTruthy();
+      expect(
+        screen.getByText(/Start defrosting by .+ \(1 hr 30 min\)/)
+      ).toBeTruthy();
+      expect(
+        screen.getByText(/Start defrosting by .+ \(8 hr\)/)
+      ).toBeTruthy();
+    });
+  });
+
+  describe('RecipeDetailPage', () => {
+    it('scales ingredient quantities and costs for requested servings', () => {
+      const onToggleFavorite = vi.fn(async () => undefined);
+      render(
+        <MemoryRouter>
+          <RecipeDetailPage
+            recipes={[]}
+            recipeBooks={[]}
+            recipe={{
+              id: 'recipe-1',
+              title: 'Bread',
+              category: 'Baking',
+              description: '',
+              imageUrl: null,
+              instructions: ['Bake'],
+              servings: 4,
+              prepTimeMinutes: 15,
+              cookTimeMinutes: 30,
+              estimatedCostPerServing: 1.5,
+              favorite: false,
+              bookIds: [],
+              requiredIngredientIds: ['flour'],
+              optionalIngredientIds: [],
+              ingredientQuantities: [
+                {
+                  ingredientId: 'flour',
+                  quantity: 2,
+                  unit: 'cups',
+                  estimatedCost: 4,
+                },
+              ],
+              requiredToolIds: [],
+              tags: [],
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            }}
+            ingredients={[
+              {
+                id: 'flour',
+                name: 'Flour',
+                normalizedName: 'flour',
+                category: 'Baking',
+                location: 'Pantry',
+                imageUrl: null,
+                tags: [],
+                measurementSystem: 'imperial',
+                quantityUnit: 'cup',
+                quantity: 4,
+                remainingQuantity: 1,
+                defrostTimeMinutes: null,
+                notes: '',
+                inKitchen: true,
+                present: true,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            tools={[]}
+            onToggleFavorite={onToggleFavorite}
+          />
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText('Servings to make'), {
+        target: { value: '8' },
+      });
+
+      expect(screen.getByText('$12.00 ($1.50 per serving)')).toBeTruthy();
+      expect(
+        screen.getByRole('listitem', { name: 'Flour (required)' }).textContent
+      ).toContain('Quantity4 cupsEstimated cost$8.00');
+      expect(screen.getByText('Low quantity')).toBeTruthy();
+      expect(
+        screen
+          .getByRole('link', { name: 'Add Flour to shopping list' })
+          .getAttribute('href')
+      ).toBe('/meal-plan?ingredient=flour');
+      expect(
+        screen
+          .getByRole('link', { name: 'Add to meal plan' })
+          .getAttribute('href')
+      ).toBe('/meal-plan?recipe=recipe-1');
+      fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+      expect(onToggleFavorite).toHaveBeenCalledWith('recipe-1', true);
+    });
   });
 });
