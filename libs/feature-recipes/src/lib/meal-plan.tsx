@@ -29,7 +29,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  memo,
   useEffect,
+  useDeferredValue,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -81,6 +83,11 @@ interface LeftoverPortionTarget {
   mealTime: MealTime;
   maximumQuantity: number;
 }
+
+type ScheduledMealPlanEntry = Exclude<
+  MealPlanEntry,
+  { itemType: 'ingredient'; itemId: string }
+>;
 
 const dayFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
@@ -262,7 +269,7 @@ function reminderMealTime(date: Date): MealTime {
   return hour < 15 ? 'lunch' : 'dinner';
 }
 
-function FoodTimingGuidance({
+const FoodTimingGuidance = memo(function FoodTimingGuidance({
   date,
   mealTime,
   leftover,
@@ -328,7 +335,7 @@ function FoodTimingGuidance({
       ) : null}
     </div>
   );
-}
+});
 
 function MealIdeaPreviewDialog({
   preview,
@@ -466,7 +473,7 @@ function MealIdeaPreviewDialog({
   );
 }
 
-function MealSupplyStatus({
+const MealSupplyStatus = memo(function MealSupplyStatus({
   entryId,
   missingIngredients,
   missingTools,
@@ -550,7 +557,7 @@ function MealSupplyStatus({
       ) : null}
     </div>
   );
-}
+});
 
 export function MealPlanPage({
   candidates,
@@ -624,10 +631,10 @@ export function MealPlanPage({
 
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
-    const desktopQuery = window.matchMedia('(min-width: 901px)');
+    const desktopQuery = window.matchMedia?.('(min-width: 901px)');
 
     const updateWorkspaceHeight = () => {
-      if (!desktopQuery.matches) {
+      if (!desktopQuery?.matches) {
         root.style.overflow = previousOverflow;
         layout.style.removeProperty('--meal-plan-workspace-height');
         return;
@@ -645,226 +652,469 @@ export function MealPlanPage({
 
     updateWorkspaceHeight();
     window.addEventListener('resize', updateWorkspaceHeight);
-    desktopQuery.addEventListener('change', updateWorkspaceHeight);
+    desktopQuery?.addEventListener('change', updateWorkspaceHeight);
 
     return () => {
       root.style.overflow = previousOverflow;
       window.removeEventListener('resize', updateWorkspaceHeight);
-      desktopQuery.removeEventListener('change', updateWorkspaceHeight);
+      desktopQuery?.removeEventListener('change', updateWorkspaceHeight);
     };
   }, []);
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, index) => addDays(rangeStart, index)),
     [rangeStart]
   );
-  const visibleDateKeys = new Set(days.map(dateKey));
-  const visibleEntries = entries.filter((entry) =>
-    visibleDateKeys.has(entry.date)
+  const visibleDateKeys = useMemo(() => new Set(days.map(dateKey)), [days]);
+  const visibleEntries = useMemo(
+    () => entries.filter((entry) => visibleDateKeys.has(entry.date)),
+    [entries, visibleDateKeys]
   );
-  const visibleMealEntries = visibleEntries.filter(
-    (entry) => entry.itemType !== 'ingredient'
+  const visibleMealEntries = useMemo(
+    () =>
+      visibleEntries.filter(
+        (entry): entry is ScheduledMealPlanEntry =>
+          entry.itemType !== 'ingredient'
+      ),
+    [visibleEntries]
   );
-  const shoppingList = buildMealPlanShoppingList(
-    visibleEntries,
-    recipes,
-    ingredients
+  const shoppingList = useMemo(
+    () => buildMealPlanShoppingList(visibleEntries, recipes, ingredients),
+    [visibleEntries, recipes, ingredients]
   );
-  const recipesById = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-  const ingredientsById = new Map(
-    ingredients.map((ingredient) => [ingredient.id, ingredient])
+  const recipesById = useMemo(
+    () => new Map(recipes.map((recipe) => [recipe.id, recipe])),
+    [recipes]
   );
-  const toolsById = new Map(tools.map((tool) => [tool.id, tool]));
-  const leftoversById = new Map(
-    leftovers.map((leftover) => [leftover.id, leftover])
+  const ingredientsById = useMemo(
+    () =>
+      new Map(ingredients.map((ingredient) => [ingredient.id, ingredient])),
+    [ingredients]
   );
-  const defrostActivities = entries.flatMap<DefrostReminder>((entry) => {
-    if (entry.itemType === 'ingredient') {
-      return [];
-    }
-    const leftover =
-      entry.itemType === 'leftover'
-        ? leftoversById.get(entry.itemId)
-        : undefined;
-    const recipe =
-      entry.itemType === 'recipe' ? recipesById.get(entry.itemId) : undefined;
-    const itemTitle = leftover?.name ?? recipe?.title;
-    const { minutes } = defrostTiming(leftover, recipe, ingredientsById);
-    if (!itemTitle || minutes === null || minutes <= 0) {
-      return [];
-    }
-
-    const endsAt = plannedMealTime(entry.date, entry.mealTime);
-    const startAt = new Date(endsAt.getTime() - minutes * 60_000);
-    const reminderDate = dateKey(startAt);
-
-    return [
-      {
-        entryId: entry.id,
-        date: reminderDate,
-        mealTime: reminderMealTime(startAt),
-        itemTitle,
-        plannedMealTime: entry.mealTime,
-        startAt,
-        endsAt,
-        durationMinutes: minutes,
-      },
-    ];
-  });
-  const defrostReminders = defrostActivities.filter((reminder) =>
-    visibleDateKeys.has(reminder.date)
+  const toolsById = useMemo(
+    () => new Map(tools.map((tool) => [tool.id, tool])),
+    [tools]
   );
-  const preparationActivities = entries.flatMap<PreparationReminder>((entry) => {
-    if (entry.itemType !== 'recipe') {
-      return [];
-    }
-    const recipe = recipesById.get(entry.itemId);
-    if (!recipe || recipeTotalTimeMinutes(recipe) < longRecipeMinutes) {
-      return [];
-    }
-
-    const endsAt = plannedMealTime(entry.date, entry.mealTime);
-    const startAt = new Date(
-      endsAt.getTime() - recipeTotalTimeMinutes(recipe) * 60_000
-    );
-    const reminderDate = dateKey(startAt);
-
-    return [
-      {
-        entryId: entry.id,
-        date: reminderDate,
-        mealTime: reminderMealTime(startAt),
-        recipeTitle: recipe.title,
-        plannedMealTime: entry.mealTime,
-        startAt,
-        endsAt,
-        prepTimeMinutes: recipe.prepTimeMinutes,
-        cookTimeMinutes: recipe.cookTimeMinutes,
-      },
-    ];
-  });
-  const preparationReminders = preparationActivities.filter((reminder) =>
-    visibleDateKeys.has(reminder.date)
+  const leftoversById = useMemo(
+    () => new Map(leftovers.map((leftover) => [leftover.id, leftover])),
+    [leftovers]
   );
+  const recipeMatchesById = useMemo(
+    () =>
+      new Map(
+        recipes.map((recipe) => [
+          recipe.id,
+          evaluateRecipe(recipe, ingredients, tools),
+        ])
+      ),
+    [recipes, ingredients, tools]
+  );
+  const recipeSupplyDetailsById = useMemo(
+    () =>
+      new Map(
+        recipes.map((recipe) => {
+          const match = recipeMatchesById.get(recipe.id);
+          return [
+            recipe.id,
+            {
+              missingIngredients:
+                match?.missingIngredientIds.map(
+                  (id) =>
+                    ingredientsById.get(id)?.name ?? 'Deleted ingredient'
+                ) ?? [],
+              missingTools:
+                match?.missingToolIds.map(
+                  (id) => toolsById.get(id)?.name ?? 'Deleted tool'
+                ) ?? [],
+            },
+          ] as const;
+        })
+      ),
+    [recipes, recipeMatchesById, ingredientsById, toolsById]
+  );
+  const readyRecipeIds = useMemo(
+    () =>
+      new Set(
+        recipes
+          .filter((recipe) => recipeMatchesById.get(recipe.id)?.cookable)
+          .map((recipe) => recipe.id)
+      ),
+    [recipes, recipeMatchesById]
+  );
+  const mealEntriesByLane = useMemo(() => {
+    const grouped = new Map<string, ScheduledMealPlanEntry[]>();
+    visibleMealEntries.forEach((entry) => {
+      const key = `${entry.date}:${entry.mealTime}`;
+      const laneEntries = grouped.get(key);
+      if (laneEntries) {
+        laneEntries.push(entry);
+      } else {
+        grouped.set(key, [entry]);
+      }
+    });
+    return grouped;
+  }, [visibleMealEntries]);
+  const mealEntryCountsByDate = useMemo(() => {
+    const counts = new Map<string, number>();
+    visibleMealEntries.forEach((entry) => {
+      counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
+    });
+    return counts;
+  }, [visibleMealEntries]);
+  const allocatedLeftoverQuantities = useMemo(() => {
+    const totals = new Map<string, number>();
+    entries.forEach((entry) => {
+      if (entry.itemType === 'leftover') {
+        totals.set(
+          entry.itemId,
+          (totals.get(entry.itemId) ?? 0) + entry.portionQuantity
+        );
+      }
+    });
+    candidates.forEach((candidate) => {
+      if (candidate.itemType === 'leftover') {
+        totals.set(
+          candidate.itemId,
+          (totals.get(candidate.itemId) ?? 0) +
+            (candidate.portionQuantity ?? 0)
+        );
+      }
+    });
+    return totals;
+  }, [entries, candidates]);
   const allocatedLeftoverQuantity = (
     leftoverId: string,
     excludedCandidateId?: string
-  ) =>
-    entries
-      .reduce(
-        (total, entry) =>
-          entry.itemType === 'leftover' && entry.itemId === leftoverId
-            ? total + entry.portionQuantity
-            : total,
-        0
-      ) +
-    candidates
-      .reduce(
-        (total, candidate) =>
-          candidate.id !== excludedCandidateId &&
-          candidate.itemType === 'leftover' &&
-          candidate.itemId === leftoverId
-            ? total + (candidate.portionQuantity ?? 0)
-            : total,
-        0
-      );
+  ) => {
+    const excludedCandidate = excludedCandidateId
+      ? candidates.find((candidate) => candidate.id === excludedCandidateId)
+      : undefined;
+    return (
+      (allocatedLeftoverQuantities.get(leftoverId) ?? 0) -
+      (excludedCandidate?.itemType === 'leftover' &&
+      excludedCandidate.itemId === leftoverId
+        ? excludedCandidate.portionQuantity ?? 0
+        : 0)
+    );
+  };
+  const remainingLeftoverQuantities = useMemo(
+    () =>
+      new Map(
+        leftovers.map((leftover) => [
+          leftover.id,
+          Math.max(
+            leftover.quantity -
+              (allocatedLeftoverQuantities.get(leftover.id) ?? 0),
+            0
+          ),
+        ])
+      ),
+    [leftovers, allocatedLeftoverQuantities]
+  );
   const remainingLeftoverQuantity = (leftover: Leftover) =>
-    Math.max(
-      leftover.quantity - allocatedLeftoverQuantity(leftover.id),
-      0
-    );
-  const normalizedChooserQuery = normalizeName(chooserQuery);
-  const matchesChooserQuery = (values: string[]) =>
-    !normalizedChooserQuery ||
-    normalizeName(values.join(' ')).includes(normalizedChooserQuery);
-  const filteredLeftovers = leftovers
-    .filter((leftover) =>
-      matchesChooserQuery([
-        leftover.name,
-        leftover.storage,
-        leftover.unit,
-        leftover.eatBy,
-      ])
-    )
-    .sort(
-      (left, right) =>
-        left.eatBy.localeCompare(right.eatBy) ||
-        left.name.localeCompare(right.name)
-    );
-  const availableLeftovers = filteredLeftovers.filter(
-    (leftover) => remainingLeftoverQuantity(leftover) > 0
+    remainingLeftoverQuantities.get(leftover.id) ?? leftover.quantity;
+  const defrostReminders = useMemo(
+    () =>
+      entries.flatMap<DefrostReminder>((entry) => {
+        if (entry.itemType === 'ingredient') {
+          return [];
+        }
+        const leftover =
+          entry.itemType === 'leftover'
+            ? leftoversById.get(entry.itemId)
+            : undefined;
+        const recipe =
+          entry.itemType === 'recipe'
+            ? recipesById.get(entry.itemId)
+            : undefined;
+        const itemTitle = leftover?.name ?? recipe?.title;
+        const { minutes } = defrostTiming(leftover, recipe, ingredientsById);
+        if (!itemTitle || minutes === null || minutes <= 0) {
+          return [];
+        }
+
+        const endsAt = plannedMealTime(entry.date, entry.mealTime);
+        const startAt = new Date(endsAt.getTime() - minutes * 60_000);
+        const reminderDate = dateKey(startAt);
+        return visibleDateKeys.has(reminderDate)
+          ? [
+              {
+                entryId: entry.id,
+                date: reminderDate,
+                mealTime: reminderMealTime(startAt),
+                itemTitle,
+                plannedMealTime: entry.mealTime,
+                startAt,
+                endsAt,
+                durationMinutes: minutes,
+              },
+            ]
+          : [];
+      }),
+    [
+      entries,
+      leftoversById,
+      recipesById,
+      ingredientsById,
+      visibleDateKeys,
+    ]
   );
-  const plannedLeftovers = filteredLeftovers.filter(
-    (leftover) => remainingLeftoverQuantity(leftover) <= 0
+  const preparationReminders = useMemo(
+    () =>
+      entries.flatMap<PreparationReminder>((entry) => {
+        if (entry.itemType !== 'recipe') {
+          return [];
+        }
+        const recipe = recipesById.get(entry.itemId);
+        const durationMinutes = recipe
+          ? recipeTotalTimeMinutes(recipe)
+          : 0;
+        if (!recipe || durationMinutes < longRecipeMinutes) {
+          return [];
+        }
+
+        const endsAt = plannedMealTime(entry.date, entry.mealTime);
+        const startAt = new Date(
+          endsAt.getTime() - durationMinutes * 60_000
+        );
+        const reminderDate = dateKey(startAt);
+        return visibleDateKeys.has(reminderDate)
+          ? [
+              {
+                entryId: entry.id,
+                date: reminderDate,
+                mealTime: reminderMealTime(startAt),
+                recipeTitle: recipe.title,
+                plannedMealTime: entry.mealTime,
+                startAt,
+                endsAt,
+                prepTimeMinutes: recipe.prepTimeMinutes,
+                cookTimeMinutes: recipe.cookTimeMinutes,
+              },
+            ]
+          : [];
+      }),
+    [entries, recipesById, visibleDateKeys]
   );
-  const leftoverMealIdea = (leftover: Leftover, fullyAllocated: boolean) => ({
-    id: leftover.id,
-    itemType: 'leftover' as const,
-    title: leftover.name,
-    description: fullyAllocated
-      ? `${leftover.quantity} ${leftover.unit} planned for use`
-      : `${remainingLeftoverQuantity(leftover)} of ${leftover.quantity} ${
-          leftover.unit
-        } unallocated · ${leftover.storage}`,
-    fullyAllocated,
-    leftover,
-  });
-  const filteredRecipes = recipes.filter((recipe) =>
-    matchesChooserQuery([
-      recipe.title,
-      recipe.description,
-      recipe.category,
-      ...recipe.tags,
-    ])
+  const remindersByLane = useMemo(() => {
+    const grouped = new Map<string, DefrostReminder[]>();
+    defrostReminders.forEach((reminder) => {
+      const key = `${reminder.date}:${reminder.mealTime}`;
+      const reminders = grouped.get(key);
+      if (reminders) {
+        reminders.push(reminder);
+      } else {
+        grouped.set(key, [reminder]);
+      }
+    });
+    return grouped;
+  }, [defrostReminders]);
+  const preparationRemindersByLane = useMemo(() => {
+    const grouped = new Map<string, PreparationReminder[]>();
+    preparationReminders.forEach((reminder) => {
+      const key = `${reminder.date}:${reminder.mealTime}`;
+      const reminders = grouped.get(key);
+      if (reminders) {
+        reminders.push(reminder);
+      } else {
+        grouped.set(key, [reminder]);
+      }
+    });
+    return grouped;
+  }, [preparationReminders]);
+  const deferredChooserQuery = useDeferredValue(chooserQuery);
+  const normalizedChooserQuery = normalizeName(deferredChooserQuery);
+  const filteredLeftovers = useMemo(
+    () =>
+      leftovers
+        .filter(
+          (leftover) =>
+            !normalizedChooserQuery ||
+            normalizeName(
+              [
+                leftover.name,
+                leftover.storage,
+                leftover.unit,
+                leftover.eatBy,
+              ].join(' ')
+            ).includes(normalizedChooserQuery)
+        )
+        .sort(
+          (left, right) =>
+            left.eatBy.localeCompare(right.eatBy) ||
+            left.name.localeCompare(right.name)
+        ),
+    [leftovers, normalizedChooserQuery]
   );
-  const readyRecipeIds = new Set(
-    recipes
-      .filter((recipe) => evaluateRecipe(recipe, ingredients, tools).cookable)
-      .map((recipe) => recipe.id)
+  const availableLeftovers = useMemo(
+    () =>
+      filteredLeftovers.filter(
+        (leftover) =>
+          (remainingLeftoverQuantities.get(leftover.id) ?? leftover.quantity) >
+          0
+      ),
+    [filteredLeftovers, remainingLeftoverQuantities]
   );
-  const filteredReadyRecipes = filteredRecipes.filter((recipe) =>
-    readyRecipeIds.has(recipe.id)
+  const plannedLeftovers = useMemo(
+    () =>
+      filteredLeftovers.filter(
+        (leftover) =>
+          (remainingLeftoverQuantities.get(leftover.id) ?? leftover.quantity) <=
+          0
+      ),
+    [filteredLeftovers, remainingLeftoverQuantities]
   );
-  const filteredLibraryRecipes = filteredRecipes.filter(
-    (recipe) => !readyRecipeIds.has(recipe.id)
+  const filteredRecipes = useMemo(
+    () =>
+      recipes.filter(
+        (recipe) =>
+          !normalizedChooserQuery ||
+          normalizeName(
+            [
+              recipe.title,
+              recipe.description,
+              recipe.category,
+              ...recipe.tags,
+            ].join(' ')
+          ).includes(normalizedChooserQuery)
+      ),
+    [recipes, normalizedChooserQuery]
   );
-  const filteredShoppingIngredients = ingredients.filter((ingredient) =>
-    matchesChooserQuery([
-      ingredient.name,
-      ingredient.category,
-      ingredient.location,
-      ...ingredient.tags,
-    ])
+  const filteredReadyRecipes = useMemo(
+    () => filteredRecipes.filter((recipe) => readyRecipeIds.has(recipe.id)),
+    [filteredRecipes, readyRecipeIds]
+  );
+  const filteredLibraryRecipes = useMemo(
+    () => filteredRecipes.filter((recipe) => !readyRecipeIds.has(recipe.id)),
+    [filteredRecipes, readyRecipeIds]
+  );
+  const filteredShoppingIngredients = useMemo(
+    () =>
+      ingredients.filter(
+        (ingredient) =>
+          !normalizedChooserQuery ||
+          normalizeName(
+            [
+              ingredient.name,
+              ingredient.category,
+              ingredient.location,
+              ...ingredient.tags,
+            ].join(' ')
+          ).includes(normalizedChooserQuery)
+      ),
+    [ingredients, normalizedChooserQuery]
+  );
+  const mealIdeaSections = useMemo(
+    () => [
+      {
+        id: 'available-leftovers',
+        openKey: 'available' as const,
+        title: 'Available leftovers',
+        items: availableLeftovers.map((leftover) => ({
+          id: leftover.id,
+          itemType: 'leftover' as const,
+          title: leftover.name,
+          description: `${
+            remainingLeftoverQuantities.get(leftover.id) ?? leftover.quantity
+          } of ${leftover.quantity} ${leftover.unit} unallocated · ${
+            leftover.storage
+          }`,
+          fullyAllocated: false,
+          leftover,
+        })),
+      },
+      {
+        id: 'planned-leftovers',
+        openKey: 'planned' as const,
+        title: 'Planned for use',
+        items: plannedLeftovers.map((leftover) => ({
+          id: leftover.id,
+          itemType: 'leftover' as const,
+          title: leftover.name,
+          description: `${leftover.quantity} ${leftover.unit} planned for use`,
+          fullyAllocated: true,
+          leftover,
+        })),
+      },
+      {
+        id: 'ready-recipes',
+        openKey: 'ready' as const,
+        title: 'Ready recipes',
+        items: recipes
+          .filter((recipe) => readyRecipeIds.has(recipe.id))
+          .map((recipe) => ({
+            id: recipe.id,
+            itemType: 'recipe' as const,
+            title: recipe.title,
+            description: `${recipe.category} · ${recipe.prepTimeMinutes} min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
+              recipe
+            )} min total`,
+            recipe,
+          })),
+      },
+      {
+        id: 'recipe-library',
+        openKey: 'library' as const,
+        title: 'Recipe library',
+        items: recipes
+          .filter((recipe) => !readyRecipeIds.has(recipe.id))
+          .map((recipe) => ({
+            id: recipe.id,
+            itemType: 'recipe' as const,
+            title: recipe.title,
+            description: `${recipe.category} · ${recipe.prepTimeMinutes} min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
+              recipe
+            )} min total`,
+            recipe,
+          })),
+      },
+    ],
+    [
+      availableLeftovers,
+      plannedLeftovers,
+      recipes,
+      readyRecipeIds,
+      remainingLeftoverQuantities,
+    ]
   );
   const mealIdeaCount = leftovers.length + recipes.length;
-  const sharedShoppingItems = shoppingList.filter(
-    (item) => item.neededBy.length > 1
-  );
-  const dishShoppingGroups = visibleEntries.flatMap((entry) => {
-    if (entry.itemType !== 'recipe') {
-      return [];
-    }
-    const recipe = recipesById.get(entry.itemId);
-    if (!recipe) {
-      return [];
-    }
-    const items = shoppingList.filter(
-      (item) =>
-        item.neededBy.length === 1 &&
-        item.neededBy[0].mealPlanEntryId === entry.id
-    );
-    return items.length ? [{ entry, recipe, items }] : [];
-  });
-  const addedIngredientGroups = visibleEntries.flatMap((entry) => {
-    if (entry.itemType !== 'ingredient') {
-      return [];
-    }
-    const item = shoppingList.find(
-      (candidate) =>
-        candidate.neededBy.length === 1 &&
-        candidate.neededBy[0].mealPlanEntryId === entry.id
-    );
-    return item ? [{ entry, item }] : [];
-  });
+  const { addedIngredientGroups, dishShoppingGroups, sharedShoppingItems } =
+    useMemo(() => {
+      const shared = shoppingList.filter((item) => item.neededBy.length > 1);
+      const itemsByEntryId = new Map<
+        string,
+        (typeof shoppingList)[number][]
+      >();
+      shoppingList.forEach((item) => {
+        if (item.neededBy.length !== 1) {
+          return;
+        }
+        const entryId = item.neededBy[0].mealPlanEntryId;
+        const groupedItems = itemsByEntryId.get(entryId);
+        if (groupedItems) {
+          groupedItems.push(item);
+        } else {
+          itemsByEntryId.set(entryId, [item]);
+        }
+      });
+      return {
+        sharedShoppingItems: shared,
+        dishShoppingGroups: visibleEntries.flatMap((entry) => {
+          if (entry.itemType !== 'recipe') {
+            return [];
+          }
+          const recipe = recipesById.get(entry.itemId);
+          const items = itemsByEntryId.get(entry.id) ?? [];
+          return recipe && items.length ? [{ entry, recipe, items }] : [];
+        }),
+        addedIngredientGroups: visibleEntries.flatMap((entry) => {
+          if (entry.itemType !== 'ingredient') {
+            return [];
+          }
+          const item = itemsByEntryId.get(entry.id)?.[0];
+          return item ? [{ entry, item }] : [];
+        }),
+      };
+    }, [shoppingList, visibleEntries, recipesById]);
 
   async function addItemToPlan(
     itemType: MealPlanEntry['itemType'],
@@ -1232,9 +1482,6 @@ export function MealPlanPage({
             </div>
             {days.map((day) => {
             const date = dateKey(day);
-            const dayEntries = visibleMealEntries.filter(
-              (entry) => entry.date === date
-            );
             return (
               <article className={`wm-card ${styles.mealDay}`} key={date}>
                 <div className={styles.mealDayHeading}>
@@ -1242,23 +1489,17 @@ export function MealPlanPage({
                     <h2>{dayFormatter.format(day)}</h2>
                     <time dateTime={date}>{date}</time>
                   </div>
-                  <span className="wm-badge">{dayEntries.length}</span>
+                  <span className="wm-badge">
+                    {mealEntryCountsByDate.get(date) ?? 0}
+                  </span>
                 </div>
 
                 {mealTimes.map((mealTime) => {
-                  const laneEntries = dayEntries.filter(
-                    (entry) => entry.mealTime === mealTime.id
-                  );
-                  const laneReminders = defrostReminders.filter(
-                    (reminder) =>
-                      reminder.date === date &&
-                      reminder.mealTime === mealTime.id
-                  );
-                  const lanePreparationReminders = preparationReminders.filter(
-                    (reminder) =>
-                      reminder.date === date &&
-                      reminder.mealTime === mealTime.id
-                  );
+                  const laneKey = `${date}:${mealTime.id}`;
+                  const laneEntries = mealEntriesByLane.get(laneKey) ?? [];
+                  const laneReminders = remindersByLane.get(laneKey) ?? [];
+                  const lanePreparationReminders =
+                    preparationRemindersByLane.get(laneKey) ?? [];
                   const isExpanded = !collapsedMealTimes.has(mealTime.id);
                   return (
                     <section
@@ -1452,19 +1693,11 @@ export function MealPlanPage({
                                 : undefined;
                             const item = recipe ?? leftover;
                             const match = recipe
-                              ? evaluateRecipe(recipe, ingredients, tools)
+                              ? recipeMatchesById.get(recipe.id)
                               : undefined;
-                            const missingIngredients =
-                              match?.missingIngredientIds.map(
-                                (id) =>
-                                  ingredientsById.get(id)?.name ??
-                                  'Deleted ingredient'
-                              ) ?? [];
-                            const missingTools =
-                              match?.missingToolIds.map(
-                                (id) =>
-                                  toolsById.get(id)?.name ?? 'Deleted tool'
-                              ) ?? [];
+                            const supplyDetails = recipe
+                              ? recipeSupplyDetailsById.get(recipe.id)
+                              : undefined;
                             const path =
                               entry.itemType === 'recipe'
                                 ? `/recipes/${encodeURIComponent(entry.itemId)}`
@@ -1524,8 +1757,12 @@ export function MealPlanPage({
                                     ) : (
                                       <MealSupplyStatus
                                         entryId={entry.id}
-                                        missingIngredients={missingIngredients}
-                                        missingTools={missingTools}
+                                        missingIngredients={
+                                          supplyDetails?.missingIngredients ?? []
+                                        }
+                                        missingTools={
+                                          supplyDetails?.missingTools ?? []
+                                        }
                                         recipeTitle={recipe?.title ?? 'recipe'}
                                       />
                                     )
@@ -1962,60 +2199,7 @@ export function MealPlanPage({
                 </div>
               </div>
               <div className={styles.mealIdeaSections}>
-                {[
-                  {
-                    id: 'available-leftovers',
-                    openKey: 'available' as const,
-                    title: 'Available leftovers',
-                    items: availableLeftovers.map((leftover) =>
-                      leftoverMealIdea(leftover, false)
-                    ),
-                  },
-                  {
-                    id: 'planned-leftovers',
-                    openKey: 'planned' as const,
-                    title: 'Planned for use',
-                    items: plannedLeftovers.map((leftover) =>
-                      leftoverMealIdea(leftover, true)
-                    ),
-                  },
-                  {
-                    id: 'ready-recipes',
-                    openKey: 'ready' as const,
-                    title: 'Ready recipes',
-                    items: recipes
-                      .filter((recipe) => readyRecipeIds.has(recipe.id))
-                      .map((recipe) => ({
-                        id: recipe.id,
-                        itemType: 'recipe' as const,
-                        title: recipe.title,
-                        description: `${recipe.category} · ${
-                          recipe.prepTimeMinutes
-                        } min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
-                          recipe
-                        )} min total`,
-                        recipe,
-                      })),
-                  },
-                  {
-                    id: 'recipe-library',
-                    openKey: 'library' as const,
-                    title: 'Recipe library',
-                    items: recipes
-                      .filter((recipe) => !readyRecipeIds.has(recipe.id))
-                      .map((recipe) => ({
-                        id: recipe.id,
-                        itemType: 'recipe' as const,
-                        title: recipe.title,
-                        description: `${recipe.category} · ${
-                          recipe.prepTimeMinutes
-                        } min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
-                          recipe
-                        )} min total`,
-                        recipe,
-                      })),
-                  },
-                ].map((section) => (
+                {mealIdeaSections.map((section) => (
                   <details
                     key={section.id}
                     open={openIdeaSections[section.openKey]}
@@ -2032,7 +2216,8 @@ export function MealPlanPage({
                       <span>{section.title}</span>
                       <span className="wm-badge">{section.items.length}</span>
                     </summary>
-                    <div className={styles.mealIdeaList}>
+                    {openIdeaSections[section.openKey] ? (
+                      <div className={styles.mealIdeaList}>
                       {section.items.map((item) => (
                         <article
                           draggable={
@@ -2122,7 +2307,8 @@ export function MealPlanPage({
                       {section.items.length === 0 ? (
                         <p>No items available.</p>
                       ) : null}
-                    </div>
+                      </div>
+                    ) : null}
                   </details>
                 ))}
               </div>
@@ -2489,7 +2675,8 @@ export function MealPlanPage({
                   <span>Leftovers</span>
                   <span className="wm-badge">{filteredLeftovers.length}</span>
                 </summary>
-                <div className={styles.mealChooserList}>
+                {openChooserSections.leftovers ? (
+                  <div className={styles.mealChooserList}>
                   {filteredLeftovers.map((leftover) => (
                     <article key={leftover.id}>
                       <div>
@@ -2523,7 +2710,8 @@ export function MealPlanPage({
                       No matching leftovers.
                     </p>
                   ) : null}
-                </div>
+                  </div>
+                ) : null}
               </details>
               <details
                 open={openChooserSections.ready}
@@ -2644,7 +2832,8 @@ export function MealPlanPage({
                     {filteredShoppingIngredients.length}
                   </span>
                 </summary>
-                <div className={styles.mealChooserList}>
+                {openChooserSections.ingredients ? (
+                  <div className={styles.mealChooserList}>
                   {filteredShoppingIngredients.map((ingredient) => (
                     <article key={ingredient.id}>
                       <div>
@@ -2669,7 +2858,8 @@ export function MealPlanPage({
                       No matching shopping ingredients.
                     </p>
                   ) : null}
-                </div>
+                  </div>
+                ) : null}
               </details>
             </div>
           </section>
