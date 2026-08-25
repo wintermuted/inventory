@@ -167,11 +167,11 @@ test('includes baseline recipes by default', async ({ page }) => {
   const recipeCards = page
     .getByRole('tabpanel', { name: /All recipes/ })
     .locator('article');
-  await expect(recipeCards).toHaveCount(15);
+  await expect(recipeCards).toHaveCount(18);
   await expect(
     recipeCards.getByLabel(/required ingredients available/)
-  ).toHaveCount(15);
-  await expect(recipeCards.getByLabel(/required tools owned/)).toHaveCount(15);
+  ).toHaveCount(18);
+  await expect(recipeCards.getByLabel(/required tools owned/)).toHaveCount(18);
   await expect(
     page.getByRole('heading', { name: 'Kung Pao Chicken' })
   ).toBeVisible();
@@ -186,7 +186,7 @@ test('includes baseline recipes by default', async ({ page }) => {
     /\d+/
   );
   await expect(tabs.getByRole('tab', { name: 'All recipes' })).toContainText(
-    '15'
+    '18'
   );
   await expect(tabs.getByRole('tab', { name: 'Favorites' })).toContainText('0');
   await expect(tabs.getByRole('tab', { name: 'Cookbooks' })).toContainText('2');
@@ -350,6 +350,7 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   await mealDialog
     .getByRole('button', { name: 'Add Butter', exact: true })
     .click();
+  await page.getByRole('tab', { name: /Shopping list/ }).click();
   await expect(page.getByRole('complementary')).toContainText(
     'Added ingredientNeeded by'
   );
@@ -1398,6 +1399,7 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
     page.getByRole('button', { name: 'Added to shopping list' })
   ).toBeDisabled();
   await page.getByRole('link', { name: 'Meal plan' }).click();
+  await page.getByRole('tab', { name: /Shopping list/ }).click();
   const shoppingList = page
     .getByRole('heading', { name: 'Shopping list' })
     .locator('../../..');
