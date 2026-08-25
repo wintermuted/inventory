@@ -1603,6 +1603,8 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.85rem 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 5rem;
 }
 
 .mealChooserList article + article {
@@ -1722,6 +1724,8 @@
   border-radius: var(--wm-radius-md);
   background: var(--wm-color-surface);
   cursor: grab;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 6rem;
 }
 
 .mealIdeaList article:active {

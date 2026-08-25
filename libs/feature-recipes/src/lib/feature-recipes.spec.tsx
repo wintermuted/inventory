@@ -302,11 +302,12 @@ describe('RecipesPage', () => {
           (link) => link.getAttribute('href') === '/recipes/recipe-1'
         )
       ).toBe(true);
+      fireEvent.click(screen.getByRole('tab', { name: /Shopping list/ }));
       expect(
         within(screen.getByRole('complementary')).getByText('Flour')
       ).toBeTruthy();
       expect(screen.getByText('2 cups')).toBeTruthy();
-      expect(screen.getByText('Needs supplies')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Needs supplies' }));
       expect(
         screen.getByText('Missing ingredients:').parentElement?.textContent
       ).toBe('Missing ingredients: Flour');
