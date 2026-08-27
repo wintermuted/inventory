@@ -1,0 +1,62 @@
+# Inventory Web E2E — Agent Instructions
+
+## Run Tests
+
+Run commands from the repository root:
+
+```powershell
+npx nx e2e @inventory/inventory-web-e2e
+npm run e2e
+```
+
+The root `AGENTS.md` still applies. This file adds rules for
+`apps/inventory-web-e2e/`.
+
+By default, Playwright starts the Vite preview server at
+`http://localhost:4300`. Set `BASE_URL` to test an already deployed application.
+The configured browser project is desktop Chromium.
+
+## Structure
+
+```text
+playwright.config.ts   Base URL, preview server, tracing, and Chromium config
+src/inventory.spec.ts  Critical inventory, recipe, meal-plan, and layout flows
+```
+
+## Test Conventions
+
+- Start each independent scenario from a known route and wait for a stable,
+  user-visible heading before interacting.
+- Prefer accessible locators such as `getByRole`, `getByLabel`, and
+  `getByText`. Use CSS locators only for structure or state with no semantic
+  equivalent.
+- Scope repeated controls to their navigation, dialog, tabpanel, or other
+  landmark before selecting them.
+- Assert behavior and accessibility-visible state, not implementation details.
+- Keep tests deterministic against the seeded starter catalog. When starter data
+  intentionally changes, update exact counts and named-record assertions
+  together.
+- Cover desktop and mobile behavior when layout or navigation changes.
+- Allow the configured web server to manage preview startup; do not add sleeps or
+  external server scripts.
+- Keep scenarios isolated. Do not make one test depend on mutations from another.
+
+## Change Checklist
+
+| Product change               | E2E expectation                                                          |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| New or changed route         | Navigate through the user-visible entry point and assert the destination |
+| Inventory or recipe mutation | Assert the persisted result after the app refreshes                      |
+| Navigation badge or summary  | Assert both the source data change and visible aggregate                 |
+| Responsive layout            | Exercise relevant desktop and mobile viewport sizes                      |
+| PWA base-path behavior       | Test through `BASE_URL` or the deployment preview as appropriate         |
+
+## Boundaries
+
+- ✅ **Always do:** Use semantic selectors, wait on observable state, and add
+  coverage for user-visible behavior.
+- ⚠️ **Ask first:** Change shared seed assumptions, browser projects, preview
+  server configuration, or deployed test targets.
+- 🚫 **Never do:** Use arbitrary timeouts, depend on test execution order,
+  hard-code machine-specific paths, or bypass the application through direct
+  IndexedDB writes.
