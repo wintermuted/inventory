@@ -23,6 +23,9 @@
     },
     {
       "path": "./libs/ui"
+    },
+    {
+      "path": "./libs/sync-contracts"
     }
   ]
 }

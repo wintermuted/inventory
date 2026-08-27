@@ -3,6 +3,21 @@
   "include": [],
   "references": [
     {
+      "path": "../../libs/ui"
+    },
+    {
+      "path": "../../libs/feature-recipes"
+    },
+    {
+      "path": "../../libs/feature-inventory"
+    },
+    {
+      "path": "../../libs/domain"
+    },
+    {
+      "path": "../../libs/data-access"
+    },
+    {
       "path": "./tsconfig.app.json"
     },
     {

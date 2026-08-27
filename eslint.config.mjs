@@ -30,6 +30,10 @@ export default [
               onlyDependOnLibsWithTags: ['type:domain'],
             },
             {
+              sourceTag: 'type:contracts',
+              onlyDependOnLibsWithTags: ['type:domain', 'type:contracts'],
+            },
+            {
               sourceTag: 'type:ui',
               onlyDependOnLibsWithTags: ['type:ui', 'type:domain'],
             },
