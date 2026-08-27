@@ -16,19 +16,21 @@ This documentation describes the code that exists today. It does not treat defer
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
 flowchart LR
-    Start[Start here] --> System[System architecture]
+    Start[Start here] --> Agents[Coding agent guide]
+    Start --> System[System architecture]
     System --> Domain[Domain and data]
     Domain --> Runtime[Runtime and delivery]
 
     classDef doc fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Start,System,Domain,Runtime doc
+    class Start,Agents,System,Domain,Runtime doc
 ```
 
-| Page                                              | Question it answers                                                    | Primary evidence                                                                                                                                                                                            |
-| ------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [System architecture](./system-architecture.md)   | Where are responsibilities placed, and which dependencies are allowed? | Application composition in [`app.tsx`](../apps/inventory-web/src/app/app.tsx), package boundaries in [`package.json`](../package.json), and the shared shell in [`ui.tsx`](../libs/ui/src/lib/ui.tsx)       |
-| [Domain and data](./domain-and-data.md)           | What does the application store, and where do its business rules run?  | Domain contracts in [`domain.ts`](../libs/domain/src/lib/domain.ts) and IndexedDB access in [`data-access.ts`](../libs/data-access/src/lib/data-access.ts)                                                  |
-| [Runtime and delivery](./runtime-and-delivery.md) | How does the app start, refresh, test, and reach GitHub Pages?         | Bootstrap in [`main.tsx`](../apps/inventory-web/src/main.tsx), PWA configuration in [`vite.config.ts`](../apps/inventory-web/vite.config.ts), and GitHub Actions in [`ci.yml`](../.github/workflows/ci.yml) |
+| Page                                              | Question it answers                                                            | Primary evidence                                                                                                                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Coding agent guide](../AGENTS.md)                | What commands, conventions, invariants, and boundaries should an agent follow? | Root scripts in [`package.json`](../package.json), CI checks in [`ci.yml`](../.github/workflows/ci.yml), and the architecture documented in this folder                                                     |
+| [System architecture](./system-architecture.md)   | Where are responsibilities placed, and which dependencies are allowed?         | Application composition in [`app.tsx`](../apps/inventory-web/src/app/app.tsx), package boundaries in [`package.json`](../package.json), and the shared shell in [`ui.tsx`](../libs/ui/src/lib/ui.tsx)       |
+| [Domain and data](./domain-and-data.md)           | What does the application store, and where do its business rules run?          | Domain contracts in [`domain.ts`](../libs/domain/src/lib/domain.ts) and IndexedDB access in [`data-access.ts`](../libs/data-access/src/lib/data-access.ts)                                                  |
+| [Runtime and delivery](./runtime-and-delivery.md) | How does the app start, refresh, test, and reach GitHub Pages?                 | Bootstrap in [`main.tsx`](../apps/inventory-web/src/main.tsx), PWA configuration in [`vite.config.ts`](../apps/inventory-web/vite.config.ts), and GitHub Actions in [`ci.yml`](../.github/workflows/ci.yml) |
 
 ## Architecture at a glance
 
@@ -68,6 +70,7 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 
 ## How to use these docs
 
+- Read the [Coding agent guide](../AGENTS.md) before making repository changes.
 - Read [System architecture](./system-architecture.md) before changing project boundaries or adding a library dependency.
 - Read [Domain and data](./domain-and-data.md) before changing entities, matching, validation, IndexedDB stores, or migrations.
 - Read [Runtime and delivery](./runtime-and-delivery.md) before changing routing, PWA behavior, test execution, base paths, or GitHub Pages workflows.
