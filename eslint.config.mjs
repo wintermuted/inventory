@@ -28,7 +28,7 @@ export default [
             },
             {
               sourceTag: 'type:data-access',
-              onlyDependOnLibsWithTags: ['type:domain'],
+              onlyDependOnLibsWithTags: ['type:domain', 'type:contracts'],
             },
             {
               sourceTag: 'type:contracts',
