@@ -11,6 +11,8 @@ Inventory ships as static browser assets. Vite builds the React application, `vi
 
 Runtime state has two persistence channels: IndexedDB holds inventory domain records and `localStorage` holds theme preferences ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). No server is contacted for application data ([README.md:12](../README.md#L12)).
 
+The workspace now includes provider-neutral sync contracts and validators, but they are not connected to the application runtime. Authentication, HTTP transport, background synchronization, and cloud persistence remain unimplemented.
+
 ## Architecture
 
 ### Browser runtime
@@ -165,6 +167,7 @@ Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html
 
 - Domain tests validate pure business behavior in `libs/domain` ([domain.spec.ts:1](../libs/domain/src/lib/domain.spec.ts#L1)).
 - Data-access tests validate IndexedDB-facing behavior in `libs/data-access` ([data-access.spec.ts:1](../libs/data-access/src/lib/data-access.spec.ts#L1)).
+- Sync-contract tests validate every entity discriminator, put and delete mutations, schema compatibility, stable ID consistency, tombstones, and pull/push batches without a browser or server ([sync-contracts.spec.ts:1](../libs/sync-contracts/src/lib/sync-contracts.spec.ts#L1)).
 - React component tests run with Vitest and jsdom according to each Vite project configuration ([vite.config.ts:59](../apps/inventory-web/vite.config.ts#L59), [feature-recipes.spec.tsx:1](../libs/feature-recipes/src/lib/feature-recipes.spec.tsx#L1)).
 - Playwright covers critical user flows in a real Chromium browser ([inventory.spec.ts:1](../apps/inventory-web-e2e/src/inventory.spec.ts#L1), [playwright.config.ts:35](../apps/inventory-web-e2e/playwright.config.ts#L35)).
 
@@ -177,6 +180,7 @@ Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages,
 - [`README.md`](../README.md) — runtime scope and developer commands.
 - [`package.json`](../package.json) — npm scripts and tool versions.
 - [`nx.json`](../nx.json) — inferred targets and cache settings.
+- [`libs/sync-contracts/vite.config.ts`](../libs/sync-contracts/vite.config.ts) — contract-test runtime.
 - [`apps/inventory-web/src/main.tsx`](../apps/inventory-web/src/main.tsx) — React bootstrap and router base.
 - [`apps/inventory-web/src/app/app.tsx`](../apps/inventory-web/src/app/app.tsx) — route and state lifecycle.
 - [`apps/inventory-web/vite.config.ts`](../apps/inventory-web/vite.config.ts) — Vite/PWA behavior.

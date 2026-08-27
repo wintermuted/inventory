@@ -30,7 +30,11 @@
           "watchDepsName": "watch-deps"
         }
       },
-      "exclude": ["libs/domain/*", "libs/data-access/*"]
+      "exclude": [
+        "libs/domain/*",
+        "libs/data-access/*",
+        "libs/sync-contracts/*"
+      ]
     },
     {
       "plugin": "@nx/react/router-plugin",
@@ -71,7 +75,11 @@
     },
     {
       "plugin": "@nx/js/typescript",
-      "include": ["libs/domain/*", "libs/data-access/*"],
+      "include": [
+        "libs/domain/*",
+        "libs/data-access/*",
+        "libs/sync-contracts/*"
+      ],
       "options": {
         "typecheck": {
           "targetName": "typecheck"

@@ -27,6 +27,7 @@ domain and persistence model, runtime flows, and delivery pipeline.
 | `apps/inventory-web-e2e` | Playwright critical user flows                           |
 | `libs/domain`            | Framework-independent entities, validation, and matching |
 | `libs/data-access`       | IndexedDB schema, starter data, and repositories         |
+| `libs/sync-contracts`    | Provider-neutral sync types and runtime validation       |
 | `libs/feature-inventory` | Ingredient and tool inventory screens                    |
 | `libs/feature-recipes`   | Recipe authoring and discovery                           |
 | `libs/ui`                | Wintermuted-composed application shell                   |
@@ -67,4 +68,5 @@ on first use.
 
 Quantities and units, substitutions, expiration dates, shopping lists, recipe
 imports, user accounts, household sharing, and synchronization are outside the
-initial release.
+initial release. The shared sync contract foundation is implemented, but no
+account, API, or synchronization runtime is connected yet.
