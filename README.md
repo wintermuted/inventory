@@ -18,15 +18,18 @@ shows which manually authored recipes are ready to cook.
 
 This repository is an npm-based Nx TypeScript monorepo.
 
-| Project | Purpose |
-| --- | --- |
-| `apps/inventory-web` | React and Vite PWA |
-| `apps/inventory-web-e2e` | Playwright critical user flows |
-| `libs/domain` | Framework-independent entities, validation, and matching |
-| `libs/data-access` | IndexedDB schema, starter data, and repositories |
-| `libs/feature-inventory` | Ingredient and tool inventory screens |
-| `libs/feature-recipes` | Recipe authoring and discovery |
-| `libs/ui` | Wintermuted-composed application shell |
+See the [architecture documentation](docs/README.md) for the system boundaries,
+domain and persistence model, runtime flows, and delivery pipeline.
+
+| Project                  | Purpose                                                  |
+| ------------------------ | -------------------------------------------------------- |
+| `apps/inventory-web`     | React and Vite PWA                                       |
+| `apps/inventory-web-e2e` | Playwright critical user flows                           |
+| `libs/domain`            | Framework-independent entities, validation, and matching |
+| `libs/data-access`       | IndexedDB schema, starter data, and repositories         |
+| `libs/feature-inventory` | Ingredient and tool inventory screens                    |
+| `libs/feature-recipes`   | Recipe authoring and discovery                           |
+| `libs/ui`                | Wintermuted-composed application shell                   |
 
 ## Commands
 
@@ -49,15 +52,15 @@ branches in this repository publish previews under
 `/inventory/pr-preview/pr-<number>/`; the preview is removed when the pull
 request closes.
 
-Configure **Settings > Pages > Build and deployment** to deploy from the
-`gh-pages` branch at `/(root)`. The first successful production deployment
-creates that branch.
+Configure **Settings > Pages > Build and deployment** to use **GitHub Actions**.
+Production deploys use a Pages artifact; pull-request previews are published to
+the `gh-pages` branch.
 
 ## Data model
 
 Ingredient, tool, and recipe relationships use stable IDs. Display names are
 normalized only for duplicate detection, so renaming an item does not break a
-recipe. IndexedDB starts at schema version 1 and seeds a small starter catalog
+recipe. IndexedDB currently uses schema version 8 and seeds a small starter catalog
 on first use.
 
 ## Deferred
