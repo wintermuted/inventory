@@ -9,7 +9,7 @@ description: 'A guide to the current local-first architecture of the Inventory a
 
 Inventory is a browser-only cooking inventory and recipe application. Its architecture exists to keep cooking decisions useful without requiring an account, server, or network connection: React renders the experience, framework-independent domain functions make decisions, and IndexedDB persists the user's data in the browser ([README.md:3](../README.md#L3), [README.md:12](../README.md#L12)).
 
-This documentation describes the code that exists today. It does not treat deferred capabilities such as household sharing or synchronization as implemented architecture ([README.md:63](../README.md#L63)).
+This documentation describes the code that exists today. The provider-neutral sync contract foundation is implemented, but the application remains browser-only: no account, API, or synchronization runtime is connected ([README.md:12](../README.md#L12), [sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1)).
 
 ## Documentation map
 
@@ -20,9 +20,10 @@ flowchart LR
     Start --> System[System architecture]
     System --> Domain[Domain and data]
     Domain --> Runtime[Runtime and delivery]
+    Start --> Decisions[Decision records]
 
     classDef doc fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Start,Agents,System,Domain,Runtime doc
+    class Start,Agents,System,Domain,Runtime,Decisions doc
 ```
 
 | Page                                              | Question it answers                                                            | Primary evidence                                                                                                                                                                                            |
@@ -31,10 +32,11 @@ flowchart LR
 | [System architecture](./system-architecture.md)   | Where are responsibilities placed, and which dependencies are allowed?         | Application composition in [`app.tsx`](../apps/inventory-web/src/app/app.tsx), package boundaries in [`package.json`](../package.json), and the shared shell in [`ui.tsx`](../libs/ui/src/lib/ui.tsx)       |
 | [Domain and data](./domain-and-data.md)           | What does the application store, and where do its business rules run?          | Domain contracts in [`domain.ts`](../libs/domain/src/lib/domain.ts) and IndexedDB access in [`data-access.ts`](../libs/data-access/src/lib/data-access.ts)                                                  |
 | [Runtime and delivery](./runtime-and-delivery.md) | How does the app start, refresh, test, and reach GitHub Pages?                 | Bootstrap in [`main.tsx`](../apps/inventory-web/src/main.tsx), PWA configuration in [`vite.config.ts`](../apps/inventory-web/vite.config.ts), and GitHub Actions in [`ci.yml`](../.github/workflows/ci.yml) |
+| [Architecture decisions](./decisions/README.md)   | Which account-persistence constraints are already accepted?                    | Accepted records for offline authority, conflict ordering, identity scoping, and provider-neutral boundaries                                                                                                |
 
 ## Architecture at a glance
 
-The workspace is an npm-based Nx TypeScript monorepo with one React application, one Playwright project, and five libraries ([README.md:17](../README.md#L17), [package.json:68](../package.json#L68)). The application project is the composition root: it imports persistence operations, domain functions, feature pages, and UI primitives, then wires them to routes ([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1), [app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)).
+The workspace is an npm-based Nx TypeScript monorepo with one React application, one Playwright project, and six libraries ([README.md:17](../README.md#L17), [package.json:68](../package.json#L68)). The application project is the runtime composition root: it imports persistence operations, domain functions, feature pages, and UI primitives, then wires them to routes ([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1), [app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)). The sync-contracts library currently forms an independently tested boundary and is not connected to the browser runtime.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
@@ -78,6 +80,7 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 - Read [System architecture](./system-architecture.md) before changing project boundaries or adding a library dependency.
 - Read [Domain and data](./domain-and-data.md) before changing entities, matching, validation, IndexedDB stores, or migrations.
 - Read [Runtime and delivery](./runtime-and-delivery.md) before changing routing, PWA behavior, test execution, base paths, or GitHub Pages workflows.
+- Read [Architecture decisions](./decisions/README.md) before implementing account persistence or synchronization.
 - Use the root [README](../README.md) for installation commands and current product scope.
 
 ## References
@@ -88,5 +91,6 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 - [`apps/inventory-web/vite.config.ts`](../apps/inventory-web/vite.config.ts) — Vite and PWA configuration.
 - [`libs/domain/src/lib/domain.ts`](../libs/domain/src/lib/domain.ts) — domain types and pure rules.
 - [`libs/data-access/src/lib/data-access.ts`](../libs/data-access/src/lib/data-access.ts) — IndexedDB schema and persistence API.
+- [`libs/sync-contracts/src/lib/sync-contracts.ts`](../libs/sync-contracts/src/lib/sync-contracts.ts) — shared transport contracts.
 - [`libs/ui/src/lib/ui.tsx`](../libs/ui/src/lib/ui.tsx) — shared shell and navigation.
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — continuous validation.

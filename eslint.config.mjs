@@ -7,6 +7,7 @@ export default [
   {
     ignores: [
       '**/dist',
+      '**/out-tsc',
       '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',
       '**/test-output',
@@ -28,6 +29,10 @@ export default [
             {
               sourceTag: 'type:data-access',
               onlyDependOnLibsWithTags: ['type:domain'],
+            },
+            {
+              sourceTag: 'type:contracts',
+              onlyDependOnLibsWithTags: ['type:domain', 'type:contracts'],
             },
             {
               sourceTag: 'type:ui',
