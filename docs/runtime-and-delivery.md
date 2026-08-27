@@ -1,0 +1,186 @@
+---
+title: 'Runtime and Delivery Architecture'
+description: 'How Inventory starts, routes, persists, validates, and deploys as a GitHub Pages PWA.'
+---
+
+# Runtime and delivery architecture
+
+## Overview
+
+Inventory ships as static browser assets. Vite builds the React application, `vite-plugin-pwa` adds installable PWA behavior, React Router handles client-side routes, and GitHub Pages hosts production and pull-request builds under configurable base paths ([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1), [main.tsx:1](../apps/inventory-web/src/main.tsx#L1), [deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)).
+
+Runtime state has two persistence channels: IndexedDB holds inventory domain records and `localStorage` holds theme preferences ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). No server is contacted for application data ([README.md:12](../README.md#L12)).
+
+## Architecture
+
+### Browser runtime
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","actorBkg":"#2d333b","actorBorder":"#6d5dfc","actorTextColor":"#e6edf3","signalColor":"#8b949e","signalTextColor":"#e6edf3"}}}%%
+sequenceDiagram
+    autonumber
+    actor Cook
+    participant Browser
+    participant Router as BrowserRouter
+    participant App
+    participant Data as Data access
+    participant DB as IndexedDB
+    participant Feature as Route feature
+
+    Cook->>Browser: Open installed PWA or Pages URL
+    Browser->>Router: Bootstrap with Vite base URL
+    Router->>App: Render matching route
+    App->>Data: loadInventory
+    Data->>DB: Open, upgrade, seed, and read
+    DB-->>Data: Stored records
+    Data-->>App: InventorySnapshot
+    App->>Feature: Render snapshot and callbacks
+    Feature-->>Cook: Interactive page
+```
+
+React starts in `StrictMode`, wraps the app in `BrowserRouter`, and uses `import.meta.env.BASE_URL` as the router basename ([main.tsx:6](../apps/inventory-web/src/main.tsx#L6)). `App` renders loading until `loadInventory` resolves, an error state if loading fails, and routes only when a snapshot exists ([app.tsx:113](../apps/inventory-web/src/app/app.tsx#L113), [app.tsx:167](../apps/inventory-web/src/app/app.tsx#L167)).
+
+### Runtime containers
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
+flowchart TB
+    Host[GitHub Pages static host]
+
+    subgraph PWA[Inventory PWA]
+        Worker[Generated service worker]
+        Router[React Router]
+        Shell[AppShell]
+        Routes[Feature routes]
+        Rules[Domain functions]
+        Repo[Data-access functions]
+    end
+
+    subgraph BrowserStorage[Browser storage]
+        IDB[(IndexedDB)]
+        Local[(localStorage)]
+    end
+
+    Host --> Worker
+    Worker --> Router
+    Router --> Shell
+    Shell --> Routes
+    Routes --> Rules
+    Routes --> Repo
+    Repo --> IDB
+    Shell --> Local
+
+    classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+    class Host,Worker,Router,Shell,Routes,Rules,Repo,IDB,Local architecture
+    style PWA fill:#161b22,stroke:#30363d,color:#e6edf3
+    style BrowserStorage fill:#161b22,stroke:#30363d,color:#e6edf3
+```
+
+The shell owns global navigation and theme controls; the meal-plan route receives a full-width layout, while all other route content uses the standard main width ([ui.tsx:18](../libs/ui/src/lib/ui.tsx#L18), [ui.tsx:54](../libs/ui/src/lib/ui.tsx#L54)). Theme and flavor values are restored from `localStorage`, validated against known values, and written back when state changes ([app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81), [app.tsx:136](../apps/inventory-web/src/app/app.tsx#L136)).
+
+## Core components
+
+| Runtime component    | Responsibility                                                                                                        | Evidence                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                      | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                        |
+| PWA plugin           | Generates auto-updating service-worker integration and a standalone manifest scoped to the build base.                | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                      |
+| React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, and settings routes.                     | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx:170`](../apps/inventory-web/src/app/app.tsx#L170)                                 |
+| App shell            | Provides primary navigation, badges, layout, footer, theme selection, and light/dark switching.                       | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
+| IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.          | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
+| Nx task graph        | Infers build, test, typecheck, lint, and Playwright targets through configured plugins and caches build/test targets. | [`nx.json:19`](../nx.json#L19), [`nx.json:82`](../nx.json#L82)                                                                                       |
+
+## Data flow
+
+### Route-to-storage lifecycle
+
+Feature pages are controlled by props from `App`. A route reads slices of the current snapshot and emits typed callbacks; `App` invokes a data-access function and reloads the complete snapshot after the write finishes ([app.tsx:146](../apps/inventory-web/src/app/app.tsx#L146), [app.tsx:182](../apps/inventory-web/src/app/app.tsx#L182), [app.tsx:465](../apps/inventory-web/src/app/app.tsx#L465)).
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","actorBkg":"#2d333b","actorBorder":"#6d5dfc","actorTextColor":"#e6edf3","signalColor":"#8b949e","signalTextColor":"#e6edf3"}}}%%
+sequenceDiagram
+    autonumber
+    actor Cook
+    participant Route
+    participant App
+    participant Data
+    participant DB as IndexedDB
+
+    Cook->>Route: Edit inventory or plan
+    Route->>App: Callback with ID or draft
+    App->>Data: Persistence operation
+    Data->>DB: Transaction
+    DB-->>Data: Commit complete
+    Data-->>App: Promise resolved
+    App->>Data: Reload all collections
+    Data->>DB: Parallel getAll reads
+    DB-->>Data: Records
+    Data-->>App: Sorted snapshot
+    App-->>Route: Updated props
+```
+
+### Validation and delivery
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
+flowchart TD
+    Change[Push or pull request]
+    CI[CI workflow]
+    Affected[Nx affected lint typecheck test build]
+    E2E[Playwright Chromium]
+    Main{Push to main}
+    PR{Same-repository pull request}
+    Prod[Build with repository BASE_PATH]
+    Preview[Build with PR preview BASE_PATH]
+    Pages[GitHub Pages]
+    PreviewBranch[gh-pages preview directory]
+
+    Change --> CI
+    CI --> Affected
+    CI --> E2E
+    Change --> Main
+    Change --> PR
+    Main --> Prod --> Pages
+    PR --> Preview --> PreviewBranch
+
+    classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+    class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch architecture
+```
+
+CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
+
+Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and publish into the `gh-pages` branch only for branches in the same repository ([preview-pages.yml:17](../.github/workflows/preview-pages.yml#L17), [preview-pages.yml:30](../.github/workflows/preview-pages.yml#L30)).
+
+## Implementation details
+
+### Base-path contract
+
+`BASE_PATH` is read at Vite configuration time and controls Vite's `base`, the manifest `start_url`, the manifest `scope`, and the icon URL ([vite.config.ts:6](../apps/inventory-web/vite.config.ts#L6), [vite.config.ts:26](../apps/inventory-web/vite.config.ts#L26)). Vite exposes the resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes ([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
+
+| Environment input | Consumer                                        | Default or producer                                                                                                                                                                             |
+| ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_PATH`       | Vite base and PWA manifest                      | `/` locally; deployment workflows set repository-specific paths ([vite.config.ts:7](../apps/inventory-web/vite.config.ts#L7), [deploy-pages.yml:32](../.github/workflows/deploy-pages.yml#L32)) |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5))                                                |
+
+### Test layers
+
+- Domain tests validate pure business behavior in `libs/domain` ([domain.spec.ts:1](../libs/domain/src/lib/domain.spec.ts#L1)).
+- Data-access tests validate IndexedDB-facing behavior in `libs/data-access` ([data-access.spec.ts:1](../libs/data-access/src/lib/data-access.spec.ts#L1)).
+- React component tests run with Vitest and jsdom according to each Vite project configuration ([vite.config.ts:59](../apps/inventory-web/vite.config.ts#L59), [feature-recipes.spec.tsx:1](../libs/feature-recipes/src/lib/feature-recipes.spec.tsx#L1)).
+- Playwright covers critical user flows in a real Chromium browser ([inventory.spec.ts:1](../apps/inventory-web-e2e/src/inventory.spec.ts#L1), [playwright.config.ts:35](../apps/inventory-web-e2e/playwright.config.ts#L35)).
+
+### Static-host route fallback
+
+Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([deploy-pages.yml:34](../.github/workflows/deploy-pages.yml#L34), [preview-pages.yml:35](../.github/workflows/preview-pages.yml#L35)).
+
+## References
+
+- [`README.md`](../README.md) — runtime scope and developer commands.
+- [`package.json`](../package.json) — npm scripts and tool versions.
+- [`nx.json`](../nx.json) — inferred targets and cache settings.
+- [`apps/inventory-web/src/main.tsx`](../apps/inventory-web/src/main.tsx) — React bootstrap and router base.
+- [`apps/inventory-web/src/app/app.tsx`](../apps/inventory-web/src/app/app.tsx) — route and state lifecycle.
+- [`apps/inventory-web/vite.config.ts`](../apps/inventory-web/vite.config.ts) — Vite/PWA behavior.
+- [`apps/inventory-web-e2e/playwright.config.ts`](../apps/inventory-web-e2e/playwright.config.ts) — browser-test runtime.
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — validation workflow.
+- [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) — production Pages deployment.
+- [`.github/workflows/preview-pages.yml`](../.github/workflows/preview-pages.yml) — pull-request previews.
