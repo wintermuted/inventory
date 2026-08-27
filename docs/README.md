@@ -71,6 +71,10 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 ## How to use these docs
 
 - Read the [Coding agent guide](../AGENTS.md) before making repository changes.
+- Follow the nearest scoped guide when working in
+  [`libs/domain`](../libs/domain/AGENTS.md),
+  [`libs/data-access`](../libs/data-access/AGENTS.md), or
+  [`apps/inventory-web-e2e`](../apps/inventory-web-e2e/AGENTS.md).
 - Read [System architecture](./system-architecture.md) before changing project boundaries or adding a library dependency.
 - Read [Domain and data](./domain-and-data.md) before changing entities, matching, validation, IndexedDB stores, or migrations.
 - Read [Runtime and delivery](./runtime-and-delivery.md) before changing routing, PWA behavior, test execution, base paths, or GitHub Pages workflows.

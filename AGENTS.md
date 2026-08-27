@@ -27,6 +27,21 @@ npx nx test @inventory/inventory-web
 npx nx e2e @inventory/inventory-web-e2e
 ```
 
+## Task Routing
+
+Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
+
+| Change                                                     | Read first                                                        | Minimum validation                           |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
+| Domain type, validation, matching, shopping, or cost logic | `libs/domain/AGENTS.md`, `docs/domain-and-data.md`                | `npx nx test @inventory/domain`              |
+| IndexedDB store, migration, seed, or repository operation  | `libs/data-access/AGENTS.md`, `docs/domain-and-data.md`           | Domain and data-access tests                 |
+| Ingredient, tool, location, or leftover UI                 | `libs/feature-inventory/`, app route wiring                       | Feature test, app typecheck, relevant E2E    |
+| Recipe, discovery, book, tag, or meal-plan UI              | `libs/feature-recipes/`, app route wiring                         | Feature test, app typecheck, relevant E2E    |
+| Route, shell, PWA, or application composition              | `apps/inventory-web/`, `libs/ui/`, `docs/runtime-and-delivery.md` | App/UI tests, build, relevant E2E            |
+| Playwright scenario or visible workflow                    | `apps/inventory-web-e2e/AGENTS.md`                                | Targeted or full E2E project                 |
+| CI, Pages, or preview behavior                             | `.github/workflows/`, `docs/runtime-and-delivery.md`              | YAML review and relevant local build         |
+| Architecture or agent guidance                             | `docs/README.md`, `AGENTS.md`                                     | Prettier, links, Mermaid, `git diff --check` |
+
 ## Testing
 
 - Vitest and Testing Library cover domain, data-access, feature, UI, and app
@@ -38,6 +53,20 @@ npx nx e2e @inventory/inventory-web-e2e
   behavior changes.
 - CI runs `nx affected -t lint typecheck test build` and the full Playwright
   project.
+
+## Definition of Done
+
+- The change satisfies the requested behavior rather than only a proxy symptom.
+- Targeted tests pass; shared behavior has appropriately broad regression
+  coverage.
+- Affected projects pass typecheck and lint, and build when runtime output can
+  change.
+- User-visible behavior changes include Playwright coverage.
+- Stable-ID, strict-matching, local-first, and library-boundary invariants remain
+  intact.
+- Architecture docs are updated when project dependencies, domain/persistence,
+  runtime, or delivery behavior changes.
+- `git diff --check` is clean and the diff contains no unrelated generated files.
 
 ## Project Structure
 
@@ -55,6 +84,8 @@ docs/                     Architecture and delivery documentation
 Read `docs/README.md` before changing project boundaries. The app owns
 composition: feature libraries receive domain data and callbacks, while
 `apps/inventory-web/src/app/app.tsx` binds callbacks to data-access operations.
+Scoped instructions exist in `libs/domain/`, `libs/data-access/`, and
+`apps/inventory-web-e2e/`.
 
 ## Code Style
 
