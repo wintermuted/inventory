@@ -23,7 +23,15 @@ To run the web app and API together:
 npm run dev
 ```
 
+To run the local Swagger UI for the API:
+
+```powershell
+npm run docs:api
+```
+
 The default development server listens on `http://localhost:3333`, allows the local PWA origin `http://localhost:4200`, and limits JSON request bodies to 1 MiB unless environment variables override those defaults ([server-config.ts:32](./src/lib/server-config.ts#L32), [server-config.ts:103](./src/lib/server-config.ts#L103)).
+
+The Swagger UI defaults to `http://localhost:3334` and serves the raw OpenAPI document at `http://localhost:3334/openapi.yaml`. Override its bind address with `INVENTORY_SWAGGER_HOST` and `INVENTORY_SWAGGER_PORT` ([serve-openapi-docs.mjs:14](./scripts/serve-openapi-docs.mjs#L14), [serve-openapi-docs.mjs:104](./scripts/serve-openapi-docs.mjs#L104)).
 
 ## Documentation
 

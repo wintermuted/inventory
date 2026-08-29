@@ -49,6 +49,26 @@
         }
       },
       "problemMatcher": []
+    },
+    {
+      "label": "Start API Swagger docs",
+      "type": "shell",
+      "command": "npx nx run @inventory/inventory-api:swagger --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start API server and Swagger docs",
+      "dependsOn": ["Start API server", "Start API Swagger docs"],
+      "dependsOrder": "parallel",
+      "inAgents": true,
+      "problemMatcher": []
     }
   ]
 }
