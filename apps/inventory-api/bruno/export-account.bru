@@ -1,0 +1,15 @@
+meta {
+  name: Export account
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/v1/account/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

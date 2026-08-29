@@ -1,0 +1,15 @@
+meta {
+  name: Sync status
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/sync/status?deviceId={{deviceId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

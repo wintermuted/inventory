@@ -1,0 +1,35 @@
+meta {
+  name: Create import
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/imports
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}",
+    "localCounts": {
+      "ingredient": 0,
+      "tool": 0,
+      "recipe": 0,
+      "recipeBook": 0,
+      "leftover": 0,
+      "location": 1,
+      "mealPlanEntry": 0,
+      "mealPlanCandidate": 0
+    }
+  }
+}

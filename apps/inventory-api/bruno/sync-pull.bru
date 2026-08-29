@@ -1,0 +1,27 @@
+meta {
+  name: Sync pull
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/v1/sync/pull
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}",
+    "cursor": null,
+    "limit": 100
+  }
+}

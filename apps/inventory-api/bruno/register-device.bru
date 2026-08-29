@@ -1,0 +1,26 @@
+meta {
+  name: Register device
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/devices/register
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}",
+    "displayName": "Development browser"
+  }
+}
