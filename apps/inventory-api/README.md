@@ -86,11 +86,12 @@ npx vite-node apps/inventory-api/src/server.ts
 
 ## Documentation
 
-| Document                               | Purpose                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [HTTP API](./docs/http-api.md)         | Endpoint behavior, authentication, error handling, and local development flows.            |
-| [OpenAPI spec](./docs/openapi.yaml)    | Swagger/OpenAPI 3.1 description of the implemented health/readiness and `/v1` JSON routes. |
-| [Bruno collection](./bruno/bruno.json) | Local request collection for exercising the development API.                               |
+| Document                                                 | Purpose                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [HTTP API](./docs/http-api.md)                           | Endpoint behavior, authentication, error handling, and local development flows.            |
+| [OpenAPI spec](./docs/openapi.yaml)                      | Swagger/OpenAPI 3.1 description of the implemented health/readiness and `/v1` JSON routes. |
+| [Production deployment](./docs/production-deployment.md) | Provider-neutral production runtime, rollout, and rollback runbook.                        |
+| [Bruno collection](./bruno/bruno.json)                   | Local request collection for exercising the development API.                               |
 
 ## Authentication
 
