@@ -269,6 +269,7 @@ except health/readiness endpoints, and return a request ID plus typed error code
 | `POST /v1/sync/pull`            | Return records and tombstones after an opaque cursor, ordered by server version with bounded pagination.                       |
 | `POST /v1/imports`              | Create an import intent and return cloud/local counts needed for the confirmation view.                                        |
 | `POST /v1/imports/{id}/confirm` | Apply the confirmed local dataset through the same idempotent mutation path.                                                   |
+| `POST /v1/imports/{id}/cancel`  | Cancel a pending import intent for the authenticated account and device.                                                       |
 | `GET /v1/sync/status`           | Return account/device cursor and server compatibility information for diagnostics.                                             |
 | `GET /v1/account/export`        | Export the authenticated account's latest non-deleted data.                                                                    |
 | `DELETE /v1/account`            | Start an auditable account deletion workflow with an explicit confirmation token.                                              |

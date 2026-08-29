@@ -26,6 +26,12 @@
     },
     {
       "path": "./libs/sync-contracts"
+    },
+    {
+      "path": "./apps/inventory-api"
+    },
+    {
+      "path": "./libs/backend-data-access"
     }
   ]
 }

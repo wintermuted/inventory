@@ -2,8 +2,12 @@ import {
   CURRENT_SYNC_SCHEMA_VERSION,
   SYNC_ENTITY_TYPES,
   type LocalMutation,
+  type SyncEntityCounts,
   type SyncEntityPayloadMap,
   validateLocalMutation,
+  validateConfirmImportRequest,
+  validateCreateImportRequest,
+  validateDeleteAccountRequest,
   validatePullRequest,
   validatePullResponse,
   validatePushRequest,
@@ -259,6 +263,71 @@ describe('batch and remote record validation', () => {
     expect(validateRegisterDeviceRequest(registration)).toEqual({
       valid: true,
       value: registration,
+    });
+
+    describe('account lifecycle request validation', () => {
+      const localCounts = Object.fromEntries(
+        SYNC_ENTITY_TYPES.map((entityType) => [entityType, 0])
+      ) as unknown as SyncEntityCounts;
+
+      it('validates import preview and confirmation requests', () => {
+        const createRequest = {
+          deviceId: 'device-one',
+          localCounts,
+        };
+        const confirmRequest = {
+          deviceId: 'device-one',
+          mutations: [createPutMutation('ingredient')],
+        };
+
+        expect(validateCreateImportRequest(createRequest)).toEqual({
+          valid: true,
+          value: createRequest,
+        });
+        expect(validateConfirmImportRequest(confirmRequest)).toEqual({
+          valid: true,
+          value: confirmRequest,
+        });
+      });
+
+      it('rejects incomplete entity counts and invalid import mutations', () => {
+        expect(
+          validateCreateImportRequest({
+            deviceId: '',
+            localCounts: { ...localCounts, ingredient: -1 },
+          })
+        ).toEqual({
+          valid: false,
+          errors: [
+            'deviceId must be a non-empty string',
+            'localCounts.ingredient must be a non-negative safe integer',
+          ],
+        });
+        expect(
+          validateConfirmImportRequest({
+            deviceId: 'device-two',
+            mutations: [createPutMutation('ingredient')],
+          })
+        ).toEqual({
+          valid: false,
+          errors: ['mutations[0]: deviceId must match the request'],
+        });
+      });
+
+      it('requires a non-empty account deletion confirmation token', () => {
+        const request = { confirmationToken: 'DELETE MY INVENTORY' };
+
+        expect(validateDeleteAccountRequest(request)).toEqual({
+          valid: true,
+          value: request,
+        });
+        expect(validateDeleteAccountRequest({ confirmationToken: '' })).toEqual(
+          {
+            valid: false,
+            errors: ['confirmationToken must be a non-empty string'],
+          }
+        );
+      });
     });
     expect(validatePullRequest(pull)).toEqual({
       valid: true,

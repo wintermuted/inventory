@@ -8,6 +8,7 @@ replace npm, Nx, Vite, Vitest, or Playwright with alternate tooling.
 ```powershell
 npm ci                 # Install the locked dependency graph
 npm start              # Start inventory-web on http://localhost:4200
+npm run dev            # Start inventory-web and the local API together
 npm run build          # Build all projects
 npm run typecheck      # Type-check all projects
 npm run lint           # Lint all projects
@@ -73,8 +74,10 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
 ```text
 apps/inventory-web/       React 19 and Vite PWA; routing and composition root
 apps/inventory-web-e2e/   Playwright critical user flows
+apps/inventory-api/       Provider-neutral backend application core
 libs/domain/              Framework-independent records, validation, and rules
 libs/data-access/         IndexedDB schema, migrations, seed data, repositories
+libs/backend-data-access/ Backend transaction ports and in-memory test adapter
 libs/feature-inventory/   Ingredient, tool, location, and leftover experiences
 libs/feature-recipes/     Discovery, recipes, books, tags, and meal planning
 libs/ui/                  Shared application shell and presentation primitives

@@ -12,7 +12,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Start development server",
+      "label": "Start UI server",
       "type": "shell",
       "command": "npm start -- --skip-sync",
       "inAgents": true,
@@ -22,6 +22,52 @@
           "NX_DAEMON": "false"
         }
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start API server",
+      "type": "shell",
+      "command": "npx nx serve @inventory/inventory-api --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start UI and API servers",
+      "type": "shell",
+      "command": "npm run dev -- --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start API Swagger docs",
+      "type": "shell",
+      "command": "npx nx run @inventory/inventory-api:swagger --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start API server and Swagger docs",
+      "dependsOn": ["Start API server", "Start API Swagger docs"],
+      "dependsOrder": "parallel",
+      "inAgents": true,
       "problemMatcher": []
     }
   ]

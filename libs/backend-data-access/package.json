@@ -1,0 +1,36 @@
+{
+  "name": "@inventory/backend-data-access",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "nx": {
+    "tags": [
+      "type:backend-data",
+      "scope:backend"
+    ],
+    "targets": {
+      "migrate-postgres": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "libs/backend-data-access",
+          "command": "vite-node src/postgres-migrate.ts"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@inventory/domain": "*",
+    "@inventory/sync-contracts": "*",
+    "pg": "^8.16.3"
+  }
+}

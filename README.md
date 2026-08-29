@@ -9,8 +9,8 @@ shows which manually authored recipes are ready to cook.
 - A recipe is ready only when every required ingredient is available and every
   required tool is owned.
 - Optional ingredients never block a recipe.
-- Data is stored in the browser with IndexedDB. There is no account, backend, or
-  cloud synchronization.
+- The shipped PWA stores data in IndexedDB and does not yet connect to an
+  account or synchronization service.
 - The responsive application is installable as a PWA and uses
   `@wintermuted/ui-theme`.
 
@@ -21,21 +21,25 @@ This repository is an npm-based Nx TypeScript monorepo.
 See the [architecture documentation](docs/README.md) for the system boundaries,
 domain and persistence model, runtime flows, and delivery pipeline.
 
-| Project                  | Purpose                                                  |
-| ------------------------ | -------------------------------------------------------- |
-| `apps/inventory-web`     | React and Vite PWA                                       |
-| `apps/inventory-web-e2e` | Playwright critical user flows                           |
-| `libs/domain`            | Framework-independent entities, validation, and matching |
-| `libs/data-access`       | IndexedDB schema, starter data, and repositories         |
-| `libs/sync-contracts`    | Provider-neutral sync types and runtime validation       |
-| `libs/feature-inventory` | Ingredient and tool inventory screens                    |
-| `libs/feature-recipes`   | Recipe authoring and discovery                           |
-| `libs/ui`                | Wintermuted-composed application shell                   |
+| Project                    | Purpose                                                  |
+| -------------------------- | -------------------------------------------------------- |
+| `apps/inventory-web`       | React and Vite PWA                                       |
+| `apps/inventory-web-e2e`   | Playwright critical user flows                           |
+| `apps/inventory-api`       | Provider-neutral backend application core                |
+| `libs/backend-data-access` | Backend transaction contracts and in-memory adapter      |
+| `libs/domain`              | Framework-independent entities, validation, and matching |
+| `libs/data-access`         | IndexedDB schema, starter data, and repositories         |
+| `libs/sync-contracts`      | Provider-neutral sync types and runtime validation       |
+| `libs/feature-inventory`   | Ingredient and tool inventory screens                    |
+| `libs/feature-recipes`     | Recipe authoring and discovery                           |
+| `libs/ui`                  | Wintermuted-composed application shell                   |
 
 ## Commands
 
 ```powershell
 npm start
+npm run dev
+npm run db:migrate
 npm test
 npm run typecheck
 npm run lint
@@ -43,6 +47,14 @@ npm run build
 npm run e2e
 npm run graph
 ```
+
+`npm start` runs only the PWA on `http://localhost:4200`. `npm run dev` runs
+the PWA and the development API together; the API listens on
+`http://localhost:3333` and accepts development-only bearer tokens in the form
+`dev:<subject>`. `npm run db:migrate` applies the PostgreSQL backend schema to
+`INVENTORY_API_DATABASE_URL`; the production server validates OIDC/JWKS bearer
+access tokens and composes the PostgreSQL backend store when production
+environment variables are provided.
 
 CI runs the validation targets for pull requests.
 
@@ -67,8 +79,9 @@ writes atomically update the record and its ordered synchronization outbox.
 
 ## Deferred
 
-Quantities and units, substitutions, expiration dates, shopping lists, recipe
-imports, user accounts, household sharing, and synchronization are outside the
-initial release. The shared sync contracts and sync-capable local persistence are
-implemented, but no identity provider, API, cloud database, or synchronization
-coordinator is connected yet.
+Quantities and units, substitutions, expiration dates, shopping lists, user
+accounts, household sharing, and synchronization are outside the initial
+release. Shared sync contracts, sync-capable local persistence, and a
+provider-neutral backend application core and a local development HTTP host are
+implemented. There is still no production identity-provider adapter, durable
+cloud database, deployed backend, or browser synchronization coordinator.
