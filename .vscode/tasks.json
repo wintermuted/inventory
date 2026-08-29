@@ -12,9 +12,35 @@
       "problemMatcher": []
     },
     {
-      "label": "Start development server",
+      "label": "Start UI server",
       "type": "shell",
       "command": "npm start -- --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start API server",
+      "type": "shell",
+      "command": "npx nx serve @inventory/inventory-api --skip-sync",
+      "inAgents": true,
+      "isBackground": true,
+      "options": {
+        "env": {
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start UI and API servers",
+      "type": "shell",
+      "command": "npm run dev -- --skip-sync",
       "inAgents": true,
       "isBackground": true,
       "options": {
