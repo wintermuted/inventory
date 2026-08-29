@@ -33,6 +33,17 @@ The default development server listens on `http://localhost:3333`, allows the lo
 
 The Swagger UI defaults to `http://localhost:3334` and serves the raw OpenAPI document at `http://localhost:3334/openapi.yaml`. Override its bind address with `INVENTORY_SWAGGER_HOST` and `INVENTORY_SWAGGER_PORT` ([serve-openapi-docs.mjs:14](./scripts/serve-openapi-docs.mjs#L14), [serve-openapi-docs.mjs:104](./scripts/serve-openapi-docs.mjs#L104)).
 
+## Durable database implementation
+
+The backend data-access library now includes the first PostgreSQL durable-store foundation: an initial migration schema, migration runner, and `PostgreSQLBackendStore` implementation behind the same `BackendStore` port used by the local in-memory adapter. Production API composition still remains disabled until the production identity verifier is implemented and the database adapter has integration coverage ([postgres-backend-store.ts:185](../../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185), [postgres-migrations.ts:46](../../libs/backend-data-access/src/lib/postgres-migrations.ts#L46), [server.ts:9](./src/server.ts#L9)).
+
+Run migrations against a configured database with:
+
+```powershell
+$env:INVENTORY_API_DATABASE_URL = 'postgres://user:password@localhost:5432/inventory'
+npm run db:migrate
+```
+
 ## Documentation
 
 | Document                               | Purpose                                                                                    |
