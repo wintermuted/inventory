@@ -84,6 +84,18 @@ npm run db:migrate
 npx vite-node apps/inventory-api/src/server.ts
 ```
 
+Build the production API container from the repository root:
+
+```powershell
+docker build -f apps\inventory-api\Dockerfile -t inventory-api:local .
+```
+
+Run it with production configuration supplied by the hosting environment:
+
+```powershell
+docker run --rm -p 3333:3333 --env-file .env.production inventory-api:local
+```
+
 ## Documentation
 
 | Document                                                 | Purpose                                                                                    |
