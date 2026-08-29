@@ -11,7 +11,7 @@ Inventory ships as static browser assets. Vite builds the React application, `vi
 
 Runtime state has two persistence channels: IndexedDB holds inventory domain records and `localStorage` holds theme preferences ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). No server is contacted for application data ([README.md:12](../README.md#L12)).
 
-The workspace includes provider-neutral sync contracts, runtime validators, and sync-capable IndexedDB partitions with an ordered outbox. The application still runs in the guest partition because authentication, HTTP transport, the browser synchronization coordinator, and cloud persistence remain unimplemented.
+The workspace includes provider-neutral sync contracts, runtime validators, sync-capable IndexedDB partitions with an ordered outbox, and a provider-neutral backend application core with a test-only in-memory transactional adapter. The shipped application still runs in the guest partition because credential verification, an HTTP host, the browser synchronization coordinator, durable cloud persistence, and backend deployment remain unimplemented ([inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
 
 ## Architecture
 

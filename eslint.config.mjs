@@ -35,6 +35,22 @@ export default [
               onlyDependOnLibsWithTags: ['type:domain', 'type:contracts'],
             },
             {
+              sourceTag: 'type:backend-data',
+              onlyDependOnLibsWithTags: [
+                'type:domain',
+                'type:contracts',
+                'type:backend-data',
+              ],
+            },
+            {
+              sourceTag: 'type:backend-app',
+              onlyDependOnLibsWithTags: [
+                'type:contracts',
+                'type:backend-data',
+                'type:backend-app',
+              ],
+            },
+            {
               sourceTag: 'type:ui',
               onlyDependOnLibsWithTags: ['type:ui', 'type:domain'],
             },
