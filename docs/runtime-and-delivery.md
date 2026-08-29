@@ -37,6 +37,12 @@ The development HTTP adapter exposes the backend application core through a smal
 | `GET /v1/account/export`        | Export the authenticated account's latest non-deleted records.                                                             |
 | `DELETE /v1/account`            | Mark the authenticated account for deletion using the explicit account-deletion request contract.                          |
 
+The API package also owns package-local documentation, a Swagger/OpenAPI spec,
+and a Bruno collection for exercising the local endpoints
+([README.md](../apps/inventory-api/README.md),
+[openapi.yaml](../apps/inventory-api/docs/openapi.yaml),
+[bruno.json](../apps/inventory-api/bruno/bruno.json)).
+
 ## Architecture
 
 ### Browser runtime

@@ -1,0 +1,26 @@
+meta {
+  name: Confirm import
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/v1/imports/{{importId}}/confirm
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}",
+    "mutations": []
+  }
+}
