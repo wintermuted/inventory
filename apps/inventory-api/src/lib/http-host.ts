@@ -21,6 +21,7 @@ export interface InventoryHttpHostOptions {
   allowedOrigins?: string[];
   maximumBodyBytes?: number;
   createRequestId?: () => string;
+  logRequest?: (event: InventoryHttpRequestLogEvent) => void;
 }
 
 interface RouteContext {
@@ -29,7 +30,37 @@ interface RouteContext {
   url: URL;
 }
 
+export interface InventoryHttpRequestLogEvent {
+  requestId: string;
+  method: string;
+  path: string;
+  statusCode: number;
+  durationMs: number;
+  errorCode?: SyncApiError['code'];
+}
+
+class HttpRouteError extends BackendApplicationError {
+  constructor(
+    message: string,
+    readonly statusCode: 404 | 405,
+    readonly allowedMethods: string[] = []
+  ) {
+    super('validation_failed', message);
+  }
+}
+
 const DEFAULT_MAXIMUM_BODY_BYTES = 1024 * 1024;
+const ROUTES = new Map<string, string[]>([
+  ['/health', ['GET']],
+  ['/ready', ['GET']],
+  ['/v1/devices/register', ['POST']],
+  ['/v1/sync/push', ['POST']],
+  ['/v1/sync/pull', ['POST']],
+  ['/v1/sync/status', ['GET']],
+  ['/v1/imports', ['POST']],
+  ['/v1/account/export', ['GET']],
+  ['/v1/account', ['DELETE']],
+]);
 
 export class DevelopmentIdentityVerifier implements IdentityVerifier {
   async verify(credential: string): Promise<VerifiedIdentity> {
@@ -48,16 +79,25 @@ function sendJson(
   response: ServerResponse,
   statusCode: number,
   value: unknown,
-  requestId: string
+  requestId: string,
+  extraHeaders: Record<string, string> = {}
 ): void {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
     'x-request-id': requestId,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'cache-control': 'no-store',
+    ...extraHeaders,
   });
   response.end(JSON.stringify(value));
 }
 
-function statusForError(code: SyncApiError['code']): number {
+function statusForError(error: BackendApplicationError): number {
+  if (error instanceof HttpRouteError) {
+    return error.statusCode;
+  }
+  const code = error.code;
   switch (code) {
     case 'authentication_required':
       return 401;
@@ -125,6 +165,16 @@ function bearerCredential(request: IncomingMessage): string {
     );
   }
   return match[1];
+}
+
+function allowedMethodsFor(path: string): string[] | undefined {
+  if (/^\/v1\/imports\/[^/]+\/confirm$/.test(path)) {
+    return ['POST'];
+  }
+  if (/^\/v1\/imports\/[^/]+\/cancel$/.test(path)) {
+    return ['POST'];
+  }
+  return ROUTES.get(path);
 }
 
 async function routeRequest(
@@ -196,10 +246,15 @@ async function routeRequest(
     );
   }
 
-  throw new BackendApplicationError(
-    'validation_failed',
-    'The requested API route does not exist.'
-  );
+  const allowedMethods = allowedMethodsFor(path);
+  if (allowedMethods) {
+    throw new HttpRouteError(
+      'The requested API route does not support this method.',
+      405,
+      allowedMethods
+    );
+  }
+  throw new HttpRouteError('The requested API route does not exist.', 404);
 }
 
 export function createInventoryHttpServer(
@@ -211,7 +266,22 @@ export function createInventoryHttpServer(
   const createRequestId = options.createRequestId ?? randomUUID;
 
   return createServer(async (request, response) => {
+    const startedAt = performance.now();
     const requestId = createRequestId();
+    const method = request.method ?? 'GET';
+    const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+    let statusCode = 500;
+    let errorCode: SyncApiError['code'] | undefined;
+    const log = () => {
+      options.logRequest?.({
+        requestId,
+        method,
+        path,
+        statusCode,
+        durationMs: Math.round(performance.now() - startedAt),
+        errorCode,
+      });
+    };
     const origin = request.headers.origin;
     if (origin && allowedOrigins.has(origin)) {
       response.setHeader('access-control-allow-origin', origin);
@@ -227,10 +297,15 @@ export function createInventoryHttpServer(
     }
 
     if (request.method === 'OPTIONS') {
-      response.writeHead(origin && allowedOrigins.has(origin) ? 204 : 403, {
+      statusCode = origin && allowedOrigins.has(origin) ? 204 : 403;
+      response.writeHead(statusCode, {
         'x-request-id': requestId,
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+        'cache-control': 'no-store',
       });
       response.end();
+      log();
       return;
     }
 
@@ -239,7 +314,9 @@ export function createInventoryHttpServer(
       request.method === 'GET' &&
       (url.pathname === '/health' || url.pathname === '/ready')
     ) {
+      statusCode = 200;
       sendJson(response, 200, { status: 'ok' }, requestId);
+      log();
       return;
     }
 
@@ -252,6 +329,7 @@ export function createInventoryHttpServer(
         options.api,
         maximumBodyBytes
       );
+      statusCode = 200;
       sendJson(response, 200, result, requestId);
     } catch (error) {
       const applicationError =
@@ -261,6 +339,8 @@ export function createInventoryHttpServer(
               'internal_error',
               'The server could not complete the request.'
             );
+      statusCode = statusForError(applicationError);
+      errorCode = applicationError.code;
       const payload: SyncApiError = {
         requestId,
         code: applicationError.code,
@@ -268,12 +348,14 @@ export function createInventoryHttpServer(
         retryable: isRetryable(applicationError.code),
         details: applicationError.details,
       };
-      sendJson(
-        response,
-        statusForError(applicationError.code),
-        payload,
-        requestId
-      );
+      const extraHeaders: Record<string, string> | undefined =
+        applicationError instanceof HttpRouteError &&
+        applicationError.allowedMethods.length > 0
+          ? { allow: applicationError.allowedMethods.join(', ') }
+          : undefined;
+      sendJson(response, statusCode, payload, requestId, extraHeaders);
+    } finally {
+      log();
     }
   });
 }

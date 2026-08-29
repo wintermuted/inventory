@@ -5,17 +5,21 @@ import { InMemoryBackendStore } from '@inventory/backend-data-access';
 import {
   createInventoryHttpServer,
   DevelopmentIdentityVerifier,
+  type InventoryHttpRequestLogEvent,
 } from './http-host.js';
 import { InventoryApi } from './inventory-api.js';
 
 function createTestServer() {
+  const events: InventoryHttpRequestLogEvent[] = [];
   return createInventoryHttpServer({
     api: new InventoryApi(
       new InMemoryBackendStore({ createAccountId: () => 'account-one' })
     ),
     identityVerifier: new DevelopmentIdentityVerifier(),
     allowedOrigins: ['http://localhost:4200'],
+    maximumBodyBytes: 1000,
     createRequestId: () => 'request-one',
+    logRequest: (event) => events.push(event),
   });
 }
 
@@ -104,6 +108,62 @@ describe('inventory HTTP host', () => {
         accountId: 'account-one',
         deviceId: 'device-one',
         latestServerVersion: '0',
+      });
+    } finally {
+      server.close();
+    }
+  });
+
+  it('returns explicit route and method errors', async () => {
+    const server = createTestServer();
+    const baseUrl = await listen(server);
+    const headers = { authorization: 'Bearer dev:cook-one' };
+
+    try {
+      const missing = await fetch(new URL('/v1/missing', baseUrl), {
+        headers,
+      });
+      const wrongMethod = await fetch(
+        new URL('/v1/devices/register', baseUrl),
+        { headers }
+      );
+
+      expect(missing.status).toBe(404);
+      await expect(missing.json()).resolves.toMatchObject({
+        code: 'validation_failed',
+        message: 'The requested API route does not exist.',
+      });
+      expect(wrongMethod.status).toBe(405);
+      expect(wrongMethod.headers.get('allow')).toBe('POST');
+      await expect(wrongMethod.json()).resolves.toMatchObject({
+        code: 'validation_failed',
+        message: 'The requested API route does not support this method.',
+      });
+    } finally {
+      server.close();
+    }
+  });
+
+  it('rejects oversized JSON bodies before routing', async () => {
+    const server = createTestServer();
+    const baseUrl = await listen(server);
+
+    try {
+      const response = await fetch(new URL('/v1/devices/register', baseUrl), {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer dev:cook-one',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          deviceId: 'device-one',
+          displayName: 'x'.repeat(1200),
+        }),
+      });
+
+      expect(response.status).toBe(413);
+      await expect(response.json()).resolves.toMatchObject({
+        code: 'batch_too_large',
       });
     } finally {
       server.close();

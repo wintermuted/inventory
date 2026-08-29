@@ -161,6 +161,7 @@ The shell exposes primary routes for discovery, leftovers, recipes, meal plannin
 - Data access can use domain validation and types, but domain cannot depend on IndexedDB or React.
 - Sync contracts can describe domain records, but cannot depend on browser storage, HTTP frameworks, or provider SDKs.
 - Backend use cases accept verified identities and backend transaction ports. The development HTTP adapter uses an explicit local identity format; production authentication, hosting, and durable database adapters remain outside this core.
+- Production server configuration and lifecycle live at the API composition boundary and must not fall back to development identity or in-memory storage when production mode is requested.
 - UI owns shared application composition but not inventory or recipe decisions.
 
 These are current dependency facts derived from package declarations and imports, not a runtime enforcement mechanism beyond TypeScript/Nx project boundaries ([feature-inventory/package.json:20](../libs/feature-inventory/package.json#L20), [feature-recipes/package.json:20](../libs/feature-recipes/package.json#L20), [data-access.ts:1](../libs/data-access/src/lib/data-access.ts#L1)).
