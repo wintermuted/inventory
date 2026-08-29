@@ -9,7 +9,7 @@ description: 'Endpoint reference and local development guide for the Inventory b
 
 The Inventory API exists to keep account synchronization rules behind a provider-neutral use-case boundary while still giving local development a runnable HTTP surface. `InventoryApi` implements device registration, ordered mutation push, cursor-based pull, import preview/confirmation/cancellation, export, and deletion; `createInventoryHttpServer` maps JSON HTTP requests to those use cases ([inventory-api.ts:154](../src/lib/inventory-api.ts#L154), [http-host.ts:180](../src/lib/http-host.ts#L180), [http-host.ts:260](../src/lib/http-host.ts#L260)).
 
-The current HTTP server is a development adapter. `src/server.dev.ts` composes the in-memory backend store and development identity verifier, while `src/server.ts` fails fast after validating production configuration because production OIDC and durable storage adapters are not implemented yet ([server.dev.ts:19](../src/server.dev.ts#L19), [server.ts:3](../src/server.ts#L3), [server.ts:9](../src/server.ts#L9)).
+`src/server.dev.ts` composes the in-memory backend store and development identity verifier for local development. `src/server.ts` composes the production runtime with an OIDC/JWKS identity verifier and `PostgreSQLBackendStore` after production configuration has been validated ([server.dev.ts:19](../src/server.dev.ts#L19), [server.ts:3](../src/server.ts#L3), [oidc-identity-verifier.ts:24](../src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../src/lib/production-runtime.ts#L38)).
 
 ## Architecture
 
@@ -18,9 +18,9 @@ The current HTTP server is a development adapter. `src/server.dev.ts` composes t
 flowchart TB
     Client[Local PWA or API client]
     Host[Node HTTP adapter]
-    Verifier[DevelopmentIdentityVerifier]
+    Verifier[IdentityVerifier]
     Core[InventoryApi]
-    Store[InMemoryBackendStore]
+    Store[BackendStore]
     Contracts[Sync contract validators]
 
     Client --> Host
@@ -37,19 +37,23 @@ The HTTP adapter is deliberately thin: it parses request bodies, checks bearer c
 
 ## Core components
 
-| Component                     | Responsibility                                                                         | Source                                                                                              |
-| ----------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `InventoryApi`                | Account-scoped synchronization use cases and account lifecycle operations.             | [inventory-api.ts:154](../src/lib/inventory-api.ts#L154)                                            |
-| `createInventoryHttpServer`   | Node HTTP route adapter, CORS, request IDs, JSON responses, and error translation.     | [http-host.ts:260](../src/lib/http-host.ts#L260)                                                    |
-| `DevelopmentIdentityVerifier` | Local-only bearer-token verifier for `dev:<subject>` subjects.                         | [http-host.ts:65](../src/lib/http-host.ts#L65)                                                      |
-| `parseInventoryServerConfig`  | Environment parsing, development defaults, and production fail-fast validation.        | [server-config.ts:103](../src/lib/server-config.ts#L103)                                            |
-| `startInventoryHttpServer`    | Binds the Node server and returns a stoppable runtime handle.                          | [server-runtime.ts:11](../src/lib/server-runtime.ts#L11)                                            |
-| `InMemoryBackendStore`        | Serialized, rollback-safe development storage behind the backend transaction port.     | [backend-data-access.ts:202](../../../libs/backend-data-access/src/lib/backend-data-access.ts#L202) |
-| Sync contracts                | JSON-safe request/response types and runtime validators shared with browser sync work. | [sync-contracts.ts:84](../../../libs/sync-contracts/src/lib/sync-contracts.ts#L84)                  |
+| Component                     | Responsibility                                                                                  | Source                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `InventoryApi`                | Account-scoped synchronization use cases and account lifecycle operations.                      | [inventory-api.ts:154](../src/lib/inventory-api.ts#L154)                                                  |
+| `createInventoryHttpServer`   | Node HTTP route adapter, CORS, request IDs, JSON responses, and error translation.              | [http-host.ts:260](../src/lib/http-host.ts#L260)                                                          |
+| `DevelopmentIdentityVerifier` | Local-only bearer-token verifier for `dev:<subject>` subjects.                                  | [http-host.ts:65](../src/lib/http-host.ts#L65)                                                            |
+| `OidcIdentityVerifier`        | Production bearer access-token verifier for configured OIDC issuer, audience, JWKS, and scopes. | [oidc-identity-verifier.ts:24](../src/lib/oidc-identity-verifier.ts#L24)                                  |
+| `parseInventoryServerConfig`  | Environment parsing, development defaults, and production fail-fast validation.                 | [server-config.ts:129](../src/lib/server-config.ts#L129)                                                  |
+| `startInventoryHttpServer`    | Binds the Node server and returns a stoppable runtime handle.                                   | [server-runtime.ts:11](../src/lib/server-runtime.ts#L11)                                                  |
+| `InMemoryBackendStore`        | Serialized, rollback-safe development storage behind the backend transaction port.              | [backend-data-access.ts:202](../../../libs/backend-data-access/src/lib/backend-data-access.ts#L202)       |
+| `PostgreSQLBackendStore`      | Durable production storage behind the same backend transaction port.                            | [postgres-backend-store.ts:190](../../../libs/backend-data-access/src/lib/postgres-backend-store.ts#L190) |
+| Sync contracts                | JSON-safe request/response types and runtime validators shared with browser sync work.          | [sync-contracts.ts:84](../../../libs/sync-contracts/src/lib/sync-contracts.ts#L84)                        |
 
 ## Endpoint reference
 
 All `/v1` routes require `Authorization: Bearer dev:<subject>` in local development. `/health` and `/ready` are unauthenticated and return `{ "status": "ok" }` when the process is live and accepting requests ([http-host.ts:312](../src/lib/http-host.ts#L312), [http-host.ts:323](../src/lib/http-host.ts#L323)).
+
+Production `/v1` routes validate OIDC/JWKS access tokens configured by environment variables, including issuer, audience, signature, token time claims, stable subject, and optional required scopes.
 
 | Endpoint                   | Method   | Request                    | Response                    | Behavior                                                                                                                                                                                                                   |
 | -------------------------- | -------- | -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +129,7 @@ Use `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve the
 
 ## Production status
 
-Production mode requires non-localhost binding, allowed origins, OIDC issuer/audience/JWKS configuration, and a database URL. The production entry point still refuses to start after validation because real identity and durable storage adapters are not present ([server-config.ts:136](../src/lib/server-config.ts#L136), [server-config.ts:146](../src/lib/server-config.ts#L146), [server.ts:9](../src/server.ts#L9)).
+Production mode requires non-localhost binding, allowed origins, OIDC issuer/audience/JWKS configuration, and a database URL. Optional production identity controls include comma-separated required scopes and a bounded clock-skew tolerance. The production entry point composes `OidcIdentityVerifier` and `PostgreSQLBackendStore`; run `npm run db:migrate` before deploying a new database schema ([server-config.ts:176](../src/lib/server-config.ts#L176), [production-runtime.ts:38](../src/lib/production-runtime.ts#L38)).
 
 ## References
 

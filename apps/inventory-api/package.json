@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@inventory/backend-data-access": "*",
-    "@inventory/sync-contracts": "*"
+    "@inventory/sync-contracts": "*",
+    "jose": "^6.2.10"
   }
 }

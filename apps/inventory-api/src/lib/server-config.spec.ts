@@ -38,8 +38,31 @@ describe('parseInventoryServerConfig', () => {
         issuer: 'https://issuer.example',
         audience: 'inventory-api',
         jwksUrl: 'https://issuer.example/jwks.json',
+        requiredScopes: [],
+        clockToleranceSeconds: 60,
       },
       databaseUrl: 'postgres://inventory',
+    });
+  });
+
+  it('parses optional production identity controls', () => {
+    expect(
+      parseInventoryServerConfig({
+        INVENTORY_API_MODE: 'production',
+        INVENTORY_API_HOST: '0.0.0.0',
+        INVENTORY_API_ALLOWED_ORIGINS: 'https://inventory.example',
+        INVENTORY_API_IDENTITY_ISSUER: 'https://issuer.example',
+        INVENTORY_API_IDENTITY_AUDIENCE: 'inventory-api',
+        INVENTORY_API_IDENTITY_JWKS_URL: 'https://issuer.example/jwks.json',
+        INVENTORY_API_IDENTITY_REQUIRED_SCOPES: 'inventory.sync, offline',
+        INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS: '15',
+        INVENTORY_API_DATABASE_URL: 'postgres://inventory',
+      })
+    ).toMatchObject({
+      identity: {
+        requiredScopes: ['inventory.sync', 'offline'],
+        clockToleranceSeconds: 15,
+      },
     });
   });
 
@@ -50,6 +73,23 @@ describe('parseInventoryServerConfig', () => {
       })
     ).toThrow(
       /INVENTORY_API_HOST must bind beyond localhost in production\.\nINVENTORY_API_ALLOWED_ORIGINS is required/
+    );
+  });
+
+  it('rejects out-of-range identity clock tolerance', () => {
+    expect(() =>
+      parseInventoryServerConfig({
+        INVENTORY_API_MODE: 'production',
+        INVENTORY_API_HOST: '0.0.0.0',
+        INVENTORY_API_ALLOWED_ORIGINS: 'https://inventory.example',
+        INVENTORY_API_IDENTITY_ISSUER: 'https://issuer.example',
+        INVENTORY_API_IDENTITY_AUDIENCE: 'inventory-api',
+        INVENTORY_API_IDENTITY_JWKS_URL: 'https://issuer.example/jwks.json',
+        INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS: '301',
+        INVENTORY_API_DATABASE_URL: 'postgres://inventory',
+      })
+    ).toThrow(
+      'INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS must be an integer from 0 to 300.'
     );
   });
 });
