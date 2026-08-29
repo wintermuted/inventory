@@ -1,17 +1,22 @@
 import {
   acknowledgeSyncMutations,
   applyRemoteRecords,
+  confirmGuestInventoryImport,
   getSyncMetadata,
+  loadInventory,
   readSyncOutbox,
   useAccountInventoryPartition as activateAccountInventoryPartition,
+  useGuestInventoryPartition as activateGuestInventoryPartition,
 } from '@inventory/data-access';
 import type {
+  ImportPreview,
   PullRequest,
   PullResponse,
   PushRequest,
   PushResponse,
   RegisterDeviceRequest,
   RegisterDeviceResponse,
+  SyncEntityCounts,
 } from '@inventory/sync-contracts';
 
 export interface InventorySyncRuntimeClient {
@@ -20,6 +25,15 @@ export interface InventorySyncRuntimeClient {
   ): Promise<RegisterDeviceResponse>;
   push(request: PushRequest): Promise<PushResponse>;
   pull(request: PullRequest): Promise<PullResponse>;
+  createImport(request: {
+    deviceId: string;
+    localCounts: SyncEntityCounts;
+  }): Promise<ImportPreview>;
+  confirmImport(
+    importId: string,
+    request: { deviceId: string; mutations: PushRequest['mutations'] }
+  ): Promise<{ push: PushResponse }>;
+  cancelImport(importId: string, deviceId: string): Promise<{ status: string }>;
 }
 
 export interface AccountDeviceSession {
@@ -33,6 +47,26 @@ export interface InventorySyncResult {
   pulled: number;
   cursor: string | null;
   hasMore: boolean;
+}
+
+export interface GuestImportPreviewResult {
+  session: AccountDeviceSession;
+  preview: ImportPreview;
+}
+
+function countSnapshotRecords(
+  snapshot: Awaited<ReturnType<typeof loadInventory>>
+): SyncEntityCounts {
+  return {
+    ingredient: snapshot.ingredients.length,
+    tool: snapshot.tools.length,
+    recipe: snapshot.recipes.length,
+    recipeBook: snapshot.recipeBooks.length,
+    leftover: snapshot.leftovers.length,
+    location: snapshot.locations.length,
+    mealPlanEntry: snapshot.mealPlanEntries.length,
+    mealPlanCandidate: snapshot.mealPlanCandidates.length,
+  };
 }
 
 export async function registerAccountDevice(
@@ -98,4 +132,50 @@ export async function synchronizeInventory(
     cursor,
     hasMore,
   };
+}
+
+export async function previewGuestInventoryImport(
+  client: InventorySyncRuntimeClient,
+  deviceId: string,
+  displayName?: string
+): Promise<GuestImportPreviewResult> {
+  const guestSnapshot = await loadInventory();
+  const session = await registerAccountDevice(client, deviceId, displayName);
+  try {
+    const preview = await client.createImport({
+      deviceId: session.deviceId,
+      localCounts: countSnapshotRecords(guestSnapshot),
+    });
+    return { session, preview };
+  } finally {
+    await activateGuestInventoryPartition();
+  }
+}
+
+export async function confirmGuestInventoryImportToAccount(
+  client: InventorySyncRuntimeClient,
+  session: AccountDeviceSession,
+  importId: string
+): Promise<InventorySyncResult> {
+  await activateGuestInventoryPartition();
+  await confirmGuestInventoryImport(session.accountId, session.deviceId);
+  const mutations = await readSyncOutbox(1_000);
+  const confirmation = await client.confirmImport(importId, {
+    deviceId: session.deviceId,
+    mutations,
+  });
+  await acknowledgeSyncMutations(
+    confirmation.push.acknowledgements,
+    confirmation.push.cursor
+  );
+  return synchronizeInventory(client, { pushLimit: 1_000 });
+}
+
+export async function cancelGuestInventoryImport(
+  client: InventorySyncRuntimeClient,
+  session: AccountDeviceSession,
+  importId: string
+): Promise<void> {
+  await client.cancelImport(importId, session.deviceId);
+  await activateGuestInventoryPartition();
 }

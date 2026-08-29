@@ -97,6 +97,7 @@ vi.mock('@inventory/data-access', () => ({
   addMealPlanCandidate: vi.fn(),
   acknowledgeSyncMutations: vi.fn(),
   applyRemoteRecords: vi.fn(),
+  confirmGuestInventoryImport: vi.fn(),
   deleteMealPlanCandidate: vi.fn(),
   moveMealPlanEntry: vi.fn(),
   moveMealPlanEntryToCandidates: vi.fn(),
@@ -128,6 +129,7 @@ vi.mock('@inventory/data-access', () => ({
   updateRecipeBook: vi.fn(),
   updateTool: vi.fn(),
   useAccountInventoryPartition: vi.fn(),
+  useGuestInventoryPartition: vi.fn(),
 }));
 
 describe('App', () => {
