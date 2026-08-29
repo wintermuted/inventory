@@ -15,7 +15,9 @@ The workspace includes provider-neutral sync contracts, runtime validators, sync
 
 ### Local full-stack development
 
-`npm run dev` uses Nx to run the web and API `serve` targets concurrently. Vite serves the PWA at `http://localhost:4200`; `vite-node` watches the API TypeScript sources and serves health, readiness, and `/v1` JSON routes at `http://localhost:3333`. The local adapter uses `Bearer dev:<subject>` to create a stable development identity and permits the local PWA origin. This identity format and the in-memory store are development conveniences, not production authentication or persistence ([package.json:9](../package.json#L9), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [http-host.ts:29](../apps/inventory-api/src/lib/http-host.ts#L29)).
+`npm run dev` uses Nx to run the web and API `serve` targets concurrently. Vite serves the PWA at `http://localhost:4200`; `vite-node` watches the API TypeScript sources and serves health, readiness, and `/v1` JSON routes at `http://localhost:3333`. The local adapter uses `Bearer dev:<subject>` to create a stable development identity and permits the local PWA origin. This identity format and the in-memory store are development conveniences, not production authentication or persistence ([package.json:9](../package.json#L9), [server.dev.ts:1](../apps/inventory-api/src/server.dev.ts#L1), [http-host.ts:29](../apps/inventory-api/src/lib/http-host.ts#L29)).
+
+Production server configuration is parsed separately and fails fast when required identity, origin, or database settings are missing. The production composition root intentionally refuses to boot until real OIDC verification and durable storage adapters are implemented, so production cannot silently fall back to the development token format or in-memory data ([server-config.ts:100](../apps/inventory-api/src/lib/server-config.ts#L100), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [0005-production-api-server-boundary.md](./decisions/0005-production-api-server-boundary.md)).
 
 ## Architecture
 

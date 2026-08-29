@@ -24,7 +24,7 @@
         "executor": "nx:run-commands",
         "options": {
           "cwd": "apps/inventory-api",
-          "command": "vite-node --watch src/server.ts"
+          "command": "vite-node --watch src/server.dev.ts"
         }
       }
     }
