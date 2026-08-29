@@ -1,0 +1,687 @@
+openapi: 3.1.0
+info:
+  title: Inventory API
+  version: 0.0.1
+  description: Local development API for provider-neutral Inventory synchronization.
+servers:
+  - url: http://localhost:3333
+    description: Local development server
+tags:
+  - name: Operations
+  - name: Devices
+  - name: Sync
+  - name: Imports
+  - name: Account
+paths:
+  /health:
+    get:
+      tags:
+        - Operations
+      summary: Liveness check
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: The API process is live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+  /ready:
+    get:
+      tags:
+        - Operations
+      summary: Readiness check
+      operationId: getReady
+      security: []
+      responses:
+        '200':
+          description: The API process is ready to accept local requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+  /v1/devices/register:
+    post:
+      tags:
+        - Devices
+      summary: Register or resume a device
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDeviceRequest'
+            examples:
+              developmentBrowser:
+                value:
+                  deviceId: device-local
+                  displayName: Development browser
+      responses:
+        '200':
+          description: Device registration details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterDeviceResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/sync/push:
+    post:
+      tags:
+        - Sync
+      summary: Push ordered local mutations
+      operationId: pushMutations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushRequest'
+            examples:
+              putLocation:
+                value:
+                  deviceId: device-local
+                  mutations:
+                    - mutationId: mutation-location-pantry-1
+                      deviceId: device-local
+                      entityType: location
+                      entityId: location-pantry
+                      clientSequence: 1
+                      schemaVersion: 1
+                      operation: put
+                      payload:
+                        id: location-pantry
+                        name: Pantry
+                        normalizedName: pantry
+                        room: Kitchen
+                        source: custom
+                        createdAt: '2026-08-29T00:00:00.000Z'
+                        updatedAt: '2026-08-29T00:00:00.000Z'
+      responses:
+        '200':
+          description: Mutation acknowledgements and latest cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/sync/pull:
+    post:
+      tags:
+        - Sync
+      summary: Pull records after a cursor
+      operationId: pullRecords
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PullRequest'
+            examples:
+              firstPage:
+                value:
+                  deviceId: device-local
+                  cursor: null
+                  limit: 100
+      responses:
+        '200':
+          description: Remote records and the next cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PullResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/sync/status:
+    get:
+      tags:
+        - Sync
+      summary: Get sync status for a device
+      operationId: getSyncStatus
+      parameters:
+        - name: deviceId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Account and device synchronization status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncStatusResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/imports:
+    post:
+      tags:
+        - Imports
+      summary: Create an import preview
+      operationId: createImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateImportRequest'
+            examples:
+              emptyLocalCounts:
+                value:
+                  deviceId: device-local
+                  localCounts:
+                    ingredient: 0
+                    tool: 0
+                    recipe: 0
+                    recipeBook: 0
+                    leftover: 0
+                    location: 1
+                    mealPlanEntry: 0
+                    mealPlanCandidate: 0
+      responses:
+        '200':
+          description: Import preview and cloud/local entity counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/imports/{id}/confirm:
+    post:
+      tags:
+        - Imports
+      summary: Confirm and apply an import
+      operationId: confirmImport
+      parameters:
+        - $ref: '#/components/parameters/ImportId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmImportRequest'
+      responses:
+        '200':
+          description: Completed import and push acknowledgement details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmImportResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/imports/{id}/cancel:
+    post:
+      tags:
+        - Imports
+      summary: Cancel a pending import
+      operationId: cancelImport
+      parameters:
+        - $ref: '#/components/parameters/ImportId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - deviceId
+              properties:
+                deviceId:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Import cancellation result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    const: cancelled
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/account/export:
+    get:
+      tags:
+        - Account
+      summary: Export current account records
+      operationId: exportAccount
+      responses:
+        '200':
+          description: Latest non-deleted account records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExportResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+  /v1/account:
+    delete:
+      tags:
+        - Account
+      summary: Request account deletion
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountRequest'
+            examples:
+              confirmation:
+                value:
+                  confirmationToken: DELETE MY INVENTORY
+      responses:
+        '200':
+          description: Account deletion was requested.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteAccountResponse'
+        default:
+          $ref: '#/components/responses/SyncError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Development token
+      description: Local development uses tokens in the form dev:<subject>.
+  parameters:
+    ImportId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+  responses:
+    SyncError:
+      description: Typed API error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SyncApiError'
+  schemas:
+    StatusResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          const: ok
+    RegisterDeviceRequest:
+      type: object
+      required:
+        - deviceId
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+    RegisterDeviceResponse:
+      type: object
+      required:
+        - deviceId
+        - accountId
+        - cursor
+        - schemaVersion
+      properties:
+        deviceId:
+          type: string
+        accountId:
+          type: string
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        schemaVersion:
+          type: integer
+          minimum: 1
+    PushRequest:
+      type: object
+      required:
+        - deviceId
+        - mutations
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+        mutations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalMutation'
+    PushResponse:
+      type: object
+      required:
+        - acknowledgements
+        - cursor
+      properties:
+        acknowledgements:
+          type: array
+          items:
+            $ref: '#/components/schemas/MutationAcknowledgement'
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+    PullRequest:
+      type: object
+      required:
+        - deviceId
+        - cursor
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        limit:
+          type: integer
+          minimum: 1
+    PullResponse:
+      type: object
+      required:
+        - records
+        - nextCursor
+        - hasMore
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/RemoteRecord'
+        nextCursor:
+          $ref: '#/components/schemas/Cursor'
+        hasMore:
+          type: boolean
+    SyncStatusResponse:
+      type: object
+      required:
+        - accountId
+        - deviceId
+        - cursor
+        - latestServerVersion
+        - minimumSchemaVersion
+        - maximumSchemaVersion
+      properties:
+        accountId:
+          type: string
+        deviceId:
+          type: string
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        latestServerVersion:
+          type: string
+        minimumSchemaVersion:
+          type: integer
+        maximumSchemaVersion:
+          type: integer
+    CreateImportRequest:
+      type: object
+      required:
+        - deviceId
+        - localCounts
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+        localCounts:
+          $ref: '#/components/schemas/SyncEntityCounts'
+    ImportPreview:
+      type: object
+      required:
+        - importId
+        - status
+        - localCounts
+        - cloudCounts
+      properties:
+        importId:
+          type: string
+        status:
+          $ref: '#/components/schemas/ImportStatus'
+        localCounts:
+          $ref: '#/components/schemas/SyncEntityCounts'
+        cloudCounts:
+          $ref: '#/components/schemas/SyncEntityCounts'
+    ConfirmImportRequest:
+      type: object
+      required:
+        - deviceId
+        - mutations
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+        mutations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalMutation'
+    ConfirmImportResponse:
+      type: object
+      required:
+        - importId
+        - status
+        - push
+      properties:
+        importId:
+          type: string
+        status:
+          type: string
+          const: complete
+        push:
+          $ref: '#/components/schemas/PushResponse'
+    AccountExportResponse:
+      type: object
+      required:
+        - schemaVersion
+        - exportedAt
+        - records
+      properties:
+        schemaVersion:
+          type: integer
+        exportedAt:
+          type: string
+          format: date-time
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/RemoteRecord'
+    DeleteAccountRequest:
+      type: object
+      required:
+        - confirmationToken
+      properties:
+        confirmationToken:
+          type: string
+          const: DELETE MY INVENTORY
+    DeleteAccountResponse:
+      type: object
+      required:
+        - status
+        - requestedAt
+      properties:
+        status:
+          type: string
+          const: deletion-requested
+        requestedAt:
+          type: string
+          format: date-time
+    LocalMutation:
+      type: object
+      required:
+        - mutationId
+        - deviceId
+        - entityType
+        - entityId
+        - clientSequence
+        - schemaVersion
+        - operation
+        - payload
+      properties:
+        mutationId:
+          type: string
+          minLength: 1
+        deviceId:
+          type: string
+          minLength: 1
+        entityType:
+          $ref: '#/components/schemas/SyncEntityType'
+        entityId:
+          type: string
+          minLength: 1
+        clientSequence:
+          type: integer
+          minimum: 1
+        schemaVersion:
+          type: integer
+          minimum: 1
+        operation:
+          type: string
+          enum:
+            - put
+            - delete
+        payload:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: 'null'
+    RemoteRecord:
+      type: object
+      required:
+        - entityType
+        - entityId
+        - payload
+        - deleted
+        - serverVersion
+        - serverUpdatedAt
+        - schemaVersion
+      properties:
+        entityType:
+          $ref: '#/components/schemas/SyncEntityType'
+        entityId:
+          type: string
+        payload:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: 'null'
+        deleted:
+          type: boolean
+        serverVersion:
+          type: string
+        serverUpdatedAt:
+          type: string
+          format: date-time
+        schemaVersion:
+          type: integer
+    MutationAcknowledgement:
+      type: object
+      required:
+        - mutationId
+        - entityType
+        - entityId
+        - serverVersion
+      properties:
+        mutationId:
+          type: string
+        entityType:
+          $ref: '#/components/schemas/SyncEntityType'
+        entityId:
+          type: string
+        serverVersion:
+          type: string
+    SyncEntityCounts:
+      type: object
+      required:
+        - ingredient
+        - tool
+        - recipe
+        - recipeBook
+        - leftover
+        - location
+        - mealPlanEntry
+        - mealPlanCandidate
+      properties:
+        ingredient:
+          type: integer
+          minimum: 0
+        tool:
+          type: integer
+          minimum: 0
+        recipe:
+          type: integer
+          minimum: 0
+        recipeBook:
+          type: integer
+          minimum: 0
+        leftover:
+          type: integer
+          minimum: 0
+        location:
+          type: integer
+          minimum: 0
+        mealPlanEntry:
+          type: integer
+          minimum: 0
+        mealPlanCandidate:
+          type: integer
+          minimum: 0
+    SyncEntityType:
+      type: string
+      enum:
+        - ingredient
+        - tool
+        - recipe
+        - recipeBook
+        - leftover
+        - location
+        - mealPlanEntry
+        - mealPlanCandidate
+    ImportStatus:
+      type: string
+      enum:
+        - pending-confirmation
+        - complete
+        - cancelled
+    Cursor:
+      oneOf:
+        - type: string
+          pattern: '^v1:[0-9a-z]+$'
+        - type: 'null'
+    SyncApiError:
+      type: object
+      required:
+        - requestId
+        - code
+        - message
+        - retryable
+      properties:
+        requestId:
+          type: string
+        code:
+          type: string
+          enum:
+            - authentication_required
+            - forbidden
+            - validation_failed
+            - unsupported_schema_version
+            - batch_too_large
+            - rate_limited
+            - service_unavailable
+            - internal_error
+        message:
+          type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+security:
+  - bearerAuth: []

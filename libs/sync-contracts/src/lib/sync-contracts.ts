@@ -131,6 +131,56 @@ export interface SyncStatusResponse {
   maximumSchemaVersion: number;
 }
 
+export type SyncEntityCounts = Record<SyncEntityType, number>;
+
+export const IMPORT_STATUSES = [
+  'pending-confirmation',
+  'complete',
+  'cancelled',
+] as const;
+
+export type ImportStatus = (typeof IMPORT_STATUSES)[number];
+
+export interface CreateImportRequest {
+  deviceId: string;
+  localCounts: SyncEntityCounts;
+}
+
+export interface ImportPreview {
+  importId: string;
+  status: ImportStatus;
+  localCounts: SyncEntityCounts;
+  cloudCounts: SyncEntityCounts;
+}
+
+export interface ConfirmImportRequest {
+  deviceId: string;
+  mutations: LocalMutation[];
+}
+
+export interface ConfirmImportResponse {
+  importId: string;
+  status: 'complete';
+  push: PushResponse;
+}
+
+export interface AccountExportResponse {
+  schemaVersion: number;
+  exportedAt: string;
+  records: RemoteRecord[];
+}
+
+export const ACCOUNT_DELETION_CONFIRMATION = 'DELETE MY INVENTORY';
+
+export interface DeleteAccountRequest {
+  confirmationToken: string;
+}
+
+export interface DeleteAccountResponse {
+  status: 'deletion-requested';
+  requestedAt: string;
+}
+
 export const SYNC_ERROR_CODES = [
   'authentication_required',
   'forbidden',

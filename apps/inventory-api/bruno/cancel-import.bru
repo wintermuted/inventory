@@ -1,0 +1,25 @@
+meta {
+  name: Cancel import
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/imports/{{importId}}/cancel
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}"
+  }
+}

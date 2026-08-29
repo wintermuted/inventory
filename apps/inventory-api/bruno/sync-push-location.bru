@@ -1,0 +1,45 @@
+meta {
+  name: Sync push location
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/sync/push
+  body: json
+  auth: bearer
+}
+
+headers {
+  content-type: application/json
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "deviceId": "{{deviceId}}",
+    "mutations": [
+      {
+        "mutationId": "mutation-location-pantry-1",
+        "deviceId": "{{deviceId}}",
+        "entityType": "location",
+        "entityId": "location-pantry",
+        "clientSequence": 1,
+        "schemaVersion": 1,
+        "operation": "put",
+        "payload": {
+          "id": "location-pantry",
+          "name": "Pantry",
+          "normalizedName": "pantry",
+          "room": "Kitchen",
+          "source": "custom",
+          "createdAt": "2026-08-29T00:00:00.000Z",
+          "updatedAt": "2026-08-29T00:00:00.000Z"
+        }
+      }
+    ]
+  }
+}

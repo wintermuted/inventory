@@ -7,9 +7,9 @@ description: 'A guide to the current local-first architecture of the Inventory a
 
 ## Overview
 
-Inventory is a browser-only cooking inventory and recipe application. Its architecture exists to keep cooking decisions useful without requiring an account, server, or network connection: React renders the experience, framework-independent domain functions make decisions, and IndexedDB persists the user's data in the browser ([README.md:3](../README.md#L3), [README.md:12](../README.md#L12)).
+Inventory currently ships as a browser-only cooking inventory and recipe application. Its runtime keeps cooking decisions useful without requiring an account, server, or network connection: React renders the experience, framework-independent domain functions make decisions, and IndexedDB persists the user's data in the browser ([README.md:3](../README.md#L3), [README.md:12](../README.md#L12)).
 
-This documentation describes the code that exists today. The provider-neutral sync contract foundation is implemented, but the application remains browser-only: no account, API, or synchronization runtime is connected ([README.md:12](../README.md#L12), [sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1)).
+This documentation describes the code that exists today. Provider-neutral sync contracts, sync-capable browser persistence, an independently tested backend application core, and a localhost-only development HTTP adapter now exist. The shipped application remains browser-only because no production identity adapter, durable backend store, deployed host, or synchronization coordinator connects those boundaries ([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [http-host.ts:1](../apps/inventory-api/src/lib/http-host.ts#L1), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
 
 ## Documentation map
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Architecture at a glance
 
-The workspace is an npm-based Nx TypeScript monorepo with one React application, one Playwright project, and six libraries ([README.md:17](../README.md#L17), [package.json:68](../package.json#L68)). The application project is the runtime composition root: it imports persistence operations, domain functions, feature pages, and UI primitives, then wires them to routes ([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1), [app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)). The sync-contracts library currently forms an independently tested boundary and is not connected to the browser runtime.
+The workspace is an npm-based Nx TypeScript monorepo. The web application is the shipped runtime composition root: it imports persistence operations, domain functions, feature pages, and UI primitives, then wires them to routes ([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1), [app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)). The backend application core and its in-memory transactional adapter form a separate, independently tested boundary and are not connected to the browser runtime.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
