@@ -9,7 +9,9 @@ import {
 } from './http-host.js';
 import { InventoryApi } from './inventory-api.js';
 
-function createTestServer() {
+function createTestServer(
+  options: { readinessCheck?: () => Promise<void> } = {}
+) {
   const events: InventoryHttpRequestLogEvent[] = [];
   return createInventoryHttpServer({
     api: new InventoryApi(
@@ -19,6 +21,7 @@ function createTestServer() {
     allowedOrigins: ['http://localhost:4200'],
     maximumBodyBytes: 1000,
     createRequestId: () => 'request-one',
+    readinessCheck: options.readinessCheck,
     logRequest: (event) => events.push(event),
   });
 }
@@ -45,6 +48,29 @@ describe('inventory HTTP host', () => {
       });
       await expect(fetch(new URL('/ready', baseUrl))).resolves.toMatchObject({
         status: 200,
+      });
+    } finally {
+      server.close();
+    }
+  });
+
+  it('reports dependency readiness failures without requiring authentication', async () => {
+    const server = createTestServer({
+      readinessCheck: () => Promise.reject(new Error('database unavailable')),
+    });
+    const baseUrl = await listen(server);
+
+    try {
+      const health = await fetch(new URL('/health', baseUrl));
+      const ready = await fetch(new URL('/ready', baseUrl));
+
+      expect(health.status).toBe(200);
+      expect(ready.status).toBe(503);
+      await expect(ready.json()).resolves.toMatchObject({
+        requestId: 'request-one',
+        code: 'service_unavailable',
+        message: 'The server is not ready.',
+        retryable: true,
       });
     } finally {
       server.close();

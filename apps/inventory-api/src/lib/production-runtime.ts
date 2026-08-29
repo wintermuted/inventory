@@ -17,6 +17,7 @@ import {
 
 interface ClosableBackendStore extends BackendStore {
   close: () => Promise<void>;
+  checkReady?: () => Promise<void>;
 }
 
 export interface ProductionInventoryRuntime {
@@ -51,6 +52,7 @@ export function createProductionInventoryRuntime(
     identityVerifier,
     allowedOrigins: config.allowedOrigins,
     maximumBodyBytes: config.maximumBodyBytes,
+    readinessCheck: () => store.checkReady?.() ?? Promise.resolve(),
     logRequest: config.logRequests
       ? (event) => {
           console.log(JSON.stringify(event));
