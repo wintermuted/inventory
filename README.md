@@ -9,8 +9,8 @@ shows which manually authored recipes are ready to cook.
 - A recipe is ready only when every required ingredient is available and every
   required tool is owned.
 - Optional ingredients never block a recipe.
-- Data is stored in the browser with IndexedDB. There is no account, backend, or
-  cloud synchronization.
+- The shipped PWA stores data in IndexedDB and does not yet connect to an
+  account or synchronization service.
 - The responsive application is installable as a PWA and uses
   `@wintermuted/ui-theme`.
 
@@ -21,16 +21,18 @@ This repository is an npm-based Nx TypeScript monorepo.
 See the [architecture documentation](docs/README.md) for the system boundaries,
 domain and persistence model, runtime flows, and delivery pipeline.
 
-| Project                  | Purpose                                                  |
-| ------------------------ | -------------------------------------------------------- |
-| `apps/inventory-web`     | React and Vite PWA                                       |
-| `apps/inventory-web-e2e` | Playwright critical user flows                           |
-| `libs/domain`            | Framework-independent entities, validation, and matching |
-| `libs/data-access`       | IndexedDB schema, starter data, and repositories         |
-| `libs/sync-contracts`    | Provider-neutral sync types and runtime validation       |
-| `libs/feature-inventory` | Ingredient and tool inventory screens                    |
-| `libs/feature-recipes`   | Recipe authoring and discovery                           |
-| `libs/ui`                | Wintermuted-composed application shell                   |
+| Project                    | Purpose                                                  |
+| -------------------------- | -------------------------------------------------------- |
+| `apps/inventory-web`       | React and Vite PWA                                       |
+| `apps/inventory-web-e2e`   | Playwright critical user flows                           |
+| `apps/inventory-api`       | Provider-neutral backend application core                |
+| `libs/backend-data-access` | Backend transaction contracts and in-memory adapter      |
+| `libs/domain`              | Framework-independent entities, validation, and matching |
+| `libs/data-access`         | IndexedDB schema, starter data, and repositories         |
+| `libs/sync-contracts`      | Provider-neutral sync types and runtime validation       |
+| `libs/feature-inventory`   | Ingredient and tool inventory screens                    |
+| `libs/feature-recipes`     | Recipe authoring and discovery                           |
+| `libs/ui`                  | Wintermuted-composed application shell                   |
 
 ## Commands
 
@@ -67,8 +69,9 @@ writes atomically update the record and its ordered synchronization outbox.
 
 ## Deferred
 
-Quantities and units, substitutions, expiration dates, shopping lists, recipe
-imports, user accounts, household sharing, and synchronization are outside the
-initial release. The shared sync contracts and sync-capable local persistence are
-implemented, but no identity provider, API, cloud database, or synchronization
-coordinator is connected yet.
+Quantities and units, substitutions, expiration dates, shopping lists, user
+accounts, household sharing, and synchronization are outside the initial
+release. Shared sync contracts, sync-capable local persistence, and a
+provider-neutral backend application core are implemented. There is still no
+HTTP host, identity-provider adapter, durable cloud database, deployed backend,
+or browser synchronization coordinator.

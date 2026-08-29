@@ -16,7 +16,10 @@ import {
   MAXIMUM_SYNC_SCHEMA_VERSION,
   MINIMUM_SYNC_SCHEMA_VERSION,
   SYNC_ENTITY_TYPES,
+  type ConfirmImportRequest,
   type ContractValidationResult,
+  type CreateImportRequest,
+  type DeleteAccountRequest,
   type LocalMutation,
   type PullRequest,
   type PullResponse,
@@ -24,6 +27,7 @@ import {
   type RegisterDeviceRequest,
   type RemoteRecord,
   type SyncEntityPayload,
+  type SyncEntityCounts,
   type SyncEntityType,
 } from './sync-contracts.js';
 
@@ -541,4 +545,66 @@ export function validatePullResponse(
   return errors.length > 0
     ? { valid: false, errors }
     : { valid: true, value: value as unknown as PullResponse };
+}
+
+function validateSyncEntityCounts(
+  value: unknown,
+  label: string
+): ContractValidationResult<SyncEntityCounts> {
+  if (!isRecord(value)) {
+    return { valid: false, errors: [`${label} must be an object`] };
+  }
+  const errors = SYNC_ENTITY_TYPES.flatMap((entityType) =>
+    Number.isSafeInteger(value[entityType]) && Number(value[entityType]) >= 0
+      ? []
+      : [`${label}.${entityType} must be a non-negative safe integer`]
+  );
+  return errors.length > 0
+    ? { valid: false, errors }
+    : { valid: true, value: value as unknown as SyncEntityCounts };
+}
+
+export function validateCreateImportRequest(
+  value: unknown
+): ContractValidationResult<CreateImportRequest> {
+  if (!isRecord(value)) {
+    return { valid: false, errors: ['import request must be an object'] };
+  }
+  const errors: string[] = [];
+  if (!isNonEmptyString(value['deviceId'])) {
+    errors.push('deviceId must be a non-empty string');
+  }
+  const counts = validateSyncEntityCounts(value['localCounts'], 'localCounts');
+  if (!counts.valid) {
+    errors.push(...counts.errors);
+  }
+  return errors.length > 0
+    ? { valid: false, errors }
+    : { valid: true, value: value as unknown as CreateImportRequest };
+}
+
+export function validateConfirmImportRequest(
+  value: unknown
+): ContractValidationResult<ConfirmImportRequest> {
+  return validatePushRequest(value);
+}
+
+export function validateDeleteAccountRequest(
+  value: unknown
+): ContractValidationResult<DeleteAccountRequest> {
+  if (!isRecord(value)) {
+    return {
+      valid: false,
+      errors: ['account deletion request must be an object'],
+    };
+  }
+  return isNonEmptyString(value['confirmationToken'])
+    ? {
+        valid: true,
+        value: value as unknown as DeleteAccountRequest,
+      }
+    : {
+        valid: false,
+        errors: ['confirmationToken must be a non-empty string'],
+      };
 }

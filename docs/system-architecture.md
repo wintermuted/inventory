@@ -7,7 +7,7 @@ description: 'The browser boundary, Nx project layers, dependency direction, and
 
 ## Overview
 
-Inventory is structured around one core constraint: all current product behavior must work inside the user's browser. There is no API tier, authentication service, cloud database, or synchronization process; the deployed artifact is a static React PWA and the working data authority is IndexedDB ([README.md:12](../README.md#L12), [vite.config.ts:21](../apps/inventory-web/vite.config.ts#L21)). Provider-neutral sync contracts and partitioned, outbox-capable local persistence prepare that browser authority for a future coordinator without changing the deployed topology ([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27)).
+Inventory is structured around one core constraint: all shipped product behavior must work inside the user's browser. The deployed artifact remains a static React PWA and IndexedDB remains its working data authority ([README.md:12](../README.md#L12), [vite.config.ts:21](../apps/inventory-web/vite.config.ts#L21)). Provider-neutral sync contracts, partitioned outbox-capable local persistence, and a backend application core prepare for account synchronization without changing the deployed topology ([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154)).
 
 This boundary reduces operational complexity and preserves privacy, but it also means browser storage is device-local. The architecture therefore separates deterministic domain rules from IndexedDB operations so those rules remain testable without a browser database ([domain.spec.ts:1](../libs/domain/src/lib/domain.spec.ts#L1), [data-access.spec.ts:1](../libs/data-access/src/lib/data-access.spec.ts#L1)).
 
@@ -55,6 +55,8 @@ flowchart TD
     UI[ui]
     Data[data-access]
     Contracts[sync-contracts]
+    Api[inventory-api]
+    BackendData[backend-data-access]
     Domain[domain]
     Theme[wintermuted ui-theme]
     Browser[(IndexedDB)]
@@ -72,26 +74,32 @@ flowchart TD
     Data --> Domain
     Data --> Contracts
     Contracts --> Domain
+    Api --> BackendData
+    Api --> Contracts
+    BackendData --> Contracts
+    BackendData --> Domain
     Web --> Theme
     Data --> Browser
 
     classDef project fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Web,E2E,Inventory,Recipes,UI,Data,Contracts,Domain,Theme,Browser project
+    class Web,E2E,Inventory,Recipes,UI,Data,Contracts,Api,BackendData,Domain,Theme,Browser project
 ```
 
-The dependency declarations encode this direction: the web app depends on the runtime libraries; feature libraries depend on domain and UI; data access depends on domain and sync contracts; sync contracts depend on domain; and domain has no internal workspace dependency ([apps/inventory-web/package.json:8](../apps/inventory-web/package.json#L8), [feature-inventory/package.json:20](../libs/feature-inventory/package.json#L20), [feature-recipes/package.json:20](../libs/feature-recipes/package.json#L20), [data-access/package.json:22](../libs/data-access/package.json#L22), [sync-contracts/package.json:22](../libs/sync-contracts/package.json#L22), [domain/package.json:1](../libs/domain/package.json#L1)). The web app also imports the external `@wintermuted/ui-theme` stylesheet before applying its own composition styles ([styles.css:1](../apps/inventory-web/src/styles.css#L1)).
+The dependency declarations encode this direction: the web app depends on its runtime libraries; feature libraries depend on domain and UI; browser data access depends on domain and sync contracts; the backend application core depends on backend data access and sync contracts; backend data access depends on domain and sync contracts; sync contracts depend on domain; and domain has no internal workspace dependency ([apps/inventory-web/package.json:8](../apps/inventory-web/package.json#L8), [inventory-api/package.json:22](../apps/inventory-api/package.json#L22), [backend-data-access/package.json:22](../libs/backend-data-access/package.json#L22), [data-access/package.json:22](../libs/data-access/package.json#L22), [sync-contracts/package.json:22](../libs/sync-contracts/package.json#L22)). The web app also imports the external `@wintermuted/ui-theme` stylesheet before applying its own composition styles ([styles.css:1](../apps/inventory-web/src/styles.css#L1)).
 
 ## Core components
 
-| Component                | Responsibility                                                                                                                             | Evidence                                                                                                                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/inventory-web`     | Bootstraps React, owns route composition, holds the loaded `InventorySnapshot`, and converts feature callbacks into persistence mutations. | [`main.tsx:1`](../apps/inventory-web/src/main.tsx#L1), [`app.tsx:113`](../apps/inventory-web/src/app/app.tsx#L113)                                                                                                          |
-| `libs/feature-inventory` | Renders ingredient, tool, location, leftover, and detail/edit experiences from domain data and callbacks.                                  | [`index.ts:1`](../libs/feature-inventory/src/index.ts#L1), [`feature-inventory.tsx:1296`](../libs/feature-inventory/src/lib/feature-inventory.tsx#L1296)                                                                    |
-| `libs/feature-recipes`   | Renders recipe discovery, recipe editing, books, tags, and meal planning.                                                                  | [`index.ts:1`](../libs/feature-recipes/src/index.ts#L1), [`feature-recipes.tsx:328`](../libs/feature-recipes/src/lib/feature-recipes.tsx#L328), [`meal-plan.tsx:562`](../libs/feature-recipes/src/lib/meal-plan.tsx#L562)   |
-| `libs/ui`                | Provides the application shell, navigation, page headers, breadcrumbs, media previews, and common states.                                  | [`index.ts:1`](../libs/ui/src/index.ts#L1), [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18)                                                                                                                                    |
-| `libs/domain`            | Defines records and drafts and implements deterministic validation, matching, ranking, cost, scaling, and shopping-list rules.             | [`domain.ts:1`](../libs/domain/src/lib/domain.ts#L1), [`domain.ts:282`](../libs/domain/src/lib/domain.ts#L282)                                                                                                              |
-| `libs/data-access`       | Owns partitioned IndexedDB schema evolution, starter data, atomic record/outbox writes, tombstones, sync metadata, and snapshot reads.     | [`data-access.ts:27`](../libs/data-access/src/lib/data-access.ts#L27), [`data-access.ts:1114`](../libs/data-access/src/lib/data-access.ts#L1114), [`data-access.ts:1352`](../libs/data-access/src/lib/data-access.ts#L1352) |
-| `libs/sync-contracts`    | Defines provider-neutral mutation, record, batch, cursor, status, and error contracts with runtime payload validation.                     | [`sync-contracts.ts:1`](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [`validation.ts:1`](../libs/sync-contracts/src/lib/validation.ts#L1)                                                                          |
+| Component                  | Responsibility                                                                                                                                         | Evidence                                                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/inventory-web`       | Bootstraps React, owns route composition, holds the loaded `InventorySnapshot`, and converts feature callbacks into persistence mutations.             | [`main.tsx:1`](../apps/inventory-web/src/main.tsx#L1), [`app.tsx:113`](../apps/inventory-web/src/app/app.tsx#L113)                                                                                                          |
+| `libs/feature-inventory`   | Renders ingredient, tool, location, leftover, and detail/edit experiences from domain data and callbacks.                                              | [`index.ts:1`](../libs/feature-inventory/src/index.ts#L1), [`feature-inventory.tsx:1296`](../libs/feature-inventory/src/lib/feature-inventory.tsx#L1296)                                                                    |
+| `libs/feature-recipes`     | Renders recipe discovery, recipe editing, books, tags, and meal planning.                                                                              | [`index.ts:1`](../libs/feature-recipes/src/index.ts#L1), [`feature-recipes.tsx:328`](../libs/feature-recipes/src/lib/feature-recipes.tsx#L328), [`meal-plan.tsx:562`](../libs/feature-recipes/src/lib/meal-plan.tsx#L562)   |
+| `libs/ui`                  | Provides the application shell, navigation, page headers, breadcrumbs, media previews, and common states.                                              | [`index.ts:1`](../libs/ui/src/index.ts#L1), [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18)                                                                                                                                    |
+| `libs/domain`              | Defines records and drafts and implements deterministic validation, matching, ranking, cost, scaling, and shopping-list rules.                         | [`domain.ts:1`](../libs/domain/src/lib/domain.ts#L1), [`domain.ts:282`](../libs/domain/src/lib/domain.ts#L282)                                                                                                              |
+| `libs/data-access`         | Owns partitioned IndexedDB schema evolution, starter data, atomic record/outbox writes, tombstones, sync metadata, and snapshot reads.                 | [`data-access.ts:27`](../libs/data-access/src/lib/data-access.ts#L27), [`data-access.ts:1114`](../libs/data-access/src/lib/data-access.ts#L1114), [`data-access.ts:1352`](../libs/data-access/src/lib/data-access.ts#L1352) |
+| `libs/sync-contracts`      | Defines provider-neutral mutation, record, batch, cursor, status, and error contracts with runtime payload validation.                                 | [`sync-contracts.ts:1`](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [`validation.ts:1`](../libs/sync-contracts/src/lib/validation.ts#L1)                                                                          |
+| `apps/inventory-api`       | Coordinates identity-scoped device registration, push/pull, import, export, status, and deletion-request use cases without choosing an HTTP framework. | [`inventory-api.ts:154`](../apps/inventory-api/src/lib/inventory-api.ts#L154)                                                                                                                                               |
+| `libs/backend-data-access` | Defines backend transaction boundaries and supplies a rollback-safe in-memory adapter for deterministic tests.                                         | [`backend-data-access.ts:41`](../libs/backend-data-access/src/lib/backend-data-access.ts#L41), [`backend-data-access.ts:205`](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)                              |
 
 ## Data flow
 
@@ -152,6 +160,7 @@ The shell exposes primary routes for discovery, leftovers, recipes, meal plannin
 - A feature can request a change only through a callback supplied by `App`; it does not import `libs/data-access`.
 - Data access can use domain validation and types, but domain cannot depend on IndexedDB or React.
 - Sync contracts can describe domain records, but cannot depend on browser storage, HTTP frameworks, or provider SDKs.
+- Backend use cases accept verified identities and backend transaction ports; provider-specific authentication, HTTP, and durable database adapters remain outside this core.
 - UI owns shared application composition but not inventory or recipe decisions.
 
 These are current dependency facts derived from package declarations and imports, not a runtime enforcement mechanism beyond TypeScript/Nx project boundaries ([feature-inventory/package.json:20](../libs/feature-inventory/package.json#L20), [feature-recipes/package.json:20](../libs/feature-recipes/package.json#L20), [data-access.ts:1](../libs/data-access/src/lib/data-access.ts#L1)).

@@ -231,6 +231,12 @@ Recipe and recipe-book drafts are validated by domain functions imported into da
 
 Confirmed guest imports copy records with unchanged IDs into an account partition and enqueue them atomically; retries after confirmation are idempotent, and guest records remain untouched. Remote records are structurally validated before a page is applied. IndexedDB remains the working authority, and no transport or automatic synchronization loop exists yet ([data-access.ts:1503](../libs/data-access/src/lib/data-access.ts#L1503), [data-access.ts:1594](../libs/data-access/src/lib/data-access.ts#L1594)).
 
+### Backend application state
+
+`libs/backend-data-access` defines account-scoped devices, mutation receipts, imports, current records, tombstones, and monotonic server versions behind a transaction interface. Its in-memory adapter clones account state before each serialized operation and commits only after the operation succeeds, so failed batch validation rolls back records, receipts, client-sequence advancement, and allocated versions ([backend-data-access.ts:41](../libs/backend-data-access/src/lib/backend-data-access.ts#L41), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
+
+`apps/inventory-api` applies pushes atomically, deduplicates mutation IDs by a canonical content fingerprint, orders conflicts by server version, validates the final relationship graph, and exposes pull pages containing live records and tombstones. Push response cursors are account high-water marks; only cursors returned from pull or device status represent that device's persisted pull progress. Account ownership is derived from a verified issuer/subject identity rather than from client-provided account IDs. This is an application boundary, not a deployed service: durable storage, credential verification, HTTP routing, and browser coordination remain future adapters ([inventory-api.ts:207](../apps/inventory-api/src/lib/inventory-api.ts#L207), [backend-data-access.ts:287](../libs/backend-data-access/src/lib/backend-data-access.ts#L287)).
+
 ## Implementation details
 
 ### IDs and duplicate detection
@@ -257,5 +263,7 @@ Recipe readiness, partial match ranking, shopping lists, costs, scaled quantitie
 - [`libs/domain/src/lib/domain.spec.ts`](../libs/domain/src/lib/domain.spec.ts) — domain behavior tests.
 - [`libs/data-access/src/lib/data-access.ts`](../libs/data-access/src/lib/data-access.ts) — stores, migrations, starter data, and operations.
 - [`libs/data-access/src/lib/data-access.spec.ts`](../libs/data-access/src/lib/data-access.spec.ts) — persistence behavior tests.
+- [`libs/backend-data-access/src/lib/backend-data-access.ts`](../libs/backend-data-access/src/lib/backend-data-access.ts) — backend transaction ports and in-memory adapter.
+- [`apps/inventory-api/src/lib/inventory-api.ts`](../apps/inventory-api/src/lib/inventory-api.ts) — provider-neutral backend use cases.
 - [`libs/feature-recipes/src/lib/feature-recipes.tsx`](../libs/feature-recipes/src/lib/feature-recipes.tsx) — recipe presentation.
 - [`libs/feature-recipes/src/lib/meal-plan.tsx`](../libs/feature-recipes/src/lib/meal-plan.tsx) — meal-plan presentation and derived timing.
