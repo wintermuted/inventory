@@ -25,6 +25,13 @@
           "cwd": "libs/backend-data-access",
           "command": "vite-node src/postgres-migrate.ts"
         }
+      },
+      "test-postgres": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "libs/backend-data-access",
+          "command": "vitest run src/lib/postgres-backend-store.integration.spec.ts"
+        }
       }
     }
   },
