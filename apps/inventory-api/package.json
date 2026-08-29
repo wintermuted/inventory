@@ -17,7 +17,17 @@
     "tags": [
       "type:backend-app",
       "scope:backend"
-    ]
+    ],
+    "targets": {
+      "serve": {
+        "continuous": true,
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/inventory-api",
+          "command": "vite-node --watch src/server.ts"
+        }
+      }
+    }
   },
   "dependencies": {
     "@inventory/backend-data-access": "*",

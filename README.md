@@ -38,6 +38,7 @@ domain and persistence model, runtime flows, and delivery pipeline.
 
 ```powershell
 npm start
+npm run dev
 npm test
 npm run typecheck
 npm run lint
@@ -45,6 +46,11 @@ npm run build
 npm run e2e
 npm run graph
 ```
+
+`npm start` runs only the PWA on `http://localhost:4200`. `npm run dev` runs
+the PWA and the development API together; the API listens on
+`http://localhost:3333` and accepts development-only bearer tokens in the form
+`dev:<subject>`.
 
 CI runs the validation targets for pull requests.
 
@@ -72,6 +78,6 @@ writes atomically update the record and its ordered synchronization outbox.
 Quantities and units, substitutions, expiration dates, shopping lists, user
 accounts, household sharing, and synchronization are outside the initial
 release. Shared sync contracts, sync-capable local persistence, and a
-provider-neutral backend application core are implemented. There is still no
-HTTP host, identity-provider adapter, durable cloud database, deployed backend,
-or browser synchronization coordinator.
+provider-neutral backend application core and a local development HTTP host are
+implemented. There is still no production identity-provider adapter, durable
+cloud database, deployed backend, or browser synchronization coordinator.

@@ -11,7 +11,11 @@ Inventory ships as static browser assets. Vite builds the React application, `vi
 
 Runtime state has two persistence channels: IndexedDB holds inventory domain records and `localStorage` holds theme preferences ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). No server is contacted for application data ([README.md:12](../README.md#L12)).
 
-The workspace includes provider-neutral sync contracts, runtime validators, sync-capable IndexedDB partitions with an ordered outbox, and a provider-neutral backend application core with a test-only in-memory transactional adapter. The shipped application still runs in the guest partition because credential verification, an HTTP host, the browser synchronization coordinator, durable cloud persistence, and backend deployment remain unimplemented ([inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
+The workspace includes provider-neutral sync contracts, runtime validators, sync-capable IndexedDB partitions with an ordered outbox, and a provider-neutral backend application core. A localhost-only development HTTP adapter exposes that core against the in-memory transactional store. The shipped application still runs in the guest partition because production credential verification, the browser synchronization coordinator, durable cloud persistence, and backend deployment remain unimplemented ([inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [http-host.ts:1](../apps/inventory-api/src/lib/http-host.ts#L1), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
+
+### Local full-stack development
+
+`npm run dev` uses Nx to run the web and API `serve` targets concurrently. Vite serves the PWA at `http://localhost:4200`; `vite-node` watches the API TypeScript sources and serves health, readiness, and `/v1` JSON routes at `http://localhost:3333`. The local adapter uses `Bearer dev:<subject>` to create a stable development identity and permits the local PWA origin. This identity format and the in-memory store are development conveniences, not production authentication or persistence ([package.json:9](../package.json#L9), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [http-host.ts:29](../apps/inventory-api/src/lib/http-host.ts#L29)).
 
 ## Architecture
 

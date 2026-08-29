@@ -6,6 +6,7 @@
     "nx": "nx",
     "graph": "nx graph",
     "start": "nx serve @inventory/inventory-web",
+    "dev": "nx run-many -t serve -p @inventory/inventory-web @inventory/inventory-api --parallel=2",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "typecheck": "nx run-many -t typecheck",
@@ -63,6 +64,7 @@
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.29.0",
     "vite": "^6.0.0",
+    "vite-node": "^3.2.4",
     "vite-plugin-pwa": "^1.3.0",
     "vitest": "^3.0.0"
   },
