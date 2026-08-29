@@ -45,6 +45,16 @@ and a Bruno collection for exercising the local endpoints
 Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
 the Swagger UI locally.
 
+The web app includes an opt-in cloud sync panel on Settings when
+`VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from
+the configured identity provider, registers a stable browser device, switches
+the local data-access layer into the returned account partition, pushes queued
+local mutations, and pulls remote records back into IndexedDB. Builds without
+`VITE_INVENTORY_API_URL` keep the Settings page local-only and do not call the
+backend ([sync-settings.tsx](../apps/inventory-web/src/app/sync-settings.tsx),
+[sync-runtime.ts](../apps/inventory-web/src/app/sync-runtime.ts),
+[sync-client.ts](../apps/inventory-web/src/app/sync-client.ts)).
+
 ## Architecture
 
 ### Browser runtime
