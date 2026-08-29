@@ -9,7 +9,7 @@ description: 'Endpoint reference and local development guide for the Inventory b
 
 The Inventory API exists to keep account synchronization rules behind a provider-neutral use-case boundary while still giving local development a runnable HTTP surface. `InventoryApi` implements device registration, ordered mutation push, cursor-based pull, import preview/confirmation/cancellation, export, and deletion; `createInventoryHttpServer` maps JSON HTTP requests to those use cases ([inventory-api.ts:154](../src/lib/inventory-api.ts#L154), [http-host.ts:180](../src/lib/http-host.ts#L180), [http-host.ts:260](../src/lib/http-host.ts#L260)).
 
-`src/server.dev.ts` composes the in-memory backend store and development identity verifier for local development. `src/server.ts` composes the production runtime with an OIDC/JWKS identity verifier and `PostgreSQLBackendStore` after production configuration has been validated ([server.dev.ts:19](../src/server.dev.ts#L19), [server.ts:3](../src/server.ts#L3), [oidc-identity-verifier.ts:24](../src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../src/lib/production-runtime.ts#L38)).
+`src/server.dev.ts` composes the in-memory backend store and development identity verifier for local development. `src/server.ts` composes the production runtime with an OIDC/JWKS identity verifier and `PostgreSQLBackendStore` after production configuration has been validated. Production readiness is dependency-aware and checks the database pool before returning success ([server.dev.ts:19](../src/server.dev.ts#L19), [server.ts:3](../src/server.ts#L3), [oidc-identity-verifier.ts:24](../src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../src/lib/production-runtime.ts#L38)).
 
 ## Architecture
 
@@ -54,6 +54,8 @@ The HTTP adapter is deliberately thin: it parses request bodies, checks bearer c
 All `/v1` routes require `Authorization: Bearer dev:<subject>` in local development. `/health` and `/ready` are unauthenticated and return `{ "status": "ok" }` when the process is live and accepting requests ([http-host.ts:312](../src/lib/http-host.ts#L312), [http-host.ts:323](../src/lib/http-host.ts#L323)).
 
 Production `/v1` routes validate OIDC/JWKS access tokens configured by environment variables, including issuer, audience, signature, token time claims, stable subject, and optional required scopes.
+
+In production, `/ready` runs the configured readiness check and returns `503 service_unavailable` when PostgreSQL is unavailable.
 
 | Endpoint                   | Method   | Request                    | Response                    | Behavior                                                                                                                                                                                                                   |
 | -------------------------- | -------- | -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
