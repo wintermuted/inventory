@@ -42,6 +42,8 @@ and a Bruno collection for exercising the local endpoints
 ([README.md](../apps/inventory-api/README.md),
 [openapi.yaml](../apps/inventory-api/docs/openapi.yaml),
 [bruno.json](../apps/inventory-api/bruno/bruno.json)).
+Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
+the Swagger UI locally.
 
 ## Architecture
 

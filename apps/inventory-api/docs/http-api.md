@@ -121,6 +121,8 @@ Unknown paths return `404`; known paths with unsupported methods return `405` wi
 
 Use the Bruno collection in [../bruno/bruno.json](../bruno/bruno.json) to exercise the local API. The collection includes a local environment with `baseUrl`, `token`, `deviceId`, and sample IDs; run `npx nx serve @inventory/inventory-api` before sending authenticated requests ([package.json:22](../package.json#L22), [server.dev.ts:31](../src/server.dev.ts#L31)).
 
+Use `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve the Swagger UI at `http://localhost:3334`. The docs server reads [openapi.yaml](./openapi.yaml), serves the raw document from `/openapi.yaml`, and uses local `swagger-ui-dist` assets rather than a CDN ([serve-openapi-docs.mjs:10](../scripts/serve-openapi-docs.mjs#L10), [serve-openapi-docs.mjs:75](../scripts/serve-openapi-docs.mjs#L75), [serve-openapi-docs.mjs:87](../scripts/serve-openapi-docs.mjs#L87)).
+
 ## Production status
 
 Production mode requires non-localhost binding, allowed origins, OIDC issuer/audience/JWKS configuration, and a database URL. The production entry point still refuses to start after validation because real identity and durable storage adapters are not present ([server-config.ts:136](../src/lib/server-config.ts#L136), [server-config.ts:146](../src/lib/server-config.ts#L146), [server.ts:9](../src/server.ts#L9)).

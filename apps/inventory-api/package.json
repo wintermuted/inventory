@@ -26,6 +26,14 @@
           "cwd": "apps/inventory-api",
           "command": "vite-node --watch src/server.dev.ts"
         }
+      },
+      "swagger": {
+        "continuous": true,
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/inventory-api",
+          "command": "node scripts/serve-openapi-docs.mjs"
+        }
       }
     }
   },
