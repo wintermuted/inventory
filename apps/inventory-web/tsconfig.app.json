@@ -48,6 +48,9 @@
     },
     {
       "path": "../../libs/data-access/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/sync-contracts/tsconfig.lib.json"
     }
   ]
 }

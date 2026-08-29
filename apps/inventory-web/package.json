@@ -3,13 +3,17 @@
   "version": "0.0.1",
   "private": true,
   "nx": {
-    "tags": ["type:app", "scope:inventory"]
+    "tags": [
+      "type:app",
+      "scope:inventory"
+    ]
   },
   "dependencies": {
     "@inventory/data-access": "*",
     "@inventory/domain": "*",
     "@inventory/feature-inventory": "*",
     "@inventory/feature-recipes": "*",
+    "@inventory/sync-contracts": "*",
     "@inventory/ui": "*"
   }
 }

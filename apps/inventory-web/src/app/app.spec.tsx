@@ -95,6 +95,8 @@ vi.mock('@inventory/data-access', () => ({
   addIngredientToKitchen: vi.fn(),
   addMealPlanEntry: vi.fn(),
   addMealPlanCandidate: vi.fn(),
+  acknowledgeSyncMutations: vi.fn(),
+  applyRemoteRecords: vi.fn(),
   deleteMealPlanCandidate: vi.fn(),
   moveMealPlanEntry: vi.fn(),
   moveMealPlanEntryToCandidates: vi.fn(),
@@ -110,7 +112,9 @@ vi.mock('@inventory/data-access', () => ({
   saveRecipeBook: vi.fn(),
   deleteLeftover: vi.fn(),
   deleteLocation: vi.fn(),
+  getSyncMetadata: vi.fn(),
   removeRecipeBookFromCollection: vi.fn(),
+  readSyncOutbox: vi.fn(),
   resetInventory: vi.fn(),
   saveRecipe: vi.fn(),
   setRecipeFavorite: vi.fn(),
@@ -123,6 +127,7 @@ vi.mock('@inventory/data-access', () => ({
   updateIngredient: vi.fn(),
   updateRecipeBook: vi.fn(),
   updateTool: vi.fn(),
+  useAccountInventoryPartition: vi.fn(),
 }));
 
 describe('App', () => {
