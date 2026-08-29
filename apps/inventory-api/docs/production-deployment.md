@@ -9,6 +9,8 @@ process.
 
 - Start command: `npx vite-node apps/inventory-api/src/server.ts`.
 - Migration command: `npm run db:migrate`.
+- Container build command:
+  `docker build -f apps\inventory-api\Dockerfile -t inventory-api:local .`.
 - Health endpoint: `GET /health` reports process liveness only.
 - Readiness endpoint: `GET /ready` checks whether the runtime can reach
   PostgreSQL and returns `503 service_unavailable` until dependencies are ready.
@@ -35,7 +37,13 @@ real values to the repository.
 1. Provision PostgreSQL and create the application database.
 2. Store the production database URL and OIDC settings in the hosting platform's
    secret/configuration store.
-3. Build and publish the repository artifact using the standard npm/Nx pipeline.
+3. Build and publish the repository artifact using the standard npm/Nx pipeline
+   or the checked-in API Dockerfile:
+
+   ```powershell
+   docker build -f apps\inventory-api\Dockerfile -t inventory-api:local .
+   ```
+
 4. Run migrations once against the production database:
 
    ```powershell
@@ -46,6 +54,13 @@ real values to the repository.
 
    ```powershell
    npx vite-node apps/inventory-api/src/server.ts
+   ```
+
+   Or start the container with production configuration supplied by the hosting
+   environment:
+
+   ```powershell
+   docker run --rm -p 3333:3333 --env-file .env.production inventory-api:local
    ```
 
 6. Verify liveness and readiness before directing browser traffic to the
