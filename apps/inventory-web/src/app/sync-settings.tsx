@@ -2,8 +2,12 @@ import { useMemo, useState } from 'react';
 
 import { InventorySyncClient } from './sync-client';
 import {
+  cancelGuestInventoryImport,
+  confirmGuestInventoryImportToAccount,
+  previewGuestInventoryImport,
   registerAccountDevice,
   synchronizeInventory,
+  type AccountDeviceSession,
   type InventorySyncResult,
 } from './sync-runtime';
 
@@ -35,6 +39,15 @@ function syncSummary(result: InventorySyncResult): string {
   }.`;
 }
 
+function countSummary(counts: Record<string, number>): string {
+  return (
+    Object.entries(counts)
+      .filter(([, count]) => count > 0)
+      .map(([type, count]) => `${count.toString()} ${type}`)
+      .join(', ') || 'none'
+  );
+}
+
 export function SyncSettings({
   onSyncComplete,
 }: {
@@ -47,25 +60,33 @@ export function SyncSettings({
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    importId: string;
+    session: AccountDeviceSession;
+    localCounts: Record<string, number>;
+    cloudCounts: Record<string, number>;
+  }>();
 
-  async function handleSync(): Promise<void> {
+  function createClient(): InventorySyncClient {
     if (!apiBaseUrl) {
-      setError('Cloud sync is not configured for this build.');
-      return;
+      throw new Error('Cloud sync is not configured for this build.');
     }
     if (!accessToken.trim()) {
-      setError('Enter an access token before syncing.');
-      return;
+      throw new Error('Enter an access token before syncing.');
     }
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
+    return new InventorySyncClient({
+      baseUrl: apiBaseUrl,
+      accessToken,
+    });
+  }
+
+  async function handleSync(): Promise<void> {
     setSyncing(true);
     setError('');
     setStatus('Connecting to the Inventory API...');
     try {
-      localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
-      const client = new InventorySyncClient({
-        baseUrl: apiBaseUrl,
-        accessToken,
-      });
+      const client = createClient();
       await registerAccountDevice(
         client,
         getOrCreateSyncDeviceId(),
@@ -78,6 +99,83 @@ export function SyncSettings({
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Inventory sync failed.'
+      );
+      setStatus('');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handlePreviewImport(): Promise<void> {
+    setSyncing(true);
+    setError('');
+    setStatus('Preparing local inventory import preview...');
+    try {
+      const result = await previewGuestInventoryImport(
+        createClient(),
+        getOrCreateSyncDeviceId(),
+        'Inventory web'
+      );
+      setPendingImport({
+        importId: result.preview.importId,
+        session: result.session,
+        localCounts: result.preview.localCounts,
+        cloudCounts: result.preview.cloudCounts,
+      });
+      setStatus('Review the import preview before copying local data.');
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Inventory import failed.'
+      );
+      setStatus('');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleConfirmImport(): Promise<void> {
+    if (!pendingImport) {
+      return;
+    }
+    setSyncing(true);
+    setError('');
+    setStatus('Copying local inventory into your account...');
+    try {
+      const result = await confirmGuestInventoryImportToAccount(
+        createClient(),
+        pendingImport.session,
+        pendingImport.importId
+      );
+      setPendingImport(undefined);
+      await onSyncComplete();
+      setStatus(`Import complete. ${syncSummary(result)}`);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Inventory import failed.'
+      );
+      setStatus('');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleCancelImport(): Promise<void> {
+    if (!pendingImport) {
+      return;
+    }
+    setSyncing(true);
+    setError('');
+    try {
+      await cancelGuestInventoryImport(
+        createClient(),
+        pendingImport.session,
+        pendingImport.importId
+      );
+      setPendingImport(undefined);
+      setStatus('Import cancelled. Your local guest inventory is unchanged.');
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Inventory import failed.'
       );
       setStatus('');
     } finally {
@@ -114,6 +212,42 @@ export function SyncSettings({
           >
             {syncing ? 'Syncing...' : 'Connect and sync'}
           </button>
+          <button
+            className="btn btn-sm btn-secondary-neutral"
+            type="button"
+            disabled={syncing}
+            onClick={() => void handlePreviewImport()}
+          >
+            Preview guest import
+          </button>
+          {pendingImport ? (
+            <div role="status">
+              <p>
+                Local records ready to import:{' '}
+                {countSummary(pendingImport.localCounts)}.
+              </p>
+              <p>
+                Cloud records already present:{' '}
+                {countSummary(pendingImport.cloudCounts)}.
+              </p>
+              <button
+                className="btn btn-sm btn-primary"
+                type="button"
+                disabled={syncing}
+                onClick={() => void handleConfirmImport()}
+              >
+                Confirm import
+              </button>
+              <button
+                className="btn btn-sm btn-secondary-neutral"
+                type="button"
+                disabled={syncing}
+                onClick={() => void handleCancelImport()}
+              >
+                Cancel import
+              </button>
+            </div>
+          ) : null}
         </>
       ) : (
         <p>
