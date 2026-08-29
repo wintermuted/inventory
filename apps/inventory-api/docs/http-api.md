@@ -53,9 +53,9 @@ The HTTP adapter is deliberately thin: it parses request bodies, checks bearer c
 
 All `/v1` routes require `Authorization: Bearer dev:<subject>` in local development. `/health` and `/ready` are unauthenticated and return `{ "status": "ok" }` when the process is live and accepting requests ([http-host.ts:312](../src/lib/http-host.ts#L312), [http-host.ts:323](../src/lib/http-host.ts#L323)).
 
-Production `/v1` routes validate OIDC/JWKS access tokens configured by environment variables, including issuer, audience, signature, token time claims, stable subject, and optional required scopes.
+Production `/v1` routes validate OIDC/JWKS access tokens configured by environment variables, including issuer, audience, signature, token time claims, stable subject, and optional required scopes. The OpenAPI `bearerAuth` scheme uses JWT bearer terminology for production while retaining the local `dev:<subject>` convention for the development server.
 
-In production, `/ready` runs the configured readiness check and returns `503 service_unavailable` when PostgreSQL is unavailable.
+In production, `/ready` runs the configured readiness check and returns `503 service_unavailable` when PostgreSQL is unavailable. `/health` intentionally remains process-only so load balancers and release systems can distinguish a live process from one that is ready to accept traffic.
 
 | Endpoint                   | Method   | Request                    | Response                    | Behavior                                                                                                                                                                                                                   |
 | -------------------------- | -------- | -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
