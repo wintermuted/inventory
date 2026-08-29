@@ -106,6 +106,9 @@ flowchart LR
         Entries[(mealPlanEntries)]
         Candidates[(mealPlanCandidates)]
         Metadata[(metadata)]
+        Outbox[(syncOutbox)]
+        SyncMetadata[(syncMetadata)]
+        Tombstones[(syncTombstones)]
     end
 
     Features --> App
@@ -120,13 +123,18 @@ flowchart LR
     API --> Entries
     API --> Candidates
     API --> Metadata
+    API --> Outbox
+    API --> SyncMetadata
+    API --> Tombstones
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Features,App,API,Validation,Ingredients,Tools,Recipes,Books,Leftovers,Locations,Entries,Candidates,Metadata architecture
+    class Features,App,API,Validation,Ingredients,Tools,Recipes,Books,Leftovers,Locations,Entries,Candidates,Metadata,Outbox,SyncMetadata,Tombstones architecture
     style IndexedDB fill:#161b22,stroke:#30363d,color:#e6edf3
 ```
 
-The database schema defines nine stores. Name-based indexes support ingredient, tool, location, and recipe-book duplicate checks; timestamp/date indexes support recipes, leftovers, and meal-plan entries ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27)). The database is currently named `wintermuted-inventory`, uses schema version 8, and tracks starter-catalog version 34 separately in metadata ([data-access.ts:73](../libs/data-access/src/lib/data-access.ts#L73), [data-access.ts:1751](../libs/data-access/src/lib/data-access.ts#L1751)).
+The version 9 database schema defines twelve stores. The eight synchronized entity stores retain their stable-ID keys and existing indexes. `syncOutbox` orders pending mutations by monotonic client sequence, `syncMetadata` tracks device, cursor, import, sequence, and compatibility state, and `syncTombstones` retains deletes until acknowledgement. Starter-catalog version 34 remains separate in the original metadata store ([data-access.ts:56](../libs/data-access/src/lib/data-access.ts#L56), [data-access.ts:130](../libs/data-access/src/lib/data-access.ts#L130), [data-access.ts:1232](../libs/data-access/src/lib/data-access.ts#L1232)).
+
+The existing `wintermuted-inventory` database is the guest partition, so upgrading a version 8 browser does not rewrite keys or entity IDs. Each account uses a separate database named from its internal account ID. This per-account database design prevents account datasets from being combined while allowing entity changes, outbox entries, tombstones, and sequence updates to commit in one IndexedDB transaction ([data-access.ts:1290](../libs/data-access/src/lib/data-access.ts#L1290), [data-access.ts:1352](../libs/data-access/src/lib/data-access.ts#L1352), [data-access.spec.ts:87](../libs/data-access/src/lib/data-access.spec.ts#L87)).
 
 ## Core components
 
@@ -205,7 +213,7 @@ sequenceDiagram
     App->>Repo: save operation
     Repo->>Rules: Validate and normalize
     Rules-->>Repo: Validation result
-    Repo->>DB: Put records in transaction
+    Repo->>DB: Put records and account outbox mutations
     DB-->>Repo: Transaction complete
     Repo-->>App: Mutation complete
     App->>Repo: loadInventory
@@ -217,11 +225,11 @@ sequenceDiagram
 
 Recipe and recipe-book drafts are validated by domain functions imported into data access before records are written ([data-access.ts:1](../libs/data-access/src/lib/data-access.ts#L1), [domain.ts:515](../libs/domain/src/lib/domain.ts#L515), [domain.ts:622](../libs/domain/src/lib/domain.ts#L622)). Other persistence functions add constraints specific to storage operations, including date-only validation, portion allocation, image URL validation, quantity validation, capacity validation, and leftover validation ([data-access.ts:1804](../libs/data-access/src/lib/data-access.ts#L1804), [data-access.ts:2146](../libs/data-access/src/lib/data-access.ts#L2146), [data-access.ts:2223](../libs/data-access/src/lib/data-access.ts#L2223)).
 
-### Sync contract boundary
+### Sync-capable local persistence
 
-`libs/sync-contracts` maps every persisted `InventorySnapshot` collection to a transport discriminator. Put mutations carry a structurally validated domain payload; delete mutations and remote tombstones carry `null`. Runtime validation also enforces stable ID consistency, supported schema versions, positive client sequences, positive server-version strings, and request-device ownership ([sync-contracts.ts:29](../libs/sync-contracts/src/lib/sync-contracts.ts#L29), [validation.ts:320](../libs/sync-contracts/src/lib/validation.ts#L320), [validation.ts:375](../libs/sync-contracts/src/lib/validation.ts#L375), [validation.ts:428](../libs/sync-contracts/src/lib/validation.ts#L428)).
+`libs/sync-contracts` maps every persisted `InventorySnapshot` collection to a transport discriminator. Data access uses those contracts to enqueue account-bound puts and deletes with a device ID, mutation ID, schema version, and monotonic client sequence. Guest writes remain local-only. Ordered outbox reads, acknowledgement cleanup, durable delete tombstones, atomic remote-page application, and cursor advancement are exposed without changing the `InventorySnapshot` read model ([sync-contracts.ts:29](../libs/sync-contracts/src/lib/sync-contracts.ts#L29), [data-access.ts:1352](../libs/data-access/src/lib/data-access.ts#L1352), [data-access.ts:1506](../libs/data-access/src/lib/data-access.ts#L1506), [data-access.ts:1528](../libs/data-access/src/lib/data-access.ts#L1528)).
 
-The contract layer does not persist, transmit, or merge data. IndexedDB remains unchanged and authoritative for the current application. This separation allows a future browser sync coordinator and API to share a wire format without introducing HTTP or account concepts into `libs/domain`.
+Confirmed guest imports copy records with unchanged IDs into an account partition and enqueue them atomically; retries after confirmation are idempotent, and guest records remain untouched. Remote records are structurally validated before a page is applied. IndexedDB remains the working authority, and no transport or automatic synchronization loop exists yet ([data-access.ts:1503](../libs/data-access/src/lib/data-access.ts#L1503), [data-access.ts:1594](../libs/data-access/src/lib/data-access.ts#L1594)).
 
 ## Implementation details
 
@@ -231,7 +239,7 @@ The contract layer does not persist, transmit, or merge data. IndexedDB remains 
 
 ### Schema evolution and seed data
 
-`getDatabase` memoizes the `openDB` promise and supplies an `upgrade` callback keyed by the previous schema version ([data-access.ts:1056](../libs/data-access/src/lib/data-access.ts#L1056)). Starter records are maintained separately from schema versioning: after catalog updates, data access writes `starter-catalog-version` to the metadata store ([data-access.ts:1751](../libs/data-access/src/lib/data-access.ts#L1751)).
+`getDatabase` memoizes the active partition's `openDB` promise and supplies an `upgrade` callback keyed by the previous schema version. The version 9 step only adds sync stores, preserving all earlier upgrade paths and existing records. Starter records remain guest-only and are maintained separately from schema versioning through `starter-catalog-version` ([data-access.ts:1114](../libs/data-access/src/lib/data-access.ts#L1114), [data-access.ts:1232](../libs/data-access/src/lib/data-access.ts#L1232), [data-access.ts:1636](../libs/data-access/src/lib/data-access.ts#L1636)).
 
 ### Snapshot semantics
 

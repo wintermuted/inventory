@@ -1,22 +1,326 @@
+import 'fake-indexeddb/auto';
+
+import type { Ingredient, KitchenLocation } from '@inventory/domain';
+import type { RemoteRecord } from '@inventory/sync-contracts';
+import { openDB } from 'idb';
+import {
+  acknowledgeSyncMutations,
+  addIngredient,
+  applyRemoteRecords,
+  confirmGuestInventoryImport,
+  deleteLocation,
+  getActiveInventoryPartition,
+  getSyncMetadata,
+  loadInventory,
+  readSyncOutbox,
+  setIngredientPresent,
+  setSyncImportState,
+  useAccountInventoryPartition,
+  useGuestInventoryPartition,
+} from './data-access.js';
+
+const migratedIngredient: Ingredient = {
+  id: 'ingredient-existing',
+  name: 'Existing ingredient',
+  normalizedName: 'existing ingredient',
+  category: 'Other',
+  location: 'Pantry',
+  imageUrl: null,
+  tags: [],
+  measurementSystem: 'metric',
+  quantityUnit: 'g',
+  quantity: 1,
+  remainingQuantity: 1,
+  defrostTimeMinutes: null,
+  notes: '',
+  inKitchen: true,
+  present: true,
+  source: 'custom',
+  updatedAt: '2026-08-26T00:00:00.000Z',
+};
+
+async function createVersionEightGuestDatabase(): Promise<void> {
+  const database = await openDB('wintermuted-inventory', 8, {
+    upgrade(db) {
+      const ingredients = db.createObjectStore('ingredients', {
+        keyPath: 'id',
+      });
+      ingredients.createIndex('by-normalized-name', 'normalizedName', {
+        unique: true,
+      });
+      const tools = db.createObjectStore('tools', { keyPath: 'id' });
+      tools.createIndex('by-normalized-name', 'normalizedName', {
+        unique: true,
+      });
+      const recipes = db.createObjectStore('recipes', { keyPath: 'id' });
+      recipes.createIndex('by-updated-at', 'updatedAt');
+      const recipeBooks = db.createObjectStore('recipeBooks', {
+        keyPath: 'id',
+      });
+      recipeBooks.createIndex('by-normalized-title', 'normalizedTitle', {
+        unique: true,
+      });
+      const leftovers = db.createObjectStore('leftovers', { keyPath: 'id' });
+      leftovers.createIndex('by-updated-at', 'updatedAt');
+      const locations = db.createObjectStore('locations', { keyPath: 'id' });
+      locations.createIndex('by-normalized-name', 'normalizedName', {
+        unique: true,
+      });
+      const mealPlanEntries = db.createObjectStore('mealPlanEntries', {
+        keyPath: 'id',
+      });
+      mealPlanEntries.createIndex('by-date', 'date');
+      db.createObjectStore('mealPlanCandidates', { keyPath: 'id' });
+      db.createObjectStore('metadata', { keyPath: 'key' });
+    },
+  });
+  await database.put('ingredients', migratedIngredient);
+  await database.put('metadata', {
+    key: 'starter-catalog-version',
+    value: '34',
+  });
+  database.close();
+}
+
+async function useUniqueAccount(): Promise<string> {
+  const accountId = `account-${crypto.randomUUID()}`;
+  await useAccountInventoryPartition(accountId, 'device-test');
+  return accountId;
+}
+
 describe('data access contract', () => {
-  it('keeps browser persistence behind the library API', async () => {
-    const api = await import('./data-access.js');
-    expect(api.loadInventory).toBeTypeOf('function');
-    expect(api.saveRecipe).toBeTypeOf('function');
-    expect(api.saveLeftover).toBeTypeOf('function');
-    expect(api.deleteLeftover).toBeTypeOf('function');
-    expect(api.saveLocation).toBeTypeOf('function');
-    expect(api.deleteLocation).toBeTypeOf('function');
-    expect(api.addMealPlanEntry).toBeTypeOf('function');
-    expect(api.deleteMealPlanEntry).toBeTypeOf('function');
-    expect(api.addMealPlanCandidate).toBeTypeOf('function');
-    expect(api.deleteMealPlanCandidate).toBeTypeOf('function');
-    expect(api.moveMealPlanEntryToCandidates).toBeTypeOf('function');
-    expect(api.resetLeftoverMealPlanAllocations).toBeTypeOf('function');
-    expect(api.scheduleMealPlanCandidate).toBeTypeOf('function');
-    expect(api.setIngredientImage).toBeTypeOf('function');
-    expect(api.setToolImage).toBeTypeOf('function');
-    expect(api.updateIngredient).toBeTypeOf('function');
-    expect(api.updateTool).toBeTypeOf('function');
+  afterEach(async () => {
+    await useGuestInventoryPartition();
+  });
+
+  it('migrates version 8 guest data without changing stable IDs', async () => {
+    await createVersionEightGuestDatabase();
+
+    const snapshot = await loadInventory();
+    const database = await openDB('wintermuted-inventory');
+
+    expect(snapshot.ingredients).toContainEqual(migratedIngredient);
+    expect(database.version).toBe(9);
+    expect([...database.objectStoreNames]).toEqual(
+      expect.arrayContaining(['syncOutbox', 'syncMetadata', 'syncTombstones'])
+    );
+    database.close();
+  });
+
+  it('keeps guest and account records in separate local partitions', async () => {
+    await addIngredient(
+      'Guest-only ingredient',
+      'Other',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      1,
+      1,
+      null
+    );
+    const guestSnapshot = await loadInventory();
+    expect(await readSyncOutbox()).toEqual([]);
+    const accountId = await useUniqueAccount();
+
+    expect(getActiveInventoryPartition()).toEqual({
+      kind: 'account',
+      accountId,
+    });
+    expect(await loadInventory()).toEqual({
+      ingredients: [],
+      tools: [],
+      recipes: [],
+      recipeBooks: [],
+      leftovers: [],
+      locations: [],
+      mealPlanEntries: [],
+      mealPlanCandidates: [],
+    });
+
+    await useGuestInventoryPartition();
+    expect(await loadInventory()).toEqual(guestSnapshot);
+  });
+
+  it('keeps the current partition when account device validation fails', async () => {
+    const accountId = await useUniqueAccount();
+    await useGuestInventoryPartition();
+
+    await expect(
+      useAccountInventoryPartition(accountId, 'different-device')
+    ).rejects.toThrow('The account partition belongs to a different device.');
+
+    expect(getActiveInventoryPartition()).toEqual({ kind: 'guest' });
+  });
+
+  it('commits account records and ordered outbox mutations atomically', async () => {
+    const accountId = await useUniqueAccount();
+    await addIngredient(
+      'Cocoa',
+      'Baking',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      100,
+      100,
+      null
+    );
+
+    const [ingredient] = (await loadInventory()).ingredients;
+    const outbox = await readSyncOutbox();
+    const metadata = await getSyncMetadata();
+
+    expect(ingredient.name).toBe('Cocoa');
+    expect(outbox.map(({ entityType }) => entityType)).toEqual([
+      'location',
+      'ingredient',
+    ]);
+    expect(outbox.map(({ clientSequence }) => clientSequence)).toEqual([1, 2]);
+    expect(metadata).toMatchObject({
+      partitionKey: `account:${accountId}`,
+      nextClientSequence: 3,
+      pullCursor: null,
+    });
+  });
+
+  it('imports guest records without changing IDs and makes retries idempotent', async () => {
+    const guestSnapshot = await loadInventory();
+    const accountId = `account-${crypto.randomUUID()}`;
+
+    await confirmGuestInventoryImport(accountId, 'device-import');
+    const importedSnapshot = await loadInventory();
+    const firstOutbox = await readSyncOutbox(1_000);
+    await confirmGuestInventoryImport(accountId, 'device-import');
+
+    expect(importedSnapshot).toEqual(guestSnapshot);
+    expect(firstOutbox).toHaveLength(
+      Object.values(guestSnapshot).reduce(
+        (total, records) => total + records.length,
+        0
+      )
+    );
+    expect(await readSyncOutbox(1_000)).toEqual(firstOutbox);
+    expect(await getSyncMetadata()).toMatchObject({
+      importState: 'confirmed',
+      nextClientSequence: firstOutbox.length + 1,
+    });
+
+    await useGuestInventoryPartition();
+    expect(await loadInventory()).toEqual(guestSnapshot);
+  });
+
+  it('rolls back the entity write when its outbox write fails', async () => {
+    const accountId = await useUniqueAccount();
+    await addIngredient(
+      'Cocoa',
+      'Baking',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      100,
+      100,
+      null
+    );
+    const [ingredient] = (await loadInventory()).ingredients;
+    const database = await openDB(
+      `wintermuted-inventory-account-${encodeURIComponent(accountId)}`
+    );
+    const metadata = await database.get('syncMetadata', `account:${accountId}`);
+    await database.put('syncMetadata', {
+      ...metadata,
+      nextClientSequence: 1,
+    });
+
+    await expect(setIngredientPresent(ingredient.id, false)).rejects.toThrow();
+    expect((await loadInventory()).ingredients[0].present).toBe(true);
+    expect(await readSyncOutbox()).toHaveLength(2);
+    database.close();
+  });
+
+  it('retains delete tombstones until the matching mutation is acknowledged', async () => {
+    const accountId = await useUniqueAccount();
+    const location: KitchenLocation = {
+      id: 'location-remote',
+      name: 'Cellar',
+      normalizedName: 'cellar',
+      room: 'Basement',
+      source: 'custom',
+      createdAt: '2026-08-26T00:00:00.000Z',
+      updatedAt: '2026-08-26T00:00:00.000Z',
+    };
+    const remoteRecord: RemoteRecord<'location'> = {
+      entityType: 'location',
+      entityId: location.id,
+      payload: location,
+      deleted: false,
+      serverVersion: '1',
+      serverUpdatedAt: '2026-08-26T00:00:00.000Z',
+      schemaVersion: 1,
+    };
+    await applyRemoteRecords([remoteRecord], 'cursor-1');
+    await deleteLocation(location.id);
+    const [deletion] = await readSyncOutbox();
+    const database = await openDB(
+      `wintermuted-inventory-account-${encodeURIComponent(accountId)}`
+    );
+
+    expect(await database.count('syncTombstones')).toBe(1);
+    await acknowledgeSyncMutations(
+      [
+        {
+          mutationId: deletion.mutationId,
+          entityType: deletion.entityType,
+          entityId: deletion.entityId,
+          serverVersion: '2',
+        },
+      ],
+      'cursor-2'
+    );
+
+    expect(await readSyncOutbox()).toEqual([]);
+    expect(await database.count('syncTombstones')).toBe(0);
+    expect(await getSyncMetadata()).toMatchObject({ pullCursor: 'cursor-2' });
+    database.close();
+  });
+
+  it('applies a remote page and advances its cursor together', async () => {
+    await useUniqueAccount();
+    const location: KitchenLocation = {
+      id: 'location-remote-page',
+      name: 'Garage',
+      normalizedName: 'garage',
+      room: 'Garage',
+      source: 'custom',
+      createdAt: '2026-08-26T00:00:00.000Z',
+      updatedAt: '2026-08-26T00:00:00.000Z',
+    };
+
+    await applyRemoteRecords(
+      [
+        {
+          entityType: 'location',
+          entityId: location.id,
+          payload: location,
+          deleted: false,
+          serverVersion: '5',
+          serverUpdatedAt: '2026-08-26T00:00:00.000Z',
+          schemaVersion: 1,
+        },
+      ],
+      'cursor-5'
+    );
+    await setSyncImportState('complete');
+
+    expect((await loadInventory()).locations).toEqual([location]);
+    expect(await readSyncOutbox()).toEqual([]);
+    expect(await getSyncMetadata()).toMatchObject({
+      pullCursor: 'cursor-5',
+      importState: 'complete',
+    });
   });
 });
