@@ -8,6 +8,7 @@
     "start": "nx serve @inventory/inventory-web",
     "dev": "nx run-many -t serve -p @inventory/inventory-web @inventory/inventory-api --parallel=2",
     "docs:api": "nx run @inventory/inventory-api:swagger",
+    "db:migrate": "nx run @inventory/backend-data-access:migrate-postgres",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "typecheck": "nx run-many -t typecheck",
@@ -19,6 +20,7 @@
     "@wintermuted/ui-theme": "^0.21.4",
     "idb": "^8.0.3",
     "lucide-react": "^1.31.0",
+    "pg": "^8.23.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-router-dom": "6.29.0"
@@ -44,6 +46,7 @@
     "@testing-library/dom": "10.4.0",
     "@testing-library/react": "16.1.0",
     "@types/node": "20.19.9",
+    "@types/pg": "^8.23.1",
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
     "@vitejs/plugin-react": "^4.2.0",

@@ -17,10 +17,20 @@
     "tags": [
       "type:backend-data",
       "scope:backend"
-    ]
+    ],
+    "targets": {
+      "migrate-postgres": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "libs/backend-data-access",
+          "command": "vite-node src/postgres-migrate.ts"
+        }
+      }
+    }
   },
   "dependencies": {
     "@inventory/domain": "*",
-    "@inventory/sync-contracts": "*"
+    "@inventory/sync-contracts": "*",
+    "pg": "^8.16.3"
   }
 }

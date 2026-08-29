@@ -39,6 +39,7 @@ domain and persistence model, runtime flows, and delivery pipeline.
 ```powershell
 npm start
 npm run dev
+npm run db:migrate
 npm test
 npm run typecheck
 npm run lint
@@ -50,7 +51,9 @@ npm run graph
 `npm start` runs only the PWA on `http://localhost:4200`. `npm run dev` runs
 the PWA and the development API together; the API listens on
 `http://localhost:3333` and accepts development-only bearer tokens in the form
-`dev:<subject>`.
+`dev:<subject>`. `npm run db:migrate` applies the PostgreSQL backend schema to
+`INVENTORY_API_DATABASE_URL`; the production server is not wired to that durable
+adapter yet.
 
 CI runs the validation targets for pull requests.
 
