@@ -52,8 +52,9 @@ npm run graph
 the PWA and the development API together; the API listens on
 `http://localhost:3333` and accepts development-only bearer tokens in the form
 `dev:<subject>`. `npm run db:migrate` applies the PostgreSQL backend schema to
-`INVENTORY_API_DATABASE_URL`; the production server is not wired to that durable
-adapter yet.
+`INVENTORY_API_DATABASE_URL`; the production server validates OIDC/JWKS bearer
+access tokens and composes the PostgreSQL backend store when production
+environment variables are provided.
 
 CI runs the validation targets for pull requests.
 

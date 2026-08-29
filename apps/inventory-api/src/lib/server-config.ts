@@ -21,6 +21,8 @@ export interface ProductionInventoryServerConfig
     issuer: string;
     audience: string;
     jwksUrl: string;
+    requiredScopes: string[];
+    clockToleranceSeconds: number;
   };
   databaseUrl: string;
 }
@@ -31,6 +33,8 @@ export type InventoryServerConfig =
 
 const DEFAULT_BODY_BYTES = 1024 * 1024;
 const DEFAULT_DEV_ORIGINS = ['http://localhost:4200'];
+const DEFAULT_CLOCK_TOLERANCE_SECONDS = 60;
+const MAXIMUM_CLOCK_TOLERANCE_SECONDS = 300;
 
 function readMode(value: string | undefined): InventoryServerMode {
   if (value === undefined || value === '' || value === 'development') {
@@ -85,6 +89,28 @@ function readOrigins(value: string | undefined): string[] {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+}
+
+function readList(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function readBoundedInteger(
+  value: string | undefined,
+  name: string,
+  defaultValue: number,
+  maximumValue: number
+): number {
+  const parsed = Number(value ?? defaultValue.toString());
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > maximumValue) {
+    throw new Error(
+      `${name} must be an integer from 0 to ${maximumValue.toString()}.`
+    );
+  }
+  return parsed;
 }
 
 function requireValue(
@@ -147,6 +173,13 @@ export function parseInventoryServerConfig(
     issuer: requireValue(env, 'INVENTORY_API_IDENTITY_ISSUER', errors),
     audience: requireValue(env, 'INVENTORY_API_IDENTITY_AUDIENCE', errors),
     jwksUrl: requireValue(env, 'INVENTORY_API_IDENTITY_JWKS_URL', errors),
+    requiredScopes: readList(env['INVENTORY_API_IDENTITY_REQUIRED_SCOPES']),
+    clockToleranceSeconds: readBoundedInteger(
+      env['INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS'],
+      'INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS',
+      DEFAULT_CLOCK_TOLERANCE_SECONDS,
+      MAXIMUM_CLOCK_TOLERANCE_SECONDS
+    ),
   };
   const databaseUrl = requireValue(env, 'INVENTORY_API_DATABASE_URL', errors);
 

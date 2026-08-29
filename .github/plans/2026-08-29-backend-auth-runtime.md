@@ -22,12 +22,10 @@ The backend API now has three production-facing seams in place:
   ([postgres-backend-store.ts:185](../../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185),
   [postgres-migrations.ts:46](../../libs/backend-data-access/src/lib/postgres-migrations.ts#L46)).
 
-`apps/inventory-api/src/server.ts` intentionally validates production configuration and then refuses
-to boot because the production OIDC verifier and durable runtime composition are not implemented
+`apps/inventory-api/src/server.ts` is the production entry point that this implementation wires to a
+real OIDC/JWT verifier, PostgreSQL storage, observable startup, and safe shutdown
 ([server.ts:1](../../apps/inventory-api/src/server.ts#L1),
-[server.ts:9](../../apps/inventory-api/src/server.ts#L9)). This plan describes the implementation
-slice that removes that guard by adding a real OIDC/JWT verifier, composing PostgreSQL storage, and
-making production startup observable and safely shut down.
+[server.ts:10](../../apps/inventory-api/src/server.ts#L10)).
 
 ## Goals
 
@@ -39,7 +37,7 @@ making production startup observable and safely shut down.
   ([0005-production-api-server-boundary.md:19](../../docs/decisions/0005-production-api-server-boundary.md#L19)).
 - Compose the production server with `InventoryApi`, `PostgreSQLBackendStore`, and the production
   identity verifier from validated environment configuration
-  ([server-config.ts:146](../../apps/inventory-api/src/lib/server-config.ts#L146)).
+  ([server-config.ts:172](../../apps/inventory-api/src/lib/server-config.ts#L172)).
 - Keep `server.dev.ts` on `DevelopmentIdentityVerifier` and `InMemoryBackendStore` so `npm run dev`
   remains database- and cloud-provider-free
   ([server.dev.ts:19](../../apps/inventory-api/src/server.dev.ts#L19)).
