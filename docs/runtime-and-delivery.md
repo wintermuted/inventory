@@ -19,6 +19,24 @@ The workspace includes provider-neutral sync contracts, runtime validators, sync
 
 Production server configuration is parsed separately and fails fast when required identity, origin, or database settings are missing. The production composition root intentionally refuses to boot until real OIDC verification and durable storage adapters are implemented, so production cannot silently fall back to the development token format or in-memory data ([server-config.ts:100](../apps/inventory-api/src/lib/server-config.ts#L100), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [0005-production-api-server-boundary.md](./decisions/0005-production-api-server-boundary.md)).
 
+### Local API endpoint reference
+
+The development HTTP adapter exposes the backend application core through a small JSON API. `/health` and `/ready` are unauthenticated operational checks; all `/v1` routes require a bearer token and return typed JSON errors with a request ID when validation, authentication, routing, or request-size checks fail ([http-host.ts:53](../apps/inventory-api/src/lib/http-host.ts#L53), [http-host.ts:189](../apps/inventory-api/src/lib/http-host.ts#L189)).
+
+| Endpoint                        | Purpose                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                   | Report process liveness without reading account data.                                                                      |
+| `GET /ready`                    | Report whether the local API host is ready to accept requests.                                                             |
+| `POST /v1/devices/register`     | Register or resume a device for the authenticated account.                                                                 |
+| `POST /v1/sync/push`            | Accept a bounded ordered mutation batch, validate it transactionally, assign server versions, and return acknowledgements. |
+| `POST /v1/sync/pull`            | Return current records and tombstones after an opaque cursor, ordered by server version with bounded pagination.           |
+| `GET /v1/sync/status`           | Return account and device cursor status for diagnostics; the device ID is supplied with the `deviceId` query parameter.    |
+| `POST /v1/imports`              | Create an import intent and return local/cloud counts for the confirmation view.                                           |
+| `POST /v1/imports/{id}/confirm` | Apply a confirmed local dataset through the same idempotent mutation path used by sync push.                               |
+| `POST /v1/imports/{id}/cancel`  | Cancel a pending import intent for the authenticated account and device.                                                   |
+| `GET /v1/account/export`        | Export the authenticated account's latest non-deleted records.                                                             |
+| `DELETE /v1/account`            | Mark the authenticated account for deletion using the explicit account-deletion request contract.                          |
+
 ## Architecture
 
 ### Browser runtime
