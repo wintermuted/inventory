@@ -48,7 +48,8 @@ export class InventorySyncClient {
       const accessToken = options.accessToken;
       this.accessToken = () => accessToken;
     }
-    this.fetchFn = options.fetchFn ?? fetch;
+    const fetchFn = options.fetchFn ?? globalThis.fetch;
+    this.fetchFn = (input, init) => fetchFn(input, init);
   }
 
   registerDevice(
