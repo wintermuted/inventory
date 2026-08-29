@@ -12,6 +12,7 @@ import {
 } from './sync-runtime';
 
 const ACCESS_TOKEN_STORAGE_KEY = 'inventory-api-access-token';
+const API_URL_STORAGE_KEY = 'inventory-api-base-url';
 const DEVICE_ID_STORAGE_KEY = 'inventory-sync-device-id';
 
 export function getConfiguredSyncApiBaseUrl(): string | null {
@@ -53,7 +54,11 @@ export function SyncSettings({
 }: {
   onSyncComplete: () => Promise<void>;
 }) {
-  const apiBaseUrl = useMemo(getConfiguredSyncApiBaseUrl, []);
+  const configuredApiBaseUrl = useMemo(getConfiguredSyncApiBaseUrl, []);
+  const [apiBaseUrl, setApiBaseUrl] = useState(
+    () =>
+      configuredApiBaseUrl ?? localStorage.getItem(API_URL_STORAGE_KEY) ?? ''
+  );
   const [accessToken, setAccessToken] = useState(
     () => localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) ?? ''
   );
@@ -68,15 +73,17 @@ export function SyncSettings({
   }>();
 
   function createClient(): InventorySyncClient {
-    if (!apiBaseUrl) {
-      throw new Error('Cloud sync is not configured for this build.');
+    const trimmedApiBaseUrl = apiBaseUrl.trim().replace(/\/+$/, '');
+    if (!trimmedApiBaseUrl) {
+      throw new Error('Enter the Inventory API URL before syncing.');
     }
     if (!accessToken.trim()) {
       throw new Error('Enter an access token before syncing.');
     }
+    localStorage.setItem(API_URL_STORAGE_KEY, trimmedApiBaseUrl);
     localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
     return new InventorySyncClient({
-      baseUrl: apiBaseUrl,
+      baseUrl: trimmedApiBaseUrl,
       accessToken,
     });
   }
@@ -186,76 +193,83 @@ export function SyncSettings({
   return (
     <section className="wm-card settings-card" aria-labelledby="cloud-sync">
       <h2 id="cloud-sync">Cloud sync</h2>
-      {apiBaseUrl ? (
-        <>
+      {configuredApiBaseUrl ? (
+        <p>
+          Connect this browser to the configured Inventory API at{' '}
+          <code>{configuredApiBaseUrl}</code>. The app remains local-first:
+          edits are saved locally first, then pushed when you sync.
+        </p>
+      ) : (
+        <p>
+          Enter an Inventory API URL to test account-backed sync. Production
+          builds can preconfigure this with <code>VITE_INVENTORY_API_URL</code>.
+        </p>
+      )}
+      <label className="field-label" htmlFor="inventory-api-url">
+        API base URL
+      </label>
+      <input
+        id="inventory-api-url"
+        className="input"
+        type="url"
+        value={apiBaseUrl}
+        onChange={(event) => setApiBaseUrl(event.target.value)}
+      />
+      <label className="field-label" htmlFor="inventory-access-token">
+        Access token
+      </label>
+      <input
+        id="inventory-access-token"
+        className="input"
+        type="password"
+        autoComplete="off"
+        value={accessToken}
+        onChange={(event) => setAccessToken(event.target.value)}
+      />
+      <button
+        className="btn btn-sm btn-primary"
+        type="button"
+        disabled={syncing}
+        onClick={() => void handleSync()}
+      >
+        {syncing ? 'Syncing...' : 'Connect and sync'}
+      </button>
+      <button
+        className="btn btn-sm btn-secondary-neutral"
+        type="button"
+        disabled={syncing}
+        onClick={() => void handlePreviewImport()}
+      >
+        Preview guest import
+      </button>
+      {pendingImport ? (
+        <div role="status">
           <p>
-            Connect this browser to the configured Inventory API at{' '}
-            <code>{apiBaseUrl}</code>. The app remains local-first: edits are
-            saved locally first, then pushed when you sync.
+            Local records ready to import:{' '}
+            {countSummary(pendingImport.localCounts)}.
           </p>
-          <label className="field-label" htmlFor="inventory-access-token">
-            Access token
-          </label>
-          <input
-            id="inventory-access-token"
-            className="input"
-            type="password"
-            autoComplete="off"
-            value={accessToken}
-            onChange={(event) => setAccessToken(event.target.value)}
-          />
+          <p>
+            Cloud records already present:{' '}
+            {countSummary(pendingImport.cloudCounts)}.
+          </p>
           <button
             className="btn btn-sm btn-primary"
             type="button"
             disabled={syncing}
-            onClick={() => void handleSync()}
+            onClick={() => void handleConfirmImport()}
           >
-            {syncing ? 'Syncing...' : 'Connect and sync'}
+            Confirm import
           </button>
           <button
             className="btn btn-sm btn-secondary-neutral"
             type="button"
             disabled={syncing}
-            onClick={() => void handlePreviewImport()}
+            onClick={() => void handleCancelImport()}
           >
-            Preview guest import
+            Cancel import
           </button>
-          {pendingImport ? (
-            <div role="status">
-              <p>
-                Local records ready to import:{' '}
-                {countSummary(pendingImport.localCounts)}.
-              </p>
-              <p>
-                Cloud records already present:{' '}
-                {countSummary(pendingImport.cloudCounts)}.
-              </p>
-              <button
-                className="btn btn-sm btn-primary"
-                type="button"
-                disabled={syncing}
-                onClick={() => void handleConfirmImport()}
-              >
-                Confirm import
-              </button>
-              <button
-                className="btn btn-sm btn-secondary-neutral"
-                type="button"
-                disabled={syncing}
-                onClick={() => void handleCancelImport()}
-              >
-                Cancel import
-              </button>
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <p>
-          Cloud sync is not configured for this build. Set{' '}
-          <code>VITE_INVENTORY_API_URL</code> when building the web app to
-          enable account-backed sync.
-        </p>
-      )}
+        </div>
+      ) : null}
       {status ? <p role="status">{status}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
     </section>

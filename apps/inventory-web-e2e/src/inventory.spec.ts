@@ -17,9 +17,9 @@ test('shows live leftover and ready recipe counts in navigation', async ({
   const recipesLink = navigation.getByRole('link', { name: /Recipes/ });
 
   expect(
-    await navigation.getByRole('link').evaluateAll((links) =>
-      links.map((link) => link.getAttribute('href'))
-    )
+    await navigation
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   ).toEqual([
     '/',
     '/leftovers',
@@ -132,6 +132,130 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   ).toBeGreaterThanOrEqual(20);
   await expect(page.getByText('Your cookbook', { exact: true })).toHaveCount(0);
   await expect(newRecipe).toHaveClass(/btn-primary-neutral/);
+});
+
+test('previews and confirms guest inventory import from settings', async ({
+  page,
+}) => {
+  let importedMutationCount = 0;
+  await page.route('https://inventory-api.test/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-headers': 'authorization,content-type',
+          'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
+          'access-control-allow-origin': '*',
+        },
+      });
+      return;
+    }
+
+    const url = new URL(request.url());
+    const headers = {
+      'access-control-allow-origin': '*',
+      'content-type': 'application/json',
+    };
+    if (url.pathname === '/v1/devices/register') {
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          deviceId: 'device-e2e',
+          accountId: 'account-e2e',
+          cursor: null,
+          schemaVersion: 1,
+        }),
+      });
+      return;
+    }
+    if (url.pathname === '/v1/imports') {
+      const body = request.postDataJSON() as {
+        localCounts: Record<string, number>;
+      };
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          importId: 'import-e2e',
+          status: 'pending-confirmation',
+          localCounts: body.localCounts,
+          cloudCounts: {
+            ingredient: 0,
+            tool: 0,
+            recipe: 0,
+            recipeBook: 0,
+            leftover: 0,
+            location: 0,
+            mealPlanEntry: 0,
+            mealPlanCandidate: 0,
+          },
+        }),
+      });
+      return;
+    }
+    if (url.pathname === '/v1/imports/import-e2e/confirm') {
+      const body = request.postDataJSON() as {
+        mutations: Array<{
+          mutationId: string;
+          entityType: string;
+          entityId: string;
+        }>;
+      };
+      importedMutationCount = body.mutations.length;
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          importId: 'import-e2e',
+          status: 'complete',
+          push: {
+            acknowledgements: body.mutations.map((mutation, index) => ({
+              mutationId: mutation.mutationId,
+              entityType: mutation.entityType,
+              entityId: mutation.entityId,
+              serverVersion: (index + 1).toString(),
+            })),
+            cursor: 'v1:1',
+          },
+        }),
+      });
+      return;
+    }
+    if (url.pathname === '/v1/sync/pull') {
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          records: [],
+          nextCursor: 'v1:1',
+          hasMore: false,
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 404, headers, body: '{}' });
+  });
+
+  await page
+    .getByLabel('Primary navigation')
+    .getByRole('link', { name: 'Settings' })
+    .click();
+  await page.getByLabel('API base URL').fill('https://inventory-api.test');
+  await page.getByLabel('Access token').fill('dev:e2e-user');
+  await page.getByRole('button', { name: 'Preview guest import' }).click();
+
+  await expect(page.getByText(/Local records ready to import:/)).toBeVisible();
+  await expect(
+    page.getByText('Cloud records already present: none.')
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  expect(importedMutationCount).toBeGreaterThan(0);
 });
 
 test('includes baseline recipes by default', async ({ page }) => {
@@ -383,10 +507,13 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   ).toBeVisible();
   const fullWidthLayout = await page.evaluate(() => ({
     footerWidth:
-      document.querySelector('footer > div')?.getBoundingClientRect().width ?? 0,
+      document.querySelector('footer > div')?.getBoundingClientRect().width ??
+      0,
     headerWidth:
-      document.querySelector('header > div')?.getBoundingClientRect().width ?? 0,
-    mainWidth: document.querySelector('main')?.getBoundingClientRect().width ?? 0,
+      document.querySelector('header > div')?.getBoundingClientRect().width ??
+      0,
+    mainWidth:
+      document.querySelector('main')?.getBoundingClientRect().width ?? 0,
     viewportWidth: window.innerWidth,
   }));
   expect(fullWidthLayout.headerWidth).toBe(fullWidthLayout.viewportWidth);
@@ -427,7 +554,9 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     sidebarScrollState.clientHeight
   );
   expect(
-    await page.evaluate(() => getComputedStyle(document.documentElement).overflow)
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflow
+    )
   ).toBe('hidden');
   const tabsTopBeforeScroll = (await sidebarTabs.boundingBox())?.y;
   await defaultIdeasPanel.evaluate((panel) => {
@@ -456,15 +585,14 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   expect(calendarScrollState.scrollHeight).toBeGreaterThan(
     calendarScrollState.clientHeight
   );
-  const candidateTopBeforeCalendarScroll = (
-    await candidateArea.boundingBox()
-  )?.y;
+  const candidateTopBeforeCalendarScroll = (await candidateArea.boundingBox())
+    ?.y;
   await calendar.evaluate((element) => {
     element.scrollTop = 120;
   });
-  expect(await calendar.evaluate((element) => element.scrollTop)).toBeGreaterThan(
-    0
-  );
+  expect(
+    await calendar.evaluate((element) => element.scrollTop)
+  ).toBeGreaterThan(0);
   expect((await candidateArea.boundingBox())?.y).toBe(
     candidateTopBeforeCalendarScroll
   );
@@ -485,9 +613,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   const breakfastLaneToggle = calendar.getByRole('button', {
     name: 'Collapse Breakfast swim lane',
   });
-  await expect(
-    breakfastLaneToggle
-  ).toBeVisible();
+  await expect(breakfastLaneToggle).toBeVisible();
   await expect(
     calendar.getByRole('button', { name: 'Collapse Lunch swim lane' })
   ).toBeVisible();
@@ -565,9 +691,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await recipeLibrary.locator('summary').click();
   await expect(recipeLibrary).not.toHaveAttribute('open', '');
   await recipeLibrary.locator('summary').click();
-  const mealSearch = addDialog.getByPlaceholder(
-    'Search leftovers and recipes'
-  );
+  const mealSearch = addDialog.getByPlaceholder('Search leftovers and recipes');
   await mealSearch.fill('Fluffy Milk Pancakes');
   await expect(
     addDialog.getByRole('button', { name: 'Add Chinese Vegetable Fried Rice' })
@@ -751,7 +875,9 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     })
   ).toBeVisible();
   await expect(
-    candidateArea.getByRole('listitem').filter({ hasText: 'Easy Butter Cookies' })
+    candidateArea
+      .getByRole('listitem')
+      .filter({ hasText: 'Easy Butter Cookies' })
   ).toContainText('6 portions');
   const allocatedCookieCandidate = candidateArea
     .getByRole('listitem')
@@ -795,9 +921,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await addDialog
     .getByPlaceholder('Search leftovers and recipes')
     .fill('Vegetable Soup');
-  await addDialog
-    .getByRole('button', { name: 'Add Vegetable Soup' })
-    .click();
+  await addDialog.getByRole('button', { name: 'Add Vegetable Soup' }).click();
   portionDialog = page.getByRole('dialog', { name: 'Vegetable Soup' });
   await portionDialog.getByLabel('servings to use').fill('1');
   await portionDialog.getByRole('button', { name: 'Add to meal plan' }).click();
@@ -821,9 +945,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   await addDialog
     .getByPlaceholder('Search leftovers and recipes')
     .fill('Vegetable Soup');
-  await addDialog
-    .getByRole('button', { name: 'Add Vegetable Soup' })
-    .click();
+  await addDialog.getByRole('button', { name: 'Add Vegetable Soup' }).click();
   portionDialog = page.getByRole('dialog', { name: 'Vegetable Soup' });
   await expect(portionDialog).toContainText('2 servings available to allocate');
   await portionDialog.getByLabel('servings to use').fill('2');
@@ -1293,9 +1415,7 @@ test('edits every leftover field inline from its detail page', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Leftovers' }).click();
-  await page
-    .getByRole('link', { name: 'Vegetable Soup', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Vegetable Soup', exact: true }).click();
   await page.getByRole('button', { name: 'Edit leftover' }).click();
 
   const details = page.getByRole('region', { name: 'Leftover details' });
@@ -1305,7 +1425,9 @@ test('edits every leftover field inline from its detail page', async ({
   await expect(details.getByLabel('Dish name')).toHaveValue('Vegetable Soup');
   await expect(details.getByLabel('Preview image URL')).toBeEditable();
   await expect(details.getByLabel('Stored in')).toHaveValue('freezer');
-  await expect(details.getByLabel('Quantity', { exact: true })).toHaveValue('3');
+  await expect(details.getByLabel('Quantity', { exact: true })).toHaveValue(
+    '3'
+  );
   await expect(details.getByLabel('Unit', { exact: true })).toHaveValue(
     'servings'
   );
@@ -1331,9 +1453,9 @@ test('edits every leftover field inline from its detail page', async ({
   ]);
   expect(cookedOnBox).not.toBeNull();
   expect(eatByBox).not.toBeNull();
-  expect(Math.abs((cookedOnBox?.y ?? 0) - (eatByBox?.y ?? 0))).toBeLessThanOrEqual(
-    4
-  );
+  expect(
+    Math.abs((cookedOnBox?.y ?? 0) - (eatByBox?.y ?? 0))
+  ).toBeLessThanOrEqual(4);
 
   const imageUrl = new URL('/icon.svg', page.url()).href;
   await details.getByLabel('Dish name').fill('Vegetable Soup Deluxe');
@@ -1357,7 +1479,9 @@ test('edits every leftover field inline from its detail page', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Vegetable Soup Deluxe' })
   ).toBeVisible();
-  await expect(page.getByText('October 20, 2026', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('October 20, 2026', { exact: true })
+  ).toBeVisible();
   await expect(page.getByText(imageUrl, { exact: true })).toBeVisible();
 });
 
@@ -1420,9 +1544,7 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
   const ingredientId = new URL(page.url()).pathname.split('/')[2];
   await page.getByLabel('Tags').fill('dairy, favorite');
   await page.getByLabel('Location').selectOption({ label: 'Freezer' });
-  await page
-    .getByLabel('Defrost time required (minutes)')
-    .fill('20');
+  await page.getByLabel('Defrost time required (minutes)').fill('20');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page).toHaveURL(new RegExp(`/ingredients/${ingredientId}$`));
   await expect(page.getByText('dairy, favorite')).toBeVisible();
@@ -2257,9 +2379,7 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   await editDialog.getByLabel('Stored in').selectOption('freezer');
   await editDialog.getByLabel('Quantity').fill('2');
   await editDialog.getByLabel('Unit').selectOption('containers');
-  await editDialog
-    .getByLabel('Defrost time required (minutes)')
-    .fill('360');
+  await editDialog.getByLabel('Defrost time required (minutes)').fill('360');
   await expect(editDialog.getByLabel('Cooked on')).toHaveValue('2026-08-20');
   await editDialog.getByLabel('Eat by').fill('2026-08-25');
   await editDialog.getByRole('button', { name: 'Update' }).click();
@@ -2301,9 +2421,7 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   await mealDialog
     .getByPlaceholder('Search leftovers and recipes')
     .fill('Vegetable curry');
-  await mealDialog
-    .getByRole('button', { name: 'Add Vegetable curry' })
-    .click();
+  await mealDialog.getByRole('button', { name: 'Add Vegetable curry' }).click();
   const allocationDialog = page.getByRole('dialog', {
     name: 'Vegetable curry',
   });
@@ -2731,10 +2849,9 @@ test('organizes recipes into library, custom, and standalone books', async ({
   expect(secondCardBounds).not.toBeNull();
   if (firstCardBounds && secondCardBounds) {
     const cardsShareRow = Math.abs(secondCardBounds.y - firstCardBounds.y) < 1;
-    const cardGap =
-      cardsShareRow
-        ? secondCardBounds.x - (firstCardBounds.x + firstCardBounds.width)
-        : secondCardBounds.y - (firstCardBounds.y + firstCardBounds.height);
+    const cardGap = cardsShareRow
+      ? secondCardBounds.x - (firstCardBounds.x + firstCardBounds.width)
+      : secondCardBounds.y - (firstCardBounds.y + firstCardBounds.height);
     expect(cardGap).toBeGreaterThanOrEqual(20);
   }
   await expect(
@@ -2749,9 +2866,7 @@ test('organizes recipes into library, custom, and standalone books', async ({
     .fill('Favorite recipes for busy weeknights.');
   await dialog.getByLabel('Category').fill('Dinner');
   await dialog.getByLabel('Tags').fill('weeknight, favorites');
-  await dialog
-    .getByLabel('Digital edition of a published cookbook')
-    .check();
+  await dialog.getByLabel('Digital edition of a published cookbook').check();
   await dialog.getByLabel('Author').fill('Alex Cook');
   await dialog.getByLabel('Publisher').fill('Kitchen Press');
   await dialog.getByLabel('Publication year').fill('2024');
@@ -2786,17 +2901,13 @@ test('organizes recipes into library, custom, and standalone books', async ({
   ).toBeVisible();
   await expect(page.getByText('Page 82', { exact: true })).toBeVisible();
   await page.goBack();
-  const chineseChapter = page.locator(
-    '#chapter-chapter-chinese-chicken'
-  );
+  const chineseChapter = page.locator('#chapter-chapter-chinese-chicken');
   const chapterRecipes = chineseChapter.getByRole('article');
   await expect(chapterRecipes.nth(0)).toContainText('Soy Garlic Chicken');
   await expect(chapterRecipes.nth(0)).toContainText('Page 50');
   await expect(chapterRecipes.nth(1)).toContainText('Kung Pao Chicken');
   await expect(chapterRecipes.nth(1)).toContainText('Page 58');
-  await expect(chapterRecipes.nth(2)).toContainText(
-    'Peanut Chicken Stir-Fry'
-  );
+  await expect(chapterRecipes.nth(2)).toContainText('Peanut Chicken Stir-Fry');
   await expect(chapterRecipes.nth(2)).toContainText('Page 64');
   await expect(
     page.getByText('Inventory Test Kitchen', { exact: true })
