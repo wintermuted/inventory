@@ -8,6 +8,7 @@ replace npm, Nx, Vite, Vitest, or Playwright with alternate tooling.
 ```powershell
 npm ci                 # Install the locked dependency graph
 npm start              # Start inventory-web on http://localhost:4200
+npm run dev            # Start inventory-web and the local API together
 npm run build          # Build all projects
 npm run typecheck      # Type-check all projects
 npm run lint           # Lint all projects
