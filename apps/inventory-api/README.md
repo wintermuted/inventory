@@ -44,6 +44,18 @@ $env:INVENTORY_API_DATABASE_URL = 'postgres://user:password@localhost:5432/inven
 npm run db:migrate
 ```
 
+For local PostgreSQL development:
+
+```powershell
+npm run db:up
+$env:INVENTORY_TEST_DATABASE_URL = '******localhost:55432/inventory'
+npm run db:test
+npm run db:down
+```
+
+The integration test target creates an isolated PostgreSQL schema, applies migrations, exercises the
+real `PostgreSQLBackendStore`, and drops the schema after the run.
+
 ## Production runtime
 
 Production mode requires the API to bind outside localhost, restrict CORS to explicit origins, validate OIDC access tokens, and connect to PostgreSQL. Required configuration:
