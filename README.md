@@ -61,12 +61,14 @@ the `gh-pages` branch.
 
 Ingredient, tool, and recipe relationships use stable IDs. Display names are
 normalized only for duplicate detection, so renaming an item does not break a
-recipe. IndexedDB currently uses schema version 8 and seeds a small starter catalog
-on first use.
+recipe. IndexedDB uses schema version 9, keeps the existing database as the guest
+partition, and uses a separate local database for each account partition. Account
+writes atomically update the record and its ordered synchronization outbox.
 
 ## Deferred
 
 Quantities and units, substitutions, expiration dates, shopping lists, recipe
 imports, user accounts, household sharing, and synchronization are outside the
-initial release. The shared sync contract foundation is implemented, but no
-account, API, or synchronization runtime is connected yet.
+initial release. The shared sync contracts and sync-capable local persistence are
+implemented, but no identity provider, API, cloud database, or synchronization
+coordinator is connected yet.

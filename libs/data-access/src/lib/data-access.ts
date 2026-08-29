@@ -22,7 +22,43 @@ import {
   validateRecipeBookDraft,
   validateRecipeDraft,
 } from '@inventory/domain';
-import { DBSchema, IDBPDatabase, openDB } from 'idb';
+import {
+  CURRENT_SYNC_SCHEMA_VERSION,
+  LocalMutation,
+  MutationAcknowledgement,
+  RemoteRecord,
+  SyncEntityPayloadMap,
+  SyncEntityType,
+  validateRemoteRecord,
+} from '@inventory/sync-contracts';
+import { DBSchema, IDBPDatabase, IDBPTransaction, openDB } from 'idb';
+
+export type InventoryPartition =
+  | { kind: 'guest' }
+  | { kind: 'account'; accountId: string };
+
+export type SyncImportState =
+  | 'not-started'
+  | 'previewing'
+  | 'confirmed'
+  | 'complete';
+
+export interface SyncMetadata {
+  partitionKey: string;
+  deviceId: string;
+  pullCursor: string | null;
+  nextClientSequence: number;
+  importState: SyncImportState;
+  schemaVersion: number;
+}
+
+export interface SyncTombstone {
+  key: string;
+  entityType: SyncEntityType;
+  entityId: string;
+  mutationId: string;
+  deletedAt: string;
+}
 
 interface InventoryDatabase extends DBSchema {
   ingredients: {
@@ -68,12 +104,66 @@ interface InventoryDatabase extends DBSchema {
     key: string;
     value: { key: string; value: string };
   };
+  syncOutbox: {
+    key: string;
+    value: LocalMutation & { queuedAt: string };
+    indexes: { 'by-client-sequence': number };
+  };
+  syncMetadata: {
+    key: string;
+    value: SyncMetadata;
+  };
+  syncTombstones: {
+    key: string;
+    value: SyncTombstone;
+    indexes: { 'by-entity': [SyncEntityType, string] };
+  };
 }
 
 const DATABASE_NAME = 'wintermuted-inventory';
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 const STARTER_CATALOG_VERSION = 34;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
+let activePartition: InventoryPartition = { kind: 'guest' };
+
+const synchronizedStoreNames = [
+  'ingredients',
+  'tools',
+  'recipes',
+  'recipeBooks',
+  'leftovers',
+  'locations',
+  'mealPlanEntries',
+  'mealPlanCandidates',
+] as const;
+
+type SynchronizedStoreName = (typeof synchronizedStoreNames)[number];
+type SyncTransactionStoreName =
+  | SynchronizedStoreName
+  | 'syncOutbox'
+  | 'syncMetadata'
+  | 'syncTombstones';
+type SyncTransaction = IDBPTransaction<
+  InventoryDatabase,
+  ArrayLike<SyncTransactionStoreName>,
+  'readwrite'
+>;
+
+type PendingLocalMutation = {
+  [K in SyncEntityType]:
+    | {
+        entityType: K;
+        entityId: string;
+        operation: 'put';
+        payload: SyncEntityPayloadMap[K];
+      }
+    | {
+        entityType: K;
+        entityId: string;
+        operation: 'delete';
+        payload: null;
+      };
+}[SyncEntityType];
 
 // Default previews use CC0 images hosted by Wikimedia Commons.
 const starterIngredients: Array<
@@ -780,12 +870,7 @@ const starterRecipes: StarterRecipe[] = [
     prepTimeMinutes: 30,
     cookTimeMinutes: 480,
     estimatedCostPerServing: 3.5,
-    requiredIngredients: [
-      'Pork shoulder',
-      'Onion',
-      'Garlic',
-      'Salt',
-    ],
+    requiredIngredients: ['Pork shoulder', 'Onion', 'Garlic', 'Salt'],
     optionalIngredients: ['Pepper', 'Sugar'],
     ingredientQuantities: [
       { ingredient: 'Pork shoulder', quantity: 4, unit: 'lb' },
@@ -1055,7 +1140,7 @@ function addDaysToDate(date: string, days: number): string {
 
 async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
   databasePromise ??= openDB<InventoryDatabase>(
-    DATABASE_NAME,
+    getDatabaseName(),
     DATABASE_VERSION,
     {
       async upgrade(database, oldVersion, _newVersion, transaction) {
@@ -1174,13 +1259,484 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
             candidateCursor = await candidateCursor.continue();
           }
         }
+        if (oldVersion < 9) {
+          const syncOutbox = database.createObjectStore('syncOutbox', {
+            keyPath: 'mutationId',
+          });
+          syncOutbox.createIndex('by-client-sequence', 'clientSequence', {
+            unique: true,
+          });
+          const syncTombstones = database.createObjectStore('syncTombstones', {
+            keyPath: 'key',
+          });
+          syncTombstones.createIndex('by-entity', ['entityType', 'entityId'], {
+            unique: true,
+          });
+          database.createObjectStore('syncMetadata', {
+            keyPath: 'partitionKey',
+          });
+        }
       },
     }
   );
 
   const database = await databasePromise;
-  await seedStarterCatalog(database);
+  if (activePartition.kind === 'guest') {
+    await seedStarterCatalog(database);
+  }
   return database;
+}
+
+function getPartitionKey(partition = activePartition): string {
+  return partition.kind === 'guest'
+    ? 'guest'
+    : `account:${partition.accountId}`;
+}
+
+function getDatabaseName(partition = activePartition): string {
+  return partition.kind === 'guest'
+    ? DATABASE_NAME
+    : `${DATABASE_NAME}-account-${encodeURIComponent(partition.accountId)}`;
+}
+
+function tombstoneKey(entityType: SyncEntityType, entityId: string): string {
+  return `${entityType}:${entityId}`;
+}
+
+async function abortTransaction(
+  transaction: { abort(): void; done: Promise<unknown> },
+  error: Error
+): Promise<never> {
+  transaction.abort();
+  await transaction.done.catch(() => undefined);
+  throw error;
+}
+
+function applyMutationToTransaction(
+  transaction: SyncTransaction,
+  mutation: PendingLocalMutation
+): Promise<IDBValidKey | void> {
+  switch (mutation.entityType) {
+    case 'ingredient':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('ingredients').put(mutation.payload)
+        : transaction.objectStore('ingredients').delete(mutation.entityId);
+    case 'tool':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('tools').put(mutation.payload)
+        : transaction.objectStore('tools').delete(mutation.entityId);
+    case 'recipe':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('recipes').put(mutation.payload)
+        : transaction.objectStore('recipes').delete(mutation.entityId);
+    case 'recipeBook':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('recipeBooks').put(mutation.payload)
+        : transaction.objectStore('recipeBooks').delete(mutation.entityId);
+    case 'leftover':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('leftovers').put(mutation.payload)
+        : transaction.objectStore('leftovers').delete(mutation.entityId);
+    case 'location':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('locations').put(mutation.payload)
+        : transaction.objectStore('locations').delete(mutation.entityId);
+    case 'mealPlanEntry':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('mealPlanEntries').put(mutation.payload)
+        : transaction.objectStore('mealPlanEntries').delete(mutation.entityId);
+    case 'mealPlanCandidate':
+      return mutation.operation === 'put'
+        ? transaction.objectStore('mealPlanCandidates').put(mutation.payload)
+        : transaction
+            .objectStore('mealPlanCandidates')
+            .delete(mutation.entityId);
+  }
+}
+
+async function commitLocalMutations(
+  database: IDBPDatabase<InventoryDatabase>,
+  mutations: PendingLocalMutation[],
+  importState?: SyncImportState
+): Promise<void> {
+  if (mutations.length === 0) {
+    return;
+  }
+  const transaction = database.transaction(
+    [...synchronizedStoreNames, 'syncOutbox', 'syncMetadata', 'syncTombstones'],
+    'readwrite'
+  );
+  try {
+    const timestamp = now();
+    const metadata =
+      activePartition.kind === 'account'
+        ? await transaction.objectStore('syncMetadata').get(getPartitionKey())
+        : undefined;
+    if (activePartition.kind === 'account' && !metadata) {
+      throw new Error('The active account partition is not initialized.');
+    }
+
+    let nextClientSequence = metadata?.nextClientSequence ?? 1;
+    for (const mutation of mutations) {
+      await applyMutationToTransaction(transaction, mutation);
+      const key = tombstoneKey(mutation.entityType, mutation.entityId);
+      if (mutation.operation === 'put') {
+        await transaction.objectStore('syncTombstones').delete(key);
+      }
+      if (!metadata) {
+        continue;
+      }
+      const localMutation: LocalMutation = {
+        ...mutation,
+        mutationId: `mutation-${crypto.randomUUID()}`,
+        deviceId: metadata.deviceId,
+        clientSequence: nextClientSequence,
+        schemaVersion: CURRENT_SYNC_SCHEMA_VERSION,
+      } as LocalMutation;
+      await transaction.objectStore('syncOutbox').add({
+        ...localMutation,
+        queuedAt: timestamp,
+      });
+      if (mutation.operation === 'delete') {
+        await transaction.objectStore('syncTombstones').put({
+          key,
+          entityType: mutation.entityType,
+          entityId: mutation.entityId,
+          mutationId: localMutation.mutationId,
+          deletedAt: timestamp,
+        });
+      }
+      nextClientSequence += 1;
+    }
+    if (metadata) {
+      await transaction.objectStore('syncMetadata').put({
+        ...metadata,
+        nextClientSequence,
+        importState: importState ?? metadata.importState,
+      });
+    }
+    await transaction.done;
+  } catch (caught) {
+    if (!transaction.error) {
+      transaction.abort();
+    }
+    await transaction.done.catch(() => undefined);
+    throw caught;
+  }
+}
+
+async function closeActiveDatabase(): Promise<void> {
+  if (!databasePromise) {
+    return;
+  }
+  const database = await databasePromise;
+  database.close();
+  databasePromise = undefined;
+}
+
+export function getActiveInventoryPartition(): InventoryPartition {
+  return { ...activePartition };
+}
+
+export async function useGuestInventoryPartition(): Promise<void> {
+  if (activePartition.kind === 'guest') {
+    return;
+  }
+  await closeActiveDatabase();
+  activePartition = { kind: 'guest' };
+  await getDatabase();
+}
+
+export async function useAccountInventoryPartition(
+  accountId: string,
+  deviceId: string
+): Promise<void> {
+  const normalizedAccountId = accountId.trim();
+  const normalizedDeviceId = deviceId.trim();
+  if (!normalizedAccountId) {
+    throw new Error('Account ID is required.');
+  }
+  if (!normalizedDeviceId) {
+    throw new Error('Device ID is required.');
+  }
+  const previousPartition = activePartition;
+  const changedPartition =
+    activePartition.kind !== 'account' ||
+    activePartition.accountId !== normalizedAccountId;
+  if (changedPartition) {
+    await closeActiveDatabase();
+    activePartition = { kind: 'account', accountId: normalizedAccountId };
+  }
+  const database = await getDatabase();
+  const partitionKey = getPartitionKey();
+  const existing = await database.get('syncMetadata', partitionKey);
+  if (existing && existing.deviceId !== normalizedDeviceId) {
+    if (changedPartition) {
+      database.close();
+      databasePromise = undefined;
+      activePartition = previousPartition;
+      await getDatabase();
+    }
+    throw new Error('The account partition belongs to a different device.');
+  }
+  if (!existing) {
+    await database.add('syncMetadata', {
+      partitionKey,
+      deviceId: normalizedDeviceId,
+      pullCursor: null,
+      nextClientSequence: 1,
+      importState: 'not-started',
+      schemaVersion: CURRENT_SYNC_SCHEMA_VERSION,
+    });
+  }
+}
+
+export async function getSyncMetadata(): Promise<SyncMetadata | null> {
+  const database = await getDatabase();
+  return (await database.get('syncMetadata', getPartitionKey())) ?? null;
+}
+
+export async function setSyncImportState(
+  importState: SyncImportState
+): Promise<void> {
+  if (activePartition.kind !== 'account') {
+    throw new Error('Guest inventory does not have cloud import state.');
+  }
+  const database = await getDatabase();
+  const metadata = await database.get('syncMetadata', getPartitionKey());
+  if (!metadata) {
+    throw new Error('The active account partition is not initialized.');
+  }
+  await database.put('syncMetadata', { ...metadata, importState });
+}
+
+export async function confirmGuestInventoryImport(
+  accountId: string,
+  deviceId: string
+): Promise<void> {
+  if (
+    activePartition.kind === 'account' &&
+    activePartition.accountId === accountId.trim()
+  ) {
+    const metadata = await getSyncMetadata();
+    if (
+      metadata?.importState === 'confirmed' ||
+      metadata?.importState === 'complete'
+    ) {
+      return;
+    }
+  }
+  if (activePartition.kind !== 'guest') {
+    throw new Error('Switch to guest inventory before confirming its import.');
+  }
+  const guestSnapshot = await loadInventory();
+  await useAccountInventoryPartition(accountId, deviceId);
+  const metadata = await getSyncMetadata();
+  if (
+    metadata?.importState === 'confirmed' ||
+    metadata?.importState === 'complete'
+  ) {
+    return;
+  }
+  const mutations: PendingLocalMutation[] = [
+    ...guestSnapshot.ingredients.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'ingredient',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.tools.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'tool',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.recipes.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'recipe',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.recipeBooks.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'recipeBook',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.leftovers.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'leftover',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.locations.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'location',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.mealPlanEntries.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'mealPlanEntry',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.mealPlanCandidates.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'mealPlanCandidate',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+  ];
+  const database = await getDatabase();
+  await commitLocalMutations(database, mutations, 'confirmed');
+}
+
+export async function readSyncOutbox(limit = 100): Promise<LocalMutation[]> {
+  if (!Number.isSafeInteger(limit) || limit <= 0) {
+    throw new Error('Outbox limit must be a positive integer.');
+  }
+  const database = await getDatabase();
+  const transaction = database.transaction('syncOutbox', 'readonly');
+  const index = transaction
+    .objectStore('syncOutbox')
+    .index('by-client-sequence');
+  const mutations: LocalMutation[] = [];
+  let cursor = await index.openCursor();
+  while (cursor && mutations.length < limit) {
+    const { queuedAt, ...mutation } = cursor.value;
+    void queuedAt;
+    mutations.push(mutation);
+    cursor = await cursor.continue();
+  }
+  await transaction.done;
+  return mutations;
+}
+
+export async function acknowledgeSyncMutations(
+  acknowledgements: MutationAcknowledgement[],
+  pullCursor: string | null
+): Promise<void> {
+  if (activePartition.kind !== 'account') {
+    throw new Error('Guest inventory does not have cloud mutations.');
+  }
+  const database = await getDatabase();
+  const transaction = database.transaction(
+    ['syncOutbox', 'syncMetadata', 'syncTombstones'],
+    'readwrite'
+  );
+  const metadata = await transaction
+    .objectStore('syncMetadata')
+    .get(getPartitionKey());
+  if (!metadata) {
+    return abortTransaction(
+      transaction,
+      new Error('The active account partition is not initialized.')
+    );
+  }
+  for (const acknowledgement of acknowledgements) {
+    const mutation = await transaction
+      .objectStore('syncOutbox')
+      .get(acknowledgement.mutationId);
+    if (!mutation) {
+      continue;
+    }
+    if (
+      mutation.entityType !== acknowledgement.entityType ||
+      mutation.entityId !== acknowledgement.entityId
+    ) {
+      await abortTransaction(
+        transaction,
+        new Error('Mutation acknowledgement does not match the outbox.')
+      );
+    }
+    await transaction
+      .objectStore('syncOutbox')
+      .delete(acknowledgement.mutationId);
+    if (mutation.operation === 'delete') {
+      const key = tombstoneKey(mutation.entityType, mutation.entityId);
+      const tombstone = await transaction
+        .objectStore('syncTombstones')
+        .get(key);
+      if (tombstone?.mutationId === mutation.mutationId) {
+        await transaction.objectStore('syncTombstones').delete(key);
+      }
+    }
+  }
+  await transaction.objectStore('syncMetadata').put({
+    ...metadata,
+    pullCursor,
+  });
+  await transaction.done;
+}
+
+export async function applyRemoteRecords(
+  records: RemoteRecord[],
+  pullCursor: string | null
+): Promise<void> {
+  if (activePartition.kind !== 'account') {
+    throw new Error('Remote records cannot be applied to guest inventory.');
+  }
+  for (const record of records) {
+    const validation = validateRemoteRecord(record);
+    if (!validation.valid) {
+      throw new Error(validation.errors.join(' '));
+    }
+  }
+  const database = await getDatabase();
+  const transaction = database.transaction(
+    [...synchronizedStoreNames, 'syncOutbox', 'syncMetadata', 'syncTombstones'],
+    'readwrite'
+  );
+  const metadata = await transaction
+    .objectStore('syncMetadata')
+    .get(getPartitionKey());
+  if (!metadata) {
+    return abortTransaction(
+      transaction,
+      new Error('The active account partition is not initialized.')
+    );
+  }
+  for (const record of records) {
+    const mutation: PendingLocalMutation = record.deleted
+      ? {
+          entityType: record.entityType,
+          entityId: record.entityId,
+          operation: 'delete',
+          payload: null,
+        }
+      : ({
+          entityType: record.entityType,
+          entityId: record.entityId,
+          operation: 'put',
+          payload: record.payload,
+        } as PendingLocalMutation);
+    await applyMutationToTransaction(transaction, mutation);
+    await transaction
+      .objectStore('syncTombstones')
+      .delete(tombstoneKey(record.entityType, record.entityId));
+  }
+  await transaction.objectStore('syncMetadata').put({
+    ...metadata,
+    pullCursor,
+  });
+  await transaction.done;
 }
 
 async function seedStarterCatalog(
@@ -1699,7 +2255,9 @@ async function seedStarterCatalog(
           ...existingBook,
           coverImageUrl: existingBook.coverImageUrl || book.coverImageUrl,
           category: existingBook.category || book.category,
-          tags: Array.isArray(existingBook.tags) ? existingBook.tags : book.tags,
+          tags: Array.isArray(existingBook.tags)
+            ? existingBook.tags
+            : book.tags,
           chapters: book.chapters,
           publication: existingBook.publication ?? book.publication,
           inCollection: existingBook.inCollection || book.inCollection,
@@ -1839,30 +2397,27 @@ async function validateLeftoverAllocation(
     database.getAll('mealPlanCandidates'),
   ]);
   const allocatedQuantity =
-    entries
-      .reduce(
-        (total, entry) =>
-          entry.itemType === 'leftover' && entry.itemId === leftover.id
-            ? total + entry.portionQuantity
-            : total,
-        0
-      ) +
-    candidates
-      .reduce(
-        (total, candidate) =>
-          candidate.id !== excludedCandidateId &&
-          candidate.itemType === 'leftover' &&
-          candidate.itemId === leftover.id
-            ? total + (candidate.portionQuantity ?? 0)
-            : total,
-        0
-      );
+    entries.reduce(
+      (total, entry) =>
+        entry.itemType === 'leftover' && entry.itemId === leftover.id
+          ? total + entry.portionQuantity
+          : total,
+      0
+    ) +
+    candidates.reduce(
+      (total, candidate) =>
+        candidate.id !== excludedCandidateId &&
+        candidate.itemType === 'leftover' &&
+        candidate.itemId === leftover.id
+          ? total + (candidate.portionQuantity ?? 0)
+          : total,
+      0
+    );
   if (allocatedQuantity + portionQuantity > leftover.quantity) {
     throw new Error(
-      `Only ${Math.max(
-        leftover.quantity - allocatedQuantity,
-        0
-      )} ${leftover.unit} remain unallocated.`
+      `Only ${Math.max(leftover.quantity - allocatedQuantity, 0)} ${
+        leftover.unit
+      } remain unallocated.`
     );
   }
 }
@@ -1894,13 +2449,21 @@ export async function addMealPlanEntry(
   const id = createId('meal-plan');
   const createdAt = now();
   if (itemType === 'ingredient') {
-    await database.add('mealPlanEntries', {
+    const entry: MealPlanEntry = {
       id,
       date,
       itemType,
       itemId,
       createdAt,
-    });
+    };
+    await commitLocalMutations(database, [
+      {
+        entityType: 'mealPlanEntry',
+        entityId: entry.id,
+        operation: 'put',
+        payload: entry,
+      },
+    ]);
     return;
   }
   if (itemType === 'leftover') {
@@ -1910,7 +2473,7 @@ export async function addMealPlanEntry(
       item as Leftover,
       validatedPortionQuantity
     );
-    await database.add('mealPlanEntries', {
+    const entry: MealPlanEntry = {
       id,
       date,
       itemType,
@@ -1918,22 +2481,45 @@ export async function addMealPlanEntry(
       mealTime,
       portionQuantity: validatedPortionQuantity,
       createdAt,
-    });
+    };
+    await commitLocalMutations(database, [
+      {
+        entityType: 'mealPlanEntry',
+        entityId: entry.id,
+        operation: 'put',
+        payload: entry,
+      },
+    ]);
     return;
   }
-  await database.add('mealPlanEntries', {
+  const entry: MealPlanEntry = {
     id,
     date,
     itemType,
     itemId,
     mealTime,
     createdAt,
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanEntry',
+      entityId: entry.id,
+      operation: 'put',
+      payload: entry,
+    },
+  ]);
 }
 
 export async function deleteMealPlanEntry(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.delete('mealPlanEntries', id);
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanEntry',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
+  ]);
 }
 
 export async function moveMealPlanEntry(
@@ -1947,7 +2533,15 @@ export async function moveMealPlanEntry(
   if (!entry || entry.itemType === 'ingredient') {
     throw new Error('Planned meal not found.');
   }
-  await database.put('mealPlanEntries', { ...entry, date, mealTime });
+  const updatedEntry = { ...entry, date, mealTime };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanEntry',
+      entityId: id,
+      operation: 'put',
+      payload: updatedEntry,
+    },
+  ]);
 }
 
 export async function addMealPlanCandidate(
@@ -1966,8 +2560,7 @@ export async function addMealPlanCandidate(
   }
   const candidateId = createId('meal-plan');
   const createdAt = now();
-  await database.add(
-    'mealPlanCandidates',
+  const candidate: MealPlanCandidate =
     itemType === 'leftover'
       ? {
           id: candidateId,
@@ -1981,8 +2574,15 @@ export async function addMealPlanCandidate(
           itemType,
           itemId,
           createdAt,
-        }
-  );
+        };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanCandidate',
+      entityId: candidate.id,
+      operation: 'put',
+      payload: candidate,
+    },
+  ]);
 }
 
 export async function scheduleMealPlanCandidate(
@@ -2024,52 +2624,69 @@ export async function scheduleMealPlanCandidate(
       candidate.id
     );
   }
-  const transaction = database.transaction(
-    ['mealPlanCandidates', 'mealPlanEntries'],
-    'readwrite'
-  );
-  await Promise.all([
-    transaction.objectStore('mealPlanEntries').add(scheduledEntry),
-    transaction.objectStore('mealPlanCandidates').delete(id),
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanEntry',
+      entityId: scheduledEntry.id,
+      operation: 'put',
+      payload: scheduledEntry,
+    },
+    {
+      entityType: 'mealPlanCandidate',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
   ]);
-  await transaction.done;
 }
 
 export async function moveMealPlanEntryToCandidates(id: string): Promise<void> {
   const database = await getDatabase();
-  const transaction = database.transaction(
-    ['mealPlanCandidates', 'mealPlanEntries'],
-    'readwrite'
-  );
-  const entry = await transaction.objectStore('mealPlanEntries').get(id);
+  const entry = await database.get('mealPlanEntries', id);
   if (!entry || entry.itemType === 'ingredient') {
     throw new Error('Planned meal not found.');
   }
-  await Promise.all([
-    transaction.objectStore('mealPlanCandidates').add(
-      entry.itemType === 'leftover'
-        ? {
-            id: entry.id,
-            itemType: entry.itemType,
-            itemId: entry.itemId,
-            portionQuantity: entry.portionQuantity,
-            createdAt: entry.createdAt,
-          }
-        : {
-            id: entry.id,
-            itemType: entry.itemType,
-            itemId: entry.itemId,
-            createdAt: entry.createdAt,
-          }
-    ),
-    transaction.objectStore('mealPlanEntries').delete(id),
+  const candidate: MealPlanCandidate =
+    entry.itemType === 'leftover'
+      ? {
+          id: entry.id,
+          itemType: entry.itemType,
+          itemId: entry.itemId,
+          portionQuantity: entry.portionQuantity,
+          createdAt: entry.createdAt,
+        }
+      : {
+          id: entry.id,
+          itemType: entry.itemType,
+          itemId: entry.itemId,
+          createdAt: entry.createdAt,
+        };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanCandidate',
+      entityId: candidate.id,
+      operation: 'put',
+      payload: candidate,
+    },
+    {
+      entityType: 'mealPlanEntry',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
   ]);
-  await transaction.done;
 }
 
 export async function deleteMealPlanCandidate(id: string): Promise<void> {
   const database = await getDatabase();
-  await database.delete('mealPlanCandidates', id);
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanCandidate',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
+  ]);
 }
 
 export async function resetLeftoverMealPlanAllocations(
@@ -2080,40 +2697,35 @@ export async function resetLeftoverMealPlanAllocations(
   if (!leftover) {
     throw new Error('Leftover not found.');
   }
-  const transaction = database.transaction(
-    ['mealPlanCandidates', 'mealPlanEntries'],
-    'readwrite'
-  );
   const [entries, candidates] = await Promise.all([
-    transaction.objectStore('mealPlanEntries').getAll(),
-    transaction.objectStore('mealPlanCandidates').getAll(),
+    database.getAll('mealPlanEntries'),
+    database.getAll('mealPlanCandidates'),
   ]);
-  await Promise.all([
-    ...entries
-      .filter(
-        (entry) =>
-          entry.itemType === 'leftover' && entry.itemId === leftoverId
-      )
-      .map((entry) =>
-        transaction.objectStore('mealPlanEntries').delete(entry.id)
-      ),
-    ...candidates
-      .filter(
-        (candidate) =>
-          candidate.itemType === 'leftover' &&
-          candidate.itemId === leftoverId &&
-          candidate.portionQuantity !== null
-      )
-      .map((candidate) =>
-        candidate.itemType === 'leftover'
-          ? transaction.objectStore('mealPlanCandidates').put({
-              ...candidate,
-              portionQuantity: null,
-            })
-          : Promise.resolve()
-      ),
-  ]);
-  await transaction.done;
+  const mutations: PendingLocalMutation[] = entries
+    .filter(
+      (entry) => entry.itemType === 'leftover' && entry.itemId === leftoverId
+    )
+    .map((entry) => ({
+      entityType: 'mealPlanEntry',
+      entityId: entry.id,
+      operation: 'delete',
+      payload: null,
+    }));
+  for (const candidate of candidates) {
+    if (
+      candidate.itemType === 'leftover' &&
+      candidate.itemId === leftoverId &&
+      candidate.portionQuantity !== null
+    ) {
+      mutations.push({
+        entityType: 'mealPlanCandidate',
+        entityId: candidate.id,
+        operation: 'put',
+        payload: { ...candidate, portionQuantity: null },
+      });
+    }
+  }
+  await commitLocalMutations(database, mutations);
 }
 
 async function ensureLocation(
@@ -2131,7 +2743,7 @@ async function ensureLocation(
     return existing.name;
   }
   const timestamp = now();
-  await database.put('locations', {
+  const location: KitchenLocation = {
     id: createId('location'),
     name,
     normalizedName,
@@ -2139,7 +2751,15 @@ async function ensureLocation(
     source: 'custom',
     createdAt: timestamp,
     updatedAt: timestamp,
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'location',
+      entityId: location.id,
+      operation: 'put',
+      payload: location,
+    },
+  ]);
   return name;
 }
 
@@ -2199,7 +2819,7 @@ export async function addIngredient(
   );
   const resolvedImageUrl = validateImageUrl(imageUrl);
 
-  await database.put('ingredients', {
+  const ingredient: Ingredient = {
     id: createId('ingredient'),
     name: name.trim(),
     normalizedName,
@@ -2217,7 +2837,15 @@ export async function addIngredient(
     present: true,
     source: 'custom',
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: ingredient.id,
+      operation: 'put',
+      payload: ingredient,
+    },
+  ]);
 }
 
 function validateQuantity(
@@ -2253,14 +2881,22 @@ export async function setIngredientQuantity(
     throw new Error('Ingredient not found.');
   }
 
-  await database.put('ingredients', {
+  const updatedIngredient: Ingredient = {
     ...ingredient,
     measurementSystem,
     quantityUnit,
     quantity,
     remainingQuantity,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: id,
+      operation: 'put',
+      payload: updatedIngredient,
+    },
+  ]);
 }
 
 export async function setIngredientPresent(
@@ -2273,11 +2909,19 @@ export async function setIngredientPresent(
     throw new Error('Ingredient not found.');
   }
 
-  await database.put('ingredients', {
+  const updatedIngredient: Ingredient = {
     ...ingredient,
     present,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: id,
+      operation: 'put',
+      payload: updatedIngredient,
+    },
+  ]);
 }
 
 export async function addIngredientToKitchen(id: string): Promise<void> {
@@ -2286,12 +2930,20 @@ export async function addIngredientToKitchen(id: string): Promise<void> {
   if (!ingredient) {
     throw new Error('Ingredient not found.');
   }
-  await database.put('ingredients', {
+  const updatedIngredient: Ingredient = {
     ...ingredient,
     inKitchen: true,
     present: true,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: id,
+      operation: 'put',
+      payload: updatedIngredient,
+    },
+  ]);
 }
 
 export async function setIngredientImage(
@@ -2303,11 +2955,19 @@ export async function setIngredientImage(
   if (!ingredient) {
     throw new Error('Ingredient not found.');
   }
-  await database.put('ingredients', {
+  const updatedIngredient: Ingredient = {
     ...ingredient,
     imageUrl: validateImageUrl(imageUrl),
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: id,
+      operation: 'put',
+      payload: updatedIngredient,
+    },
+  ]);
 }
 
 export async function updateIngredient(
@@ -2350,7 +3010,7 @@ export async function updateIngredient(
     location,
     draft.defrostTimeMinutes
   );
-  await database.put('ingredients', {
+  const updatedIngredient: Ingredient = {
     ...ingredient,
     name,
     normalizedName,
@@ -2366,7 +3026,15 @@ export async function updateIngredient(
     remainingQuantity: draft.remainingQuantity,
     defrostTimeMinutes,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'ingredient',
+      entityId: id,
+      operation: 'put',
+      payload: updatedIngredient,
+    },
+  ]);
 }
 
 export async function addTool(
@@ -2395,7 +3063,7 @@ export async function addTool(
   const resolvedLocation = await ensureLocation(database, location);
   const resolvedImageUrl = validateImageUrl(imageUrl);
 
-  await database.put('tools', {
+  const tool: CookingTool = {
     id: createId('tool'),
     name: name.trim(),
     normalizedName,
@@ -2411,7 +3079,15 @@ export async function addTool(
     owned: true,
     source: 'custom',
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'tool',
+      entityId: tool.id,
+      operation: 'put',
+      payload: tool,
+    },
+  ]);
 }
 
 function validateCapacity(
@@ -2442,13 +3118,21 @@ export async function setToolCapacity(
     throw new Error('Only container tools can have a capacity.');
   }
 
-  await database.put('tools', {
+  const updatedTool: CookingTool = {
     ...tool,
     capacityMeasurementSystem: measurementSystem,
     capacityUnit,
     capacity,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'tool',
+      entityId: id,
+      operation: 'put',
+      payload: updatedTool,
+    },
+  ]);
 }
 
 export async function setToolOwned(id: string, owned: boolean): Promise<void> {
@@ -2457,7 +3141,15 @@ export async function setToolOwned(id: string, owned: boolean): Promise<void> {
   if (!tool) {
     throw new Error('Tool not found.');
   }
-  await database.put('tools', { ...tool, owned, updatedAt: now() });
+  const updatedTool: CookingTool = { ...tool, owned, updatedAt: now() };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'tool',
+      entityId: id,
+      operation: 'put',
+      payload: updatedTool,
+    },
+  ]);
 }
 
 export async function setToolImage(
@@ -2469,11 +3161,19 @@ export async function setToolImage(
   if (!tool) {
     throw new Error('Tool not found.');
   }
-  await database.put('tools', {
+  const updatedTool: CookingTool = {
     ...tool,
     imageUrl: validateImageUrl(imageUrl),
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'tool',
+      entityId: id,
+      operation: 'put',
+      payload: updatedTool,
+    },
+  ]);
 }
 
 export async function updateTool(
@@ -2504,7 +3204,7 @@ export async function updateTool(
     validateCapacity(draft.capacity, draft.capacityUnit);
   }
   const location = await ensureLocation(database, draft.location);
-  await database.put('tools', {
+  const updatedTool: CookingTool = {
     ...tool,
     name,
     normalizedName,
@@ -2517,7 +3217,15 @@ export async function updateTool(
     capacityUnit: isContainer ? draft.capacityUnit : null,
     capacity: isContainer ? draft.capacity : null,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'tool',
+      entityId: id,
+      operation: 'put',
+      payload: updatedTool,
+    },
+  ]);
 }
 
 export async function saveRecipe(
@@ -2570,7 +3278,14 @@ export async function saveRecipe(
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
   };
-  await database.put('recipes', recipeRecord);
+  const mutations: PendingLocalMutation[] = [
+    {
+      entityType: 'recipe',
+      entityId: recipeRecord.id,
+      operation: 'put',
+      payload: recipeRecord,
+    },
+  ];
   if (existing) {
     const removedBookIds = existing.bookIds.filter(
       (bookId) => !recipeRecord.bookIds.includes(bookId)
@@ -2578,28 +3293,33 @@ export async function saveRecipe(
     const removedBooks = await Promise.all(
       removedBookIds.map((bookId) => database.get('recipeBooks', bookId))
     );
-    await Promise.all(
-      removedBooks
-        .filter((book): book is RecipeBook => Boolean(book))
-        .map((book) =>
-          database.put('recipeBooks', {
-            ...book,
-            chapters: book.chapters.map((chapter) => ({
-              ...chapter,
-              recipeIds: chapter.recipeIds.filter(
-                (recipeId) => recipeId !== existing.id
-              ),
-              pageNumbers: Object.fromEntries(
-                Object.entries(chapter.pageNumbers).filter(
-                  ([recipeId]) => recipeId !== existing.id
-                )
-              ),
-            })),
-            updatedAt: timestamp,
-          })
-        )
-    );
+    for (const book of removedBooks.filter(
+      (candidate): candidate is RecipeBook => Boolean(candidate)
+    )) {
+      const updatedBook: RecipeBook = {
+        ...book,
+        chapters: book.chapters.map((chapter) => ({
+          ...chapter,
+          recipeIds: chapter.recipeIds.filter(
+            (recipeId) => recipeId !== existing.id
+          ),
+          pageNumbers: Object.fromEntries(
+            Object.entries(chapter.pageNumbers).filter(
+              ([recipeId]) => recipeId !== existing.id
+            )
+          ),
+        })),
+        updatedAt: timestamp,
+      };
+      mutations.push({
+        entityType: 'recipeBook',
+        entityId: updatedBook.id,
+        operation: 'put',
+        payload: updatedBook,
+      });
+    }
   }
+  await commitLocalMutations(database, mutations);
 }
 
 export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
@@ -2623,7 +3343,7 @@ export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
     throw new Error('A recipe book with this title already exists.');
   }
   const timestamp = now();
-  await database.add('recipeBooks', {
+  const book: RecipeBook = {
     id: createId('recipe-book'),
     title,
     normalizedTitle,
@@ -2650,7 +3370,15 @@ export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
     inCollection: true,
     createdAt: timestamp,
     updatedAt: timestamp,
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipeBook',
+      entityId: book.id,
+      operation: 'put',
+      payload: book,
+    },
+  ]);
 }
 
 export async function updateRecipeBook(
@@ -2690,7 +3418,7 @@ export async function updateRecipeBook(
   ) {
     throw new Error('Chapters can only include recipes from this recipe book.');
   }
-  await database.put('recipeBooks', {
+  const updatedBook: RecipeBook = {
     ...book,
     title: draft.title.trim(),
     normalizedTitle,
@@ -2714,7 +3442,15 @@ export async function updateRecipeBook(
         }
       : null,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipeBook',
+      entityId: id,
+      operation: 'put',
+      payload: updatedBook,
+    },
+  ]);
 }
 
 export async function addRecipeBookToCollection(id: string): Promise<void> {
@@ -2723,11 +3459,19 @@ export async function addRecipeBookToCollection(id: string): Promise<void> {
   if (!book) {
     throw new Error('Recipe book not found.');
   }
-  await database.put('recipeBooks', {
+  const updatedBook: RecipeBook = {
     ...book,
     inCollection: true,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipeBook',
+      entityId: id,
+      operation: 'put',
+      payload: updatedBook,
+    },
+  ]);
 }
 
 export async function removeRecipeBookFromCollection(
@@ -2741,20 +3485,24 @@ export async function removeRecipeBookFromCollection(
   if (book.source !== 'library') {
     throw new Error('Custom recipe books must be deleted instead.');
   }
-  await database.put('recipeBooks', {
+  const updatedBook: RecipeBook = {
     ...book,
     inCollection: false,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipeBook',
+      entityId: id,
+      operation: 'put',
+      payload: updatedBook,
+    },
+  ]);
 }
 
 export async function deleteRecipeBook(id: string): Promise<void> {
   const database = await getDatabase();
-  const transaction = database.transaction(
-    ['recipeBooks', 'recipes'],
-    'readwrite'
-  );
-  const book = await transaction.objectStore('recipeBooks').get(id);
+  const book = await database.get('recipeBooks', id);
   if (!book) {
     throw new Error('Recipe book not found.');
   }
@@ -2763,20 +3511,30 @@ export async function deleteRecipeBook(id: string): Promise<void> {
       'Library recipe books can only be removed from your collection.'
     );
   }
-  const recipes = await transaction.objectStore('recipes').getAll();
-  await Promise.all([
-    transaction.objectStore('recipeBooks').delete(id),
-    ...recipes
-      .filter((recipe) => recipe.bookIds.includes(id))
-      .map((recipe) =>
-        transaction.objectStore('recipes').put({
-          ...recipe,
-          bookIds: recipe.bookIds.filter((bookId) => bookId !== id),
-          updatedAt: now(),
-        })
-      ),
-  ]);
-  await transaction.done;
+  const recipes = await database.getAll('recipes');
+  const mutations: PendingLocalMutation[] = [
+    {
+      entityType: 'recipeBook',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
+  ];
+  for (const recipe of recipes.filter((candidate) =>
+    candidate.bookIds.includes(id)
+  )) {
+    mutations.push({
+      entityType: 'recipe',
+      entityId: recipe.id,
+      operation: 'put',
+      payload: {
+        ...recipe,
+        bookIds: recipe.bookIds.filter((bookId) => bookId !== id),
+        updatedAt: now(),
+      },
+    });
+  }
+  await commitLocalMutations(database, mutations);
 }
 
 export async function setRecipeFavorite(
@@ -2788,60 +3546,82 @@ export async function setRecipeFavorite(
   if (!recipe) {
     throw new Error('Recipe not found.');
   }
-  await database.put('recipes', {
+  const updatedRecipe: Recipe = {
     ...recipe,
     favorite,
     updatedAt: now(),
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipe',
+      entityId: id,
+      operation: 'put',
+      payload: updatedRecipe,
+    },
+  ]);
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
   const database = await getDatabase();
-  const transaction = database.transaction(
-    ['recipes', 'mealPlanEntries', 'mealPlanCandidates', 'recipeBooks'],
-    'readwrite'
-  );
   const [entries, candidates, books] = await Promise.all([
-    transaction.objectStore('mealPlanEntries').getAll(),
-    transaction.objectStore('mealPlanCandidates').getAll(),
-    transaction.objectStore('recipeBooks').getAll(),
+    database.getAll('mealPlanEntries'),
+    database.getAll('mealPlanCandidates'),
+    database.getAll('recipeBooks'),
   ]);
-  await Promise.all([
-    transaction.objectStore('recipes').delete(id),
+  const mutations: PendingLocalMutation[] = [
+    {
+      entityType: 'recipe',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
     ...entries
       .filter((entry) => entry.itemType === 'recipe' && entry.itemId === id)
-      .map((entry) =>
-        transaction.objectStore('mealPlanEntries').delete(entry.id)
+      .map(
+        (entry): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: entry.id,
+          operation: 'delete',
+          payload: null,
+        })
       ),
     ...candidates
       .filter(
         (candidate) =>
           candidate.itemType === 'recipe' && candidate.itemId === id
       )
-      .map((candidate) =>
-        transaction.objectStore('mealPlanCandidates').delete(candidate.id)
-      ),
-    ...books
-      .filter((book) =>
-        book.chapters.some((chapter) => chapter.recipeIds.includes(id))
-      )
-      .map((book) =>
-        transaction.objectStore('recipeBooks').put({
-          ...book,
-          chapters: book.chapters.map((chapter) => ({
-            ...chapter,
-            recipeIds: chapter.recipeIds.filter((recipeId) => recipeId !== id),
-            pageNumbers: Object.fromEntries(
-              Object.entries(chapter.pageNumbers).filter(
-                ([recipeId]) => recipeId !== id
-              )
-            ),
-          })),
-          updatedAt: now(),
+      .map(
+        (candidate): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: candidate.id,
+          operation: 'delete',
+          payload: null,
         })
       ),
-  ]);
-  await transaction.done;
+  ];
+  for (const book of books.filter((candidate) =>
+    candidate.chapters.some((chapter) => chapter.recipeIds.includes(id))
+  )) {
+    mutations.push({
+      entityType: 'recipeBook',
+      entityId: book.id,
+      operation: 'put',
+      payload: {
+        ...book,
+        chapters: book.chapters.map((chapter) => ({
+          ...chapter,
+          recipeIds: chapter.recipeIds.filter((recipeId) => recipeId !== id),
+          pageNumbers: Object.fromEntries(
+            Object.entries(chapter.pageNumbers).filter(
+              ([recipeId]) => recipeId !== id
+            )
+          ),
+        })),
+        updatedAt: now(),
+      },
+    });
+  }
+  await commitLocalMutations(database, mutations);
 }
 
 function validateLeftoverDraft(draft: LeftoverDraft): void {
@@ -2874,7 +3654,9 @@ function validateDefrostTime(
     !Number.isFinite(defrostTimeMinutes) ||
     defrostTimeMinutes <= 0
   ) {
-    throw new Error('Defrost time must be greater than zero for freezer items.');
+    throw new Error(
+      'Defrost time must be greater than zero for freezer items.'
+    );
   }
   return defrostTimeMinutes;
 }
@@ -2907,7 +3689,7 @@ export async function saveLeftover(
     );
   }
 
-  await database.put('leftovers', {
+  const leftover: Leftover = {
     id: existing?.id ?? createId('leftover'),
     name: draft.name.trim(),
     storage: draft.storage,
@@ -2923,36 +3705,54 @@ export async function saveLeftover(
     ),
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
-  });
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'leftover',
+      entityId: leftover.id,
+      operation: 'put',
+      payload: leftover,
+    },
+  ]);
 }
 
 export async function deleteLeftover(id: string): Promise<void> {
   const database = await getDatabase();
-  const transaction = database.transaction(
-    ['leftovers', 'mealPlanEntries', 'mealPlanCandidates'],
-    'readwrite'
-  );
   const [entries, candidates] = await Promise.all([
-    transaction.objectStore('mealPlanEntries').getAll(),
-    transaction.objectStore('mealPlanCandidates').getAll(),
+    database.getAll('mealPlanEntries'),
+    database.getAll('mealPlanCandidates'),
   ]);
-  await Promise.all([
-    transaction.objectStore('leftovers').delete(id),
+  await commitLocalMutations(database, [
+    {
+      entityType: 'leftover',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
     ...entries
       .filter((entry) => entry.itemType === 'leftover' && entry.itemId === id)
-      .map((entry) =>
-        transaction.objectStore('mealPlanEntries').delete(entry.id)
+      .map(
+        (entry): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: entry.id,
+          operation: 'delete',
+          payload: null,
+        })
       ),
     ...candidates
       .filter(
         (candidate) =>
           candidate.itemType === 'leftover' && candidate.itemId === id
       )
-      .map((candidate) =>
-        transaction.objectStore('mealPlanCandidates').delete(candidate.id)
+      .map(
+        (candidate): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: candidate.id,
+          operation: 'delete',
+          payload: null,
+        })
       ),
   ]);
-  await transaction.done;
 }
 
 export async function saveLocation(
@@ -2969,25 +3769,24 @@ export async function saveLocation(
   }
 
   const database = await getDatabase();
-  const transaction = database.transaction(
-    ['locations', 'ingredients', 'tools'],
-    'readwrite'
-  );
-  const locations = transaction.objectStore('locations');
-  const existing = existingId ? await locations.get(existingId) : undefined;
+  const existing = existingId
+    ? await database.get('locations', existingId)
+    : undefined;
   if (existingId && !existing) {
     throw new Error('Location not found.');
   }
   const normalizedName = normalizeName(name);
-  const duplicate = await locations
-    .index('by-normalized-name')
-    .get(normalizedName);
+  const duplicate = await database.getFromIndex(
+    'locations',
+    'by-normalized-name',
+    normalizedName
+  );
   if (duplicate && duplicate.id !== existingId) {
     throw new Error('A location with this name already exists.');
   }
 
   const timestamp = now();
-  await locations.put({
+  const location: KitchenLocation = {
     id: existing?.id ?? createId('location'),
     name,
     normalizedName,
@@ -2995,38 +3794,53 @@ export async function saveLocation(
     source: existing?.source ?? 'custom',
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
-  });
+  };
+  const mutations: PendingLocalMutation[] = [
+    {
+      entityType: 'location',
+      entityId: location.id,
+      operation: 'put',
+      payload: location,
+    },
+  ];
 
   if (existing && existing.normalizedName !== normalizedName) {
-    const ingredients = await transaction.objectStore('ingredients').getAll();
-    const tools = await transaction.objectStore('tools').getAll();
-    await Promise.all([
-      ...ingredients
-        .filter(
-          (ingredient) =>
-            normalizeName(ingredient.location) === existing.normalizedName
-        )
-        .map((ingredient) =>
-          transaction.objectStore('ingredients').put({
-            ...ingredient,
-            location: name,
-            updatedAt: timestamp,
-          })
-        ),
-      ...tools
-        .filter(
-          (tool) => normalizeName(tool.location) === existing.normalizedName
-        )
-        .map((tool) =>
-          transaction.objectStore('tools').put({
-            ...tool,
-            location: name,
-            updatedAt: timestamp,
-          })
-        ),
+    const [ingredients, tools] = await Promise.all([
+      database.getAll('ingredients'),
+      database.getAll('tools'),
     ]);
+    for (const ingredient of ingredients.filter(
+      (candidate) =>
+        normalizeName(candidate.location) === existing.normalizedName
+    )) {
+      mutations.push({
+        entityType: 'ingredient',
+        entityId: ingredient.id,
+        operation: 'put',
+        payload: {
+          ...ingredient,
+          location: name,
+          updatedAt: timestamp,
+        },
+      });
+    }
+    for (const tool of tools.filter(
+      (candidate) =>
+        normalizeName(candidate.location) === existing.normalizedName
+    )) {
+      mutations.push({
+        entityType: 'tool',
+        entityId: tool.id,
+        operation: 'put',
+        payload: {
+          ...tool,
+          location: name,
+          updatedAt: timestamp,
+        },
+      });
+    }
   }
-  await transaction.done;
+  await commitLocalMutations(database, mutations);
 }
 
 export async function deleteLocation(id: string): Promise<void> {
@@ -3058,12 +3872,89 @@ export async function deleteLocation(id: string): Promise<void> {
       } before deleting this location.`
     );
   }
-  await transaction.objectStore('locations').delete(id);
   await transaction.done;
+  await commitLocalMutations(database, [
+    {
+      entityType: 'location',
+      entityId: id,
+      operation: 'delete',
+      payload: null,
+    },
+  ]);
 }
 
 export async function resetInventory(): Promise<void> {
   const database = await getDatabase();
+  if (activePartition.kind === 'account') {
+    const snapshot = await loadInventory();
+    await commitLocalMutations(database, [
+      ...snapshot.ingredients.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'ingredient',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.tools.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'tool',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.recipes.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'recipe',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.recipeBooks.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'recipeBook',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.leftovers.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'leftover',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.locations.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'location',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.mealPlanEntries.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.mealPlanCandidates.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+    ]);
+    return;
+  }
   const transaction = database.transaction(
     [
       'ingredients',
@@ -3075,6 +3966,9 @@ export async function resetInventory(): Promise<void> {
       'mealPlanEntries',
       'mealPlanCandidates',
       'metadata',
+      'syncOutbox',
+      'syncMetadata',
+      'syncTombstones',
     ],
     'readwrite'
   );
@@ -3088,6 +3982,9 @@ export async function resetInventory(): Promise<void> {
     transaction.objectStore('mealPlanEntries').clear(),
     transaction.objectStore('mealPlanCandidates').clear(),
     transaction.objectStore('metadata').clear(),
+    transaction.objectStore('syncOutbox').clear(),
+    transaction.objectStore('syncMetadata').clear(),
+    transaction.objectStore('syncTombstones').clear(),
   ]);
   await transaction.done;
   await seedStarterCatalog(database);
