@@ -75,6 +75,7 @@ import {
 } from '@inventory/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { SyncSettings } from './sync-settings';
 
 type Theme = 'light' | 'dark';
 
@@ -156,7 +157,8 @@ export function App() {
       readyRecipeCount={
         snapshot?.recipes.filter(
           (recipe) =>
-            evaluateRecipe(recipe, snapshot.ingredients, snapshot.tools).cookable
+            evaluateRecipe(recipe, snapshot.ingredients, snapshot.tools)
+              .cookable
         ).length ?? 0
       }
       onToggleTheme={() =>
@@ -383,9 +385,7 @@ export function App() {
             element={
               <LeftoverDetailRoute
                 snapshot={snapshot}
-                onSave={(draft, id) =>
-                  mutate(() => saveLeftover(draft, id))
-                }
+                onSave={(draft, id) => mutate(() => saveLeftover(draft, id))}
               />
             }
           />
@@ -535,6 +535,7 @@ export function App() {
                     }
                   })
                 }
+                onSyncComplete={refresh}
               />
             }
           />
@@ -592,11 +593,7 @@ function RecipeBookDetailRoute({
   );
 }
 
-function RecipeBookChapterRoute({
-  snapshot,
-}: {
-  snapshot: InventorySnapshot;
-}) {
+function RecipeBookChapterRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { chapterId, recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
   if (!book?.inCollection || !chapterId) {
@@ -774,13 +771,19 @@ function RecipeEditorRoute({
   );
 }
 
-function SettingsPage({ onReset }: { onReset: () => Promise<void> }) {
+function SettingsPage({
+  onReset,
+  onSyncComplete,
+}: {
+  onReset: () => Promise<void>;
+  onSyncComplete: () => Promise<void>;
+}) {
   return (
     <>
       <PageHeader
         eyebrow="Local-first"
         title="Settings"
-        description="Inventory data is stored only in this browser using IndexedDB."
+        description="Inventory data is stored in this browser first, with optional account-backed sync when the app is configured for the API."
         navigationPath="/settings"
       />
       <section className="wm-card settings-card">
@@ -791,10 +794,11 @@ function SettingsPage({ onReset }: { onReset: () => Promise<void> }) {
           ingredients never block a recipe.
         </p>
         <p>
-          There is no account or cloud synchronization in this version. Clearing
-          site data will remove your inventory.
+          Cloud synchronization is optional. Clearing site data will remove the
+          local guest inventory and any unsynced account changes on this device.
         </p>
       </section>
+      <SyncSettings onSyncComplete={onSyncComplete} />
       <section className="wm-card settings-card">
         <h2>Reset local data</h2>
         <p>
