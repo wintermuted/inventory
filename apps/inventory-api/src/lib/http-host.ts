@@ -21,6 +21,7 @@ export interface InventoryHttpHostOptions {
   allowedOrigins?: string[];
   maximumBodyBytes?: number;
   createRequestId?: () => string;
+  readinessCheck?: () => Promise<void>;
   logRequest?: (event: InventoryHttpRequestLogEvent) => void;
 }
 
@@ -310,12 +311,32 @@ export function createInventoryHttpServer(
     }
 
     const url = new URL(request.url ?? '/', 'http://localhost');
-    if (
-      request.method === 'GET' &&
-      (url.pathname === '/health' || url.pathname === '/ready')
-    ) {
+    if (request.method === 'GET' && url.pathname === '/health') {
       statusCode = 200;
       sendJson(response, 200, { status: 'ok' }, requestId);
+      log();
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/ready') {
+      try {
+        await options.readinessCheck?.();
+        statusCode = 200;
+        sendJson(response, 200, { status: 'ok' }, requestId);
+      } catch {
+        statusCode = 503;
+        errorCode = 'service_unavailable';
+        sendJson(
+          response,
+          statusCode,
+          {
+            requestId,
+            code: errorCode,
+            message: 'The server is not ready.',
+            retryable: true,
+          } satisfies SyncApiError,
+          requestId
+        );
+      }
       log();
       return;
     }

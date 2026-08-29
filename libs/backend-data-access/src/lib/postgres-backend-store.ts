@@ -214,6 +214,10 @@ export class PostgreSQLBackendStore implements BackendStore {
     }
   }
 
+  async checkReady(): Promise<void> {
+    await this.pool.query('SELECT 1');
+  }
+
   async resolveAccount(identity: VerifiedIdentity): Promise<string> {
     const [issuer, subject] = identityKey(identity);
     const client = await this.pool.connect();
