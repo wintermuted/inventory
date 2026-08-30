@@ -7,9 +7,23 @@ description: 'A guide to the current local-first architecture of the Inventory a
 
 ## Overview
 
-Inventory currently ships as a browser-only cooking inventory and recipe application. Its runtime keeps cooking decisions useful without requiring an account, server, or network connection: React renders the experience, framework-independent domain functions make decisions, and IndexedDB persists the user's data in the browser ([README.md:3](../README.md#L3), [README.md:12](../README.md#L12)).
+Inventory ships as a local-first cooking inventory and recipe application. Its
+default runtime keeps cooking decisions useful without requiring an account,
+server, or network connection: React renders the experience,
+framework-independent domain functions make decisions, and IndexedDB persists
+the user's data in the browser ([README.md:3](../README.md#L3),
+[README.md:12](../README.md#L12)).
 
-This documentation describes the code that exists today. Provider-neutral sync contracts, sync-capable browser persistence, an independently tested backend application core, and a localhost-only development HTTP adapter now exist. The shipped application remains browser-only because no production identity adapter, durable backend store, deployed host, or synchronization coordinator connects those boundaries ([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1), [inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [http-host.ts:1](../apps/inventory-api/src/lib/http-host.ts#L1), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
+This documentation describes the code that exists today. Provider-neutral sync
+contracts, sync-capable browser persistence, an independently tested backend
+application core, a production OIDC/JWKS runtime, PostgreSQL persistence, and an
+opt-in browser sync panel now exist. The application remains local-first: builds
+without a configured API URL keep using the guest browser partition, while
+configured deployments can connect the Settings sync flow to the backend
+([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1),
+[production-runtime.ts:40](../apps/inventory-api/src/lib/production-runtime.ts#L40),
+[postgres-backend-store.ts:201](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L201),
+[sync-settings.tsx:18](../apps/inventory-web/src/app/sync-settings.tsx#L18)).
 
 ## Documentation map
 
@@ -20,10 +34,11 @@ flowchart LR
     Start --> System[System architecture]
     System --> Domain[Domain and data]
     Domain --> Runtime[Runtime and delivery]
+    Runtime --> Deployment[Deployment options]
     Start --> Decisions[Decision records]
 
     classDef doc fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Start,Agents,System,Domain,Runtime,Decisions doc
+    class Start,Agents,System,Domain,Runtime,Deployment,Decisions doc
 ```
 
 | Page                                              | Question it answers                                                            | Primary evidence                                                                                                                                                                                            |
@@ -32,11 +47,19 @@ flowchart LR
 | [System architecture](./system-architecture.md)   | Where are responsibilities placed, and which dependencies are allowed?         | Application composition in [`app.tsx`](../apps/inventory-web/src/app/app.tsx), package boundaries in [`package.json`](../package.json), and the shared shell in [`ui.tsx`](../libs/ui/src/lib/ui.tsx)       |
 | [Domain and data](./domain-and-data.md)           | What does the application store, and where do its business rules run?          | Domain contracts in [`domain.ts`](../libs/domain/src/lib/domain.ts) and IndexedDB access in [`data-access.ts`](../libs/data-access/src/lib/data-access.ts)                                                  |
 | [Runtime and delivery](./runtime-and-delivery.md) | How does the app start, refresh, test, and reach GitHub Pages?                 | Bootstrap in [`main.tsx`](../apps/inventory-web/src/main.tsx), PWA configuration in [`vite.config.ts`](../apps/inventory-web/vite.config.ts), and GitHub Actions in [`ci.yml`](../.github/workflows/ci.yml) |
+| [Deployment options](./deployment-options.md)     | Where can the backend architecture be hosted, and what should it cost?         | Production API configuration in [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts), the API [`Dockerfile`](../apps/inventory-api/Dockerfile), and the deployment runbook                  |
 | [Architecture decisions](./decisions/README.md)   | Which account-persistence constraints are already accepted?                    | Accepted records for offline authority, conflict ordering, identity scoping, and provider-neutral boundaries                                                                                                |
 
 ## Architecture at a glance
 
-The workspace is an npm-based Nx TypeScript monorepo. The web application is the shipped runtime composition root: it imports persistence operations, domain functions, feature pages, and UI primitives, then wires them to routes ([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1), [app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)). The backend application core and its in-memory transactional adapter form a separate, independently tested boundary and are not connected to the browser runtime.
+The workspace is an npm-based Nx TypeScript monorepo. The web application is the
+shipped runtime composition root: it imports persistence operations, domain
+functions, feature pages, and UI primitives, then wires them to routes
+([app.tsx:1](../apps/inventory-web/src/app/app.tsx#L1),
+[app.tsx:170](../apps/inventory-web/src/app/app.tsx#L170)). The backend
+application core is a separate runtime boundary for account-backed
+synchronization, with an in-memory adapter for tests/development and a
+PostgreSQL adapter for production deployments.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
