@@ -28,9 +28,14 @@ const productionConfig: ProductionInventoryServerConfig = {
 
 class StubStore implements BackendStore {
   closed = false;
+  readyChecks = 0;
 
   async close(): Promise<void> {
     this.closed = true;
+  }
+
+  async checkReady(): Promise<void> {
+    this.readyChecks += 1;
   }
 
   async resolveAccount(): Promise<string> {
@@ -96,6 +101,36 @@ describe('production runtime composition', () => {
     expect(response.writeHead).toHaveBeenCalledWith(
       204,
       expect.objectContaining({ 'x-content-type-options': 'nosniff' })
+    );
+    await runtime.close();
+  });
+
+  it('wires readiness checks to the production store', async () => {
+    const store = new StubStore();
+    const runtime = createProductionInventoryRuntime(productionConfig, {
+      createStore: () => store,
+      createIdentityVerifier: () => new StubVerifier(),
+    });
+    const request = {
+      method: 'GET',
+      url: '/ready',
+      headers: {},
+    } as IncomingMessage;
+    const response = {
+      setHeader: vi.fn(),
+      writeHead: vi.fn(),
+      end: vi.fn(),
+    } as unknown as ServerResponse;
+
+    runtime.server.emit('request', request, response);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(store.readyChecks).toBe(1);
+    expect(response.writeHead).toHaveBeenCalledWith(
+      200,
+      expect.objectContaining({
+        'content-type': 'application/json; charset=utf-8',
+      })
     );
     await runtime.close();
   });

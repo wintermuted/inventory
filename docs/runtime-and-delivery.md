@@ -17,7 +17,7 @@ The workspace includes provider-neutral sync contracts, runtime validators, sync
 
 `npm run dev` uses Nx to run the web and API `serve` targets concurrently. Vite serves the PWA at `http://localhost:4200`; `vite-node` watches the API TypeScript sources and serves health, readiness, and `/v1` JSON routes at `http://localhost:3333`. The local adapter uses `Bearer dev:<subject>` to create a stable development identity and permits the local PWA origin. This identity format and the in-memory store are development conveniences, not production authentication or persistence ([package.json:9](../package.json#L9), [server.dev.ts:1](../apps/inventory-api/src/server.dev.ts#L1), [http-host.ts:29](../apps/inventory-api/src/lib/http-host.ts#L29)).
 
-Production server configuration is parsed separately and fails fast when required identity, origin, or database settings are missing. The production composition root validates OIDC/JWKS bearer access tokens, composes `InventoryApi` with `PostgreSQLBackendStore`, and registers lifecycle cleanup for the HTTP server and owned database pool. Migrations still run through the explicit `npm run db:migrate` command before deployment rather than as a request-time side effect ([server-config.ts:133](../apps/inventory-api/src/lib/server-config.ts#L133), [oidc-identity-verifier.ts:24](../apps/inventory-api/src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../apps/inventory-api/src/lib/production-runtime.ts#L38), [postgres-backend-store.ts:185](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185), [postgres-migrations.ts:46](../libs/backend-data-access/src/lib/postgres-migrations.ts#L46), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [0005-production-api-server-boundary.md](./decisions/0005-production-api-server-boundary.md)).
+Production server configuration is parsed separately and fails fast when required identity, origin, or database settings are missing. The production composition root validates OIDC/JWKS bearer access tokens, composes `InventoryApi` with `PostgreSQLBackendStore`, registers lifecycle cleanup for the HTTP server and owned database pool, and checks the database from `/ready`. Migrations still run through the explicit `npm run db:migrate` command before deployment rather than as a request-time side effect. The package-local production deployment runbook captures the provider-neutral rollout, verification, and rollback checklist ([server-config.ts:133](../apps/inventory-api/src/lib/server-config.ts#L133), [oidc-identity-verifier.ts:24](../apps/inventory-api/src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../apps/inventory-api/src/lib/production-runtime.ts#L38), [postgres-backend-store.ts:185](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185), [postgres-migrations.ts:46](../libs/backend-data-access/src/lib/postgres-migrations.ts#L46), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [production-deployment.md](../apps/inventory-api/docs/production-deployment.md), [0005-production-api-server-boundary.md](./decisions/0005-production-api-server-boundary.md)).
 
 ### Local API endpoint reference
 
@@ -44,6 +44,16 @@ and a Bruno collection for exercising the local endpoints
 [bruno.json](../apps/inventory-api/bruno/bruno.json)).
 Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
 the Swagger UI locally.
+
+The web app includes an opt-in cloud sync panel on Settings when
+`VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from
+the configured identity provider, registers a stable browser device, switches
+the local data-access layer into the returned account partition, pushes queued
+local mutations, and pulls remote records back into IndexedDB. Builds without
+`VITE_INVENTORY_API_URL` keep the Settings page local-only and do not call the
+backend ([sync-settings.tsx](../apps/inventory-web/src/app/sync-settings.tsx),
+[sync-runtime.ts](../apps/inventory-web/src/app/sync-runtime.ts),
+[sync-client.ts](../apps/inventory-web/src/app/sync-client.ts)).
 
 ## Architecture
 

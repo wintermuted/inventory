@@ -7,7 +7,7 @@ description: 'Package-local guide for the Inventory development API and backend 
 
 `@inventory/inventory-api` is the backend application package for account-scoped synchronization. It owns the provider-neutral `InventoryApi` use-case boundary, the Node HTTP adapter, server configuration parsing, and server lifecycle helpers ([inventory-api.ts:154](./src/lib/inventory-api.ts#L154), [http-host.ts:260](./src/lib/http-host.ts#L260), [server-config.ts:129](./src/lib/server-config.ts#L129), [server-runtime.ts:11](./src/lib/server-runtime.ts#L11)).
 
-`src/server.dev.ts` composes `InventoryApi`, `InMemoryBackendStore`, and `DevelopmentIdentityVerifier` for local development. `src/server.ts` is the production composition root: it parses production configuration, validates OIDC/JWKS bearer access tokens, composes `PostgreSQLBackendStore`, starts the Node HTTP host, and closes owned resources during shutdown ([server.dev.ts:19](./src/server.dev.ts#L19), [server.ts:3](./src/server.ts#L3), [oidc-identity-verifier.ts:24](./src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](./src/lib/production-runtime.ts#L38)).
+`src/server.dev.ts` composes `InventoryApi`, `InMemoryBackendStore`, and `DevelopmentIdentityVerifier` for local development. `src/server.ts` is the production composition root: it parses production configuration, validates OIDC/JWKS bearer access tokens, composes `PostgreSQLBackendStore`, starts the Node HTTP host, runs dependency-aware readiness, and closes owned resources during shutdown ([server.dev.ts:19](./src/server.dev.ts#L19), [server.ts:3](./src/server.ts#L3), [oidc-identity-verifier.ts:24](./src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](./src/lib/production-runtime.ts#L38)).
 
 ## Start the local API
 
@@ -44,6 +44,18 @@ $env:INVENTORY_API_DATABASE_URL = 'postgres://user:password@localhost:5432/inven
 npm run db:migrate
 ```
 
+For local PostgreSQL development:
+
+```powershell
+npm run db:up
+$env:INVENTORY_TEST_DATABASE_URL = '******localhost:55432/inventory'
+npm run db:test
+npm run db:down
+```
+
+The integration test target creates an isolated PostgreSQL schema, applies migrations, exercises the
+real `PostgreSQLBackendStore`, and drops the schema after the run.
+
 ## Production runtime
 
 Production mode requires the API to bind outside localhost, restrict CORS to explicit origins, validate OIDC access tokens, and connect to PostgreSQL. Required configuration:
@@ -72,19 +84,34 @@ npm run db:migrate
 npx vite-node apps/inventory-api/src/server.ts
 ```
 
+Build the production API container from the repository root:
+
+```powershell
+docker build -f apps\inventory-api\Dockerfile -t inventory-api:local .
+```
+
+Run it with production configuration supplied by the hosting environment:
+
+```powershell
+docker run --rm -p 3333:3333 --env-file .env.production inventory-api:local
+```
+
 ## Documentation
 
-| Document                               | Purpose                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [HTTP API](./docs/http-api.md)         | Endpoint behavior, authentication, error handling, and local development flows.            |
-| [OpenAPI spec](./docs/openapi.yaml)    | Swagger/OpenAPI 3.1 description of the implemented health/readiness and `/v1` JSON routes. |
-| [Bruno collection](./bruno/bruno.json) | Local request collection for exercising the development API.                               |
+| Document                                                 | Purpose                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [HTTP API](./docs/http-api.md)                           | Endpoint behavior, authentication, error handling, and local development flows.            |
+| [OpenAPI spec](./docs/openapi.yaml)                      | Swagger/OpenAPI 3.1 description of the implemented health/readiness and `/v1` JSON routes. |
+| [Production deployment](./docs/production-deployment.md) | Provider-neutral production runtime, rollout, and rollback runbook.                        |
+| [Bruno collection](./bruno/bruno.json)                   | Local request collection for exercising the development API.                               |
 
 ## Authentication
 
 The local HTTP adapter requires `Authorization: Bearer dev:<subject>` for `/v1` routes. The development verifier turns that subject into a stable local identity with issuer `inventory-development`; it is not production authentication ([http-host.ts:65](./src/lib/http-host.ts#L65), [http-host.ts:158](./src/lib/http-host.ts#L158)).
 
 Production `/v1` routes require a bearer OIDC access token. The production verifier validates the configured issuer, audience, JWKS signature, expiry/not-before claims, stable subject, and optional required scopes, then passes only `{ issuer, subject }` to `InventoryApi` ([oidc-identity-verifier.ts:40](./src/lib/oidc-identity-verifier.ts#L40)).
+
+`/health` remains a process liveness check. `/ready` runs the configured production readiness check and returns `503 service_unavailable` when PostgreSQL is unavailable.
 
 ## Implemented endpoints
 

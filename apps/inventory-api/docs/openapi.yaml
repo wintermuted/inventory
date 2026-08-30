@@ -2,10 +2,12 @@ openapi: 3.1.0
 info:
   title: Inventory API
   version: 0.0.1
-  description: Local development API for provider-neutral Inventory synchronization.
+  description: Provider-neutral Inventory synchronization API. Local development accepts `dev:<subject>` bearer tokens; production validates OIDC/JWKS bearer access tokens from configured identity settings.
 servers:
   - url: http://localhost:3333
     description: Local development server
+  - url: https://api.example.invalid
+    description: Production deployment placeholder
 tags:
   - name: Operations
   - name: Devices
@@ -36,11 +38,17 @@ paths:
       security: []
       responses:
         '200':
-          description: The API process is ready to accept local requests.
+          description: The API process and required dependencies are ready.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/StatusResponse'
+        '503':
+          description: The API process is live but one or more dependencies are unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncApiError'
   /v1/devices/register:
     post:
       tags:
@@ -294,8 +302,8 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Development token
-      description: Local development uses tokens in the form dev:<subject>.
+      bearerFormat: JWT
+      description: Local development uses tokens in the form `dev:<subject>`. Production requires an OIDC/JWKS access token whose issuer, audience, signature, time claims, subject, and optional scopes match the configured environment.
   parameters:
     ImportId:
       name: id
