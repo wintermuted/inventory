@@ -69,6 +69,33 @@
       "dependsOrder": "parallel",
       "inAgents": true,
       "problemMatcher": []
+    },
+    {
+      "label": "Start local PostgreSQL",
+      "type": "shell",
+      "command": "npm run db:up",
+      "inAgents": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Stop local PostgreSQL",
+      "type": "shell",
+      "command": "npm run db:down",
+      "inAgents": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run PostgreSQL integration tests",
+      "type": "shell",
+      "command": "npm run db:test",
+      "inAgents": true,
+      "options": {
+        "env": {
+          "INVENTORY_TEST_DATABASE_URL": "postgres://inventory:inventory@localhost:55432/inventory",
+          "NX_DAEMON": "false"
+        }
+      },
+      "problemMatcher": []
     }
   ]
 }

@@ -39,7 +39,10 @@ domain and persistence model, runtime flows, and delivery pipeline.
 ```powershell
 npm start
 npm run dev
+npm run db:up
 npm run db:migrate
+npm run db:test
+npm run db:down
 npm test
 npm run typecheck
 npm run lint
@@ -54,7 +57,10 @@ the PWA and the development API together; the API listens on
 `dev:<subject>`. `npm run db:migrate` applies the PostgreSQL backend schema to
 `INVENTORY_API_DATABASE_URL`; the production server validates OIDC/JWKS bearer
 access tokens and composes the PostgreSQL backend store when production
-environment variables are provided.
+environment variables are provided. Use `npm run db:up` and `npm run db:down`
+to manage the local Docker PostgreSQL instance, and set
+`INVENTORY_TEST_DATABASE_URL=postgres://inventory:inventory@localhost:55432/inventory`
+before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 
 CI runs the validation targets for pull requests.
 
