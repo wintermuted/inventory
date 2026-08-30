@@ -1,0 +1,70 @@
+name: Azure Infra CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/azure-infra-ci.yml'
+      - 'apps/inventory-api/docs/production-deployment.md'
+      - 'apps/inventory-web/public/staticwebapp.config.json'
+      - 'docs/azure-iac-deployment-plan.md'
+      - 'docs/deployment-options.md'
+      - 'docs/runtime-and-delivery.md'
+      - 'infra/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/azure-infra-ci.yml'
+      - 'apps/inventory-api/docs/production-deployment.md'
+      - 'apps/inventory-web/public/staticwebapp.config.json'
+      - 'docs/azure-iac-deployment-plan.md'
+      - 'docs/deployment-options.md'
+      - 'docs/runtime-and-delivery.md'
+      - 'infra/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting
+        run: |
+          npx prettier --check \
+            .github/workflows/azure-infra-ci.yml \
+            infra/README.md \
+            infra/deploy-azure.workflow.yml \
+            docs/azure-iac-deployment-plan.md \
+            docs/deployment-options.md \
+            docs/runtime-and-delivery.md \
+            apps/inventory-api/docs/production-deployment.md \
+            apps/inventory-web/public/staticwebapp.config.json
+
+      - name: Build Bicep templates
+        run: |
+          az bicep build --file infra/main.bicep --outfile "$RUNNER_TEMP/main.json"
+          az bicep build-params --file infra/parameters/dev.bicepparam --outfile "$RUNNER_TEMP/dev.parameters.json"
+          az bicep build-params --file infra/parameters/prod.bicepparam --outfile "$RUNNER_TEMP/prod.parameters.json"
+
+      - name: Ensure generated Bicep output did not dirty the workspace
+        shell: bash
+        run: |
+          test ! -f infra/main.json
+          test ! -f infra/parameters/dev.json
+          test ! -f infra/parameters/prod.json
+
+      - name: Build web app with Static Web Apps config
+        run: |
+          npx nx build @inventory/inventory-web
+          test -f apps/inventory-web/dist/staticwebapp.config.json
