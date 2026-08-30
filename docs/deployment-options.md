@@ -107,6 +107,10 @@ networking, and controlled rollouts.
 | Database | Azure Database for PostgreSQL Flexible Server | The backend store accepts a PostgreSQL connection string and owns a pool for runtime operations ([postgres-backend-store.ts:201](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L201)).                       |
 | Identity | Entra ID or Entra External ID                 | The verifier expects standard OIDC issuer, audience, JWKS URL, and optional scopes ([server-config.ts:172](../apps/inventory-api/src/lib/server-config.ts#L172)).                                                            |
 
+The checked-in [Azure IaC deployment plan](./azure-iac-deployment-plan.md) and
+[infra runbook](../infra/README.md) define the first Bicep implementation for
+this path, including dev/prod parameters and a GitHub Actions deployment flow.
+
 Approximate low-traffic cost:
 
 - Static Web Apps Free can host early non-critical deployments; Standard is

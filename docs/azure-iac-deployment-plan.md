@@ -29,7 +29,7 @@ up and repeatably redeploy that Azure stack.
 - **Environments:** Dev and prod from the start. Use parameterized Bicep with
   one resource group per environment and environment-specific parameter files.
 
-## Proposed repository structure
+## Repository structure
 
 ```text
 infra/
@@ -40,6 +40,7 @@ infra/
     static-web-app.bicep
     container-apps-environment.bicep
     container-app-api.bicep
+    container-app-migration-job.bicep
     postgres-flexible-server.bicep
     log-analytics.bicep
   parameters/
@@ -57,6 +58,7 @@ infra/
 | Azure Container Registry                | Stores the API image built from [`apps/inventory-api/Dockerfile`](../apps/inventory-api/Dockerfile).                                                                                                                                                     |
 | Container Apps environment              | Hosts the API container app.                                                                                                                                                                                                                             |
 | Container App API                       | Runs `inventory-api`; dev can scale to zero, while prod should keep at least one warm replica. Environment variables and secrets map to the `INVENTORY_API_*` settings required by [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts). |
+| Container Apps migration job            | Runs `npm run db:migrate` inside Azure with the same database secret and image as the API.                                                                                                                                                               |
 | PostgreSQL Flexible Server and database | Durable backend store for account-backed sync. Start with burstable SKUs and tune after observed usage.                                                                                                                                                  |
 | Azure Static Web App                    | Hosts the Vite build of `inventory-web` and exposes `VITE_INVENTORY_API_URL` pointing at the Container App endpoint.                                                                                                                                     |
 | Entra External ID app registrations     | Manual or scripted prerequisite for issuer, audience, JWKS URL, scopes, and user flow configuration.                                                                                                                                                     |
@@ -87,7 +89,7 @@ infra/
 
 1. Scaffold the `infra/` Bicep modules for Log Analytics, Azure Container
    Registry, the Container Apps environment, the API Container App, PostgreSQL
-   Flexible Server, and Azure Static Web Apps.
+   Flexible Server, Azure Static Web Apps, and the database migration job.
 2. Add `infra/parameters/dev.bicepparam` and
    `infra/parameters/prod.bicepparam` with environment-specific naming, region,
    scale, and SKU choices.
@@ -96,11 +98,13 @@ infra/
 4. Author `infra/README.md` with prerequisites, resource provider registration,
    manual Entra External ID setup, and `az deployment sub create` commands for
    dev and prod.
-5. Add `.github/workflows/deploy-azure.yml` to log in with Azure OIDC, build and
-   push the API image, run Bicep what-if and deploy, run `npm run db:migrate`,
-   deploy the Static Web App, and verify `/ready`.
+5. Add `infra/deploy-azure.workflow.yml` as the GitHub Actions workflow template
+   to log in with Azure OIDC, build and push the API image, run Bicep what-if and
+   deploy, run `npm run db:migrate`, deploy the Static Web App, and verify
+   `/ready`. Copy it to `.github/workflows/deploy-azure.yml` with a credential
+   that has `workflow` scope when the workflow is ready to activate.
 6. Update the deployment docs to reference the new `infra/` runbook and workflow
-   once the IaC files exist.
+   template once the IaC files exist.
 7. Validate with `az bicep build` or Bicep lint for all templates and a `what-if`
    dry run against a scratch subscription or resource group before merging.
 

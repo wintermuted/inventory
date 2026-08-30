@@ -78,6 +78,25 @@ For provider comparison, platform fit, and rough monthly cost estimates, see
 the repository-level [deployment options](../../../docs/deployment-options.md)
 page.
 
+### Azure Bicep deployment
+
+The repository includes an Azure-specific Bicep implementation in
+[`infra/`](../../../infra/) for the reference stack:
+
+- Azure Static Web Apps for the frontend.
+- Azure Container Apps for the API container.
+- An Azure Container Apps manual job for `npm run db:migrate`.
+- Azure Database for PostgreSQL Flexible Server for durable account data.
+- Azure Container Registry for the API image.
+- Log Analytics for Container Apps diagnostics.
+
+Use [`infra/README.md`](../../../infra/README.md) for prerequisites, Entra
+External ID setup notes, local `az deployment` commands, and the GitHub Actions
+environment secrets/variables required by
+[`deploy-azure.workflow.yml`](../../../infra/deploy-azure.workflow.yml). Copy the
+template to `.github/workflows/deploy-azure.yml` with a GitHub credential that has
+`workflow` scope when the workflow is ready to be activated.
+
 ## Rolling updates
 
 1. Deploy the new artifact without changing browser traffic routing.
