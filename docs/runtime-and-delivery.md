@@ -7,11 +7,29 @@ description: 'How Inventory starts, routes, persists, validates, and deploys as 
 
 ## Overview
 
-Inventory ships as static browser assets. Vite builds the React application, `vite-plugin-pwa` adds installable PWA behavior, React Router handles client-side routes, and GitHub Pages hosts production and pull-request builds under configurable base paths ([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1), [main.tsx:1](../apps/inventory-web/src/main.tsx#L1), [deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)).
+Inventory ships as static browser assets. Vite builds the React application,
+`vite-plugin-pwa` adds installable PWA behavior, React Router handles
+client-side routes, and GitHub Pages hosts production and pull-request builds
+under configurable base paths ([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1),
+[main.tsx:1](../apps/inventory-web/src/main.tsx#L1),
+[deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)).
 
-Runtime state has two persistence channels: IndexedDB holds inventory domain records and `localStorage` holds theme preferences ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27), [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). No server is contacted for application data ([README.md:12](../README.md#L12)).
+Runtime state has two local persistence channels by default: IndexedDB holds
+inventory domain records and `localStorage` holds theme preferences
+([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27),
+[app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). Account-backed sync is
+opt-in from Settings and only contacts the backend when an API URL and token are
+provided ([sync-settings.tsx:75](../apps/inventory-web/src/app/sync-settings.tsx#L75)).
 
-The workspace includes provider-neutral sync contracts, runtime validators, sync-capable IndexedDB partitions with an ordered outbox, and a provider-neutral backend application core. A localhost-only development HTTP adapter exposes that core against the in-memory transactional store. The shipped application still runs in the guest partition because production credential verification, the browser synchronization coordinator, durable cloud persistence, and backend deployment remain unimplemented ([inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154), [http-host.ts:1](../apps/inventory-api/src/lib/http-host.ts#L1), [backend-data-access.ts:205](../libs/backend-data-access/src/lib/backend-data-access.ts#L205)).
+The workspace includes provider-neutral sync contracts, runtime validators,
+sync-capable IndexedDB partitions with an ordered outbox, a provider-neutral
+backend application core, a development HTTP adapter, and a production runtime
+that composes OIDC verification with PostgreSQL persistence. Backend deployment
+is now a platform-selection problem rather than a missing runtime boundary
+([inventory-api.ts:154](../apps/inventory-api/src/lib/inventory-api.ts#L154),
+[http-host.ts:1](../apps/inventory-api/src/lib/http-host.ts#L1),
+[production-runtime.ts:40](../apps/inventory-api/src/lib/production-runtime.ts#L40),
+[postgres-backend-store.ts:201](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L201)).
 
 ### Local full-stack development
 
@@ -44,6 +62,10 @@ and a Bruno collection for exercising the local endpoints
 [bruno.json](../apps/inventory-api/bruno/bruno.json)).
 Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
 the Swagger UI locally.
+
+The provider-neutral [deployment options](./deployment-options.md) page compares
+Azure, Render, Railway, Fly.io, and split Jamstack deployments for this runtime
+shape, including approximate monthly cost ranges and the required release flow.
 
 The web app includes an opt-in cloud sync panel on Settings when
 `VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from

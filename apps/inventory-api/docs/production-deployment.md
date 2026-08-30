@@ -28,7 +28,7 @@ real values to the repository.
 | `INVENTORY_API_DATABASE_URL`                  | PostgreSQL connection string for application data.                   |
 | `INVENTORY_API_IDENTITY_ISSUER`               | Expected OIDC issuer URL.                                            |
 | `INVENTORY_API_IDENTITY_AUDIENCE`             | Expected access-token audience.                                      |
-| `INVENTORY_API_IDENTITY_JWKS_URI`             | JWKS endpoint used to validate bearer token signatures.              |
+| `INVENTORY_API_IDENTITY_JWKS_URL`             | JWKS endpoint used to validate bearer token signatures.              |
 | `INVENTORY_API_IDENTITY_REQUIRED_SCOPES`      | Optional comma-separated scopes required in `scope` or `scp` claims. |
 | `INVENTORY_API_IDENTITY_CLOCK_TOLERANCE_SECS` | Optional token clock-skew tolerance, from 0 to 300 seconds.          |
 
@@ -73,6 +73,10 @@ real values to the repository.
 
 7. Exercise an authenticated `/v1` route with a token from the configured OIDC
    provider.
+
+For provider comparison, platform fit, and rough monthly cost estimates, see
+the repository-level [deployment options](../../../docs/deployment-options.md)
+page.
 
 ## Rolling updates
 
