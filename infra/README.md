@@ -72,6 +72,13 @@ az bicep build-params --file infra\parameters\dev.bicepparam
 az bicep build-params --file infra\parameters\prod.bicepparam
 ```
 
+The same source checks run in GitHub Actions through
+[`azure-infra-ci.yml`](../.github/workflows/azure-infra-ci.yml). That workflow
+does not need Azure credentials; it formats the deployment docs/configuration,
+builds the Bicep templates and parameter files, verifies generated Bicep JSON is
+not committed, and confirms the Static Web Apps config is packaged by the web
+build.
+
 Run a what-if before creating resources:
 
 ```powershell
