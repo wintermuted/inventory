@@ -80,9 +80,16 @@ not committed, and confirms the Static Web Apps config is packaged by the web
 build.
 
 The environment `location` controls the resource group, Container Apps,
-PostgreSQL, Container Registry, managed identity, and Log Analytics workspace.
-`staticWebAppLocation` is separate because Azure Static Web Apps is available
-only in selected regions; the checked-in dev and prod parameters use `eastus2`.
+Container Registry, managed identity, and Log Analytics workspace.
+`staticWebAppLocation` and `postgresLocation` are separate because Azure
+Static Web Apps and new PostgreSQL Flexible Server capacity are each
+available only in selected regions, and the allowed regions can differ per
+subscription and change over time. The checked-in dev and prod parameters use
+`eastus2` for Static Web Apps and `centralus` for PostgreSQL. If a deployment
+fails with `LocationNotAvailableForResourceType` or a Postgres `ParameterOutOfRange`
+error on `Version`, run `az postgres flexible-server list-skus --location <region>`
+or check the Static Web Apps documentation to find a supported region for
+your subscription, then update the relevant parameter.
 
 Run a what-if before creating resources:
 
