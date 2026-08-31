@@ -37,6 +37,9 @@ param postgresStorageGb int
 @description('Azure Static Web Apps SKU.')
 param staticWebAppSkuName string
 
+@description('Azure Static Web Apps region.')
+param staticWebAppLocation string
+
 @description('Expected OIDC issuer URL for Microsoft Entra External ID.')
 param identityIssuer string
 
@@ -141,7 +144,7 @@ module staticWebApp 'modules/static-web-app.bicep' = {
   name: 'static-web-app'
   params: {
     name: staticWebAppName
-    location: location
+    location: staticWebAppLocation
     skuName: staticWebAppSkuName
     tags: tags
   }

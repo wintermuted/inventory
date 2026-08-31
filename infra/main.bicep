@@ -48,6 +48,9 @@ param postgresStorageGb int = environmentName == 'prod' ? 64 : 32
 ])
 param staticWebAppSkuName string = environmentName == 'prod' ? 'Standard' : 'Free'
 
+@description('Azure Static Web Apps region. Static Web Apps is not available in every Azure region.')
+param staticWebAppLocation string = 'eastus2'
+
 @description('Expected OIDC issuer URL for Microsoft Entra External ID.')
 param identityIssuer string = ''
 
@@ -91,6 +94,7 @@ module resources 'resources.bicep' = {
     postgresSkuTier: postgresSkuTier
     postgresStorageGb: postgresStorageGb
     staticWebAppSkuName: staticWebAppSkuName
+    staticWebAppLocation: staticWebAppLocation
     identityIssuer: identityIssuer
     identityAudience: identityAudience
     identityJwksUrl: identityJwksUrl
