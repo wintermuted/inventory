@@ -8,6 +8,7 @@ param apiMaxReplicas = 3
 param postgresSkuName = 'Standard_B2s'
 param postgresSkuTier = 'Burstable'
 param postgresStorageGb = 64
+param postgresLocation = 'centralus'
 param staticWebAppSkuName = 'Standard'
 param staticWebAppLocation = 'eastus2'
 param additionalAllowedOrigins = []
