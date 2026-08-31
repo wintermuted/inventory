@@ -9,6 +9,7 @@ param postgresSkuName = 'Standard_B1ms'
 param postgresSkuTier = 'Burstable'
 param postgresStorageGb = 32
 param staticWebAppSkuName = 'Free'
+param staticWebAppLocation = 'eastus2'
 param additionalAllowedOrigins = []
 param tags = {
   workload: 'inventory'
