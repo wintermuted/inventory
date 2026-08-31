@@ -79,6 +79,11 @@ builds the Bicep templates and parameter files, verifies generated Bicep JSON is
 not committed, and confirms the Static Web Apps config is packaged by the web
 build.
 
+The environment `location` controls the resource group, Container Apps,
+PostgreSQL, Container Registry, managed identity, and Log Analytics workspace.
+`staticWebAppLocation` is separate because Azure Static Web Apps is available
+only in selected regions; the checked-in dev and prod parameters use `eastus2`.
+
 Run a what-if before creating resources:
 
 ```powershell
