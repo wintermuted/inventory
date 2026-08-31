@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/inventory/pr-preview/pr-39/sw.js', { scope: '/inventory/pr-preview/pr-39/' })})}
