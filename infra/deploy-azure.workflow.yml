@@ -145,8 +145,8 @@ jobs:
 
           for attempt in {1..60}; do
             status="$(az containerapp job execution show \
-              --name "${execution_name}" \
-              --job-name "${{ steps.foundation.outputs.migrationJobName }}" \
+              --name "${{ steps.foundation.outputs.migrationJobName }}" \
+              --job-execution-name "${execution_name}" \
               --resource-group "${{ steps.foundation.outputs.resourceGroupName }}" \
               --query properties.status \
               --output tsv)"
