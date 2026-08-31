@@ -105,13 +105,17 @@ jobs:
         if: ${{ !inputs.whatIfOnly }}
         id: image
         run: |
+          # ACR Tasks (az acr build) is blocked on some subscriptions, so build
+          # locally with Docker and push using an az-issued registry token instead.
           image_tag="inventory-api:${GITHUB_SHA}"
-          az acr build \
-            --registry "${{ steps.foundation.outputs.containerRegistryName }}" \
-            --image "${image_tag}" \
-            --file apps/inventory-api/Dockerfile \
-            .
-          echo "image=${{ steps.foundation.outputs.containerRegistryLoginServer }}/${image_tag}" >> "${GITHUB_OUTPUT}"
+          login_server="${{ steps.foundation.outputs.containerRegistryLoginServer }}"
+          image="${login_server}/${image_tag}"
+
+          az acr login --name "${{ steps.foundation.outputs.containerRegistryName }}"
+          docker build --file apps/inventory-api/Dockerfile --tag "${image}" .
+          docker push "${image}"
+
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
 
       - name: Deploy API image
         if: ${{ !inputs.whatIfOnly }}

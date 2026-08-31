@@ -91,6 +91,12 @@ error on `Version`, run `az postgres flexible-server list-skus --location <regio
 or check the Static Web Apps documentation to find a supported region for
 your subscription, then update the relevant parameter.
 
+The API image is built locally with `docker build`/`docker push` rather than
+`az acr build`. Some subscriptions (for example sponsorship or restricted
+subscriptions) return `TasksOperationsNotAllowed` for ACR Tasks, which
+`az acr build` relies on. Building and pushing with the Docker CLI avoids that
+restriction while still authenticating through `az acr login`.
+
 Run a what-if before creating resources:
 
 ```powershell
