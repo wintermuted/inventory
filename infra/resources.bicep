@@ -34,6 +34,9 @@ param postgresSkuTier string
 @description('PostgreSQL storage size in GiB.')
 param postgresStorageGb int
 
+@description('Azure region for PostgreSQL Flexible Server.')
+param postgresLocation string
+
 @description('Azure Static Web Apps SKU.')
 param staticWebAppSkuName string
 
@@ -130,7 +133,7 @@ module postgres 'modules/postgres-flexible-server.bicep' = {
   params: {
     serverName: postgresServerName
     databaseName: databaseName
-    location: location
+    location: postgresLocation
     administratorLogin: postgresAdministratorLogin
     administratorPassword: postgresAdministratorPassword
     skuName: postgresSkuName
@@ -151,9 +154,12 @@ module staticWebApp 'modules/static-web-app.bicep' = {
 }
 
 var staticWebAppOrigin = 'https://${staticWebApp.outputs.defaultHostname}'
-var allowedOrigins = join(union(additionalAllowedOrigins, [
-  staticWebAppOrigin
-]), ',')
+var allowedOrigins = join(
+  union(additionalAllowedOrigins, [
+    staticWebAppOrigin
+  ]),
+  ','
+)
 var databaseUrl = 'postgresql://${postgresAdministratorLogin}:${postgresAdministratorPassword}@${postgres.outputs.fqdn}:5432/${databaseName}?sslmode=require'
 
 module api 'modules/container-app-api.bicep' = {
