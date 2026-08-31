@@ -41,6 +41,9 @@ param postgresSkuTier string = 'Burstable'
 @description('PostgreSQL storage size in GiB.')
 param postgresStorageGb int = environmentName == 'prod' ? 64 : 32
 
+@description('Azure region for PostgreSQL Flexible Server. Some subscriptions are restricted from provisioning new flexible servers in every region, so this can differ from the primary location.')
+param postgresLocation string = location
+
 @description('Azure Static Web Apps SKU.')
 @allowed([
   'Free'
@@ -93,6 +96,7 @@ module resources 'resources.bicep' = {
     postgresSkuName: postgresSkuName
     postgresSkuTier: postgresSkuTier
     postgresStorageGb: postgresStorageGb
+    postgresLocation: postgresLocation
     staticWebAppSkuName: staticWebAppSkuName
     staticWebAppLocation: staticWebAppLocation
     identityIssuer: identityIssuer
