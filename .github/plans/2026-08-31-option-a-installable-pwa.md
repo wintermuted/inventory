@@ -38,7 +38,7 @@ Add `apps/inventory-web/src/app/install-app.ts` with a typed
 
 Expose a small view model:
 
-- `status`: `installed`, `prompt-available`, `ios-manual`,
+- `status`: `installed`, `installing`, `prompt-available`, `ios-manual`,
   `mac-safari-manual`, or `browser-manual`;
 - `promptInstall()`: invokes the captured prompt once and records the
   `userChoice` result;
@@ -51,7 +51,8 @@ State rules:
    infobar so Inventory controls when the prompt appears.
 3. On `appinstalled`, clear the captured prompt and switch to installed.
 4. Clear the deferred prompt after invoking it, whether accepted or dismissed,
-   because the event cannot be reused.
+   because the event cannot be reused. Prompt acceptance enters `installing`;
+   only `appinstalled` or standalone detection confirms installation.
 5. Detect iPhone/iPad Safari, including iPadOS desktop user agents
    (`MacIntel` plus touch points), and show Share > Add to Home Screen guidance.
 6. Detect desktop Safari and show File > Add to Dock guidance.
