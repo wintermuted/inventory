@@ -99,6 +99,10 @@ destinations.
 
 ![Primary navigation cuts off Meal plan and hides later destinations](./assets/2026-08-31-mobile-ux/navigation-hidden-destinations.png)
 
+_After ([#54](https://github.com/wintermuted/inventory/pull/54)):_
+
+![All eight destinations wrap onto a three-column grid at 320 CSS pixels](./assets/2026-08-31-mobile-ux/after/navigation-hidden-destinations.png)
+
 **Acceptance criteria:**
 
 - Every primary destination is discoverable without relying on an unsignaled
@@ -121,6 +125,10 @@ Ingredients, recipe detail, and Meal plan.
 
 ![Fixed theme footer covers the lower Discover metric](./assets/2026-08-31-mobile-ux/fixed-footer-obscures-content.png)
 
+_After ([#55](https://github.com/wintermuted/inventory/pull/55)):_
+
+![Theme footer sits below page content in the static flow](./assets/2026-08-31-mobile-ux/after/fixed-footer-obscures-content.png)
+
 **Acceptance criteria:**
 
 - The footer does not cover main content at any scroll position.
@@ -141,6 +149,10 @@ above the viewport. Navigating from that detail to Meal plan similarly lands in
 the middle of the calendar rather than at the page heading.
 
 ![Recipe detail opens at Cook time instead of the page heading](./assets/2026-08-31-mobile-ux/route-scroll-position-preserved.png)
+
+_After ([#56](https://github.com/wintermuted/inventory/pull/56)):_
+
+![Navigating from a scrolled page lands at the top of the new route](./assets/2026-08-31-mobile-ux/after/route-scroll-position-preserved.png)
 
 **Acceptance criteria:**
 
@@ -163,6 +175,10 @@ no visible indication that more sections are available by horizontal swipe.
 
 ![Recipe tabs clip Favorites and hide cookbook sections](./assets/2026-08-31-mobile-ux/recipe-tabs-clipped.png)
 
+_After ([#57](https://github.com/wintermuted/inventory/pull/57)):_
+
+![Every recipe section tab wraps and stays fully visible at 320 CSS pixels](./assets/2026-08-31-mobile-ux/after/recipe-tabs-clipped.png)
+
 **Acceptance criteria:**
 
 - All recipe sections are discoverable at 320 CSS pixels.
@@ -183,6 +199,10 @@ other completion action is visible. A mobile user must infer that the dialog
 itself scrolls before they can complete or dismiss the workflow.
 
 ![Add leftovers dialog has no visible completion or dismissal action](./assets/2026-08-31-mobile-ux/leftovers-dialog-actions-below-fold.png)
+
+_After ([#58](https://github.com/wintermuted/inventory/pull/58)):_
+
+![Cancel and Add leftovers stay pinned to an opaque sticky bar](./assets/2026-08-31-mobile-ux/after/leftovers-dialog-actions-below-fold.png)
 
 **Acceptance criteria:**
 
@@ -205,6 +225,10 @@ tall, view toggles at 42 x 30, and ingredient image/quantity edit actions at
 reliably on a touch screen, especially when placed adjacent to one another.
 
 ![Ingredient card edit actions provide only 32 x 32 CSS-pixel targets](./assets/2026-08-31-mobile-ux/undersized-touch-actions.png)
+
+_After ([#59](https://github.com/wintermuted/inventory/pull/59)):_
+
+![Ingredient card actions meet the 44 CSS-pixel minimum target size](./assets/2026-08-31-mobile-ux/after/undersized-touch-actions.png)
 
 **Acceptance criteria:**
 
