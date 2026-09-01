@@ -216,15 +216,15 @@ reliably on a touch screen, especially when placed adjacent to one another.
 
 ## GitHub Project follow-up
 
-Issue filing is complete, but the current GitHub token does not include
-`read:project`, and no target project number was supplied. After choosing the
-project, authorize the required scopes and add the issues:
+All six issues are tracked in
+<https://github.com/users/wintermuted/projects/4>. Adding them required
+authorizing project scopes on the GitHub CLI token first:
 
 ```powershell
-gh auth refresh -s read:project,project
+gh auth refresh -h github.com -s read:project,project
 $issues = 46, 47, 48, 49, 50, 51
 foreach ($issue in $issues) {
-  gh project item-add <project-number> --owner wintermuted `
+  gh project item-add 4 --owner wintermuted `
     --url "https://github.com/wintermuted/inventory/issues/$issue"
 }
 ```
@@ -236,10 +236,11 @@ foreach ($issue in $issues) {
 3. [x] Execute mobile navigation and usage flow passes.
 4. [x] Capture screenshots and write defect report entries.
 5. [x] File GitHub issues for confirmed defects.
-6. [x] Document the project-add blocker and follow-up commands.
-7. [ ] Record final artifacts and summarize findings.
+6. [x] Add the filed issues to the GitHub project.
+7. [x] Record final artifacts and summarize findings.
 
 ## Decisions
 
 - Use <https://wintermuted.github.io/inventory/> as the deployed production app target.
-- File repository issues first, then document project-add follow-up steps because GitHub Project discovery is blocked by the current token scope.
+- File repository issues first, then add them to
+  <https://github.com/users/wintermuted/projects/4> once project scopes are authorized.
