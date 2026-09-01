@@ -264,7 +264,14 @@
 
 @media (max-width: 760px) {
   .shell {
-    --footer-clearance: 9rem;
+    --footer-clearance: 1rem;
+  }
+
+  /* A fixed footer consumed up to a third of small viewports and overlapped
+     page content, so let it flow after the main region instead. */
+  .footer {
+    position: static;
+    box-shadow: none;
   }
 
   .headerInner {
@@ -337,15 +344,28 @@
   }
 
   .footerInner {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.65rem;
-    padding-block: 0.75rem;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-height: 0;
+    padding-block: 0.5rem;
+  }
+
+  /* Keep the static footer compact so it never eats a quarter of the
+     viewport: the tagline and flavor labels are decorative on small screens. */
+  .footerInner p {
+    display: none;
+  }
+
+  .flavorButton span:not(.flavorSwatch) {
+    display: none;
   }
 
   .footerControls {
-    align-items: flex-start;
+    align-items: center;
     justify-content: flex-start;
+    width: 100%;
   }
 }
 
