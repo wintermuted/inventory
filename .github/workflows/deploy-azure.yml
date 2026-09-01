@@ -199,13 +199,11 @@ jobs:
 
       - name: Deploy Static Web App
         if: ${{ !inputs.whatIfOnly }}
-        # The Azure/static-web-apps-deploy Docker action exits right after
-        # uploading the artifact zip without polling Azure for the actual
-        # publish result, so a "successful" step can still leave the site
-        # showing the default placeholder. The swa CLI polls the deployment
-        # status until it reports Succeeded/Failed, giving a real signal.
-        run: |
-          npx --yes @azure/static-web-apps-cli deploy apps/inventory-web/dist \
-            --deployment-token "${{ steps.swa-token.outputs.token }}" \
-            --env production \
-            --verbose=silly
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa-token.outputs.token }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: apps/inventory-web/dist
+          skip_app_build: true
+          production_branch: main
