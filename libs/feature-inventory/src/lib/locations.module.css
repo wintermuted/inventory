@@ -171,7 +171,7 @@
 
 /* Keep completion actions reachable while the fields above scroll. */
 .dialogActions {
-  background: var(--wm-color-surface);
+  background: var(--wm-color-surface-solid);
   border-top: 1px solid var(--wm-color-border);
   bottom: -1.25rem;
   justify-content: flex-end;
