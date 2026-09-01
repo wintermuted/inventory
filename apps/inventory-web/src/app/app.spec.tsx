@@ -133,6 +133,10 @@ vi.mock('@inventory/data-access', () => ({
 }));
 
 describe('App', () => {
+  beforeEach(() => {
+    window.history.pushState({}, '', '/');
+  });
+
   it('renders the discovery experience', async () => {
     render(
       <BrowserRouter>
@@ -143,5 +147,46 @@ describe('App', () => {
     expect(await screen.findByText('What can I cook?')).toBeTruthy();
     expect(screen.getByLabelText('1 leftover').textContent).toBe('1');
     expect(screen.getByLabelText('1 ready recipe').textContent).toBe('1');
+  });
+
+  it('renders install guidance from the footer and download route', async () => {
+    window.history.pushState({}, '', '/download');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Install Inventory',
+        level: 1,
+      })
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Windows' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'macOS' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'iPhone and iPad' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Install app' }).getAttribute('href')
+    ).toBe('/download');
+  });
+
+  it('renders installation status in Settings', async () => {
+    window.history.pushState({}, '', '/settings');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Settings', level: 1 })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Install Inventory', level: 2 })
+    ).toBeTruthy();
+    expect(screen.getByText(/Open your browser menu and choose/)).toBeTruthy();
   });
 });
