@@ -26,6 +26,40 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
+test.describe('mobile recipe sections', () => {
+  test('shows every section tab without hidden horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, /Recipes/);
+
+    const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
+    await expect(tablist).toBeVisible();
+
+    const overflow = await tablist.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+
+    const tabs = tablist.getByRole('tab');
+    const count = await tabs.count();
+    expect(count).toBeGreaterThan(2);
+
+    const viewportWidth = NARROW_VIEWPORT.width;
+    for (let index = 0; index < count; index += 1) {
+      const tab = tabs.nth(index);
+      await expect(tab).toBeVisible();
+      const box = await boundingBoxOf(tab);
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+      // Each tab must also be operable, not merely laid out on screen.
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    }
+  });
+});
+
 test.describe('mobile page chrome', () => {
   test('resets scroll position when navigating between routes', async ({
     page,
