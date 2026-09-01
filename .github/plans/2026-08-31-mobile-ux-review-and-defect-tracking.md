@@ -77,13 +77,138 @@ Each defect entry will include:
 - Ensure the final report has screenshot evidence for every filed issue.
 - Record the report as a session artifact and the deployed app as a reference.
 
+## Audit findings
+
+The production audit was run on August 31, 2026 against
+<https://wintermuted.github.io/inventory/> using Chromium with touch enabled at
+375 x 667 and 320 x 568 CSS-pixel viewports. All eight primary destinations were
+visited. The following defects were reproduced.
+
+### MUX-001: Primary navigation hides destinations without an affordance
+
+**Severity:** High
+
+At 375 CSS pixels wide, the primary navigation is 351 pixels wide but its
+contents are 697 pixels wide. The row is horizontally scrollable, but it has no
+visible scrollbar, fade, overflow indicator, or menu control. The initial view
+cuts off Meal plan and completely hides Ingredients, Tools, Locations, and
+Settings. Users must discover an unsignaled horizontal swipe to reach most
+destinations.
+
+![Primary navigation cuts off Meal plan and hides later destinations](./assets/2026-08-31-mobile-ux/navigation-hidden-destinations.png)
+
+**Acceptance criteria:**
+
+- Every primary destination is discoverable without relying on an unsignaled
+  horizontal gesture.
+- The current destination remains visible.
+- Navigation works at widths down to 320 CSS pixels without clipped labels.
+- Playwright covers the navigation at 320 and 375 CSS pixels.
+
+### MUX-002: Fixed theme footer obscures page content
+
+**Severity:** Critical
+
+The fixed footer is 182 CSS pixels tall on both tested mobile viewports. At
+320 x 568 it consumes 32% of the screen and overlays the Discover metrics. The
+main element reserves only 144 pixels of bottom padding, so content can remain
+covered even at the end of the page. The same overlap was reproduced on
+Ingredients, recipe detail, and Meal plan.
+
+![Fixed theme footer covers the lower Discover metric](./assets/2026-08-31-mobile-ux/fixed-footer-obscures-content.png)
+
+**Acceptance criteria:**
+
+- The footer does not cover main content at any scroll position.
+- Mobile users retain enough vertical space to complete the primary task.
+- The final main-content element can scroll fully above the footer.
+- Playwright asserts non-overlap at 320 x 568 and 375 x 667.
+
+### MUX-003: Route changes preserve the previous scroll offset
+
+**Severity:** High
+
+Opening the first recipe requires scrolling the recipe list. After selecting
+Butter-Fried Eggs, the detail route retains that list offset and lands in the
+middle of Recipe details. The recipe title, status, image, and page actions are
+above the viewport. Navigating from that detail to Meal plan similarly lands in
+the middle of the calendar rather than at the page heading.
+
+![Recipe detail opens at Cook time instead of the page heading](./assets/2026-08-31-mobile-ux/route-scroll-position-preserved.png)
+
+**Acceptance criteria:**
+
+- Navigating to a new primary route or detail page starts at its intended top
+  position.
+- Browser Back restores the prior route's scroll position where appropriate.
+- Playwright covers list-to-detail and primary-navigation transitions from a
+  scrolled page.
+
+### MUX-004: Recipe section tabs are clipped on mobile
+
+**Severity:** Medium
+
+The Recipes tab row extends beyond the viewport. Only Ready to cook and All
+recipes are fully visible at 375 CSS pixels; Favorites is clipped and Cookbooks
+and Cookbook library are hidden. Like the primary navigation, the row provides
+no visible indication that more sections are available by horizontal swipe.
+
+![Recipe tabs clip Favorites and hide cookbook sections](./assets/2026-08-31-mobile-ux/recipe-tabs-clipped.png)
+
+**Acceptance criteria:**
+
+- All recipe sections are discoverable at 320 CSS pixels.
+- If horizontal scrolling remains, the UI visibly communicates overflow and
+  keeps the selected tab in view.
+- Tab labels and counts are not clipped.
+- Playwright covers keyboard and touch navigation through every tab.
+
+### MUX-005: Add leftovers dialog hides all completion actions below the fold
+
+**Severity:** High
+
+The Add leftovers dialog exceeds a 375 x 667 viewport. Its initial state shows
+fields only through Cooked on and part of Eat by; no submit, cancel, close, or
+other completion action is visible. A mobile user must infer that the dialog
+itself scrolls before they can complete or dismiss the workflow.
+
+![Add leftovers dialog has no visible completion or dismissal action](./assets/2026-08-31-mobile-ux/leftovers-dialog-actions-below-fold.png)
+
+**Acceptance criteria:**
+
+- The dialog exposes an immediately visible close or cancel action.
+- Primary and secondary actions remain reachable and visible while the form
+  scrolls.
+- Focus and background scroll are contained within the dialog.
+- Playwright covers opening, completing, and dismissing the dialog at
+  320 x 568 and 375 x 667.
+
+### MUX-006: Frequently used mobile controls have undersized touch targets
+
+**Severity:** Medium
+
+The production measurement found primary navigation links at 32-39 CSS pixels
+tall, view toggles at 42 x 30, and ingredient image/quantity edit actions at
+32 x 32. These controls are used repeatedly and are difficult to target
+reliably on a touch screen, especially when placed adjacent to one another.
+
+![Ingredient card edit actions provide only 32 x 32 CSS-pixel targets](./assets/2026-08-31-mobile-ux/undersized-touch-actions.png)
+
+**Acceptance criteria:**
+
+- Frequently used touch controls provide at least a 44 x 44 CSS-pixel hit area
+  without enlarging icons unnecessarily.
+- Adjacent actions have enough separation to prevent accidental activation.
+- Playwright verifies computed hit areas for primary navigation, view toggles,
+  and card actions at a mobile viewport.
+
 ## Todos
 
-1. Prepare mobile audit workspace and confirm the deployed app target.
-2. Map production navigation and reachable mobile routes.
-3. Execute mobile navigation and usage flow passes.
-4. Capture screenshots and write defect report entries.
-5. File GitHub issues for confirmed defects.
+1. [x] Prepare mobile audit workspace and confirm the deployed app target.
+2. [x] Map production navigation and reachable mobile routes.
+3. [x] Execute mobile navigation and usage flow passes.
+4. [x] Capture screenshots and write defect report entries.
+5. [ ] File GitHub issues for confirmed defects.
 6. Add filed issues to the selected GitHub Project or document project-add blockers.
 7. Record final artifacts and summarize findings.
 
