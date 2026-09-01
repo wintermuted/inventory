@@ -32,10 +32,7 @@ test.describe('mobile dialogs', () => {
       page,
     }) => {
       await page.setViewportSize(size);
-      await page
-        .getByRole('navigation', { name: 'Primary navigation' })
-        .getByRole('link', { name: /Leftovers/ })
-        .click();
+      await navigateViaMenu(page, /Leftovers/);
       await page.getByRole('button', { name: 'Add leftovers' }).first().click();
 
       const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
