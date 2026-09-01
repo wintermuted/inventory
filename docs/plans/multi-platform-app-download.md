@@ -86,6 +86,9 @@ the same build for Windows/macOS only. Option C is only preferable if a Node-onl
 toolchain is a hard requirement. Native iOS/iPadOS app-store distribution is not
 planned unless separately requested.
 
+The detailed implementation design and acceptance criteria for Option A are in the
+[installable PWA plan](../../.github/plans/2026-08-31-option-a-installable-pwa.md).
+
 ## Todos
 
 Phase 1 — installable PWA (Option A):
