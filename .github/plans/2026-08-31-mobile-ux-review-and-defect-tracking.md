@@ -229,6 +229,27 @@ foreach ($issue in $issues) {
 }
 ```
 
+## Remediation status
+
+All six defects were fixed on stacked branches, each verified by new
+Playwright coverage in
+[`apps/inventory-web-e2e/src/mobile-ux.spec.ts`](../../apps/inventory-web-e2e/src/mobile-ux.spec.ts)
+running under a new `mobile-chromium` (Pixel 5) project. Each fix was confirmed
+load-bearing by stashing the change and observing its test fail.
+
+| Defect  | Issue                                                     | Pull request                                            | Branch                        |
+| ------- | --------------------------------------------------------- | ------------------------------------------------------- | ----------------------------- |
+| MUX-001 | [#51](https://github.com/wintermuted/inventory/issues/51) | [#54](https://github.com/wintermuted/inventory/pull/54) | `fix/mobile-nav-destinations` |
+| MUX-002 | [#46](https://github.com/wintermuted/inventory/issues/46) | [#55](https://github.com/wintermuted/inventory/pull/55) | `fix/mobile-footer-overlap`   |
+| MUX-003 | [#47](https://github.com/wintermuted/inventory/issues/47) | [#56](https://github.com/wintermuted/inventory/pull/56) | `fix/mobile-scroll-reset`     |
+| MUX-004 | [#49](https://github.com/wintermuted/inventory/issues/49) | [#57](https://github.com/wintermuted/inventory/pull/57) | `fix/mobile-tab-overflow`     |
+| MUX-005 | [#48](https://github.com/wintermuted/inventory/issues/48) | [#58](https://github.com/wintermuted/inventory/pull/58) | `fix/mobile-dialog-actions`   |
+| MUX-006 | [#50](https://github.com/wintermuted/inventory/issues/50) | [#59](https://github.com/wintermuted/inventory/pull/59) | `fix/mobile-touch-targets`    |
+
+The branches are stacked in that order so the shared Playwright scaffold is not
+duplicated; merge them from the top of the table downwards. The full suite
+passes at 48 tests, and every project item is set to **In review**.
+
 ## Todos
 
 1. [x] Prepare mobile audit workspace and confirm the deployed app target.
@@ -238,9 +259,15 @@ foreach ($issue in $issues) {
 5. [x] File GitHub issues for confirmed defects.
 6. [x] Add the filed issues to the GitHub project.
 7. [x] Record final artifacts and summarize findings.
+8. [x] Implement and test a fix for each defect, then raise a pull request.
+9. [x] Move each project item to **In review**.
 
 ## Decisions
 
 - Use <https://wintermuted.github.io/inventory/> as the deployed production app target.
 - File repository issues first, then add them to
   <https://github.com/users/wintermuted/projects/4> once project scopes are authorized.
+- Stack the remediation branches rather than branching each from `main`, so the
+  shared mobile Playwright project and spec are introduced exactly once.
+- Keep inline ingredient name and location links out of the touch-target
+  assertion, because WCAG 2.5.8 exempts controls in running text.
