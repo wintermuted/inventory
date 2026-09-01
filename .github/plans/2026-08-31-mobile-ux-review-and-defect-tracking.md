@@ -88,6 +88,8 @@ visited. The following defects were reproduced.
 
 **Severity:** High
 
+**Issue:** [#51](https://github.com/wintermuted/inventory/issues/51)
+
 At 375 CSS pixels wide, the primary navigation is 351 pixels wide but its
 contents are 697 pixels wide. The row is horizontally scrollable, but it has no
 visible scrollbar, fade, overflow indicator, or menu control. The initial view
@@ -109,6 +111,8 @@ destinations.
 
 **Severity:** Critical
 
+**Issue:** [#46](https://github.com/wintermuted/inventory/issues/46)
+
 The fixed footer is 182 CSS pixels tall on both tested mobile viewports. At
 320 x 568 it consumes 32% of the screen and overlays the Discover metrics. The
 main element reserves only 144 pixels of bottom padding, so content can remain
@@ -127,6 +131,8 @@ Ingredients, recipe detail, and Meal plan.
 ### MUX-003: Route changes preserve the previous scroll offset
 
 **Severity:** High
+
+**Issue:** [#47](https://github.com/wintermuted/inventory/issues/47)
 
 Opening the first recipe requires scrolling the recipe list. After selecting
 Butter-Fried Eggs, the detail route retains that list offset and lands in the
@@ -148,6 +154,8 @@ the middle of the calendar rather than at the page heading.
 
 **Severity:** Medium
 
+**Issue:** [#49](https://github.com/wintermuted/inventory/issues/49)
+
 The Recipes tab row extends beyond the viewport. Only Ready to cook and All
 recipes are fully visible at 375 CSS pixels; Favorites is clipped and Cookbooks
 and Cookbook library are hidden. Like the primary navigation, the row provides
@@ -166,6 +174,8 @@ no visible indication that more sections are available by horizontal swipe.
 ### MUX-005: Add leftovers dialog hides all completion actions below the fold
 
 **Severity:** High
+
+**Issue:** [#48](https://github.com/wintermuted/inventory/issues/48)
 
 The Add leftovers dialog exceeds a 375 x 667 viewport. Its initial state shows
 fields only through Cooked on and part of Eat by; no submit, cancel, close, or
@@ -187,6 +197,8 @@ itself scrolls before they can complete or dismiss the workflow.
 
 **Severity:** Medium
 
+**Issue:** [#50](https://github.com/wintermuted/inventory/issues/50)
+
 The production measurement found primary navigation links at 32-39 CSS pixels
 tall, view toggles at 42 x 30, and ingredient image/quantity edit actions at
 32 x 32. These controls are used repeatedly and are difficult to target
@@ -202,15 +214,30 @@ reliably on a touch screen, especially when placed adjacent to one another.
 - Playwright verifies computed hit areas for primary navigation, view toggles,
   and card actions at a mobile viewport.
 
+## GitHub Project follow-up
+
+Issue filing is complete, but the current GitHub token does not include
+`read:project`, and no target project number was supplied. After choosing the
+project, authorize the required scopes and add the issues:
+
+```powershell
+gh auth refresh -s read:project,project
+$issues = 46, 47, 48, 49, 50, 51
+foreach ($issue in $issues) {
+  gh project item-add <project-number> --owner wintermuted `
+    --url "https://github.com/wintermuted/inventory/issues/$issue"
+}
+```
+
 ## Todos
 
 1. [x] Prepare mobile audit workspace and confirm the deployed app target.
 2. [x] Map production navigation and reachable mobile routes.
 3. [x] Execute mobile navigation and usage flow passes.
 4. [x] Capture screenshots and write defect report entries.
-5. [ ] File GitHub issues for confirmed defects.
-6. Add filed issues to the selected GitHub Project or document project-add blockers.
-7. Record final artifacts and summarize findings.
+5. [x] File GitHub issues for confirmed defects.
+6. [x] Document the project-add blocker and follow-up commands.
+7. [ ] Record final artifacts and summarize findings.
 
 ## Decisions
 
