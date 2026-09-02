@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppShell, PageHeader } from './ui';
 
@@ -19,13 +19,17 @@ describe('AppShell', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Discover')).toBeTruthy();
-    expect(screen.getByText('Ingredients')).toBeTruthy();
-    expect(screen.getByText('Meal plan')).toBeTruthy();
-    expect(screen.getByLabelText('3 leftovers').textContent).toBe('3');
-    expect(screen.getByLabelText('2 ready recipes').textContent).toBe('2');
     const navigation = screen.getByLabelText('Primary navigation');
     expect(navigation.tagName).toBe('NAV');
+    expect(within(navigation).getByText('Discover')).toBeTruthy();
+    expect(within(navigation).getByText('Ingredients')).toBeTruthy();
+    expect(within(navigation).getByText('Meal plan')).toBeTruthy();
+    expect(within(navigation).getByLabelText('3 leftovers').textContent).toBe(
+      '3'
+    );
+    expect(
+      within(navigation).getByLabelText('2 ready recipes').textContent
+    ).toBe('2');
     expect(
       Array.from(navigation.querySelectorAll('a'), (link) =>
         link.getAttribute('href')
@@ -46,8 +50,61 @@ describe('AppShell', () => {
       screen.getByRole('button', { name: 'Use dark theme' }).closest('footer')
     ).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Theme flavor' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Neutral' }).getAttribute('aria-pressed')).toBe(
-      'true'
+    expect(
+      screen
+        .getByRole('button', { name: 'Neutral' })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
+  it('toggles the hamburger menu and lists every destination', () => {
+    render(
+      <MemoryRouter>
+        <AppShell
+          theme="light"
+          flavor="neutral"
+          leftoverCount={0}
+          readyRecipeCount={0}
+          onToggleTheme={() => undefined}
+          onFlavorChange={() => undefined}
+        >
+          Content
+        </AppShell>
+      </MemoryRouter>
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Open menu' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByLabelText('Menu')).toBeNull();
+
+    fireEvent.click(toggle);
+
+    const menu = screen.getByLabelText('Menu');
+    expect(
+      Array.from(menu.querySelectorAll('a'), (link) =>
+        link.getAttribute('href')
+      )
+    ).toEqual([
+      '/',
+      '/leftovers',
+      '/recipes',
+      '/meal-plan',
+      '/ingredients',
+      '/tools',
+      '/locations',
+      '/settings',
+    ]);
+    expect(toggle.getAttribute('aria-controls')).toBe(menu.getAttribute('id'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    expect(screen.queryByLabelText('Menu')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    fireEvent.click(toggle);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByLabelText('Menu')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Open menu' })
     );
   });
 
