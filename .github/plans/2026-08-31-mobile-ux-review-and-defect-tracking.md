@@ -101,7 +101,7 @@ destinations.
 
 _After ([#54](https://github.com/wintermuted/inventory/pull/54)):_
 
-![All eight destinations wrap onto a three-column grid at 320 CSS pixels](./assets/2026-08-31-mobile-ux/after/navigation-hidden-destinations.png)
+![All eight destinations listed in a right-side hamburger menu](./assets/2026-08-31-mobile-ux/after/navigation-hidden-destinations.png)
 
 **Acceptance criteria:**
 
@@ -110,6 +110,12 @@ _After ([#54](https://github.com/wintermuted/inventory/pull/54)):_
 - The current destination remains visible.
 - Navigation works at widths down to 320 CSS pixels without clipped labels.
 - Playwright covers the navigation at 320 and 375 CSS pixels.
+
+**Resolution:** Below 760 CSS pixels the inline navigation bar is replaced by a
+hamburger toggle on the right of the header. Opening it reveals a full-height
+slide-in panel that lists every destination as a vertical list with icons and
+count badges. The menu closes on navigation, on Escape, and on scrim click, and
+focus returns to the toggle.
 
 ### MUX-002: Fixed theme footer obscures page content
 
