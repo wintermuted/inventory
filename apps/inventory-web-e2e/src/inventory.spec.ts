@@ -102,16 +102,20 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   expect(
     Math.abs((mobileFooterBox?.y ?? 0) + (mobileFooterBox?.height ?? 0) - 667)
   ).toBeLessThanOrEqual(1);
-  await expect(
-    navigation.getByRole('link', { name: 'Settings' })
-  ).toBeVisible();
-  await navigation.getByRole('link', { name: 'Settings' }).click();
+  // Below 760px the inline bar collapses into the hamburger menu.
+  const menuToggle = page.getByRole('button', { name: 'Open menu' });
+  const menu = page.getByRole('navigation', { name: 'Menu' });
+  await expect(navigation).toBeHidden();
+  await menuToggle.click();
+  await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await menu.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Reset inventory' })
   ).toHaveClass(/btn-secondary-neutral/);
 
-  await navigation.getByRole('link', { name: 'Recipes' }).click();
+  await menuToggle.click();
+  await menu.getByRole('link', { name: 'Recipes' }).click();
   const recipesTitle = page.getByRole('heading', { level: 1, name: 'Recipes' });
   const newRecipe = page.getByRole('link', { name: 'New recipe' });
   const recipeTabs = page.getByRole('tablist', { name: 'Recipe sections' });
@@ -1948,7 +1952,12 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 900 });
   const longName =
     'ExtraLongIngredientNameWithoutNaturalBreaksABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  // 760px is within the mobile breakpoint, so navigate via the hamburger menu.
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu' })
+    .getByRole('link', { name: 'Ingredients' })
+    .click();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   const dialog = page.getByRole('dialog', {
     name: 'Add ingredient',
@@ -1959,7 +1968,11 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
   await dialog.getByLabel('Location').selectOption('Pantry');
   await dialog.getByRole('button', { name: 'Add ingredient' }).click();
 
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu' })
+    .getByRole('link', { name: 'Locations' })
+    .click();
   const pantryCard = page.getByRole('article').filter({ hasText: 'Pantry' });
   await expect(pantryCard.getByText(longName, { exact: true })).toBeVisible();
   await expect(
