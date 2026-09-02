@@ -16,18 +16,20 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('mobile primary navigation', () => {
-  test('shows every destination without horizontal overflow', async ({
+  test('reveals every destination through the hamburger menu', async ({
     page,
   }) => {
-    const navigation = page.getByRole('navigation', {
-      name: 'Primary navigation',
-    });
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await expect(toggle).toBeVisible();
 
-    const overflow = await navigation.evaluate((element) => ({
-      clientWidth: element.clientWidth,
-      scrollWidth: element.scrollWidth,
-    }));
-    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    // The inline bar collapses on mobile so nothing is truncated off-screen.
+    await expect(
+      page.getByRole('navigation', { name: 'Primary navigation' })
+    ).toBeHidden();
+
+    await toggle.click();
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu).toBeVisible();
 
     const viewportWidth = page.viewportSize()?.width ?? 0;
     for (const label of [
@@ -40,7 +42,7 @@ test.describe('mobile primary navigation', () => {
       'Locations',
       'Settings',
     ]) {
-      const link = navigation.getByRole('link', { name: new RegExp(label) });
+      const link = menu.getByRole('link', { name: new RegExp(label) });
       await expect(link).toBeVisible();
       const box = await boundingBoxOf(link);
       expect(box.x).toBeGreaterThanOrEqual(-1);
@@ -48,19 +50,24 @@ test.describe('mobile primary navigation', () => {
     }
   });
 
-  test('keeps destinations reachable at 320 CSS pixels', async ({ page }) => {
+  test('navigates and closes the menu at 320 CSS pixels', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
-    const navigation = page.getByRole('navigation', {
-      name: 'Primary navigation',
-    });
 
-    const overflow = await navigation.evaluate((element) => ({
-      clientWidth: element.clientWidth,
-      scrollWidth: element.scrollWidth,
-    }));
-    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await menu.getByRole('link', { name: /Settings/ }).click();
 
-    await navigation.getByRole('link', { name: /Settings/ }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(menu).toBeHidden();
+  });
+
+  test('closes the menu with Escape and restores focus', async ({ page }) => {
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await toggle.click();
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
+    await expect(toggle).toBeFocused();
   });
 });
