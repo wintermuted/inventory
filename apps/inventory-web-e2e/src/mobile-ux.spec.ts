@@ -26,6 +26,55 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
+test.describe('mobile dialogs', () => {
+  for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
+    test(`keeps add leftovers actions reachable at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await navigateViaMenu(page, /Leftovers/);
+      await page.getByRole('button', { name: 'Add leftovers' }).first().click();
+
+      const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
+      await expect(dialog).toBeVisible();
+
+      const dialogBox = await boundingBoxOf(dialog);
+      expect(
+        dialogBox.height,
+        'dialog must fit inside the viewport'
+      ).toBeLessThanOrEqual(size.height);
+
+      // Both completion actions must be on screen before any scrolling.
+      for (const name of ['Cancel', 'Add leftovers']) {
+        const action = dialog.getByRole('button', { name, exact: true });
+        await expect(action).toBeVisible();
+        const box = await boundingBoxOf(action);
+        expect(
+          box.y + box.height,
+          `${name} was below the fold`
+        ).toBeLessThanOrEqual(size.height + 1);
+        expect(box.y).toBeGreaterThanOrEqual(-1);
+      }
+
+      // Actions stay pinned once the fields are scrolled.
+      await dialog
+        .locator('form')
+        .evaluate((form) => form.scrollTo(0, form.scrollHeight));
+      const cancel = dialog.getByRole('button', {
+        name: 'Cancel',
+        exact: true,
+      });
+      const cancelBox = await boundingBoxOf(cancel);
+      expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(
+        size.height + 1
+      );
+
+      await cancel.click();
+      await expect(dialog).toBeHidden();
+    });
+  }
+});
+
 test.describe('mobile recipe sections', () => {
   test('shows every section tab without hidden horizontal overflow', async ({
     page,
