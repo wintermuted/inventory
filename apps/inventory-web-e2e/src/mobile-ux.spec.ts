@@ -221,3 +221,73 @@ test.describe('mobile primary navigation', () => {
     await expect(toggle).toBeFocused();
   });
 });
+
+test.describe('mobile touch targets', () => {
+  const MIN_TOUCH_TARGET = 44;
+
+  async function undersizedTargets(scope: Locator) {
+    return scope.evaluate((root, minimum) => {
+      const controls = Array.from(
+        root.querySelectorAll<HTMLElement>('a[href], button')
+      );
+      return controls
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            label: (
+              control.getAttribute('aria-label') ||
+              control.textContent ||
+              ''
+            )
+              .trim()
+              .slice(0, 40),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter((entry) => entry.width > 0 && entry.height > 0)
+        .filter(
+          (entry) => entry.width < minimum - 0.5 || entry.height < minimum - 0.5
+        );
+    }, MIN_TOUCH_TARGET);
+  }
+
+  test('primary navigation links meet the minimum hit area', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const undersized = await undersizedTargets(
+      page.getByRole('navigation', { name: 'Menu' })
+    );
+    expect(
+      undersized,
+      `undersized navigation targets: ${JSON.stringify(undersized)}`
+    ).toEqual([]);
+  });
+
+  test('ingredient card and toolbar controls meet the minimum hit area', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await navigateViaMenu(page, /Ingredients/);
+    await expect(
+      page.getByRole('region', { name: 'Ingredients' })
+    ).toBeVisible();
+
+    // Inline name/location links sit in running text, which WCAG 2.5.8 exempts,
+    // so only the discrete control clusters are measured here.
+    for (const selector of [
+      '[class*="itemCardActions"]',
+      '[class*="toolbar"]',
+    ]) {
+      const group = page.getByRole('main').locator(selector).first();
+      await expect(group).toBeVisible();
+      const undersized = await undersizedTargets(group);
+      expect(
+        undersized,
+        `undersized targets in ${selector}: ${JSON.stringify(undersized)}`
+      ).toEqual([]);
+    }
+  });
+});
