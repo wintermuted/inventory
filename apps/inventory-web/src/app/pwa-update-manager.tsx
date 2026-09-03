@@ -29,7 +29,10 @@ export function PwaUpdateManager() {
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
-      void registrationRef.current?.update();
+      registrationRef.current?.update().catch(() => {
+        // Transient failures (e.g. offline) are expected; the next
+        // scheduled poll will simply try again.
+      });
     }, UPDATE_CHECK_INTERVAL_MS);
 
     return () => window.clearInterval(intervalId);
