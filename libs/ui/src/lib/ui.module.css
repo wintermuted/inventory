@@ -30,12 +30,35 @@
 
 .navigation {
   flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .navLink {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+/* The hamburger is a mobile affordance only; the bar shows every destination
+   inline at wider widths. */
+.menuToggle {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.menuScrim {
+  display: none;
+}
+
+.menuPanel {
+  display: none;
 }
 
 .main {
@@ -241,23 +264,79 @@
 
 @media (max-width: 760px) {
   .shell {
-    --footer-clearance: 9rem;
+    --footer-clearance: 1rem;
+  }
+
+  /* A fixed footer consumed up to a third of small viewports and overlapped
+     page content, so let it flow after the main region instead. */
+  .footer {
+    position: static;
+    box-shadow: none;
   }
 
   .headerInner {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.4rem 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
-  .navigation {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  /* Collapse the inline bar into the hamburger panel so destinations are never
+     truncated or hidden behind an unsignaled horizontal gesture. */
+  .navigation.navigation {
+    display: none;
+  }
+
+  .menuToggle {
+    display: inline-flex;
     order: 3;
   }
 
-  .navLink {
-    flex: 0 0 auto;
+  .menuScrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .menuPanel.menuPanelOpen {
+    display: flex;
+    position: fixed;
+    z-index: 210;
+    inset-block: 0;
+    inset-inline-end: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+    width: min(18rem, 82vw);
+    padding: 0.75rem;
+    overflow-y: auto;
+    background: var(--wm-color-surface-solid);
+    border-inline-start: 1px solid var(--wm-color-border);
+    box-shadow: -0.5rem 0 1.5rem rgb(0 0 0 / 18%);
+  }
+
+  .menuLink {
+    justify-content: flex-start;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.9rem;
+  }
+
+  .menuClose {
+    display: inline-flex;
+    align-self: flex-end;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-block-end: 0.25rem;
+    color: inherit;
+    background: none;
+    border: 1px solid var(--wm-color-border);
+    border-radius: 0.5rem;
+    cursor: pointer;
   }
 
   .pageHeader {
@@ -265,15 +344,28 @@
   }
 
   .footerInner {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.65rem;
-    padding-block: 0.75rem;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-height: 0;
+    padding-block: 0.5rem;
+  }
+
+  /* Keep the static footer compact so it never eats a quarter of the
+     viewport: the tagline and flavor labels are decorative on small screens. */
+  .footerInner p {
+    display: none;
+  }
+
+  .flavorButton span:not(.flavorSwatch) {
+    display: none;
   }
 
   .footerControls {
-    align-items: flex-start;
+    align-items: center;
     justify-content: flex-start;
+    width: 100%;
   }
 }
 

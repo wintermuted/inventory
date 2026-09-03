@@ -1,0 +1,293 @@
+import { expect, test, type Locator } from '@playwright/test';
+
+const NARROW_VIEWPORT = { width: 320, height: 568 };
+
+async function boundingBoxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  expect(box, 'expected the element to be laid out').not.toBeNull();
+  return box as NonNullable<typeof box>;
+}
+
+async function navigateViaMenu(
+  page: import('@playwright/test').Page,
+  name: string | RegExp
+) {
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu' })
+    .getByRole('link', { name })
+    .click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'What can I cook?' })
+  ).toBeVisible();
+});
+
+test.describe('mobile dialogs', () => {
+  for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
+    test(`keeps add leftovers actions reachable at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await navigateViaMenu(page, /Leftovers/);
+      await page.getByRole('button', { name: 'Add leftovers' }).first().click();
+
+      const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
+      await expect(dialog).toBeVisible();
+
+      const dialogBox = await boundingBoxOf(dialog);
+      expect(
+        dialogBox.height,
+        'dialog must fit inside the viewport'
+      ).toBeLessThanOrEqual(size.height);
+
+      // Both completion actions must be on screen before any scrolling.
+      for (const name of ['Cancel', 'Add leftovers']) {
+        const action = dialog.getByRole('button', { name, exact: true });
+        await expect(action).toBeVisible();
+        const box = await boundingBoxOf(action);
+        expect(
+          box.y + box.height,
+          `${name} was below the fold`
+        ).toBeLessThanOrEqual(size.height + 1);
+        expect(box.y).toBeGreaterThanOrEqual(-1);
+      }
+
+      // Actions stay pinned once the fields are scrolled.
+      await dialog
+        .locator('form')
+        .evaluate((form) => form.scrollTo(0, form.scrollHeight));
+      const cancel = dialog.getByRole('button', {
+        name: 'Cancel',
+        exact: true,
+      });
+      const cancelBox = await boundingBoxOf(cancel);
+      expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(
+        size.height + 1
+      );
+
+      await cancel.click();
+      await expect(dialog).toBeHidden();
+    });
+  }
+});
+
+test.describe('mobile recipe sections', () => {
+  test('shows every section tab without hidden horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, /Recipes/);
+
+    const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
+    await expect(tablist).toBeVisible();
+
+    const overflow = await tablist.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+
+    const tabs = tablist.getByRole('tab');
+    const count = await tabs.count();
+    expect(count).toBeGreaterThan(2);
+
+    const viewportWidth = NARROW_VIEWPORT.width;
+    for (let index = 0; index < count; index += 1) {
+      const tab = tabs.nth(index);
+      await expect(tab).toBeVisible();
+      const box = await boundingBoxOf(tab);
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+      // Each tab must also be operable, not merely laid out on screen.
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    }
+  });
+});
+
+test.describe('mobile page chrome', () => {
+  test('resets scroll position when navigating between routes', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const scrolledOffset = await page.evaluate(() => window.scrollY);
+    expect(
+      scrolledOffset,
+      'expected discover to be tall enough to scroll'
+    ).toBeGreaterThan(200);
+
+    await navigateViaMenu(page, /Ingredients/);
+    await expect(
+      page.getByRole('region', { name: 'Ingredients' })
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await navigateViaMenu(page, /Settings/);
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+  });
+
+  test('footer never overlaps main content', async ({ page }) => {
+    for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
+      const overlap = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        const footer = document.querySelector('footer');
+        if (!main || !footer) {
+          return null;
+        }
+        const mainBox = main.getBoundingClientRect();
+        const footerBox = footer.getBoundingClientRect();
+        return {
+          mainBottom: mainBox.bottom,
+          footerTop: footerBox.top,
+          footerHeight: footerBox.height,
+        };
+      });
+
+      expect(overlap, 'expected main and footer to be present').not.toBeNull();
+      const { mainBottom, footerTop, footerHeight } = overlap!;
+      expect(
+        footerTop,
+        `footer overlapped main content at ${size.width}x${size.height}`
+      ).toBeGreaterThanOrEqual(mainBottom - 1);
+      expect(
+        footerHeight,
+        `footer consumed too much of the ${size.height}px viewport`
+      ).toBeLessThan(size.height * 0.25);
+    }
+  });
+});
+
+test.describe('mobile primary navigation', () => {
+  test('reveals every destination through the hamburger menu', async ({
+    page,
+  }) => {
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await expect(toggle).toBeVisible();
+
+    // The inline bar collapses on mobile so nothing is truncated off-screen.
+    await expect(
+      page.getByRole('navigation', { name: 'Primary navigation' })
+    ).toBeHidden();
+
+    await toggle.click();
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu).toBeVisible();
+
+    const viewportWidth = page.viewportSize()?.width ?? 0;
+    for (const label of [
+      'Discover',
+      'Leftovers',
+      'Recipes',
+      'Meal plan',
+      'Ingredients',
+      'Tools',
+      'Locations',
+      'Settings',
+    ]) {
+      const link = menu.getByRole('link', { name: new RegExp(label) });
+      await expect(link).toBeVisible();
+      const box = await boundingBoxOf(link);
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+    }
+  });
+
+  test('navigates and closes the menu at 320 CSS pixels', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+
+    await navigateViaMenu(page, /Settings/);
+
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
+  });
+
+  test('closes the menu with Escape and restores focus', async ({ page }) => {
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await toggle.click();
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
+    await expect(toggle).toBeFocused();
+  });
+});
+
+test.describe('mobile touch targets', () => {
+  const MIN_TOUCH_TARGET = 44;
+
+  async function undersizedTargets(scope: Locator) {
+    return scope.evaluate((root, minimum) => {
+      const controls = Array.from(
+        root.querySelectorAll<HTMLElement>('a[href], button')
+      );
+      return controls
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            label: (
+              control.getAttribute('aria-label') ||
+              control.textContent ||
+              ''
+            )
+              .trim()
+              .slice(0, 40),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter((entry) => entry.width > 0 && entry.height > 0)
+        .filter(
+          (entry) => entry.width < minimum - 0.5 || entry.height < minimum - 0.5
+        );
+    }, MIN_TOUCH_TARGET);
+  }
+
+  test('primary navigation links meet the minimum hit area', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const undersized = await undersizedTargets(
+      page.getByRole('navigation', { name: 'Menu' })
+    );
+    expect(
+      undersized,
+      `undersized navigation targets: ${JSON.stringify(undersized)}`
+    ).toEqual([]);
+  });
+
+  test('ingredient card and toolbar controls meet the minimum hit area', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await navigateViaMenu(page, /Ingredients/);
+    await expect(
+      page.getByRole('region', { name: 'Ingredients' })
+    ).toBeVisible();
+
+    // Inline name/location links sit in running text, which WCAG 2.5.8 exempts,
+    // so only the discrete control clusters are measured here.
+    for (const selector of [
+      '[class*="itemCardActions"]',
+      '[class*="toolbar"]',
+    ]) {
+      const group = page.getByRole('main').locator(selector).first();
+      await expect(group).toBeVisible();
+      const undersized = await undersizedTargets(group);
+      expect(
+        undersized,
+        `undersized targets in ${selector}: ${JSON.stringify(undersized)}`
+      ).toEqual([]);
+    }
+  });
+});
