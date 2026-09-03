@@ -17,19 +17,23 @@ function setNavigator(
 }
 
 function setStandalone(matches: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query) =>
-      ({
-        matches: query === '(display-mode: standalone)' && matches,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      } as MediaQueryList)
-  );
+  const matchMedia = (query: string) =>
+    ({
+      matches: query === '(display-mode: standalone)' && matches,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }) as MediaQueryList;
+
+  if (typeof Reflect.get(window, 'matchMedia') === 'function') {
+    vi.spyOn(window, 'matchMedia').mockImplementation(matchMedia);
+  } else {
+    vi.stubGlobal('matchMedia', matchMedia);
+  }
 }
 
 describe('install app state', () => {
