@@ -89,14 +89,25 @@ jobs:
           fi
 
           static_web_app_name="$(jq -r '.[0]' <<< "${static_web_app_names}")"
+          static_web_app_hostname="$(az staticwebapp show \
+            --name "${static_web_app_name}" \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --query defaultHostname \
+            --output tsv)"
 
           if [ -z "${api_fqdn}" ]; then
             echo "Unable to resolve the API endpoint."
             exit 1
           fi
 
+          if [ -z "${static_web_app_hostname}" ]; then
+            echo "Unable to resolve the Static Web App hostname."
+            exit 1
+          fi
+
           echo "apiFqdn=${api_fqdn}" >> "${GITHUB_OUTPUT}"
           echo "staticWebAppName=${static_web_app_name}" >> "${GITHUB_OUTPUT}"
+          echo "staticWebAppHostname=${static_web_app_hostname}" >> "${GITHUB_OUTPUT}"
 
       - name: Build Static Web App
         run: |
@@ -124,8 +135,7 @@ jobs:
           echo "token=${token}" >> "${GITHUB_OUTPUT}"
 
       - name: Deploy Static Web App
-        id: deploy
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1
         with:
           azure_static_web_apps_api_token: ${{ steps.swa-token.outputs.token }}
           action: upload
@@ -135,18 +145,15 @@ jobs:
 
       - name: Verify deployed commit
         env:
-          STATIC_WEB_APP_URL: ${{ steps.deploy.outputs.static_web_app_url }}
+          STATIC_WEB_APP_URL: https://${{ steps.resources.outputs.staticWebAppHostname }}
         run: |
-          if [ -z "${STATIC_WEB_APP_URL}" ]; then
-            echo "The Static Web Apps deploy action did not return a deployment URL."
-            exit 1
-          fi
-
           for attempt in {1..12}; do
             deployed_commit="$(curl \
               --fail \
               --silent \
               --show-error \
+              --connect-timeout 5 \
+              --max-time 15 \
               --header 'Cache-Control: no-cache' \
               "${STATIC_WEB_APP_URL}/deployment.txt?run=${GITHUB_RUN_ID}" || true)"
 
