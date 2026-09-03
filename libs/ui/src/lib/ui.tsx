@@ -237,7 +237,12 @@ export function AppShell({
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
-          <p>Cook with what you have. Your inventory stays in this browser.</p>
+          <div className={styles.footerSummary}>
+            <p>
+              Cook with what you have. Your inventory stays in this browser.
+            </p>
+            <Link to="/download">Install app</Link>
+          </div>
           <div className={styles.footerControls}>
             <div
               className={styles.flavorGroup}

@@ -4,7 +4,11 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  const base = process.env.BASE_PATH ?? '/';
+  const configuredBase = process.env.BASE_PATH ?? '/';
+  const base =
+    configuredBase === '/'
+      ? '/'
+      : `/${configuredBase.replace(/^\/|\/$/g, '')}/`;
 
   return {
     root: __dirname,
@@ -36,8 +40,15 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
         },
-        includeAssets: ['icon.svg'],
+        includeAssets: [
+          'icon.svg',
+          'icon-192.png',
+          'icon-512.png',
+          'icon-maskable-512.png',
+          'apple-touch-icon.png',
+        ],
         manifest: {
+          id: base,
           name: 'Inventory',
           short_name: 'Inventory',
           description:
@@ -47,12 +58,77 @@ export default defineConfig(() => {
           display: 'standalone',
           start_url: base,
           scope: base,
+          categories: ['food', 'lifestyle'],
           icons: [
             {
               src: `${base}icon.svg`,
               sizes: 'any',
               type: 'image/svg+xml',
-              purpose: 'any maskable',
+              purpose: 'any',
+            },
+            {
+              src: `${base}icon-192.png`,
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: `${base}icon-512.png`,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: `${base}icon-maskable-512.png`,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+          shortcuts: [
+            {
+              name: 'Discover',
+              short_name: 'Discover',
+              url: base,
+              icons: [
+                {
+                  src: `${base}icon-192.png`,
+                  sizes: '192x192',
+                },
+              ],
+            },
+            {
+              name: 'Ingredients',
+              short_name: 'Ingredients',
+              url: `${base}ingredients`,
+              icons: [
+                {
+                  src: `${base}icon-192.png`,
+                  sizes: '192x192',
+                },
+              ],
+            },
+            {
+              name: 'Recipes',
+              short_name: 'Recipes',
+              url: `${base}recipes`,
+              icons: [
+                {
+                  src: `${base}icon-192.png`,
+                  sizes: '192x192',
+                },
+              ],
+            },
+            {
+              name: 'Meal plan',
+              short_name: 'Meal plan',
+              url: `${base}meal-plan`,
+              icons: [
+                {
+                  src: `${base}icon-192.png`,
+                  sizes: '192x192',
+                },
+              ],
             },
           ],
         },
