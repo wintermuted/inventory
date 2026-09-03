@@ -1,5 +1,6 @@
 param name string
 param location string
+param productionBranch string = 'main'
 @allowed([
   'Free'
   'Standard'
@@ -16,6 +17,7 @@ resource staticWebApp 'Microsoft.Web/staticSites@2023-12-01' = {
     tier: skuName
   }
   properties: {
+    branch: productionBranch
     stagingEnvironmentPolicy: skuName == 'Standard' ? 'Enabled' : 'Disabled'
     allowConfigFileUpdates: true
   }
