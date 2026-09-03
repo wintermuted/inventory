@@ -54,13 +54,21 @@ jobs:
             --api-version 2024-03-01 \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv)"
-          static_web_app_name="$(az staticwebapp list \
+          static_web_app_names="$(az staticwebapp list \
             --resource-group "${RESOURCE_GROUP_NAME}" \
-            --query "[0].name" \
-            --output tsv)"
+            --query "[].name" \
+            --output json)"
+          static_web_app_count="$(jq 'length' <<< "${static_web_app_names}")"
 
-          if [ -z "${api_fqdn}" ] || [ -z "${static_web_app_name}" ]; then
-            echo "Unable to resolve the API endpoint or Static Web App."
+          if [ "${static_web_app_count}" != "1" ]; then
+            echo "Expected exactly one Static Web App in ${RESOURCE_GROUP_NAME}, found ${static_web_app_count}: $(jq -r 'join(", ")' <<< "${static_web_app_names}")"
+            exit 1
+          fi
+
+          static_web_app_name="$(jq -r '.[0]' <<< "${static_web_app_names}")"
+
+          if [ -z "${api_fqdn}" ]; then
+            echo "Unable to resolve the API endpoint."
             exit 1
           fi
 

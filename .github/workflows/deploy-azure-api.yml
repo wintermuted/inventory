@@ -43,10 +43,18 @@ jobs:
         id: resources
         shell: bash
         run: |
-          registry_name="$(az acr list \
+          registry_names="$(az acr list \
             --resource-group "${RESOURCE_GROUP_NAME}" \
-            --query "[0].name" \
-            --output tsv)"
+            --query "[].name" \
+            --output json)"
+          registry_count="$(jq 'length' <<< "${registry_names}")"
+
+          if [ "${registry_count}" != "1" ]; then
+            echo "Expected exactly one Azure Container Registry in ${RESOURCE_GROUP_NAME}, found ${registry_count}: $(jq -r 'join(", ")' <<< "${registry_names}")"
+            exit 1
+          fi
+
+          registry_name="$(jq -r '.[0]' <<< "${registry_names}")"
           login_server="$(az acr show \
             --name "${registry_name}" \
             --resource-group "${RESOURCE_GROUP_NAME}" \
@@ -62,7 +70,7 @@ jobs:
             --resource-group "${RESOURCE_GROUP_NAME}" \
             --output none
 
-          if [ -z "${registry_name}" ] || [ -z "${login_server}" ]; then
+          if [ -z "${login_server}" ]; then
             echo "Unable to resolve the environment's Azure Container Registry."
             exit 1
           fi
