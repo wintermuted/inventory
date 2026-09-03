@@ -30,7 +30,9 @@ group:
   job to that image, run migrations, update only the API Container App after
   migrations succeed, and verify `/ready`.
 - **Web:** resolve the deployed API endpoint, build the web app, and publish
-  only the Static Web Apps artifact.
+  only the Static Web Apps artifact. Publish through the official Static Web
+  Apps action with `main` declared as the production branch, then verify a
+  commit marker from the deployed hostname before reporting success.
 
 Keep infrastructure deployment manual. Automatically deploy the API or web app
 after a push to `main` changes that app, one of its workspace package
@@ -48,6 +50,8 @@ dev/prod environment choice for explicit promotion and recovery.
   the API image is updated only after migration success.
 - Web releases no longer require PostgreSQL credentials, Docker, or the
   Container Apps CLI extension.
+- A rejected or stale Static Web Apps upload fails the workflow instead of
+  leaving the previous UI live behind a successful release status.
 - Changes shared by both deployables trigger two serialized workflow runs for
   the configured automatic environment.
 - Path filters must stay aligned with each app's Nx dependency graph and Docker
