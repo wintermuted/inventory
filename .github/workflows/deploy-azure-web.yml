@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/deploy-azure-web.yml'
       - 'apps/inventory-web/**'
       - 'libs/data-access/**'
       - 'libs/domain/**'
@@ -31,17 +32,17 @@ permissions:
   id-token: write
 
 concurrency:
-  group: azure-${{ inputs.environment || 'prod' }}
+  group: azure-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: azure-${{ inputs.environment || 'prod' }}
+    environment: azure-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     env:
-      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment || 'prod' }}
-      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment || 'prod' }}
-      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment || 'prod' }}
+      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
+      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
+      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     steps:
       - uses: actions/checkout@v4
 
