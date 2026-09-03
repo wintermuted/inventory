@@ -484,6 +484,34 @@
   min-width: 0;
 }
 
+@media (max-width: 760px) {
+  /* WCAG 2.5.8: give the discrete control clusters a 44px hit area without
+     growing their icons. */
+  .itemCardActions {
+    gap: 0.25rem;
+    padding: 0;
+    top: 0.4rem;
+    right: 0.4rem;
+  }
+
+  .itemCardActions button,
+  .viewOptions button,
+  .categoryTabs button,
+  .toolbar button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .itemCardActions button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .itemCardContent {
+    padding-right: 6rem;
+  }
+}
+
 @media (max-width: 560px) {
   .toolbar {
     align-items: stretch;
