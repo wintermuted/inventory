@@ -21,7 +21,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import styles from './ui.module.css';
 
 const navigation = [
@@ -70,6 +75,18 @@ export function AppShell({
   onFlavorChange,
 }: AppShellProps) {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // React Router keeps the window scroll offset across route changes, which on
+  // mobile drops you into the middle of the next page. Reset on forward
+  // navigation but leave POP alone so browser back restores its own offset.
+  useEffect(() => {
+    if (navigationType === 'POP') {
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname, navigationType]);
+
   const isFullWidthPage = pathname === '/meal-plan';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuId = useId();
