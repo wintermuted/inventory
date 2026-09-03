@@ -1,0 +1,55 @@
+# 0007: Separate infrastructure and application deployments
+
+- Status: Accepted
+- Date: 2026-09-02
+
+## Context
+
+The original Azure workflow used the Bicep stack both to bootstrap resources and
+to publish application revisions. Every release ran a full `what-if`, applied
+the complete subscription deployment, built the API image, and then applied the
+complete deployment again with that image before migrating the database and
+publishing the web app.
+
+Recent successful runs spent more than six minutes in the two full Bicep
+applies. The first apply also supplied the template's hello-world bootstrap
+image, temporarily replacing the active API and migration images before the
+second apply restored the release image. Infrastructure, API images, database
+migrations, and web artifacts have different change frequencies and rollback
+needs.
+
+## Decision
+
+Use three GitHub Actions workflows with a shared per-environment concurrency
+group:
+
+- **Infrastructure:** run Bicep `what-if` and at most one Bicep apply. Resolve
+  and pass the currently deployed API image when the Container App exists; use
+  the bootstrap image only when provisioning a new environment.
+- **API:** build and push a commit-tagged image, update the migration
+  job to that image, run migrations, update only the API Container App after
+  migrations succeed, and verify `/ready`.
+- **Web:** resolve the deployed API endpoint, build the web app, and publish
+  only the Static Web Apps artifact.
+
+Keep infrastructure deployment manual. Automatically deploy the API or web app
+to prod after a push to `main` changes that app, one of its workspace package
+dependencies, or shared root dependency/build configuration. Keep manual
+dispatch with a dev/prod environment choice for explicit promotion and
+recovery.
+
+## Consequences
+
+- Routine API and web releases no longer submit the full Bicep resource graph.
+- Infrastructure changes use one apply instead of two and preserve the active
+  application image.
+- A failed migration leaves the current API revision serving traffic because
+  the API image is updated only after migration success.
+- Web releases no longer require PostgreSQL credentials, Docker, or the
+  Container Apps CLI extension.
+- Changes shared by both deployables trigger two serialized prod workflow runs.
+- Path filters must stay aligned with each app's Nx dependency graph and Docker
+  build inputs.
+- Direct CLI image updates intentionally change runtime image properties that
+  remain represented by Bicep. The next infrastructure run reads the active
+  image and passes it back to Bicep to avoid configuration drift.
