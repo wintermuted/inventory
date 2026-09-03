@@ -101,8 +101,8 @@ infra/
 5. Add separate GitHub Actions workflows for infrastructure reconciliation,
    API image and migration releases, and Static Web Apps releases. Serialize
    them per environment while allowing each deployable to refresh without a
-   full Bicep apply. Automatically release affected API and web packages to
-   prod after merges to `main`.
+   full Bicep apply. Automatically release affected API and web packages to the
+   configured environment after merges to `main`.
 6. Update the deployment docs to reference the new `infra/` runbook and workflow
    template once the IaC files exist.
 7. Validate with `az bicep build` or Bicep lint for all templates and a `what-if`
