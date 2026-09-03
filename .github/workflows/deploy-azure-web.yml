@@ -46,6 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Require the production branch
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "Static Web Apps production deployments must run from main; received ${GITHUB_REF}."
+          exit 1
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -93,7 +99,9 @@ jobs:
           echo "staticWebAppName=${static_web_app_name}" >> "${GITHUB_OUTPUT}"
 
       - name: Build Static Web App
-        run: npx nx build @inventory/inventory-web
+        run: |
+          npx nx build @inventory/inventory-web
+          printf '%s\n' "${GITHUB_SHA}" > apps/inventory-web/dist/deployment.txt
         env:
           BASE_PATH: /
           VITE_INVENTORY_API_URL: https://${{ steps.resources.outputs.apiFqdn }}
@@ -116,8 +124,40 @@ jobs:
           echo "token=${token}" >> "${GITHUB_OUTPUT}"
 
       - name: Deploy Static Web App
+        id: deploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa-token.outputs.token }}
+          action: upload
+          app_location: apps/inventory-web/dist
+          skip_app_build: true
+          production_branch: main
+
+      - name: Verify deployed commit
+        env:
+          STATIC_WEB_APP_URL: ${{ steps.deploy.outputs.static_web_app_url }}
         run: |
-          npx --yes @azure/static-web-apps-cli deploy apps/inventory-web/dist \
-            --deployment-token "${{ steps.swa-token.outputs.token }}" \
-            --env production \
-            --verbose=silly
+          if [ -z "${STATIC_WEB_APP_URL}" ]; then
+            echo "The Static Web Apps deploy action did not return a deployment URL."
+            exit 1
+          fi
+
+          for attempt in {1..12}; do
+            deployed_commit="$(curl \
+              --fail \
+              --silent \
+              --show-error \
+              --header 'Cache-Control: no-cache' \
+              "${STATIC_WEB_APP_URL}/deployment.txt?run=${GITHUB_RUN_ID}" || true)"
+
+            if [ "${deployed_commit}" = "${GITHUB_SHA}" ]; then
+              echo "Verified deployed commit ${GITHUB_SHA}."
+              exit 0
+            fi
+
+            echo "Deployment has not propagated yet (attempt ${attempt}/12)."
+            sleep 10
+          done
+
+          echo "Expected deployed commit ${GITHUB_SHA}, received: ${deployed_commit}"
+          exit 1
