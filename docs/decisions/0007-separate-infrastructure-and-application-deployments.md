@@ -33,10 +33,11 @@ group:
   only the Static Web Apps artifact.
 
 Keep infrastructure deployment manual. Automatically deploy the API or web app
-to prod after a push to `main` changes that app, one of its workspace package
-dependencies, or shared root dependency/build configuration. Keep manual
-dispatch with a dev/prod environment choice for explicit promotion and
-recovery.
+after a push to `main` changes that app, one of its workspace package
+dependencies, or shared root dependency/build configuration. Target dev by
+default and allow a repository-level `AZURE_AUTO_DEPLOY_ENVIRONMENT` Actions
+variable to select another configured environment. Keep manual dispatch with a
+dev/prod environment choice for explicit promotion and recovery.
 
 ## Consequences
 
@@ -47,7 +48,8 @@ recovery.
   the API image is updated only after migration success.
 - Web releases no longer require PostgreSQL credentials, Docker, or the
   Container Apps CLI extension.
-- Changes shared by both deployables trigger two serialized prod workflow runs.
+- Changes shared by both deployables trigger two serialized workflow runs for
+  the configured automatic environment.
 - Path filters must stay aligned with each app's Nx dependency graph and Docker
   build inputs.
 - Direct CLI image updates intentionally change runtime image properties that

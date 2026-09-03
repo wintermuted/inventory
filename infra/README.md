@@ -145,11 +145,14 @@ After bootstrap, use the active GitHub Actions workflows:
   publishes the Static Web App without changing the API or infrastructure.
 
 The infrastructure workflow is manually dispatched. The API and web workflows
-also support manual dev/prod releases and automatically release prod when a
-push to `main` changes the corresponding app, one of its workspace package
-dependencies, or shared root dependency/build configuration. All three share
-an environment-specific concurrency group. Run the infrastructure workflow
-before either application workflow when provisioning a new environment.
+also support manual dev/prod releases and automatically release dev when a push
+to `main` changes the corresponding app, one of its workspace package
+dependencies, or shared root dependency/build configuration. Set the optional
+repository-level Actions variable `AZURE_AUTO_DEPLOY_ENVIRONMENT` to `prod` to
+change the automatic target after the prod environment is configured. All
+three workflows share an environment-specific concurrency group. Run the
+infrastructure workflow before either application workflow when provisioning a
+new environment.
 
 ## GitHub Actions configuration
 
