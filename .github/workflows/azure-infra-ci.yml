@@ -43,9 +43,14 @@ jobs:
         run: |
           npx prettier --check \
             .github/workflows/azure-infra-ci.yml \
+            .github/workflows/deploy-azure.yml \
+            .github/workflows/deploy-azure-api.yml \
+            .github/workflows/deploy-azure-web.yml \
             infra/README.md \
-            infra/deploy-azure.workflow.yml \
             docs/azure-iac-deployment-plan.md \
+            docs/decisions/0006-provision-azure-reference-stack-with-bicep.md \
+            docs/decisions/0007-separate-infrastructure-and-application-deployments.md \
+            docs/decisions/README.md \
             docs/deployment-options.md \
             docs/runtime-and-delivery.md \
             apps/inventory-api/docs/production-deployment.md \

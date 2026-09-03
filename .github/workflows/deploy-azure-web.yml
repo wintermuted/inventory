@@ -1,0 +1,98 @@
+name: Deploy Azure Web
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Azure environment to deploy
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: azure-${{ inputs.environment }}
+    env:
+      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment }}
+      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve Azure resources
+        id: resources
+        shell: bash
+        run: |
+          api_fqdn="$(az resource show \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --name "${CONTAINER_APP_NAME}" \
+            --resource-type Microsoft.App/containerApps \
+            --api-version 2024-03-01 \
+            --query "properties.configuration.ingress.fqdn" \
+            --output tsv)"
+          static_web_app_name="$(az staticwebapp list \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --query "[0].name" \
+            --output tsv)"
+
+          if [ -z "${api_fqdn}" ] || [ -z "${static_web_app_name}" ]; then
+            echo "Unable to resolve the API endpoint or Static Web App."
+            exit 1
+          fi
+
+          echo "apiFqdn=${api_fqdn}" >> "${GITHUB_OUTPUT}"
+          echo "staticWebAppName=${static_web_app_name}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build Static Web App
+        run: npx nx build @inventory/inventory-web
+        env:
+          BASE_PATH: /
+          VITE_INVENTORY_API_URL: https://${{ steps.resources.outputs.apiFqdn }}
+
+      - name: Get Static Web Apps deployment token
+        id: swa-token
+        run: |
+          token="$(az staticwebapp secrets list \
+            --name "${{ steps.resources.outputs.staticWebAppName }}" \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --query properties.apiKey \
+            --output tsv)"
+
+          if [ -z "${token}" ]; then
+            echo "Unable to retrieve the Static Web Apps deployment token."
+            exit 1
+          fi
+
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "${GITHUB_OUTPUT}"
+
+      - name: Deploy Static Web App
+        run: |
+          npx --yes @azure/static-web-apps-cli deploy apps/inventory-web/dist \
+            --deployment-token "${{ steps.swa-token.outputs.token }}" \
+            --env production \
+            --verbose=silly
