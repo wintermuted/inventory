@@ -14,13 +14,15 @@ The root `AGENTS.md` still applies. This file adds rules for
 
 By default, Playwright starts the Vite preview server at
 `http://localhost:4300`. Set `BASE_URL` to test an already deployed application.
-The configured browser project is desktop Chromium.
+Two browser projects are configured: `chromium` (desktop) runs every spec except
+`mobile-ux.spec.ts`, and `mobile-chromium` (Pixel 5) runs only `mobile-ux.spec.ts`.
 
 ## Structure
 
 ```text
-playwright.config.ts   Base URL, preview server, tracing, and Chromium config
+playwright.config.ts   Base URL, preview server, tracing, and browser projects
 src/inventory.spec.ts  Critical inventory, recipe, meal-plan, and layout flows
+src/mobile-ux.spec.ts  Mobile navigation, layout, dialog, and touch-target flows
 ```
 
 ## Test Conventions

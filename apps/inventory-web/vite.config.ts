@@ -22,6 +22,20 @@ export default defineConfig(() => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
+        // Registration is handled explicitly via the `virtual:pwa-register/react`
+        // hook (see src/app/pwa-update-manager.tsx) so we can poll for updates
+        // and force a reload once a new service worker takes control. Disable
+        // the plugin's own injected script to avoid double-registering.
+        injectRegister: false,
+        // `injectRegister: false` also disables vite-plugin-pwa's implicit
+        // `skipWaiting`/`clientsClaim` defaults (normally applied only for the
+        // built-in "auto" registration script), so set them explicitly. Without
+        // this, the new worker would sit in the "waiting" state indefinitely
+        // and PwaUpdateManager's forced reload would never fire.
+        workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+        },
         includeAssets: ['icon.svg'],
         manifest: {
           name: 'Inventory',
@@ -61,9 +75,7 @@ export default defineConfig(() => {
       watch: false,
       globals: true,
       environment: 'jsdom',
-      include: [
-        '{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      ],
+      include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
       reporters: ['default'],
       coverage: {
         reportsDirectory: './test-output/vitest/coverage',

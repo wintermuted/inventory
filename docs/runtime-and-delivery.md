@@ -68,7 +68,14 @@ Azure, Render, Railway, Fly.io, and split Jamstack deployments for this runtime
 shape, including approximate monthly cost ranges and the required release flow.
 The Azure reference path now has a checked-in [Bicep runbook](../infra/README.md)
 for Azure Static Web Apps, Container Apps, PostgreSQL Flexible Server, and Entra
-External ID configuration.
+External ID configuration. Infrastructure, API, and web releases use separate
+workflows so application refreshes do not reconcile the complete Azure resource
+graph. Merges to `main` automatically release a changed API or web app and its
+workspace package dependencies to dev by default; the repository-level
+`AZURE_AUTO_DEPLOY_ENVIRONMENT` Actions variable can select another configured
+environment. Manual dispatch remains available for dev, prod, and
+infrastructure changes
+([0007-separate-infrastructure-and-application-deployments.md](./decisions/0007-separate-infrastructure-and-application-deployments.md)).
 
 The web app includes an opt-in cloud sync panel on Settings when
 `VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from

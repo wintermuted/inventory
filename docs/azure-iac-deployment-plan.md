@@ -98,11 +98,11 @@ infra/
 4. Author `infra/README.md` with prerequisites, resource provider registration,
    manual Entra External ID setup, and `az deployment sub create` commands for
    dev and prod.
-5. Add `infra/deploy-azure.workflow.yml` as the GitHub Actions workflow template
-   to log in with Azure OIDC, build and push the API image, run Bicep what-if and
-   deploy, run `npm run db:migrate`, deploy the Static Web App, and verify
-   `/ready`. Copy it to `.github/workflows/deploy-azure.yml` with a credential
-   that has `workflow` scope when the workflow is ready to activate.
+5. Add separate GitHub Actions workflows for infrastructure reconciliation,
+   API image and migration releases, and Static Web Apps releases. Serialize
+   them per environment while allowing each deployable to refresh without a
+   full Bicep apply. Automatically release affected API and web packages to the
+   configured environment after merges to `main`.
 6. Update the deployment docs to reference the new `infra/` runbook and workflow
    template once the IaC files exist.
 7. Validate with `az bicep build` or Bicep lint for all templates and a `what-if`
