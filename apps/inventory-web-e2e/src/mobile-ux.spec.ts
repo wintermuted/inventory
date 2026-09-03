@@ -27,6 +27,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('mobile page chrome', () => {
+  test('resets scroll position when navigating between routes', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const scrolledOffset = await page.evaluate(() => window.scrollY);
+    expect(
+      scrolledOffset,
+      'expected discover to be tall enough to scroll'
+    ).toBeGreaterThan(200);
+
+    await navigateViaMenu(page, /Ingredients/);
+    await expect(
+      page.getByRole('region', { name: 'Ingredients' })
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await navigateViaMenu(page, /Settings/);
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+  });
+
   test('footer never overlaps main content', async ({ page }) => {
     for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
       await page.setViewportSize(size);
