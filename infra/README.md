@@ -114,9 +114,10 @@ az deployment sub what-if `
 
 ## Deployment flow
 
-The Bicep template accepts a `containerImage` parameter. For first deployment,
-use the placeholder image default to create the Azure Container Registry. Then
-build and push the real API image and redeploy with that image:
+Infrastructure, API, and web releases have separate lifecycles. The Bicep
+template accepts a `containerImage` parameter so infrastructure reconciliation
+can preserve the image already running in Container Apps. Use the placeholder
+image default only for the first deployment:
 
 ```powershell
 az deployment sub create `
@@ -130,48 +131,30 @@ az deployment sub create `
     identityAudience='api://<application-client-id>' `
     identityJwksUrl='https://<tenant>.ciamlogin.com/<tenant-id>/discovery/v2.0/keys'
 
-$outputs = az deployment sub show `
-  --name inventory-dev-foundation `
-  --query properties.outputs `
-  --output json | ConvertFrom-Json
-
-$acrName = $outputs.containerRegistryName.value
-$loginServer = $outputs.containerRegistryLoginServer.value
-$image = "$loginServer/inventory-api:local"
-
-az acr build --registry $acrName --image inventory-api:local --file apps\inventory-api\Dockerfile .
-
-az deployment sub create `
-  --name inventory-dev-api `
-  --location eastus `
-  --template-file infra\main.bicep `
-  --parameters infra\parameters\dev.bicepparam `
-  --parameters `
-    containerImage=$image `
-    postgresAdministratorPassword='<secret>' `
-    identityIssuer='https://<tenant>.ciamlogin.com/<tenant-id>/v2.0' `
-    identityAudience='api://<application-client-id>' `
-    identityJwksUrl='https://<tenant>.ciamlogin.com/<tenant-id>/discovery/v2.0/keys'
 ```
 
-After the real image is deployed, run migrations through the Container Apps job:
+After bootstrap, use the active GitHub Actions workflows:
 
-```powershell
-az containerapp job start `
-  --name $outputs.migrationJobName.value `
-  --resource-group $outputs.resourceGroupName.value
-```
+- [Deploy Azure Infrastructure](../.github/workflows/deploy-azure.yml) runs
+  `what-if` and one apply. It passes the current Container App image back into
+  Bicep so infrastructure changes do not roll the API back to the placeholder.
+- [Deploy Azure API](../.github/workflows/deploy-azure-api.yml) builds and
+  pushes the API image, migrates the database with that image, updates the
+  Container App, and verifies readiness without applying Bicep.
+- [Deploy Azure Web](../.github/workflows/deploy-azure-web.yml) builds and
+  publishes the Static Web App without changing the API or infrastructure.
 
-The checked-in
-[Deploy Azure workflow template](./deploy-azure.workflow.yml) automates the same
-sequence with GitHub Actions OIDC. To activate it, copy it to
-`.github/workflows/deploy-azure.yml` from a Git credential that has GitHub's
-`workflow` scope, then configure the environments below.
+The infrastructure workflow is manually dispatched. The API and web workflows
+also support manual dev/prod releases and automatically release prod when a
+push to `main` changes the corresponding app, one of its workspace package
+dependencies, or shared root dependency/build configuration. All three share
+an environment-specific concurrency group. Run the infrastructure workflow
+before either application workflow when provisioning a new environment.
 
 ## GitHub Actions configuration
 
-After activating the workflow, create GitHub environments named `azure-dev` and
-`azure-prod`. Each environment needs these secrets:
+Create GitHub environments named `azure-dev` and `azure-prod`. Each environment
+needs these secrets:
 
 | Secret                    | Purpose                                                             |
 | ------------------------- | ------------------------------------------------------------------- |

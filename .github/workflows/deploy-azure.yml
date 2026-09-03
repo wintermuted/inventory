@@ -1,4 +1,4 @@
-name: Deploy Azure
+name: Deploy Azure Infrastructure
 
 on:
   workflow_dispatch:
@@ -32,13 +32,10 @@ jobs:
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'eastus' }}
       DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment }}
       PARAMETER_FILE: infra/parameters/${{ inputs.environment }}.bicepparam
+      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment }}
+      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
 
       - uses: azure/login@v2
         with:
@@ -46,82 +43,47 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Install Azure Container Apps extension
-        run: az extension add --name containerapp --upgrade
+      - name: Resolve current API image
+        id: image
+        shell: bash
+        run: |
+          if [ "$(az group exists --name "${RESOURCE_GROUP_NAME}")" = "true" ]; then
+            app_count="$(az resource list \
+              --resource-group "${RESOURCE_GROUP_NAME}" \
+              --resource-type Microsoft.App/containerApps \
+              --query "[?name == '${CONTAINER_APP_NAME}'] | length(@)" \
+              --output tsv)"
+          else
+            app_count=0
+          fi
 
-      - name: Install dependencies
-        run: npm ci
+          if [ "${app_count}" = "1" ]; then
+            image="$(az resource show \
+              --resource-group "${RESOURCE_GROUP_NAME}" \
+              --name "${CONTAINER_APP_NAME}" \
+              --resource-type Microsoft.App/containerApps \
+              --api-version 2024-03-01 \
+              --query "properties.template.containers[0].image" \
+              --output tsv)"
+          elif [ "${app_count}" = "0" ]; then
+            image="mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
+            echo "No deployed API was found; using the bootstrap image."
+          else
+            echo "Expected at most one API resource named ${CONTAINER_APP_NAME}, found ${app_count}."
+            exit 1
+          fi
+
+          if [ -z "${image}" ]; then
+            echo "Unable to resolve an API image for the infrastructure deployment."
+            exit 1
+          fi
+
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
 
       - name: What-if Azure resources
         run: |
           az deployment sub what-if \
             --name "inventory-${DEPLOYMENT_ENVIRONMENT}-${GITHUB_RUN_NUMBER}-what-if" \
-            --location "${AZURE_LOCATION}" \
-            --template-file infra/main.bicep \
-            --parameters "${PARAMETER_FILE}" \
-            --parameters \
-              location="${AZURE_LOCATION}" \
-              postgresAdministratorPassword="${{ secrets.POSTGRES_ADMIN_PASSWORD }}" \
-              identityIssuer="${{ vars.INVENTORY_API_IDENTITY_ISSUER }}" \
-              identityAudience="${{ vars.INVENTORY_API_IDENTITY_AUDIENCE }}" \
-              identityJwksUrl="${{ vars.INVENTORY_API_IDENTITY_JWKS_URL }}" \
-              identityRequiredScopes="${{ vars.INVENTORY_API_IDENTITY_REQUIRED_SCOPES }}"
-
-      - name: Stop after what-if
-        if: ${{ inputs.whatIfOnly }}
-        run: echo "whatIfOnly=true; skipping deployment."
-
-      - name: Deploy foundation resources
-        if: ${{ !inputs.whatIfOnly }}
-        id: foundation
-        run: |
-          deployment_name="inventory-${DEPLOYMENT_ENVIRONMENT}-${GITHUB_RUN_NUMBER}-foundation"
-          az deployment sub create \
-            --name "${deployment_name}" \
-            --location "${AZURE_LOCATION}" \
-            --template-file infra/main.bicep \
-            --parameters "${PARAMETER_FILE}" \
-            --parameters \
-              location="${AZURE_LOCATION}" \
-              postgresAdministratorPassword="${{ secrets.POSTGRES_ADMIN_PASSWORD }}" \
-              identityIssuer="${{ vars.INVENTORY_API_IDENTITY_ISSUER }}" \
-              identityAudience="${{ vars.INVENTORY_API_IDENTITY_AUDIENCE }}" \
-              identityJwksUrl="${{ vars.INVENTORY_API_IDENTITY_JWKS_URL }}" \
-              identityRequiredScopes="${{ vars.INVENTORY_API_IDENTITY_REQUIRED_SCOPES }}"
-
-          outputs="$(az deployment sub show \
-            --name "${deployment_name}" \
-            --query properties.outputs \
-            --output json)"
-
-          echo "resourceGroupName=$(jq -r '.resourceGroupName.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-          echo "containerRegistryName=$(jq -r '.containerRegistryName.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-          echo "containerRegistryLoginServer=$(jq -r '.containerRegistryLoginServer.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-          echo "containerAppFqdn=$(jq -r '.containerAppFqdn.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-          echo "migrationJobName=$(jq -r '.migrationJobName.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-          echo "staticWebAppName=$(jq -r '.staticWebAppName.value' <<< "${outputs}")" >> "${GITHUB_OUTPUT}"
-
-      - name: Build and push API image
-        if: ${{ !inputs.whatIfOnly }}
-        id: image
-        run: |
-          # ACR Tasks (az acr build) is blocked on some subscriptions, so build
-          # locally with Docker and push using an az-issued registry token instead.
-          image_tag="inventory-api:${GITHUB_SHA}"
-          login_server="${{ steps.foundation.outputs.containerRegistryLoginServer }}"
-          image="${login_server}/${image_tag}"
-
-          az acr login --name "${{ steps.foundation.outputs.containerRegistryName }}"
-          docker build --file apps/inventory-api/Dockerfile --tag "${image}" .
-          docker push "${image}"
-
-          echo "image=${image}" >> "${GITHUB_OUTPUT}"
-
-      - name: Deploy API image
-        if: ${{ !inputs.whatIfOnly }}
-        run: |
-          az deployment sub create \
-            --name "inventory-${DEPLOYMENT_ENVIRONMENT}-${GITHUB_RUN_NUMBER}-image" \
             --location "${AZURE_LOCATION}" \
             --template-file infra/main.bicep \
             --parameters "${PARAMETER_FILE}" \
@@ -134,78 +96,19 @@ jobs:
               identityJwksUrl="${{ vars.INVENTORY_API_IDENTITY_JWKS_URL }}" \
               identityRequiredScopes="${{ vars.INVENTORY_API_IDENTITY_REQUIRED_SCOPES }}"
 
-      - name: Run database migrations
+      - name: Deploy Azure resources
         if: ${{ !inputs.whatIfOnly }}
         run: |
-          execution_name="$(az containerapp job start \
-            --name "${{ steps.foundation.outputs.migrationJobName }}" \
-            --resource-group "${{ steps.foundation.outputs.resourceGroupName }}" \
-            --query name \
-            --output tsv)"
-
-          for attempt in {1..60}; do
-            status="$(az containerapp job execution show \
-              --name "${{ steps.foundation.outputs.migrationJobName }}" \
-              --job-execution-name "${execution_name}" \
-              --resource-group "${{ steps.foundation.outputs.resourceGroupName }}" \
-              --query properties.status \
-              --output tsv)"
-            echo "Migration execution ${execution_name}: ${status}"
-            if [ "${status}" = "Succeeded" ]; then
-              exit 0
-            fi
-            if [ "${status}" = "Failed" ]; then
-              exit 1
-            fi
-            sleep 10
-          done
-
-          echo "Migration job did not finish in time."
-          exit 1
-
-      - name: Verify API readiness
-        if: ${{ !inputs.whatIfOnly }}
-        run: |
-          api_url="https://${{ steps.foundation.outputs.containerAppFqdn }}"
-          for attempt in {1..30}; do
-            if curl --fail --silent --show-error "${api_url}/ready"; then
-              echo "API ready at ${api_url}"
-              exit 0
-            fi
-            sleep 10
-          done
-
-          echo "API readiness check failed."
-          exit 1
-
-      - name: Build Static Web App
-        if: ${{ !inputs.whatIfOnly }}
-        run: npx nx build @inventory/inventory-web
-        env:
-          BASE_PATH: /
-          VITE_INVENTORY_API_URL: https://${{ steps.foundation.outputs.containerAppFqdn }}
-
-      - name: Get Static Web Apps deployment token
-        if: ${{ !inputs.whatIfOnly }}
-        id: swa-token
-        run: |
-          token="$(az staticwebapp secrets list \
-            --name "${{ steps.foundation.outputs.staticWebAppName }}" \
-            --resource-group "${{ steps.foundation.outputs.resourceGroupName }}" \
-            --query properties.apiKey \
-            --output tsv)"
-          echo "::add-mask::${token}"
-          echo "token=${token}" >> "${GITHUB_OUTPUT}"
-
-      - name: Deploy Static Web App
-        if: ${{ !inputs.whatIfOnly }}
-        # The Azure/static-web-apps-deploy Docker action exits right after
-        # uploading the artifact zip without polling Azure for the actual
-        # publish result, so a "successful" step can still leave the site
-        # showing the default placeholder. The swa CLI polls the deployment
-        # status until it reports Succeeded/Failed, giving a real signal.
-        run: |
-          npx --yes @azure/static-web-apps-cli deploy apps/inventory-web/dist \
-            --deployment-token "${{ steps.swa-token.outputs.token }}" \
-            --env production \
-            --verbose=silly
+          az deployment sub create \
+            --name "inventory-${DEPLOYMENT_ENVIRONMENT}-${GITHUB_RUN_NUMBER}-infrastructure" \
+            --location "${AZURE_LOCATION}" \
+            --template-file infra/main.bicep \
+            --parameters "${PARAMETER_FILE}" \
+            --parameters \
+              location="${AZURE_LOCATION}" \
+              containerImage="${{ steps.image.outputs.image }}" \
+              postgresAdministratorPassword="${{ secrets.POSTGRES_ADMIN_PASSWORD }}" \
+              identityIssuer="${{ vars.INVENTORY_API_IDENTITY_ISSUER }}" \
+              identityAudience="${{ vars.INVENTORY_API_IDENTITY_AUDIENCE }}" \
+              identityJwksUrl="${{ vars.INVENTORY_API_IDENTITY_JWKS_URL }}" \
+              identityRequiredScopes="${{ vars.INVENTORY_API_IDENTITY_REQUIRED_SCOPES }}"
