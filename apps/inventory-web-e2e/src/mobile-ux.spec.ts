@@ -8,11 +8,57 @@ async function boundingBoxOf(locator: Locator) {
   return box as NonNullable<typeof box>;
 }
 
+async function navigateViaMenu(
+  page: import('@playwright/test').Page,
+  name: string | RegExp
+) {
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu' })
+    .getByRole('link', { name })
+    .click();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(
     page.getByRole('heading', { name: 'What can I cook?' })
   ).toBeVisible();
+});
+
+test.describe('mobile page chrome', () => {
+  test('footer never overlaps main content', async ({ page }) => {
+    for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
+      const overlap = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        const footer = document.querySelector('footer');
+        if (!main || !footer) {
+          return null;
+        }
+        const mainBox = main.getBoundingClientRect();
+        const footerBox = footer.getBoundingClientRect();
+        return {
+          mainBottom: mainBox.bottom,
+          footerTop: footerBox.top,
+          footerHeight: footerBox.height,
+        };
+      });
+
+      expect(overlap, 'expected main and footer to be present').not.toBeNull();
+      const { mainBottom, footerTop, footerHeight } = overlap!;
+      expect(
+        footerTop,
+        `footer overlapped main content at ${size.width}x${size.height}`
+      ).toBeGreaterThanOrEqual(mainBottom - 1);
+      expect(
+        footerHeight,
+        `footer consumed too much of the ${size.height}px viewport`
+      ).toBeLessThan(size.height * 0.25);
+    }
+  });
 });
 
 test.describe('mobile primary navigation', () => {
@@ -53,12 +99,10 @@ test.describe('mobile primary navigation', () => {
   test('navigates and closes the menu at 320 CSS pixels', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
 
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    const menu = page.getByRole('navigation', { name: 'Menu' });
-    await menu.getByRole('link', { name: /Settings/ }).click();
+    await navigateViaMenu(page, /Settings/);
 
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-    await expect(menu).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
   });
 
   test('closes the menu with Escape and restores focus', async ({ page }) => {
