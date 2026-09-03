@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/deploy-azure-api.yml'
       - 'apps/inventory-api/**'
       - 'libs/backend-data-access/**'
       - 'libs/domain/**'
