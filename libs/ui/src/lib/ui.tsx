@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChefHat,
   CookingPot,
+  Menu,
   Moon,
   MapPin,
   PackageSearch,
@@ -10,9 +11,22 @@ import {
   Snowflake,
   Sun,
   Utensils,
+  X,
 } from 'lucide-react';
-import { PropsWithChildren, ReactNode, useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  PropsWithChildren,
+  ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import styles from './ui.module.css';
 
 const navigation = [
@@ -61,7 +75,45 @@ export function AppShell({
   onFlavorChange,
 }: AppShellProps) {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // React Router keeps the window scroll offset across route changes, which on
+  // mobile drops you into the middle of the next page. Reset on forward
+  // navigation but leave POP alone so browser back restores its own offset.
+  useEffect(() => {
+    if (navigationType === 'POP') {
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname, navigationType]);
+
   const isFullWidthPage = pathname === '/meal-plan';
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuId = useId();
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+
+  // Close the menu on navigation so the panel never covers the page the user
+  // just asked for.
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+        menuToggleRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMenuOpen]);
+
   const navigationCounts = new Map([
     [
       '/leftovers',
@@ -83,6 +135,33 @@ export function AppShell({
     ],
   ]);
 
+  const renderNavLink = (
+    { to, label, icon: Icon, end }: (typeof navigation)[number],
+    variant: 'bar' | 'menu'
+  ) => {
+    const count = navigationCounts.get(to);
+    return (
+      <NavLink
+        key={to}
+        className={({ isActive }) =>
+          `docs-topbar-link-devdocs ${styles.navLink} ${
+            variant === 'menu' ? styles.menuLink : ''
+          } ${isActive ? 'is-active' : ''}`
+        }
+        end={end}
+        to={to}
+      >
+        <Icon aria-hidden="true" size={variant === 'menu' ? 18 : 15} />
+        <span>{label}</span>
+        {count ? (
+          <span aria-label={count.accessibleLabel} className="wm-badge">
+            {count.count}
+          </span>
+        ) : null}
+      </NavLink>
+    );
+  };
+
   return (
     <div className={styles.shell}>
       <header className={`docs-topbar ${styles.header}`}>
@@ -99,35 +178,54 @@ export function AppShell({
             className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
             aria-label="Primary navigation"
           >
-            {navigation.map(({ to, label, icon: Icon, end }) => {
-              const count = navigationCounts.get(to);
-              return (
-                <NavLink
-                  key={to}
-                  className={({ isActive }) =>
-                    `docs-topbar-link-devdocs ${styles.navLink} ${
-                      isActive ? 'is-active' : ''
-                    }`
-                  }
-                  end={end}
-                  to={to}
-                >
-                  <Icon aria-hidden="true" size={15} />
-                  <span>{label}</span>
-                  {count ? (
-                    <span
-                      aria-label={count.accessibleLabel}
-                      className="wm-badge"
-                    >
-                      {count.count}
-                    </span>
-                  ) : null}
-                </NavLink>
-              );
-            })}
+            {navigation.map((item) => renderNavLink(item, 'bar'))}
           </nav>
+          <button
+            ref={menuToggleRef}
+            className={`docs-topbar-toggle ${styles.menuToggle}`}
+            type="button"
+            aria-expanded={isMenuOpen}
+            aria-controls={menuId}
+            aria-label="Open menu"
+            onClick={() => setIsMenuOpen((open) => !open)}
+          >
+            {isMenuOpen ? (
+              <X aria-hidden="true" size={20} />
+            ) : (
+              <Menu aria-hidden="true" size={20} />
+            )}
+          </button>
         </div>
       </header>
+
+      {/* Rendered outside <header> because the topbar's backdrop-filter makes it
+          a containing block for fixed-position descendants. */}
+      {isMenuOpen ? (
+        <>
+          <div
+            className={styles.menuScrim}
+            onClick={() => setIsMenuOpen(false)}
+          />
+          <nav
+            id={menuId}
+            className={`${styles.menuPanel} ${styles.menuPanelOpen}`}
+            aria-label="Menu"
+          >
+            <button
+              className={styles.menuClose}
+              type="button"
+              aria-label="Close menu"
+              onClick={() => {
+                setIsMenuOpen(false);
+                menuToggleRef.current?.focus();
+              }}
+            >
+              <X aria-hidden="true" size={20} />
+            </button>
+            {navigation.map((item) => renderNavLink(item, 'menu'))}
+          </nav>
+        </>
+      ) : null}
 
       <main
         className={`${styles.main} ${
