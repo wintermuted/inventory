@@ -32,8 +32,8 @@ group:
 - **Web:** resolve the deployed API endpoint, build the web app, and publish
   only the Static Web Apps artifact. Publish through the official Static Web
   Apps action revision that supports declaring `main` as the production branch,
-  then verify a commit marker from the Azure resource's deployed hostname
-  before reporting success.
+  reconcile the Azure resource's production branch before upload, then verify a
+  commit marker from its deployed hostname before reporting success.
 
 Keep infrastructure deployment manual. Automatically deploy the API or web app
 after a push to `main` changes that app, one of its workspace package
@@ -55,6 +55,9 @@ both resources' production slots deploy only from `main`.
   Container Apps CLI extension.
 - A rejected or stale Static Web Apps upload fails the workflow instead of
   leaving the previous UI live behind a successful release status.
+- The infrastructure definition and web release workflow both keep the Static
+  Web App's production branch set to `main`; this is required for resources
+  provisioned without Azure's repository-connection wizard.
 - Changes shared by both deployables trigger two serialized workflow runs for
   the configured automatic environment.
 - Path filters must stay aligned with each app's Nx dependency graph and Docker
