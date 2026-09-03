@@ -31,15 +31,18 @@ group:
   migrations succeed, and verify `/ready`.
 - **Web:** resolve the deployed API endpoint, build the web app, and publish
   only the Static Web Apps artifact. Publish through the official Static Web
-  Apps action with `main` declared as the production branch, then verify a
-  commit marker from the deployed hostname before reporting success.
+  Apps action revision that supports declaring `main` as the production branch,
+  then verify a commit marker from the Azure resource's deployed hostname
+  before reporting success.
 
 Keep infrastructure deployment manual. Automatically deploy the API or web app
 after a push to `main` changes that app, one of its workspace package
 dependencies, or shared root dependency/build configuration. Target dev by
 default and allow a repository-level `AZURE_AUTO_DEPLOY_ENVIRONMENT` Actions
 variable to select another configured environment. Keep manual dispatch with a
-dev/prod environment choice for explicit promotion and recovery.
+dev/prod environment choice for explicit promotion and recovery. That choice
+selects the Azure resource group, not a Static Web Apps preview environment;
+both resources' production slots deploy only from `main`.
 
 ## Consequences
 
