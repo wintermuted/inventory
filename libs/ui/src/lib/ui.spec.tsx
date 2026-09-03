@@ -45,6 +45,9 @@ describe('AppShell', () => {
       '/settings',
     ]);
     expect(screen.getByRole('link', { name: 'Inventory home' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Install app' }).getAttribute('href')
+    ).toBe('/download');
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Use dark theme' }).closest('footer')

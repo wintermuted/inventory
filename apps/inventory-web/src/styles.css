@@ -218,6 +218,22 @@ textarea {
   margin-top: 0;
 }
 
+.install-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  max-width: 64rem;
+}
+
+.install-platform-grid h2 {
+  margin-top: 0;
+}
+
+.install-data-note {
+  max-width: 64rem;
+  color: var(--wm-color-text-muted);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

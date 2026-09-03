@@ -8,6 +8,7 @@
 
 .header {
   flex: 0 0 auto;
+  padding-top: env(safe-area-inset-top);
 }
 
 .headerInner {
@@ -65,8 +66,10 @@
   flex: 1 0 auto;
   width: min(100%, 88rem);
   margin: 0 auto;
-  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2.5vw, 2.5rem)
-    var(--footer-clearance);
+  padding: clamp(1rem, 2vw, 2rem)
+    calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-right))
+    calc(var(--footer-clearance) + env(safe-area-inset-bottom))
+    calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-left));
 }
 
 .mainFullWidth {
@@ -92,13 +95,27 @@
   width: 100%;
   max-width: none;
   min-height: 3.25rem;
-  padding: 0.6rem clamp(1rem, 2.5vw, 2.5rem);
+  padding: 0.6rem calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-right))
+    calc(0.6rem + env(safe-area-inset-bottom))
+    calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-left));
   color: var(--wm-color-text-muted);
   font-size: 0.8rem;
 }
 
 .footerInner p {
   margin: 0;
+}
+
+.footerSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+
+.footerSummary a {
+  color: var(--wm-color-accent);
+  font-weight: 700;
 }
 
 .footerControls,
