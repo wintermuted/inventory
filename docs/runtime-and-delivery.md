@@ -156,14 +156,15 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 
 ## Core components
 
-| Runtime component    | Responsibility                                                                                                        | Evidence                                                                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                      | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                        |
-| PWA plugin           | Generates auto-updating service-worker integration and a standalone manifest scoped to the build base.                | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                      |
-| React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, and settings routes.                     | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx:170`](../apps/inventory-web/src/app/app.tsx#L170)                                 |
-| App shell            | Provides primary navigation, badges, layout, footer, theme selection, and light/dark switching.                       | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
-| IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.          | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
-| Nx task graph        | Infers build, test, typecheck, lint, and Playwright targets through configured plugins and caches build/test targets. | [`nx.json:19`](../nx.json#L19), [`nx.json:82`](../nx.json#L82)                                                                                       |
+| Runtime component    | Responsibility                                                                                                                    | Evidence                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                                  | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                        |
+| PWA plugin           | Generates auto-updating service-worker integration, install icons, shortcuts, and a standalone manifest scoped to the build base. | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                      |
+| Install controller   | Captures Chromium install prompts, detects standalone sessions, and selects manual Safari guidance for Apple platforms.           | [`install-app.ts`](../apps/inventory-web/src/app/install-app.ts)                                                                                     |
+| React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, settings, and installation routes.                   | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx`](../apps/inventory-web/src/app/app.tsx)                                          |
+| App shell            | Provides primary navigation, badges, layout, install discovery, footer, theme selection, and light/dark switching.                | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
+| IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.                      | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
+| Nx task graph        | Infers build, test, typecheck, lint, and Playwright targets through configured plugins and caches build/test targets.             | [`nx.json:19`](../nx.json#L19), [`nx.json:82`](../nx.json#L82)                                                                                       |
 
 ## Data flow
 
@@ -228,9 +229,38 @@ Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html
 
 ## Implementation details
 
+### Installation lifecycle
+
+The app mounts one install controller at the application composition root so it
+can capture Chromium's `beforeinstallprompt` event before the user visits
+Settings or `/download`. The captured event can be invoked once from either
+surface. An `appinstalled` event, standalone display mode, or iOS standalone flag
+moves the controller to installed state and removes the install action
+([install-app.ts](../apps/inventory-web/src/app/install-app.ts),
+[app.tsx](../apps/inventory-web/src/app/app.tsx)).
+
+Safari does not expose `beforeinstallprompt`. iPhone and iPad users instead see
+Share > Add to Home Screen guidance, including detection for iPadOS browsers that
+report a desktop Mac user agent. Desktop Safari users see File > Add to Dock
+guidance. Other browsers without a captured prompt receive browser-menu
+instructions ([install-page.tsx](../apps/inventory-web/src/app/install-page.tsx)).
+
+The manifest supplies scalable, raster, and maskable icons plus shortcuts for
+common routes. Apple-specific metadata and a 180-pixel touch icon support iOS home
+screen installation. The fixed shell footer and main-content clearance include
+safe-area insets so installed iPhone and iPad sessions do not overlap the home
+indicator ([vite.config.ts](../apps/inventory-web/vite.config.ts),
+[index.html](../apps/inventory-web/index.html),
+[ui.module.css](../libs/ui/src/lib/ui.module.css)).
+
 ### Base-path contract
 
-`BASE_PATH` is read at Vite configuration time and controls Vite's `base`, the manifest `start_url`, the manifest `scope`, and the icon URL ([vite.config.ts:6](../apps/inventory-web/vite.config.ts#L6), [vite.config.ts:26](../apps/inventory-web/vite.config.ts#L26)). Vite exposes the resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes ([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
+`BASE_PATH` is read at Vite configuration time and controls Vite's `base`, the
+manifest ID, `start_url`, `scope`, icon URLs, and shortcut URLs
+([vite.config.ts:6](../apps/inventory-web/vite.config.ts#L6),
+[vite.config.ts:26](../apps/inventory-web/vite.config.ts#L26)). Vite exposes the
+resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
+([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
 
 | Environment input | Consumer                                        | Default or producer                                                                                                                                                                             |
 | ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

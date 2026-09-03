@@ -75,6 +75,8 @@ import {
 } from '@inventory/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { useInstallApp, type InstallAppViewModel } from './install-app';
+import { InstallAction, InstallPage } from './install-page';
 import { SyncSettings } from './sync-settings';
 
 type Theme = 'light' | 'dark';
@@ -116,6 +118,7 @@ export function App() {
   const [error, setError] = useState('');
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
+  const installApp = useInstallApp();
 
   const refresh = useCallback(async () => {
     try {
@@ -521,9 +524,14 @@ export function App() {
             element={<TagExplorerRoute snapshot={snapshot} />}
           />
           <Route
+            path="/download"
+            element={<InstallPage installApp={installApp} />}
+          />
+          <Route
             path="/settings"
             element={
               <SettingsPage
+                installApp={installApp}
                 onReset={() =>
                   mutate(async () => {
                     if (
@@ -772,9 +780,11 @@ function RecipeEditorRoute({
 }
 
 function SettingsPage({
+  installApp,
   onReset,
   onSyncComplete,
 }: {
+  installApp: InstallAppViewModel;
   onReset: () => Promise<void>;
   onSyncComplete: () => Promise<void>;
 }) {
@@ -799,6 +809,13 @@ function SettingsPage({
         </p>
       </section>
       <SyncSettings onSyncComplete={onSyncComplete} />
+      <section
+        className="wm-card settings-card"
+        aria-labelledby="install-inventory"
+      >
+        <h2 id="install-inventory">Install Inventory</h2>
+        <InstallAction installApp={installApp} />
+      </section>
       <section className="wm-card settings-card">
         <h2>Reset local data</h2>
         <p>
