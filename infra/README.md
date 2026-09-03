@@ -144,9 +144,12 @@ After bootstrap, use the active GitHub Actions workflows:
 - [Deploy Azure Web](../.github/workflows/deploy-azure-web.yml) builds and
   publishes the Static Web App without changing the API or infrastructure.
 
-All three workflows are manually dispatched and share an environment-specific
-concurrency group. Run the infrastructure workflow before either application
-workflow when provisioning a new environment.
+The infrastructure workflow is manually dispatched. The API and web workflows
+also support manual dev/prod releases and automatically release prod when a
+push to `main` changes the corresponding app, one of its workspace package
+dependencies, or shared root dependency/build configuration. All three share
+an environment-specific concurrency group. Run the infrastructure workflow
+before either application workflow when provisioning a new environment.
 
 ## GitHub Actions configuration
 

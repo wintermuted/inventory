@@ -20,8 +20,8 @@ needs.
 
 ## Decision
 
-Use three manually dispatched GitHub Actions workflows with a shared
-per-environment concurrency group:
+Use three GitHub Actions workflows with a shared per-environment concurrency
+group:
 
 - **Infrastructure:** run Bicep `what-if` and at most one Bicep apply. Resolve
   and pass the currently deployed API image when the Container App exists; use
@@ -32,9 +32,11 @@ per-environment concurrency group:
 - **Web:** resolve the deployed API endpoint, build the web app, and publish
   only the Static Web Apps artifact.
 
-Keep these workflows manual initially. This preserves the existing promotion
-control for dev and prod while allowing each independently deployable
-application to be refreshed without reconciling durable infrastructure.
+Keep infrastructure deployment manual. Automatically deploy the API or web app
+to prod after a push to `main` changes that app, one of its workspace package
+dependencies, or shared root dependency/build configuration. Keep manual
+dispatch with a dev/prod environment choice for explicit promotion and
+recovery.
 
 ## Consequences
 
@@ -45,8 +47,9 @@ application to be refreshed without reconciling durable infrastructure.
   the API image is updated only after migration success.
 - Web releases no longer require PostgreSQL credentials, Docker, or the
   Container Apps CLI extension.
-- Operators must choose the workflow matching the changed deployable. Changes
-  that affect both API and web require two serialized workflow runs.
+- Changes shared by both deployables trigger two serialized prod workflow runs.
+- Path filters must stay aligned with each app's Nx dependency graph and Docker
+  build inputs.
 - Direct CLI image updates intentionally change runtime image properties that
   remain represented by Bicep. The next infrastructure run reads the active
   image and passes it back to Bicep to avoid configuration drift.

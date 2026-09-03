@@ -1,6 +1,18 @@
 name: Deploy Azure API
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/inventory-api/**'
+      - 'libs/backend-data-access/**'
+      - 'libs/domain/**'
+      - 'libs/sync-contracts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - 'tsconfig.json'
   workflow_dispatch:
     inputs:
       environment:
@@ -16,17 +28,18 @@ permissions:
   id-token: write
 
 concurrency:
-  group: azure-${{ inputs.environment }}
+  group: azure-${{ inputs.environment || 'prod' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: azure-${{ inputs.environment }}
+    environment: azure-${{ inputs.environment || 'prod' }}
     env:
-      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment }}
-      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment }}
-      MIGRATION_JOB_NAME: caj-inventory-migrate-${{ inputs.environment }}
+      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment || 'prod' }}
+      RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment || 'prod' }}
+      CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment || 'prod' }}
+      MIGRATION_JOB_NAME: caj-inventory-migrate-${{ inputs.environment || 'prod' }}
     steps:
       - uses: actions/checkout@v4
 
