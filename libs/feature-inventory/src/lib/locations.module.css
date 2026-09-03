@@ -138,9 +138,17 @@
   border: 1px solid var(--wm-color-border);
   border-radius: var(--wm-radius-lg);
   color: var(--wm-color-text);
+  max-height: min(90dvh, calc(100% - 2rem));
   max-width: min(32rem, calc(100vw - 2rem));
+  overflow: hidden;
   padding: 0;
   width: 100%;
+}
+
+/* Scoped to [open] so the closed dialog keeps the UA `display: none`. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .dialog::backdrop {
@@ -148,8 +156,11 @@
 }
 
 .dialog form {
+  align-content: start;
   display: grid;
   gap: 1rem;
+  min-height: 0;
+  overflow-y: auto;
   padding: 1.25rem;
 }
 
@@ -158,8 +169,15 @@
   gap: 0.5rem;
 }
 
+/* Keep completion actions reachable while the fields above scroll. */
 .dialogActions {
+  background: var(--wm-color-surface-solid);
+  border-top: 1px solid var(--wm-color-border);
+  bottom: -1.25rem;
   justify-content: flex-end;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem;
+  position: sticky;
 }
 
 .error {
