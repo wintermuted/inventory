@@ -27,6 +27,15 @@ export default defineConfig(() => {
         // and force a reload once a new service worker takes control. Disable
         // the plugin's own injected script to avoid double-registering.
         injectRegister: false,
+        // `injectRegister: false` also disables vite-plugin-pwa's implicit
+        // `skipWaiting`/`clientsClaim` defaults (normally applied only for the
+        // built-in "auto" registration script), so set them explicitly. Without
+        // this, the new worker would sit in the "waiting" state indefinitely
+        // and PwaUpdateManager's forced reload would never fire.
+        workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+        },
         includeAssets: ['icon.svg'],
         manifest: {
           name: 'Inventory',
