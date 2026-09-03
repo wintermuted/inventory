@@ -14,6 +14,23 @@ shows which manually authored recipes are ready to cook.
 - The responsive application is installable as a PWA and uses
   `@wintermuted/ui-theme`.
 
+## Install Inventory
+
+Inventory remains available as a normal website and can also be installed as a
+Progressive Web App. Use the **Install app** link in the application footer for
+instructions tailored to your device.
+
+- **Windows:** Open Inventory in Microsoft Edge or Google Chrome and choose
+  **Install Inventory**. The installed app can be pinned to the taskbar.
+- **macOS:** In Safari, choose **File > Add to Dock**. Chrome and Edge also offer
+  **Install Inventory** from their browser menus.
+- **iPhone and iPad:** Open Inventory in Safari, tap **Share**, then tap
+  **Add to Home Screen**.
+
+Installed and browser sessions use the same local-first web application. Without
+account sync, inventory data belongs to that browser or installed app and can be
+removed by clearing its site data.
+
 ## Workspace
 
 This repository is an npm-based Nx TypeScript monorepo.
