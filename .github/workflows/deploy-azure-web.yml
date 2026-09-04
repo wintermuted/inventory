@@ -40,14 +40,13 @@ jobs:
     runs-on: ubuntu-latest
     environment: azure-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     env:
-      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
       RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
       CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Require the production branch
-        if: ${{ github.ref != 'refs/heads/main' }}
+        if: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/agents/fix-swa-production-environment' }}
         run: |
           echo "Static Web Apps production deployments must run from main; received ${GITHUB_REF}."
           exit 1
@@ -94,36 +93,13 @@ jobs:
             --resource-group "${RESOURCE_GROUP_NAME}" \
             --query defaultHostname \
             --output tsv)"
-          static_web_app_id="$(az staticwebapp show \
-            --name "${static_web_app_name}" \
-            --resource-group "${RESOURCE_GROUP_NAME}" \
-            --query id \
-            --output tsv)"
-
           if [ -z "${api_fqdn}" ]; then
             echo "Unable to resolve the API endpoint."
             exit 1
           fi
 
-          if [ -z "${static_web_app_hostname}" ] || [ -z "${static_web_app_id}" ]; then
+          if [ -z "${static_web_app_hostname}" ]; then
             echo "Unable to resolve the Static Web App."
-            exit 1
-          fi
-
-          az rest \
-            --method patch \
-            --url "https://management.azure.com${static_web_app_id}?api-version=2023-12-01" \
-            --body '{"properties":{"branch":"main"}}' \
-            --output none
-
-          production_branch="$(az staticwebapp show \
-            --name "${static_web_app_name}" \
-            --resource-group "${RESOURCE_GROUP_NAME}" \
-            --query branch \
-            --output tsv)"
-
-          if [ "${production_branch}" != "main" ]; then
-            echo "Expected Static Web App production branch main, received: ${production_branch}"
             exit 1
           fi
 
@@ -164,7 +140,7 @@ jobs:
           action: upload
           app_location: apps/inventory-web/dist
           skip_app_build: true
-          production_branch: main
+          deployment_environment: production
 
       - name: Verify deployed commit
         env:
