@@ -31,9 +31,8 @@ group:
   migrations succeed, and verify `/ready`.
 - **Web:** resolve the deployed API endpoint, build the web app, and publish
   only the Static Web Apps artifact. Publish through the official Static Web
-  Apps action revision that supports explicit production-environment uploads,
-  then verify a commit marker from its deployed hostname before reporting
-  success.
+  Apps action revision that supports production-branch metadata, then verify a
+  commit marker from its deployed hostname before reporting success.
 
 Keep infrastructure deployment manual. Automatically deploy the API or web app
 after a push to `main` changes that app, one of its workspace package
