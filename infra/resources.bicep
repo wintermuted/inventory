@@ -148,6 +148,7 @@ module staticWebApp 'modules/static-web-app.bicep' = {
   params: {
     name: staticWebAppName
     location: staticWebAppLocation
+    repositoryUrl: 'https://github.com/wintermuted/inventory'
     skuName: staticWebAppSkuName
     tags: tags
   }

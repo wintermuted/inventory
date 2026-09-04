@@ -40,7 +40,6 @@ jobs:
     runs-on: ubuntu-latest
     environment: azure-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     env:
-      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
       RESOURCE_GROUP_NAME: rg-inventory-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
       CONTAINER_APP_NAME: ca-inventory-api-${{ inputs.environment || vars.AZURE_AUTO_DEPLOY_ENVIRONMENT || 'dev' }}
     steps:
@@ -99,7 +98,6 @@ jobs:
             --resource-group "${RESOURCE_GROUP_NAME}" \
             --query id \
             --output tsv)"
-
           if [ -z "${api_fqdn}" ]; then
             echo "Unable to resolve the API endpoint."
             exit 1
@@ -110,20 +108,32 @@ jobs:
             exit 1
           fi
 
+          resource_patch="$(jq -n \
+            '{properties: {
+              branch: "main",
+              provider: "GitHub",
+              repositoryUrl: "https://github.com/wintermuted/inventory"
+            }}')"
           az rest \
             --method patch \
             --url "https://management.azure.com${static_web_app_id}?api-version=2023-12-01" \
-            --body '{"properties":{"branch":"main"}}' \
+            --body "${resource_patch}" \
             --output none
 
-          production_branch="$(az staticwebapp show \
+          configured_branch="$(az staticwebapp show \
             --name "${static_web_app_name}" \
             --resource-group "${RESOURCE_GROUP_NAME}" \
             --query branch \
             --output tsv)"
+          configured_repository_url="$(az staticwebapp show \
+            --name "${static_web_app_name}" \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --query repositoryUrl \
+            --output tsv)"
 
-          if [ "${production_branch}" != "main" ]; then
-            echo "Expected Static Web App production branch main, received: ${production_branch}"
+          if [ "${configured_branch}" != "main" ] ||
+            [ "${configured_repository_url}" != "https://github.com/wintermuted/inventory" ]; then
+            echo "Static Web App source configuration was not applied."
             exit 1
           fi
 
