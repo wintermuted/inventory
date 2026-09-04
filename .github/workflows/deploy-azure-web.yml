@@ -121,14 +121,20 @@ jobs:
             --body "${resource_patch}" \
             --output none
 
-          configured_source="$(az staticwebapp show \
+          configured_branch="$(az staticwebapp show \
             --name "${static_web_app_name}" \
             --resource-group "${RESOURCE_GROUP_NAME}" \
-            --query '[branch,repositoryUrl]' \
+            --query branch \
+            --output tsv)"
+          configured_repository_url="$(az staticwebapp show \
+            --name "${static_web_app_name}" \
+            --resource-group "${RESOURCE_GROUP_NAME}" \
+            --query repositoryUrl \
             --output tsv)"
 
-          if [ "${configured_source}" != "$(printf '%s\t%s' "${GITHUB_REF_NAME}" 'https://github.com/wintermuted/inventory')" ]; then
-            echo "Static Web App source configuration was not applied: ${configured_source}"
+          if [ "${configured_branch}" != "${GITHUB_REF_NAME}" ] ||
+            [ "${configured_repository_url}" != "https://github.com/wintermuted/inventory" ]; then
+            echo "Static Web App source configuration was not applied."
             exit 1
           fi
 
