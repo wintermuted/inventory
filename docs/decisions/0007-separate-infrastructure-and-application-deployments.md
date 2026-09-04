@@ -57,7 +57,9 @@ both resources' production slots deploy only from `main`.
   leaving the previous UI live behind a successful release status.
 - The infrastructure definition and web release workflow both keep the Static
   Web App's production branch set to `main`; this is required for resources
-  provisioned without Azure's repository-connection wizard.
+  provisioned without Azure's repository-connection wizard. The release uses a
+  direct ARM property patch because `az staticwebapp update --branch` requires a
+  repository URL even for deployment-token-managed resources.
 - Changes shared by both deployables trigger two serialized workflow runs for
   the configured automatic environment.
 - Path filters must stay aligned with each app's Nx dependency graph and Docker
