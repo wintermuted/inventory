@@ -248,6 +248,37 @@ test.describe('mobile inventory filters', () => {
 });
 
 test.describe('mobile page chrome', () => {
+  test('shows page add actions as accessible icon buttons', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+
+    const destinations = [
+      { navigation: 'Leftovers', action: 'Add leftovers' },
+      { navigation: 'My Recipes', action: 'New recipe' },
+      { navigation: 'Ingredients', action: 'Add ingredient' },
+      { navigation: 'Tools', action: 'Add tool' },
+      { navigation: 'Locations', action: 'Add location' },
+    ];
+
+    for (const destination of destinations) {
+      await navigateViaMenu(page, destination.navigation);
+      const button = page.getByRole('main').getByRole('button', {
+        name: destination.action,
+      });
+      const link = page.getByRole('main').getByRole('link', {
+        name: destination.action,
+      });
+      const control = (await button.count()) > 0 ? button : link;
+
+      await expect(control).toBeVisible();
+      await expect(
+        control.getByText(destination.action, { exact: true })
+      ).toBeHidden();
+      const box = await boundingBoxOf(control);
+      expect(box.width).toBe(44);
+      expect(box.height).toBe(44);
+    }
+  });
+
   test('uses the compact recipes header across primary pages', async ({
     page,
   }) => {

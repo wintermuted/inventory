@@ -541,7 +541,7 @@ export function PageHeader({
         </div>
         {description ? <p>{description}</p> : null}
       </div>
-      {action ? <div>{action}</div> : null}
+      {action ? <div className={styles.pageHeaderAction}>{action}</div> : null}
     </header>
   );
 }

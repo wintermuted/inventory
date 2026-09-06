@@ -382,8 +382,12 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   expect(recipeSearchBox).not.toBeNull();
   expect(recipeFiltersBox).not.toBeNull();
   expect(
-    Math.abs((recipesTitleBox?.y ?? 0) - (newRecipeBox?.y ?? 0))
-  ).toBeLessThan(8);
+    Math.abs(
+      (recipesTitleBox?.y ?? 0) +
+        (recipesTitleBox?.height ?? 0) / 2 -
+        ((newRecipeBox?.y ?? 0) + (newRecipeBox?.height ?? 0) / 2)
+    )
+  ).toBeLessThanOrEqual(1);
   expect(
     Math.abs((recipeSearchBox?.y ?? 0) - (recipeFiltersBox?.y ?? 0))
   ).toBeLessThan(8);

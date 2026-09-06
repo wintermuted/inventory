@@ -1189,9 +1189,13 @@ export function RecipesPage({
         }
         action={
           mode === 'recipes' ? (
-            <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
+            <Link
+              aria-label="New recipe"
+              className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
+              to="/recipes/new"
+            >
               <Plus aria-hidden="true" size={18} />
-              New recipe
+              <span className="wm-mobile-action-label">New recipe</span>
             </Link>
           ) : undefined
         }
