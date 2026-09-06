@@ -179,15 +179,24 @@ test.describe('mobile inventory filters', () => {
         exact: true,
       });
       const search = page.getByLabel(destination.search);
+      const filterPanel = page.getByRole('complementary', {
+        name: 'Filter controls',
+      });
       await expect(filters).toHaveAttribute('aria-expanded', 'false');
-      await expect(search).toBeHidden();
-
-      await filters.click();
-      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(filters.getByText('Filters')).toBeHidden();
+      await expect(filterPanel).toBeHidden();
       await expect(search).toBeVisible();
 
       await filters.click();
-      await expect(search).toBeHidden();
+      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(filterPanel).toBeVisible();
+      await expect(filterPanel).toHaveCSS('position', 'fixed');
+      await expect(search).toBeVisible();
+
+      await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+      await expect(filterPanel).toBeHidden();
+      await expect(search).toBeVisible();
+      await expect(filters).toBeFocused();
     });
   }
 });
@@ -247,11 +256,15 @@ test.describe('mobile page chrome', () => {
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'My Recipes');
+    await expect(
+      page.getByRole('heading', { name: 'My Recipes', level: 1 })
+    ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const scrolledOffset = await page.evaluate(() => window.scrollY);
     expect(
       scrolledOffset,
-      'expected discover to be tall enough to scroll'
+      'expected My Recipes to be tall enough to scroll'
     ).toBeGreaterThan(200);
 
     await navigateViaMenu(page, /Ingredients/);
@@ -327,7 +340,9 @@ test.describe('mobile primary navigation', () => {
       'Locations',
       'Settings',
     ]) {
-      const link = menu.getByRole('link', { name: new RegExp(label) });
+      const link = menu.getByRole('link', {
+        name: label === 'Recipes' ? /^Recipes\b/ : new RegExp(label),
+      });
       await expect(link).toBeVisible();
       const box = await boundingBoxOf(link);
       expect(box.x).toBeGreaterThanOrEqual(-1);

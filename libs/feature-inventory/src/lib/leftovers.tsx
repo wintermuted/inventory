@@ -170,17 +170,20 @@ export function LeftoversPage({
         }
       />
 
-      <FilterPanel>
-        <label className={styles.search}>
-          <Search aria-hidden="true" size={18} />
-          <input
-            aria-label="Search leftovers"
-            type="search"
-            value={searchQuery}
-            placeholder="Search dishes, storage, units, or containers"
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
-          />
-        </label>
+      <FilterPanel
+        search={
+          <label className={styles.search}>
+            <Search aria-hidden="true" size={18} />
+            <input
+              aria-label="Search leftovers"
+              type="search"
+              value={searchQuery}
+              placeholder="Search dishes, storage, units, or containers"
+              onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            />
+          </label>
+        }
+      >
         <div
           aria-label="Leftover view options"
           className={styles.viewOptions}

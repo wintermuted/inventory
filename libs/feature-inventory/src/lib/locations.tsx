@@ -164,17 +164,20 @@ export function LocationsPage({
         }
       />
 
-      <FilterPanel>
-        <label className={styles.search}>
-          <Search aria-hidden="true" size={18} />
-          <input
-            aria-label="Search locations"
-            type="search"
-            value={searchQuery}
-            placeholder="Search locations, rooms, or stored items"
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
-          />
-        </label>
+      <FilterPanel
+        search={
+          <label className={styles.search}>
+            <Search aria-hidden="true" size={18} />
+            <input
+              aria-label="Search locations"
+              type="search"
+              value={searchQuery}
+              placeholder="Search locations, rooms, or stored items"
+              onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            />
+          </label>
+        }
+      >
         <div
           aria-label="Location view options"
           className={styles.viewOptions}
