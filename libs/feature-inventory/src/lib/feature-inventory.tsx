@@ -526,6 +526,19 @@ function CatalogPage({
       />
 
       <FilterPanel
+        search={
+          <label className={styles.search}>
+            <Search aria-hidden="true" size={18} />
+            <span className="sr-only">
+              Search {title.toLocaleLowerCase()}
+            </span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${title.toLocaleLowerCase()}`}
+            />
+          </label>
+        }
         summary={
           <span className="wm-badge">
             {
@@ -538,15 +551,6 @@ function CatalogPage({
           </span>
         }
       >
-        <label className={styles.search}>
-          <Search aria-hidden="true" size={18} />
-          <span className="sr-only">Search {title.toLocaleLowerCase()}</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${title.toLocaleLowerCase()}`}
-          />
-        </label>
         {viewOptions ? (
           <div
             aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} view options`}

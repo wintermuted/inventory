@@ -4,9 +4,12 @@ async function navigateToMyRecipes(page: Page) {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
-  await navigation
-    .getByRole('button', { name: 'Toggle Recipes menu' })
-    .click();
+  const toggle = navigation.getByRole('button', {
+    name: 'Toggle Recipes menu',
+  });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
   await navigation.getByRole('link', { name: 'My Recipes' }).click();
 }
 
@@ -14,22 +17,28 @@ async function navigateToCookbooks(page: Page) {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
-  await navigation
-    .getByRole('button', { name: 'Toggle Recipes menu' })
-    .click();
+  const toggle = navigation.getByRole('button', {
+    name: 'Toggle Recipes menu',
+  });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
   await navigation.getByRole('link', { name: 'Cookbooks' }).click();
 }
 
 async function navigateToKitchenPage(
   page: Page,
-  destination: 'Ingredients' | 'Tools'
+  destination: 'Ingredients' | 'Leftovers' | 'Locations' | 'Tools'
 ) {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  const toggle = navigation.getByRole('button', {
+    name: 'Toggle My Kitchen menu',
+  });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
   await navigation.getByRole('link', { name: destination }).click();
 }
 
@@ -356,25 +365,33 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
     name: 'My Recipes',
   });
   const newRecipe = page.getByRole('link', { name: 'New recipe' });
-  await page
-    .getByRole('button', { name: 'Filters', exact: true })
-    .click();
-  const recipeTabs = page.getByRole('tablist', { name: 'Recipe sections' });
-  const [recipesTitleBox, newRecipeBox, recipeTabsBox] = await Promise.all([
+  const recipeSearch = page.getByLabel('Search recipes');
+  const recipeFilters = page.getByRole('button', {
+    name: 'Filters',
+    exact: true,
+  });
+  const [recipesTitleBox, newRecipeBox, recipeSearchBox, recipeFiltersBox] =
+    await Promise.all([
     recipesTitle.boundingBox(),
     newRecipe.boundingBox(),
-    recipeTabs.boundingBox(),
+    recipeSearch.boundingBox(),
+    recipeFilters.boundingBox(),
   ]);
   expect(recipesTitleBox).not.toBeNull();
   expect(newRecipeBox).not.toBeNull();
-  expect(recipeTabsBox).not.toBeNull();
+  expect(recipeSearchBox).not.toBeNull();
+  expect(recipeFiltersBox).not.toBeNull();
   expect(
     Math.abs((recipesTitleBox?.y ?? 0) - (newRecipeBox?.y ?? 0))
   ).toBeLessThan(8);
   expect(
-    (recipeTabsBox?.y ?? 0) -
-      ((recipesTitleBox?.y ?? 0) + (recipesTitleBox?.height ?? 0))
-  ).toBeGreaterThanOrEqual(20);
+    Math.abs((recipeSearchBox?.y ?? 0) - (recipeFiltersBox?.y ?? 0))
+  ).toBeLessThan(8);
+  expect(recipeFiltersBox?.x ?? 0).toBeGreaterThan(recipeSearchBox?.x ?? 0);
+  await recipeFilters.click();
+  await expect(
+    page.getByRole('complementary', { name: 'Recipe filters' })
+  ).toHaveCSS('position', 'fixed');
   await expect(page.getByText('Your cookbook', { exact: true })).toHaveCount(0);
   await expect(newRecipe).toHaveClass(/btn-primary-neutral/);
 });
@@ -727,16 +744,13 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   await expect(page.getByRole('complementary')).toContainText('ButterNeeded');
 });
 
-test('includes leftovers on discover', async ({ page }) => {
-  const leftovers = page.getByRole('region', { name: 'Leftovers' });
-  const sectionHeadings = page.getByRole('heading', { level: 2 });
-
+test('includes the leftovers count on discover', async ({ page }) => {
   await expect(
-    leftovers.getByRole('link', { name: 'Garlic Butter Rice', exact: true })
-  ).toBeVisible();
-  await expect(leftovers.getByText('2 servings in the fridge')).toBeVisible();
-  await expect(sectionHeadings.nth(0)).toHaveText('Leftovers');
-  await expect(sectionHeadings.nth(1)).toHaveText('Ready to cook');
+    page
+      .getByRole('region', { name: 'Inventory summary' })
+      .getByRole('link', { name: /\d+ leftovers stored/ })
+  ).toHaveAttribute('href', '/leftovers');
+  await expect(page.getByText('Garlic Butter Rice')).toHaveCount(0);
 });
 
 test('plans recipes and leftovers for the week and builds a shopping list', async ({
@@ -1305,7 +1319,7 @@ test('shows a focused default preview for every starter ingredient', async ({
     });
   });
   await page.reload();
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
 
   const ingredientNames = [
     'Butter',
@@ -1348,7 +1362,7 @@ test('shows a focused default preview for every starter ingredient', async ({
 });
 
 test('links ingredient locations to location details', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
 
   const flour = page.getByRole('article').filter({
     has: page.getByRole('link', { name: 'Flour', exact: true }),
@@ -1419,7 +1433,7 @@ test('adds starter previews without replacing a customized ingredient image', as
   );
 
   await page.reload();
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await expect(
     page.getByRole('img', { name: 'Butter preview' })
   ).toHaveAttribute('src', 'https://example.com/custom-butter.jpg');
@@ -1430,7 +1444,7 @@ test('adds starter previews without replacing a customized ingredient image', as
 });
 
 test('includes baseline leftovers by default', async ({ page }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
 
   const fridge = page.getByRole('region', { name: 'In the fridge' });
   await expect(
@@ -1455,7 +1469,7 @@ test('includes baseline leftovers by default', async ({ page }) => {
 });
 
 test('searches leftovers across dish and storage details', async ({ page }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   const search = page.getByRole('searchbox', { name: 'Search leftovers' });
 
   await search.fill('cookies');
@@ -1486,7 +1500,7 @@ test('searches leftovers across dish and storage details', async ({ page }) => {
 test('switches all leftovers between image grid and list layouts', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   const options = page.getByRole('group', { name: 'Leftover view options' });
   const riceCard = page
     .getByRole('article')
@@ -1533,7 +1547,7 @@ test('switches all leftovers between image grid and list layouts', async ({
 test('links leftover storage sections to location details', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
 
   await page.getByRole('link', { name: 'In the fridge' }).click();
   await expect(page).toHaveURL(/\/locations\/location-/);
@@ -1595,7 +1609,7 @@ test('links leftover storage sections to location details', async ({
     page.getByRole('heading', { level: 1, name: 'Fridge' })
   ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   await page.getByRole('link', { name: 'In the freezer' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Freezer' })
@@ -1630,7 +1644,7 @@ test('links leftover storage sections to location details', async ({
 test('adds and edits leftover preview images with a fallback', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   await page.getByRole('button', { name: 'Add leftovers' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
   const imageUrl = new URL('/icon.svg', page.url()).href;
@@ -1660,7 +1674,7 @@ test('adds and edits leftover preview images with a fallback', async ({
 test('edits every leftover field inline from its detail page', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   await page.getByRole('link', { name: 'Vegetable Soup', exact: true }).click();
   await page.getByRole('button', { name: 'Edit leftover' }).click();
 
@@ -1734,7 +1748,7 @@ test('edits every leftover field inline from its detail page', async ({
 test('navigates detail breadcrumbs and edits items at stable deep links', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await page.getByRole('link', { name: 'Butter', exact: true }).click();
   const ingredientBreadcrumb = page.getByRole('navigation', {
     name: 'Breadcrumb',
@@ -1798,7 +1812,7 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
     page.getByRole('definition').filter({ hasText: '20 min' })
   ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Tools' }).click();
+  await navigateToKitchenPage(page, 'Tools');
   await page
     .getByRole('link', { name: 'Food storage container', exact: true })
     .click();
@@ -1821,7 +1835,7 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
   await expect(page).toHaveURL(new RegExp(`/tools/${toolId}$`));
   await expect(page.getByText('2.5 L')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   await page.getByRole('link', { name: 'Counter', exact: true }).click();
   await expect(
     page.getByRole('navigation', { name: 'Breadcrumb' })
@@ -1853,7 +1867,7 @@ test('navigates detail breadcrumbs and edits items at stable deep links', async 
 });
 
 test('adds custom catalog items from a modal', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await expect(page.getByLabel('Name')).toBeHidden();
   await expect(
     page.getByRole('checkbox', { name: 'Milk', exact: true })
@@ -1937,7 +1951,7 @@ test('adds custom catalog items from a modal', async ({ page }) => {
 test('switches ingredient layouts and groups either view by category', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   const options = page.getByRole('group', { name: 'Ingredient view options' });
 
   await expect(
@@ -2032,10 +2046,7 @@ test('switches ingredient layouts and groups either view by category', async ({
 test('assigns tool locations and organizes tools by category or location', async ({
   page,
 }) => {
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Tools' })
-    .click();
+  await navigateToKitchenPage(page, 'Tools');
   const options = page.getByRole('group', { name: 'Tool view options' });
 
   await expect(
@@ -2105,7 +2116,7 @@ test('assigns tool locations and organizes tools by category or location', async
 });
 
 test('manages locations, rooms, and assigned inventory', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   const ingredientDialog = page.getByRole('dialog', {
     name: 'Add ingredient',
@@ -2125,7 +2136,7 @@ test('manages locations, rooms, and assigned inventory', async ({ page }) => {
     .getByRole('button', { name: 'Add ingredient' })
     .click();
 
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   await expect(
     page
       .getByRole('article')
@@ -2233,7 +2244,7 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
 test('spaces location tiles and switches to full-width list rows', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   const options = page.getByRole('group', { name: 'Location view options' });
   await expect(
     options.getByRole('button', { name: 'Grid view' })
@@ -2276,7 +2287,7 @@ test('spaces location tiles and switches to full-width list rows', async ({
 test('links location card ingredients and tools to their details', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   const fridge = page.getByRole('article').filter({ hasText: 'Fridge' });
   await fridge.getByRole('link', { name: 'Butter', exact: true }).click();
   await expect(page).toHaveURL(/\/ingredients\/ingredient-/);
@@ -2284,7 +2295,7 @@ test('links location card ingredients and tools to their details', async ({
     page.getByRole('heading', { level: 1, name: 'Butter' })
   ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   await page
     .getByRole('group', { name: 'Location view options' })
     .getByRole('button', { name: 'List view' })
@@ -2302,20 +2313,14 @@ test('links location card ingredients and tools to their details', async ({
 test('links cooking tool locations to combined location details', async ({
   page,
 }) => {
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Tools' })
-    .click();
+  await navigateToKitchenPage(page, 'Tools');
   const knife = page.getByRole('article').filter({ hasText: "Chef's knife" });
   await knife.getByRole('link', { name: "Chef's knife", exact: true }).click();
   await page.getByRole('link', { name: 'Edit tool' }).click();
   await page.getByLabel('Location').selectOption('Fridge');
   await page.getByRole('button', { name: 'Save changes' }).click();
 
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Tools' })
-    .click();
+  await navigateToKitchenPage(page, 'Tools');
   await page
     .getByRole('article')
     .filter({ hasText: "Chef's knife" })
@@ -2341,10 +2346,7 @@ test('links cooking tool locations to combined location details', async ({
 });
 
 test('filters location ingredients and tools by category', async ({ page }) => {
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Locations' })
-    .click();
+  await navigateToKitchenPage(page, 'Locations');
   await page.getByRole('link', { name: 'Fridge', exact: true }).click();
 
   const ingredientTabs = page.getByRole('tablist', {
@@ -2364,10 +2366,7 @@ test('filters location ingredients and tools by category', async ({ page }) => {
     page.getByRole('link', { name: 'Garlic', exact: true })
   ).toHaveCount(0);
 
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Locations' })
-    .click();
+  await navigateToKitchenPage(page, 'Locations');
   await page.getByRole('link', { name: 'Cabinet', exact: true }).click();
   const toolTabs = page.getByRole('tablist', { name: 'Tool categories' });
   await expect(toolTabs.getByRole('tab', { name: 'All 8' })).toHaveAttribute(
@@ -2393,7 +2392,7 @@ test('filters location ingredients and tools by category', async ({ page }) => {
 test('searches locations across names, rooms, and stored items', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   const search = page.getByRole('searchbox', { name: 'Search locations' });
 
   await search.fill('Butter');
@@ -2421,7 +2420,7 @@ test('searches locations across names, rooms, and stored items', async ({
 test('opens stable ingredient, tool, and location detail links', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   const butterCheckbox = page.getByRole('checkbox', { name: 'Butter' });
   await expect(butterCheckbox).not.toBeChecked();
   await page.getByRole('link', { name: 'Butter', exact: true }).click();
@@ -2449,11 +2448,11 @@ test('opens stable ingredient, tool, and location detail links', async ({
     page.getByRole('link', { name: 'Butter', exact: true })
   ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await expect(
     page.getByRole('checkbox', { name: 'Butter' })
   ).not.toBeChecked();
-  await page.getByRole('link', { name: 'Tools' }).click();
+  await navigateToKitchenPage(page, 'Tools');
   await page
     .getByRole('link', { name: 'Food storage container', exact: true })
     .click();
@@ -2466,7 +2465,7 @@ test('opens stable ingredient, tool, and location detail links', async ({
   ).toBeVisible();
   await expect(page.getByText('1 L', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Locations' }).click();
+  await navigateToKitchenPage(page, 'Locations');
   await page.getByRole('link', { name: 'Cabinet', exact: true }).click();
   await expect(page).toHaveURL(/\/locations\/location-/);
   await expect(
@@ -2491,7 +2490,7 @@ test('opens stable ingredient, tool, and location detail links', async ({
 });
 
 test('tracks total and remaining ingredient quantities', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await page.getByRole('button', { name: 'Edit quantity for Butter' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Edit Butter quantity' });
@@ -2512,7 +2511,7 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
 test('shows editable ingredient previews and tool placeholders', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Ingredients' }).click();
+  await navigateToKitchenPage(page, 'Ingredients');
   await expect(page.getByRole('img', { name: 'Butter preview' })).toBeVisible();
   await page.getByRole('button', { name: 'Add ingredient' }).click();
   const addIngredientDialog = page.getByRole('dialog', {
@@ -2536,11 +2535,13 @@ test('shows editable ingredient previews and tool placeholders', async ({
   await ingredientDialog.getByRole('button', { name: 'Save image' }).click();
   const butterImage = page.getByRole('img', { name: 'Butter preview' });
   await expect(butterImage).toBeVisible();
-  await expect(
-    butterImage.evaluate(
-      (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
+  await expect
+    .poll(() =>
+      butterImage.evaluate(
+        (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
+      )
     )
-  ).resolves.toBe(true);
+    .toBe(true);
 
   await page
     .getByRole('group', { name: 'Ingredient view options' })
@@ -2555,7 +2556,7 @@ test('shows editable ingredient previews and tool placeholders', async ({
   await page.getByRole('link', { name: 'Butter', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Butter preview' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Tools' }).click();
+  await navigateToKitchenPage(page, 'Tools');
   await expect(
     page.getByRole('img', { name: "Chef's knife image placeholder" })
   ).toBeVisible();
@@ -2584,7 +2585,7 @@ test('shows editable ingredient previews and tool placeholders', async ({
 });
 
 test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
-  await page.getByRole('link', { name: 'Tools' }).click();
+  await navigateToKitchenPage(page, 'Tools');
   await page
     .getByRole('checkbox', { name: 'Food storage container', exact: true })
     .check();
@@ -2599,7 +2600,7 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
     .fill('1.5');
   await capacityDialog.getByRole('button', { name: 'Save capacity' }).click();
 
-  await page.getByRole('link', { name: 'Leftovers' }).click();
+  await navigateToKitchenPage(page, 'Leftovers');
   await expect(
     page.getByRole('heading', { name: 'Leftovers', exact: true })
   ).toBeVisible();

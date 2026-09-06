@@ -980,6 +980,7 @@ export function RecipesPage({
     mode === 'cookbooks' ? 'cookbooks' : 'all'
   );
   const filterToggleRef = useRef<HTMLButtonElement>(null);
+  const previousModeRef = useRef(mode);
   const [activeGroup, setActiveGroup] = useState('all');
   const [bookDialogOpen, setBookDialogOpen] = useState(false);
   const [bookDraft, setBookDraft] =
@@ -987,10 +988,17 @@ export function RecipesPage({
   const [bookError, setBookError] = useState('');
 
   useEffect(() => {
+    if (previousModeRef.current === mode) {
+      return;
+    }
+    previousModeRef.current = mode;
     setActivePageTab(mode === 'cookbooks' ? 'cookbooks' : 'all');
     setActiveGroup('all');
     setFiltersExpanded(false);
-  }, [mode]);
+    if (filtersExpanded) {
+      requestAnimationFrame(() => filterToggleRef.current?.focus());
+    }
+  }, [filtersExpanded, mode]);
 
   useEffect(() => {
     if (!filtersExpanded) {

@@ -1,5 +1,11 @@
 import { Ingredient } from '@inventory/domain';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { IngredientInventory } from './feature-inventory';
@@ -254,12 +260,23 @@ describe('IngredientInventory', () => {
     ).toBe('/ingredients/ingredient-detail');
     const filters = screen.getByRole('button', { name: 'Filters' });
     expect(filters.getAttribute('aria-expanded')).toBe('false');
+    const filterPanel = screen.getByRole('complementary', {
+      name: 'Filter controls',
+    });
+    expect(
+      filterPanel.contains(screen.getByLabelText('Search ingredients'))
+    ).toBe(false);
     fireEvent.click(filters);
     expect(filters.getAttribute('aria-expanded')).toBe('true');
     expect(
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    fireEvent.click(
+      within(filterPanel).getByRole('button', { name: 'Close filters' })
+    );
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(filters);
   });
 
   it('renders inventory items', () => {
