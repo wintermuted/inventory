@@ -1075,7 +1075,11 @@ function CatalogPage({
             ) : null}
             <div
               className={`${styles.catalog} ${
-                viewMode === 'list' ? styles.catalogList : ''
+                viewMode === 'list'
+                  ? styles.catalogList
+                  : noun === 'ingredient'
+                  ? styles.ingredientCatalogTiles
+                  : ''
               }`}
             >
               {group.items.map((item) => {

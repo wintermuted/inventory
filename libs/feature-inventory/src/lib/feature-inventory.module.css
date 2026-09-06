@@ -518,6 +518,41 @@
 }
 
 @media (max-width: 560px) {
+  .ingredientCatalogTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .ingredientCatalogTiles .itemCard {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .ingredientCatalogTiles .catalogImage {
+    height: 6rem;
+  }
+
+  .ingredientCatalogTiles .itemCardContent {
+    display: grid;
+    align-items: start;
+    gap: 0.5rem;
+    padding-right: 0;
+  }
+
+  .ingredientCatalogTiles .item {
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+
+  .ingredientCatalogTiles .itemCardActions {
+    position: static;
+    justify-content: flex-end;
+    width: 100%;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+  }
+
   .recipeProgress {
     align-items: flex-start;
     flex-direction: column;
