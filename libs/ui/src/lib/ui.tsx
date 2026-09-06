@@ -300,7 +300,7 @@ export function AppShell({
         return (
           <NavLink
             className={({ isActive }) =>
-              `${styles.menuLink} ${styles.nestedMenuLink} ${
+              `${styles.navLink} ${styles.menuLink} ${styles.nestedMenuLink} ${
                 isActive ? 'is-active' : ''
               }`
             }
