@@ -18,24 +18,34 @@ describe('DiscoverPage', () => {
       </MemoryRouter>
     );
 
-    expect(
-      screen.getByRole('link', { name: '0 ready to cook' }).getAttribute('href')
-    ).toBe('/recipes');
-    expect(
-      screen
-        .getByRole('link', { name: '0 leftovers stored' })
-        .getAttribute('href')
-    ).toBe('/leftovers');
-    expect(
-      screen
-        .getByRole('link', { name: '0 shopping list items' })
-        .getAttribute('href')
-    ).toBe('/meal-plan/shopping-list');
-    expect(
-      screen
-        .getByRole('link', { name: '0 meals planned this week' })
-        .getAttribute('href')
-    ).toBe('/meal-plan');
+    const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
+    expect(readyCard.getAttribute('href')).toBe('/recipes');
+    expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-circle-check'
+    );
+    const leftoversCard = screen.getByRole('link', {
+      name: '0 leftovers stored',
+    });
+    expect(leftoversCard.getAttribute('href')).toBe('/leftovers');
+    expect(leftoversCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-snowflake'
+    );
+    const shoppingCard = screen.getByRole('link', {
+      name: '0 shopping list items',
+    });
+    expect(shoppingCard.getAttribute('href')).toBe(
+      '/meal-plan/shopping-list'
+    );
+    expect(shoppingCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-shopping-cart'
+    );
+    const mealPlanCard = screen.getByRole('link', {
+      name: '0 meals planned this week',
+    });
+    expect(mealPlanCard.getAttribute('href')).toBe('/meal-plan');
+    expect(mealPlanCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-calendar-plus'
+    );
     expect(screen.queryByText('ingredients available')).toBeNull();
     expect(screen.queryByText('tools owned')).toBeNull();
     expect(screen.queryByText('saved recipes')).toBeNull();
