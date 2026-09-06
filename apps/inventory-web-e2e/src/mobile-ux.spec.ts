@@ -78,7 +78,7 @@ test.describe('mobile dialogs', () => {
 test.describe('mobile recipe sections', () => {
   test('expands filters only when they are needed', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
-    await navigateViaMenu(page, /Recipes/);
+    await navigateViaMenu(page, 'My Recipes');
 
     const filters = page.getByRole('button', { name: 'Filters' });
     const search = page.getByLabel('Search recipes');
@@ -110,7 +110,7 @@ test.describe('mobile recipe sections', () => {
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
-    await navigateViaMenu(page, /Recipes/);
+    await navigateViaMenu(page, 'My Recipes');
 
     const filters = page.getByRole('button', { name: 'Filters' });
     const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
@@ -182,7 +182,7 @@ test.describe('mobile page chrome', () => {
 
     const destinations = [
       { navigation: 'Leftovers', heading: 'Leftovers' },
-      { navigation: 'Recipes', heading: 'Recipes' },
+      { navigation: /^Recipes/, heading: 'Recipes' },
       { navigation: 'Meal plan', heading: 'Meal plan' },
       { navigation: 'Ingredients', heading: 'Ingredients' },
       { navigation: 'Tools', heading: 'Cooking tools' },

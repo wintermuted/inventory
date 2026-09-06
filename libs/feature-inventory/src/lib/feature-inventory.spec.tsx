@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { IngredientInventory } from './feature-inventory';
 import { IngredientDetailPage } from './inventory-details';
+import { KitchenDashboard } from './kitchen-dashboard';
 
 const detailIngredient: Ingredient = {
   id: 'ingredient-detail',
@@ -24,6 +25,92 @@ const detailIngredient: Ingredient = {
   source: 'starter',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
+
+describe('KitchenDashboard', () => {
+  it('links kitchen totals and highlights items needing attention', () => {
+    const today = new Date();
+    const date = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    render(
+      <MemoryRouter>
+        <KitchenDashboard
+          ingredients={[
+            {
+              ...detailIngredient,
+              present: false,
+              quantity: 4,
+              remainingQuantity: 0,
+            },
+          ]}
+          leftovers={[
+            {
+              id: 'leftover-soup',
+              name: 'Vegetable soup',
+              storage: 'fridge',
+              imageUrl: null,
+              quantity: 2,
+              unit: 'servings',
+              containerToolId: null,
+              cookedOn: date,
+              eatBy: date,
+              defrostTimeMinutes: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          locations={[
+            {
+              id: 'location-fridge',
+              name: 'Fridge',
+              normalizedName: 'fridge',
+              room: 'Kitchen',
+              source: 'starter',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          tools={[
+            {
+              id: 'tool-pan',
+              name: 'Pan',
+              normalizedName: 'pan',
+              category: 'Cookware',
+              location: 'Kitchen',
+              imageUrl: null,
+              capacityMeasurementSystem: null,
+              capacityUnit: null,
+              capacity: null,
+              notes: '',
+              owned: true,
+              source: 'starter',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'My Kitchen' })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: '1 leftovers stored' })
+        .getAttribute('href')
+    ).toBe('/leftovers');
+    expect(
+      screen
+        .getByRole('link', { name: '0 ingredients available' })
+        .getAttribute('href')
+    ).toBe('/ingredients');
+    expect(screen.getByRole('link', { name: 'Vegetable soup' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Butter' })).toBeTruthy();
+    expect(screen.getByText(/Eat today/)).toBeTruthy();
+    expect(screen.getByText(/Unavailable · Fridge/)).toBeTruthy();
+  });
+});
 
 describe('IngredientDetailPage', () => {
   it('uses the linked inventory location and provides quantity actions', async () => {

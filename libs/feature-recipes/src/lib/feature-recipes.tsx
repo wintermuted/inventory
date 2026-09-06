@@ -2,10 +2,12 @@ import {
   CookingTool,
   Ingredient,
   Leftover,
+  MealPlanEntry,
   Recipe,
   RecipeBook,
   RecipeBookDraft,
   RecipeDraft,
+  buildMealPlanShoppingList,
   estimatedRecipeCost,
   evaluateRecipe,
   ingredientQuantityStatus,
@@ -27,9 +29,9 @@ import {
   ChevronUp,
   CalendarPlus,
   CheckCircle2,
-  ChefHat,
   Heart,
   LayoutGrid,
+  Library,
   List,
   PanelLeftClose,
   PanelLeftOpen,
@@ -37,6 +39,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Snowflake,
   ShoppingCart,
   Trash2,
   X,
@@ -45,10 +48,12 @@ import {
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
+import { currentMealPlanDateKeys } from './meal-plan';
 
 interface RecipeFeatureProps {
   ingredients: Ingredient[];
   leftovers: Leftover[];
+  mealPlanEntries: MealPlanEntry[];
   tools: CookingTool[];
   recipes: Recipe[];
 }
@@ -61,6 +66,7 @@ interface RecipesPageProps {
   onDelete: (id: string) => Promise<void>;
   onAddLibraryBook: (id: string) => Promise<void>;
   onCreateBook: (draft: RecipeBookDraft) => Promise<void>;
+  mode?: 'recipes' | 'cookbooks';
 }
 
 interface RecipeEditorPageProps {
@@ -165,8 +171,7 @@ function RecipeBookMetadataFields({
                   publication: {
                     author: event.currentTarget.value,
                     publisher: draft.publication?.publisher ?? '',
-                    year:
-                      draft.publication?.year ?? new Date().getFullYear(),
+                    year: draft.publication?.year ?? new Date().getFullYear(),
                   },
                 })
               }
@@ -183,8 +188,7 @@ function RecipeBookMetadataFields({
                   publication: {
                     author: draft.publication?.author ?? '',
                     publisher: event.currentTarget.value,
-                    year:
-                      draft.publication?.year ?? new Date().getFullYear(),
+                    year: draft.publication?.year ?? new Date().getFullYear(),
                   },
                 })
               }
@@ -243,14 +247,6 @@ function TagLinks({
   );
 }
 
-function namesForIds(
-  ids: string[],
-  items: Array<{ id: string; name: string }>
-): string[] {
-  const lookup = new Map(items.map((item) => [item.id, item.name]));
-  return ids.map((id) => lookup.get(id) ?? 'Deleted item');
-}
-
 const presetRecipeCategories = [
   'Breakfast',
   'Lunch',
@@ -272,24 +268,6 @@ function recipeCost(
   servings = recipe.servings
 ) {
   return currencyFormatter.format(estimatedRecipeCost(recipe, servings));
-}
-
-function ingredientDescriptions(
-  ids: string[],
-  ingredients: Ingredient[],
-  recipe: Recipe
-): string[] {
-  const ingredientNames = new Map(
-    ingredients.map((ingredient) => [ingredient.id, ingredient.name])
-  );
-  const quantities = new Map(
-    recipe.ingredientQuantities.map((amount) => [amount.ingredientId, amount])
-  );
-  return ids.map((id) => {
-    const amount = quantities.get(id);
-    const name = ingredientNames.get(id) ?? 'Deleted item';
-    return amount ? `${amount.quantity} ${amount.unit} ${name}` : name;
-  });
 }
 
 function RequiredItemBadges({
@@ -328,19 +306,30 @@ function RequiredItemBadges({
 export function DiscoverPage({
   ingredients,
   leftovers,
+  mealPlanEntries,
   tools,
   recipes,
 }: RecipeFeatureProps) {
-  const matches = useMemo(
+  const readyRecipeCount = useMemo(
     () =>
-      recipes.map((recipe) => ({
-        recipe,
-        match: evaluateRecipe(recipe, ingredients, tools),
-      })),
+      recipes.filter(
+        (recipe) => evaluateRecipe(recipe, ingredients, tools).cookable
+      ).length,
     [ingredients, recipes, tools]
   );
-  const cookable = matches.filter(({ match }) => match.cookable);
-  const blocked = matches.filter(({ match }) => !match.cookable);
+  const currentDateKeys = useMemo(() => currentMealPlanDateKeys(), []);
+  const currentEntries = useMemo(
+    () => mealPlanEntries.filter((entry) => currentDateKeys.has(entry.date)),
+    [currentDateKeys, mealPlanEntries]
+  );
+  const shoppingListItemCount = useMemo(
+    () =>
+      buildMealPlanShoppingList(currentEntries, recipes, ingredients).length,
+    [currentEntries, ingredients, recipes]
+  );
+  const plannedMealCount = currentEntries.filter(
+    (entry) => entry.itemType !== 'ingredient'
+  ).length;
 
   return (
     <>
@@ -352,239 +341,42 @@ export function DiscoverPage({
       />
 
       <section className={styles.stats} aria-label="Inventory summary">
-        <article className="wm-stat-card">
-          <strong>{cookable.length}</strong>
+        <Link
+          className={`${styles.summaryCard} wm-stat-card`}
+          to="/recipes/my-recipes"
+        >
+          <span className={styles.summaryValue}>
+            <CheckCircle2 aria-hidden="true" size={22} />
+            <strong>{readyRecipeCount}</strong>
+          </span>
           <span>ready to cook</span>
-        </article>
-        <article className="wm-stat-card">
-          <strong>{ingredients.filter(({ present }) => present).length}</strong>
-          <span>ingredients available</span>
-        </article>
-        <article className="wm-stat-card">
-          <strong>{tools.filter(({ owned }) => owned).length}</strong>
-          <span>tools owned</span>
-        </article>
-        <article className="wm-stat-card">
-          <strong>{recipes.length}</strong>
-          <span>saved recipes</span>
-        </article>
-        <article className="wm-stat-card">
-          <strong>{leftovers.length}</strong>
+        </Link>
+        <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
+          <span className={styles.summaryValue}>
+            <Snowflake aria-hidden="true" size={22} />
+            <strong>{leftovers.length}</strong>
+          </span>
           <span>leftovers stored</span>
-        </article>
+        </Link>
+        <Link
+          className={`${styles.summaryCard} wm-stat-card`}
+          to="/meal-plan/shopping-list"
+        >
+          <span className={styles.summaryValue}>
+            <ShoppingCart aria-hidden="true" size={22} />
+            <strong>{shoppingListItemCount}</strong>
+          </span>
+          <span>shopping list items</span>
+        </Link>
+        <Link className={`${styles.summaryCard} wm-stat-card`} to="/meal-plan">
+          <span className={styles.summaryValue}>
+            <CalendarPlus aria-hidden="true" size={22} />
+            <strong>{plannedMealCount}</strong>
+          </span>
+          <span>meals planned this week</span>
+        </Link>
       </section>
-
-      <section
-        className={styles.leftoversSection}
-        aria-labelledby="discover-leftovers"
-      >
-        <div className={styles.sectionHeading}>
-          <div>
-            <h2 id="discover-leftovers">Leftovers</h2>
-            <p>Prepared dishes ready for another meal.</p>
-          </div>
-          <span className="wm-badge">{leftovers.length}</span>
-        </div>
-        {leftovers.length ? (
-          <div className={styles.leftoverGrid}>
-            {leftovers.map((leftover) => (
-              <article
-                className={`${styles.leftoverCard} wm-card`}
-                key={leftover.id}
-              >
-                <PreviewImage
-                  className={styles.cookbookImage}
-                  imageUrl={leftover.imageUrl}
-                  name={leftover.name}
-                />
-                <h3>
-                  <Link to={`/leftovers/${encodeURIComponent(leftover.id)}`}>
-                    {leftover.name}
-                  </Link>
-                </h3>
-                <p>
-                  {leftover.quantity} {leftover.unit} in the {leftover.storage}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="wm-empty-state">
-            <h3>No leftovers stored</h3>
-            <p>
-              Prepared dishes saved in the fridge or freezer will appear here.
-            </p>
-          </div>
-        )}
-      </section>
-
-      <section className={styles.recipesSection}>
-        <div className={styles.sectionHeading}>
-          <div>
-            <h2>Ready to cook</h2>
-            <p>Every required item is in your inventory.</p>
-          </div>
-          <span className="wm-badge">{cookable.length}</span>
-        </div>
-        {cookable.length ? (
-          <div className={styles.recipeGrid}>
-            {cookable.map(({ recipe }) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                ingredients={ingredients}
-                tools={tools}
-                ready
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="wm-empty-state">
-            <ChefHat aria-hidden="true" size={32} />
-            <h3>No recipes are ready yet</h3>
-            <p>
-              Add a recipe, then mark all its required ingredients and tools in
-              your inventory.
-            </p>
-          </div>
-        )}
-      </section>
-
-      {blocked.length ? (
-        <section className={styles.blockedSection}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <h2>Missing something</h2>
-              <p>These recipes show the exact blockers.</p>
-            </div>
-            <span className="wm-badge">{blocked.length}</span>
-          </div>
-          <div className={styles.recipeGrid}>
-            {blocked.map(({ recipe, match }) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                ingredients={ingredients}
-                tools={tools}
-                missingIngredients={namesForIds(
-                  match.missingIngredientIds,
-                  ingredients
-                )}
-                missingTools={namesForIds(match.missingToolIds, tools)}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
     </>
-  );
-}
-
-interface RecipeCardProps {
-  recipe: Recipe;
-  ingredients: Ingredient[];
-  tools: CookingTool[];
-  ready?: boolean;
-  missingIngredients?: string[];
-  missingTools?: string[];
-}
-
-function RecipeCard({
-  recipe,
-  ingredients,
-  tools,
-  ready = false,
-  missingIngredients = [],
-  missingTools = [],
-}: RecipeCardProps) {
-  return (
-    <article className={`${styles.recipeCard} wm-card`}>
-      <RecipePreviewImage className={styles.cookbookImage} recipe={recipe} />
-      <div className={styles.recipeStatus}>
-        {ready ? (
-          <>
-            <CheckCircle2 aria-hidden="true" size={18} />
-            Ready
-          </>
-        ) : (
-          <>
-            <XCircle aria-hidden="true" size={18} />
-            Blocked
-          </>
-        )}
-      </div>
-      <RequiredItemBadges
-        ingredients={ingredients}
-        recipe={recipe}
-        tools={tools}
-      />
-      <h3>{recipe.title}</h3>
-      {recipe.description ? <p>{recipe.description}</p> : null}
-      <dl>
-        <div>
-          <dt>Category</dt>
-          <dd>{recipe.category}</dd>
-        </div>
-        <div>
-          <dt>Serves</dt>
-          <dd>
-            {recipe.servings} {recipe.servings === 1 ? 'person' : 'people'}
-          </dd>
-        </div>
-        <div>
-          <dt>Prep time</dt>
-          <dd>{recipe.prepTimeMinutes} min</dd>
-        </div>
-        <div>
-          <dt>Cook time</dt>
-          <dd>{recipe.cookTimeMinutes} min</dd>
-        </div>
-        <div>
-          <dt>Total time</dt>
-          <dd>{recipeTotalTimeMinutes(recipe)} min</dd>
-        </div>
-        <div>
-          <dt>Estimated cost</dt>
-          <dd>{recipeCost(recipe)}</dd>
-        </div>
-        {!ready ? (
-          <>
-            <div>
-              <dt>Ingredients</dt>
-              <dd>
-                {ingredientDescriptions(
-                  recipe.requiredIngredientIds,
-                  ingredients,
-                  recipe
-                ).join(', ') || 'None'}
-              </dd>
-            </div>
-            <div>
-              <dt>Tools</dt>
-              <dd>
-                {namesForIds(recipe.requiredToolIds, tools).join(', ') ||
-                  'None'}
-              </dd>
-            </div>
-          </>
-        ) : null}
-      </dl>
-      {!ready ? (
-        <div className={styles.missing}>
-          {missingIngredients.length ? (
-            <p>
-              <strong>Missing ingredients:</strong>{' '}
-              {missingIngredients.join(', ')}
-            </p>
-          ) : null}
-          {missingTools.length ? (
-            <p>
-              <strong>Missing tools:</strong> {missingTools.join(', ')}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </article>
   );
 }
 
@@ -626,7 +418,10 @@ export function RecipeDetailPage({
           <BookOpen aria-hidden="true" size={32} />
           <h1>Recipe not found</h1>
           <p>This recipe may have been deleted.</p>
-          <Link className="btn btn-sm btn-primary-neutral" to="/recipes">
+          <Link
+            className="btn btn-sm btn-primary-neutral"
+            to="/recipes/my-recipes"
+          >
             Back to recipes
           </Link>
         </div>
@@ -693,9 +488,7 @@ export function RecipeDetailPage({
         className={
           activeBook
             ? `${styles.bookRecipeLayout} ${
-                bookNavigationCollapsed
-                  ? styles.bookRecipeLayoutCollapsed
-                  : ''
+                bookNavigationCollapsed ? styles.bookRecipeLayoutCollapsed : ''
               }`
             : undefined
         }
@@ -728,333 +521,342 @@ export function RecipeDetailPage({
                     <PanelLeftClose aria-hidden="true" size={18} />
                   </button>
                 </div>
-              <nav aria-label={`${activeBook.title} chapters and recipes`}>
-                {activeBook.chapters.map((chapter) => (
-                  <section key={chapter.id}>
-                    <h2>
-                      <Link
-                        to={`/recipe-books/${encodeURIComponent(
-                          activeBook.id
-                        )}/chapters/${encodeURIComponent(chapter.id)}`}
-                      >
-                        {chapter.title}
-                      </Link>
-                    </h2>
-                    <ol>
-                      {orderedChapterRecipeIds(chapter).map((recipeId) => {
-                        const linkedRecipe = recipes.find(
-                          (candidate) => candidate.id === recipeId
-                        );
-                        if (!linkedRecipe) {
-                          return null;
-                        }
-                        return (
-                          <li key={recipeId}>
-                            <Link
-                              aria-current={
-                                recipeId === recipe.id ? 'page' : undefined
-                              }
-                              to={`/recipes/${encodeURIComponent(
-                                recipeId
-                              )}?book=${encodeURIComponent(activeBook.id)}`}
-                            >
-                              {linkedRecipe.title}
-                              {chapter.pageNumbers[recipeId]
-                                ? ` (p. ${chapter.pageNumbers[recipeId]})`
-                                : ''}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </section>
-                ))}
-              </nav>
+                <nav aria-label={`${activeBook.title} chapters and recipes`}>
+                  {activeBook.chapters.map((chapter) => (
+                    <section key={chapter.id}>
+                      <h2>
+                        <Link
+                          to={`/recipe-books/${encodeURIComponent(
+                            activeBook.id
+                          )}/chapters/${encodeURIComponent(chapter.id)}`}
+                        >
+                          {chapter.title}
+                        </Link>
+                      </h2>
+                      <ol>
+                        {orderedChapterRecipeIds(chapter).map((recipeId) => {
+                          const linkedRecipe = recipes.find(
+                            (candidate) => candidate.id === recipeId
+                          );
+                          if (!linkedRecipe) {
+                            return null;
+                          }
+                          return (
+                            <li key={recipeId}>
+                              <Link
+                                aria-current={
+                                  recipeId === recipe.id ? 'page' : undefined
+                                }
+                                to={`/recipes/${encodeURIComponent(
+                                  recipeId
+                                )}?book=${encodeURIComponent(activeBook.id)}`}
+                              >
+                                {linkedRecipe.title}
+                                {chapter.pageNumbers[recipeId]
+                                  ? ` (p. ${chapter.pageNumbers[recipeId]})`
+                                  : ''}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  ))}
+                </nav>
               </>
             )}
           </aside>
         ) : null}
         <div className={styles.bookRecipeContent}>
           <PageHeader
-        eyebrow={match.cookable ? 'Ready to cook' : 'Recipe'}
-        title={recipe.title}
-        description={
-          recipe.description || 'Follow the steps below to prepare this recipe.'
-        }
-        navigationPath="/recipes"
-        action={
-          <div className={styles.recipeHeaderActions}>
-            <Link
-              className="btn btn-sm btn-secondary-neutral"
-              to={`/meal-plan?recipe=${encodeURIComponent(recipe.id)}`}
-            >
-              <CalendarPlus aria-hidden="true" size={16} />
-              Add to meal plan
-            </Link>
-            <button
-              aria-pressed={recipe.favorite}
-              className="btn btn-sm btn-secondary-neutral"
-              type="button"
-              onClick={() =>
-                void onToggleFavorite?.(recipe.id, !recipe.favorite)
-              }
-            >
-              <Heart
-                aria-hidden="true"
-                fill={recipe.favorite ? 'currentColor' : 'none'}
-                size={16}
-              />
-              {recipe.favorite ? 'Favorited' : 'Favorite'}
-            </button>
-            <Link
-              className="btn btn-sm btn-primary-neutral"
-              to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
-            >
-              <Pencil aria-hidden="true" size={16} />
-              Edit recipe
-            </Link>
-            <span
-              className={`${styles.recipeStatusBadge} ${
-                match.cookable ? styles.recipeReady : styles.recipeBlocked
-              }`}
-              role="status"
-            >
-              {match.cookable ? (
-                <CheckCircle2 aria-hidden="true" size={16} />
-              ) : (
-                <XCircle aria-hidden="true" size={16} />
-              )}
-              {match.cookable ? 'Ready to cook' : 'Not ready to cook'}
-            </span>
-          </div>
-        }
+            eyebrow={match.cookable ? 'Ready to cook' : 'Recipe'}
+            title={recipe.title}
+            description={
+              recipe.description ||
+              'Follow the steps below to prepare this recipe.'
+            }
+            navigationPath="/recipes"
+            action={
+              <div className={styles.recipeHeaderActions}>
+                <Link
+                  className="btn btn-sm btn-secondary-neutral"
+                  to={`/meal-plan?recipe=${encodeURIComponent(recipe.id)}`}
+                >
+                  <CalendarPlus aria-hidden="true" size={16} />
+                  Add to meal plan
+                </Link>
+                <button
+                  aria-pressed={recipe.favorite}
+                  className="btn btn-sm btn-secondary-neutral"
+                  type="button"
+                  onClick={() =>
+                    void onToggleFavorite?.(recipe.id, !recipe.favorite)
+                  }
+                >
+                  <Heart
+                    aria-hidden="true"
+                    fill={recipe.favorite ? 'currentColor' : 'none'}
+                    size={16}
+                  />
+                  {recipe.favorite ? 'Favorited' : 'Favorite'}
+                </button>
+                <Link
+                  className="btn btn-sm btn-primary-neutral"
+                  to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+                >
+                  <Pencil aria-hidden="true" size={16} />
+                  Edit recipe
+                </Link>
+                <span
+                  className={`${styles.recipeStatusBadge} ${
+                    match.cookable ? styles.recipeReady : styles.recipeBlocked
+                  }`}
+                  role="status"
+                >
+                  {match.cookable ? (
+                    <CheckCircle2 aria-hidden="true" size={16} />
+                  ) : (
+                    <XCircle aria-hidden="true" size={16} />
+                  )}
+                  {match.cookable ? 'Ready to cook' : 'Not ready to cook'}
+                </span>
+              </div>
+            }
           />
           <div className={styles.recipeHero}>
-        <RecipePreviewImage
-          className={styles.recipeHeroImage}
-          recipe={recipe}
-          variant="detail"
-        />
-        <section className={`${styles.recipeMetadata} wm-card`}>
-          <h2>Recipe details</h2>
-          <dl>
-            <div>
-              <dt>Category</dt>
-              <dd>{recipe.category}</dd>
-            </div>
-            <div>
-              <dt>Serves</dt>
-              <dd>
-                <label className={styles.servingControl}>
-                  <span className="sr-only">Servings to make</span>
-                  <input
-                    aria-label="Servings to make"
-                    min="1"
-                    step="1"
-                    type="number"
-                    value={requestedServings}
-                    onChange={(event) =>
-                      setRequestedServings(
-                        Math.max(1, Number(event.currentTarget.value))
-                      )
-                    }
-                  />
-                  {requestedServings === 1 ? 'person' : 'people'}
-                </label>
-              </dd>
-            </div>
-            <div>
-              <dt>Prep time</dt>
-              <dd>{recipe.prepTimeMinutes} min</dd>
-            </div>
-            <div>
-              <dt>Cook time</dt>
-              <dd>{recipe.cookTimeMinutes} min</dd>
-            </div>
-            <div>
-              <dt>Total time</dt>
-              <dd>{recipeTotalTimeMinutes(recipe)} min</dd>
-            </div>
-            <div>
-              <dt>Estimated cost</dt>
-              <dd>
-                {recipeCost(recipe, requestedServings)} (
-                {currencyFormatter.format(recipe.estimatedCostPerServing)} per
-                serving)
-              </dd>
-            </div>
-            <div>
-              <dt>Tags</dt>
-              <dd>
-                <TagLinks tags={recipe.tags} />
-              </dd>
-            </div>
-          </dl>
-        </section>
+            <RecipePreviewImage
+              className={styles.recipeHeroImage}
+              recipe={recipe}
+              variant="detail"
+            />
+            <section className={`${styles.recipeMetadata} wm-card`}>
+              <h2>Recipe details</h2>
+              <dl>
+                <div>
+                  <dt>Category</dt>
+                  <dd>{recipe.category}</dd>
+                </div>
+                <div>
+                  <dt>Serves</dt>
+                  <dd>
+                    <label className={styles.servingControl}>
+                      <span className="sr-only">Servings to make</span>
+                      <input
+                        aria-label="Servings to make"
+                        min="1"
+                        step="1"
+                        type="number"
+                        value={requestedServings}
+                        onChange={(event) =>
+                          setRequestedServings(
+                            Math.max(1, Number(event.currentTarget.value))
+                          )
+                        }
+                      />
+                      {requestedServings === 1 ? 'person' : 'people'}
+                    </label>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Prep time</dt>
+                  <dd>{recipe.prepTimeMinutes} min</dd>
+                </div>
+                <div>
+                  <dt>Cook time</dt>
+                  <dd>{recipe.cookTimeMinutes} min</dd>
+                </div>
+                <div>
+                  <dt>Total time</dt>
+                  <dd>{recipeTotalTimeMinutes(recipe)} min</dd>
+                </div>
+                <div>
+                  <dt>Estimated cost</dt>
+                  <dd>
+                    {recipeCost(recipe, requestedServings)} (
+                    {currencyFormatter.format(recipe.estimatedCostPerServing)}{' '}
+                    per serving)
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tags</dt>
+                  <dd>
+                    <TagLinks tags={recipe.tags} />
+                  </dd>
+                </div>
+              </dl>
+            </section>
           </div>
           <div className={styles.recipeDetail}>
-        <div className={styles.requirementsColumn}>
-          <section
-            aria-labelledby="recipe-ingredients"
-            className={styles.requirementSection}
-          >
-            <h2 id="recipe-ingredients">Ingredients</h2>
-            <ul className={styles.requirementList}>
-              {recipeIngredients.map(({ ingredientId, optional }) => {
-                const ingredient = ingredientLookup.get(ingredientId);
-                const amount = ingredientQuantityLookup.get(ingredientId);
-                const scaledAmount = amount
-                  ? scaleRecipeIngredient(
-                      amount,
-                      recipe.servings,
-                      requestedServings
-                    )
-                  : undefined;
-                const name = ingredient?.name ?? 'Deleted item';
-                const quantityStatus = ingredient
-                  ? ingredientQuantityStatus(ingredient)
-                  : 'unknown';
-                return (
-                  <li
-                    aria-label={`${name} (${
-                      optional ? 'optional' : 'required'
-                    })`}
-                    className={`${styles.ingredientCard} wm-card`}
-                    key={`${
-                      optional ? 'optional' : 'required'
-                    }-${ingredientId}`}
-                  >
-                    <div className={styles.requirementHeading}>
-                      <h3>
+            <div className={styles.requirementsColumn}>
+              <section
+                aria-labelledby="recipe-ingredients"
+                className={styles.requirementSection}
+              >
+                <h2 id="recipe-ingredients">Ingredients</h2>
+                <ul className={styles.requirementList}>
+                  {recipeIngredients.map(({ ingredientId, optional }) => {
+                    const ingredient = ingredientLookup.get(ingredientId);
+                    const amount = ingredientQuantityLookup.get(ingredientId);
+                    const scaledAmount = amount
+                      ? scaleRecipeIngredient(
+                          amount,
+                          recipe.servings,
+                          requestedServings
+                        )
+                      : undefined;
+                    const name = ingredient?.name ?? 'Deleted item';
+                    const quantityStatus = ingredient
+                      ? ingredientQuantityStatus(ingredient)
+                      : 'unknown';
+                    return (
+                      <li
+                        aria-label={`${name} (${
+                          optional ? 'optional' : 'required'
+                        })`}
+                        className={`${styles.ingredientCard} wm-card`}
+                        key={`${
+                          optional ? 'optional' : 'required'
+                        }-${ingredientId}`}
+                      >
+                        <div className={styles.requirementHeading}>
+                          <h3>
+                            {ingredient ? (
+                              <Link
+                                to={`/ingredients/${encodeURIComponent(
+                                  ingredient.id
+                                )}`}
+                              >
+                                {name}
+                              </Link>
+                            ) : (
+                              name
+                            )}
+                          </h3>
+                          <div className={styles.requirementBadges}>
+                            <span className="wm-badge">
+                              {optional ? 'Optional' : 'Required'}
+                            </span>
+                            <span
+                              className={`${styles.availabilityBadge} ${
+                                ingredient?.present
+                                  ? styles.available
+                                  : styles.unavailable
+                              }`}
+                            >
+                              {ingredient?.present
+                                ? 'Available'
+                                : 'Not available'}
+                            </span>
+                            {quantityStatus !== 'known' ? (
+                              <span
+                                className={`${styles.quantityBadge} ${
+                                  quantityStatus === 'low'
+                                    ? styles.quantityLow
+                                    : styles.quantityUnknown
+                                }`}
+                              >
+                                {quantityStatus === 'low'
+                                  ? 'Low quantity'
+                                  : 'Quantity unknown'}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <dl>
+                          <div>
+                            <dt>Quantity</dt>
+                            <dd>
+                              {scaledAmount
+                                ? `${scaledAmount.quantity} ${scaledAmount.unit}`
+                                : 'Not specified'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Estimated cost</dt>
+                            <dd>
+                              {scaledAmount
+                                ? currencyFormatter.format(
+                                    scaledAmount.estimatedCost
+                                  )
+                                : 'Not specified'}
+                            </dd>
+                          </div>
+                        </dl>
                         {ingredient ? (
                           <Link
-                            to={`/ingredients/${encodeURIComponent(
+                            aria-label={`Add ${name} to shopping list`}
+                            className="btn btn-sm btn-secondary-neutral"
+                            to={`/meal-plan?ingredient=${encodeURIComponent(
                               ingredient.id
                             )}`}
                           >
-                            {name}
+                            <ShoppingCart aria-hidden="true" size={15} />
+                            Add to shopping list
                           </Link>
-                        ) : (
-                          name
-                        )}
-                      </h3>
-                      <div className={styles.requirementBadges}>
-                        <span className="wm-badge">
-                          {optional ? 'Optional' : 'Required'}
-                        </span>
-                        <span
-                          className={`${styles.availabilityBadge} ${
-                            ingredient?.present
-                              ? styles.available
-                              : styles.unavailable
-                          }`}
-                        >
-                          {ingredient?.present ? 'Available' : 'Not available'}
-                        </span>
-                        {quantityStatus !== 'known' ? (
-                          <span
-                            className={`${styles.quantityBadge} ${
-                              quantityStatus === 'low'
-                                ? styles.quantityLow
-                                : styles.quantityUnknown
-                            }`}
-                          >
-                            {quantityStatus === 'low'
-                              ? 'Low quantity'
-                              : 'Quantity unknown'}
-                          </span>
                         ) : null}
-                      </div>
-                    </div>
-                    <dl>
-                      <div>
-                        <dt>Quantity</dt>
-                        <dd>
-                          {scaledAmount
-                            ? `${scaledAmount.quantity} ${scaledAmount.unit}`
-                            : 'Not specified'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Estimated cost</dt>
-                        <dd>
-                          {scaledAmount
-                            ? currencyFormatter.format(
-                                scaledAmount.estimatedCost
-                              )
-                            : 'Not specified'}
-                        </dd>
-                      </div>
-                    </dl>
-                    {ingredient ? (
-                      <Link
-                        aria-label={`Add ${name} to shopping list`}
-                        className="btn btn-sm btn-secondary-neutral"
-                        to={`/meal-plan?ingredient=${encodeURIComponent(
-                          ingredient.id
-                        )}`}
-                      >
-                        <ShoppingCart aria-hidden="true" size={15} />
-                        Add to shopping list
-                      </Link>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
 
-          <section
-            aria-labelledby="recipe-required-tools"
-            className={styles.requirementSection}
-          >
-            <h2 id="recipe-required-tools">Required tools</h2>
-            {recipe.requiredToolIds.length > 0 ? (
-              <ul className={styles.requirementList}>
-                {recipe.requiredToolIds.map((toolId) => {
-                  const tool = toolLookup.get(toolId);
-                  const name = tool?.name ?? 'Deleted item';
-                  return (
-                    <li
-                      aria-label={name}
-                      className={`${styles.toolCard} wm-card`}
-                      key={toolId}
-                    >
-                      <div className={styles.requirementHeading}>
-                        <h3>
-                          {tool ? (
-                            <Link to={`/tools/${encodeURIComponent(tool.id)}`}>
-                              {name}
-                            </Link>
-                          ) : (
-                            name
-                          )}
-                        </h3>
-                        <span
-                          className={`${styles.availabilityBadge} ${
-                            tool?.owned ? styles.available : styles.unavailable
-                          }`}
+              <section
+                aria-labelledby="recipe-required-tools"
+                className={styles.requirementSection}
+              >
+                <h2 id="recipe-required-tools">Required tools</h2>
+                {recipe.requiredToolIds.length > 0 ? (
+                  <ul className={styles.requirementList}>
+                    {recipe.requiredToolIds.map((toolId) => {
+                      const tool = toolLookup.get(toolId);
+                      const name = tool?.name ?? 'Deleted item';
+                      return (
+                        <li
+                          aria-label={name}
+                          className={`${styles.toolCard} wm-card`}
+                          key={toolId}
                         >
-                          {tool?.owned ? 'Owned' : 'Not owned'}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p>No tools required.</p>
-            )}
-          </section>
-        </div>
-        <section className="wm-card">
-          <h2>Instructions</h2>
-          <ol>
-            {recipe.instructions.map((instruction, index) => (
-              <li key={`${recipe.id}-instruction-${index}`}>{instruction}</li>
-            ))}
-          </ol>
-        </section>
+                          <div className={styles.requirementHeading}>
+                            <h3>
+                              {tool ? (
+                                <Link
+                                  to={`/tools/${encodeURIComponent(tool.id)}`}
+                                >
+                                  {name}
+                                </Link>
+                              ) : (
+                                name
+                              )}
+                            </h3>
+                            <span
+                              className={`${styles.availabilityBadge} ${
+                                tool?.owned
+                                  ? styles.available
+                                  : styles.unavailable
+                              }`}
+                            >
+                              {tool?.owned ? 'Owned' : 'Not owned'}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p>No tools required.</p>
+                )}
+              </section>
+            </div>
+            <section className="wm-card">
+              <h2>Instructions</h2>
+              <ol>
+                {recipe.instructions.map((instruction, index) => (
+                  <li key={`${recipe.id}-instruction-${index}`}>
+                    {instruction}
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
         </div>
       </div>
@@ -1066,10 +868,70 @@ type RecipeGroupBy = 'none' | 'category' | 'tag';
 type RecipeTimeFilter = 'prep' | 'cook' | 'total';
 type RecipesPageTab = 'ready' | 'all' | 'favorites' | 'cookbooks' | 'library';
 
-const recipesPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
+export function RecipesDashboard({
+  recipes,
+  recipeBooks,
+  ingredients,
+  tools,
+}: Pick<
+  RecipesPageProps,
+  'recipes' | 'recipeBooks' | 'ingredients' | 'tools'
+>) {
+  const readyRecipeCount = recipes.filter(
+    (recipe) => evaluateRecipe(recipe, ingredients, tools).cookable
+  ).length;
+  const favoriteRecipeCount = recipes.filter(
+    (recipe) => recipe.favorite
+  ).length;
+  const cookbookCount = recipeBooks.filter(
+    (book) => book.inCollection
+  ).length;
+  const libraryBookCount = recipeBooks.filter(
+    (book) => book.source === 'library' && !book.inCollection
+  ).length;
+
+  return (
+    <>
+      <PageHeader title="Recipes" navigationPath="/recipes" />
+      <section
+        aria-label="Recipes overview"
+        className={styles.recipeDashboard}
+      >
+        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/my-recipes">
+          <div className={styles.recipeDashboardCardTitle}>
+            <BookOpen aria-hidden="true" size={24} />
+            <h2>My Recipes</h2>
+          </div>
+          <strong>{recipes.length}</strong>
+          <span>{recipes.length === 1 ? 'recipe' : 'recipes'}</span>
+          <div className={styles.recipeDashboardDetails}>
+            <span>{readyRecipeCount} ready to cook</span>
+            <span>{favoriteRecipeCount} favorites</span>
+          </div>
+        </Link>
+        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/cookbooks">
+          <div className={styles.recipeDashboardCardTitle}>
+            <Library aria-hidden="true" size={24} />
+            <h2>Cookbooks</h2>
+          </div>
+          <strong>{cookbookCount}</strong>
+          <span>{cookbookCount === 1 ? 'cookbook' : 'cookbooks'}</span>
+          <div className={styles.recipeDashboardDetails}>
+            <span>{libraryBookCount} available in the library</span>
+          </div>
+        </Link>
+      </section>
+    </>
+  );
+}
+
+const myRecipesPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
   { id: 'ready', label: 'Ready to cook' },
   { id: 'all', label: 'All recipes' },
   { id: 'favorites', label: 'Favorites' },
+];
+
+const cookbookPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
   { id: 'cookbooks', label: 'Cookbooks' },
   { id: 'library', label: 'Cookbook library' },
 ];
@@ -1096,6 +958,7 @@ export function RecipesPage({
   onDelete,
   onAddLibraryBook,
   onCreateBook,
+  mode = 'recipes',
 }: RecipesPageProps) {
   const [query, setQuery] = useState('');
   const [timeFilter, setTimeFilter] = useState<RecipeTimeFilter>('total');
@@ -1106,13 +969,21 @@ export function RecipesPage({
   const [groupPresentation, setGroupPresentation] = useState<
     'sections' | 'tabs'
   >('sections');
-  const [activePageTab, setActivePageTab] = useState<RecipesPageTab>('all');
+  const [activePageTab, setActivePageTab] = useState<RecipesPageTab>(
+    mode === 'cookbooks' ? 'cookbooks' : 'all'
+  );
   const [activeGroup, setActiveGroup] = useState('all');
   const [bookDialogOpen, setBookDialogOpen] = useState(false);
-  const [bookDraft, setBookDraft] = useState<RecipeBookDraft>(
-    emptyRecipeBookDraft
-  );
+  const [bookDraft, setBookDraft] =
+    useState<RecipeBookDraft>(emptyRecipeBookDraft);
   const [bookError, setBookError] = useState('');
+
+  useEffect(() => {
+    setActivePageTab(mode === 'cookbooks' ? 'cookbooks' : 'all');
+    setActiveGroup('all');
+    setFiltersExpanded(false);
+  }, [mode]);
+
   const collectedBooks = recipeBooks.filter((book) => book.inCollection);
   const libraryBooks = recipeBooks.filter(
     (book) => book.source === 'library' && !book.inCollection
@@ -1141,6 +1012,8 @@ export function RecipesPage({
     cookbooks: collectedBooks.length,
     library: libraryBooks.length,
   };
+  const recipesPageTabs =
+    mode === 'cookbooks' ? cookbookPageTabs : myRecipesPageTabs;
   const ingredientNames = useMemo(
     () =>
       new Map(
@@ -1186,7 +1059,9 @@ export function RecipesPage({
           : timeFilter === 'cook'
           ? recipe.cookTimeMinutes
           : recipeTotalTimeMinutes(recipe);
-      return matchesQuery && (!hasMaximumTime || recipeTime <= parsedMaximumTime);
+      return (
+        matchesQuery && (!hasMaximumTime || recipeTime <= parsedMaximumTime)
+      );
     });
   }, [
     displayedRecipes,
@@ -1269,14 +1144,24 @@ export function RecipesPage({
 
   return (
     <>
+      <Breadcrumbs
+        items={[
+          { label: 'Recipes', to: '/recipes' },
+          { label: mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes' },
+        ]}
+      />
       <PageHeader
-        title="Recipes"
-        navigationPath="/recipes"
+        title={mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes'}
+        navigationPath={
+          mode === 'cookbooks' ? '/recipes/cookbooks' : '/recipes/my-recipes'
+        }
         action={
-          <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
-            <Plus aria-hidden="true" size={18} />
-            New recipe
-          </Link>
+          mode === 'recipes' ? (
+            <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
+              <Plus aria-hidden="true" size={18} />
+              New recipe
+            </Link>
+          ) : undefined
         }
       />
 
@@ -1341,9 +1226,7 @@ export function RecipesPage({
                   aria-label="Recipe time type"
                   value={timeFilter}
                   onChange={(event) =>
-                    setTimeFilter(
-                      event.currentTarget.value as RecipeTimeFilter
-                    )
+                    setTimeFilter(event.currentTarget.value as RecipeTimeFilter)
                   }
                 >
                   <option value="prep">Prep time</option>
@@ -1903,9 +1786,7 @@ export function TagExplorerPage({
       })),
   ];
   const tagCloud = summarizeTags(taggedItems);
-  const normalizedSelectedTag = selectedTag
-    ? normalizeName(selectedTag)
-    : null;
+  const normalizedSelectedTag = selectedTag ? normalizeName(selectedTag) : null;
   const matchingItems = normalizedSelectedTag
     ? taggedItems.filter((item) =>
         item.tags.some((tag) => normalizeName(tag) === normalizedSelectedTag)
@@ -2005,17 +1886,20 @@ export function RecipeBookDetailPage({
             id: chapter.id,
             title: chapter.title,
             recipes: orderedChapterRecipeIds(chapter).flatMap(
-              (
-                id
-              ): Array<{ recipe: Recipe; pageNumber: number | null }> => {
-                const recipe = bookRecipes.find((candidate) => candidate.id === id);
+              (id): Array<{ recipe: Recipe; pageNumber: number | null }> => {
+                const recipe = bookRecipes.find(
+                  (candidate) => candidate.id === id
+                );
                 return recipe
-                  ? [{
-                      recipe,
-                      pageNumber: chapter.pageNumbers[id] !== undefined
-                        ? chapter.pageNumbers[id]
-                        : null,
-                    }]
+                  ? [
+                      {
+                        recipe,
+                        pageNumber:
+                          chapter.pageNumbers[id] !== undefined
+                            ? chapter.pageNumbers[id]
+                            : null,
+                      },
+                    ]
                   : [];
               }
             ),
@@ -2069,7 +1953,9 @@ export function RecipeBookDetailPage({
               onClick={() => {
                 const verb = book.source === 'library' ? 'Remove' : 'Delete';
                 if (window.confirm(`${verb} "${book.title}"?`)) {
-                  void onRemove(book.id).then(() => navigate('/recipes'));
+                  void onRemove(book.id).then(() =>
+                    navigate('/recipes/cookbooks')
+                  );
                 }
               }}
             >
@@ -2293,7 +2179,9 @@ export function RecipeBookDetailPage({
                         />
                       </label>
                       <button
-                        aria-label={`Remove chapter ${chapter.title || chapterIndex + 1}`}
+                        aria-label={`Remove chapter ${
+                          chapter.title || chapterIndex + 1
+                        }`}
                         className="btn btn-sm btn-secondary-neutral"
                         type="button"
                         onClick={() =>
@@ -2310,10 +2198,15 @@ export function RecipeBookDetailPage({
                     </div>
                     <div className={styles.chapterRecipes}>
                       {bookRecipes.map((recipe) => {
-                        const recipeIndex = chapter.recipeIds.indexOf(recipe.id);
+                        const recipeIndex = chapter.recipeIds.indexOf(
+                          recipe.id
+                        );
                         const selected = recipeIndex >= 0;
                         return (
-                          <div className={styles.chapterRecipeRow} key={recipe.id}>
+                          <div
+                            className={styles.chapterRecipeRow}
+                            key={recipe.id}
+                          >
                             <label className={styles.checkboxLabel}>
                               <input
                                 checked={selected}
@@ -2359,9 +2252,7 @@ export function RecipeBookDetailPage({
                                     aria-label={`${recipe.title} page number`}
                                     min="1"
                                     type="number"
-                                    value={
-                                      chapter.pageNumbers[recipe.id] ?? ''
-                                    }
+                                    value={chapter.pageNumbers[recipe.id] ?? ''}
                                     onChange={(event) => {
                                       const value = event.currentTarget.value;
                                       setDraft({
@@ -2377,8 +2268,7 @@ export function RecipeBookDetailPage({
                                                         candidate.pageNumbers
                                                       ).filter(
                                                         ([recipeId]) =>
-                                                          recipeId !==
-                                                          recipe.id
+                                                          recipeId !== recipe.id
                                                       )
                                                     ),
                                                     ...(value
@@ -2503,13 +2393,15 @@ export function RecipeBookChapterPage({
     );
   }
 
-  const chapterRecipes = orderedChapterRecipeIds(chapter).flatMap((recipeId) => {
-    const recipe = recipes.find(
-      (candidate) =>
-        candidate.id === recipeId && candidate.bookIds.includes(book.id)
-    );
-    return recipe ? [recipe] : [];
-  });
+  const chapterRecipes = orderedChapterRecipeIds(chapter).flatMap(
+    (recipeId) => {
+      const recipe = recipes.find(
+        (candidate) =>
+          candidate.id === recipeId && candidate.bookIds.includes(book.id)
+      );
+      return recipe ? [recipe] : [];
+    }
+  );
 
   return (
     <>
@@ -2638,7 +2530,7 @@ export function RecipeEditorPage({
     setError('');
     try {
       await onSave(draft, recipe?.id);
-      navigate('/recipes');
+      navigate('/recipes/my-recipes');
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Unable to save recipe.'
@@ -3058,7 +2950,10 @@ export function RecipeEditorPage({
           >
             {saving ? 'Saving...' : recipe ? 'Update recipe' : 'Save recipe'}
           </button>
-          <Link className="btn btn-sm btn-secondary-neutral" to="/recipes">
+          <Link
+            className="btn btn-sm btn-secondary-neutral"
+            to="/recipes/my-recipes"
+          >
             Cancel
           </Link>
         </div>

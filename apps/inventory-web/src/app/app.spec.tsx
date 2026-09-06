@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
 
@@ -145,6 +145,9 @@ describe('App', () => {
     );
 
     expect(await screen.findByText('What can I cook?')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Toggle My Kitchen menu' })
+    );
     expect(screen.getByLabelText('1 leftover').textContent).toBe('1');
     expect(screen.getByLabelText('1 ready recipe').textContent).toBe('1');
   });

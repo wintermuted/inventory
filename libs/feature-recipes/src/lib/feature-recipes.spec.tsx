@@ -1,19 +1,127 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
-import { DiscoverPage, RecipeDetailPage, RecipesPage } from './feature-recipes';
-import { MealPlanPage } from './meal-plan';
+import {
+  DiscoverPage,
+  RecipeDetailPage,
+  RecipesDashboard,
+  RecipesPage,
+} from './feature-recipes';
+import { MealPlanPage, ShoppingListPage } from './meal-plan';
 
 describe('DiscoverPage', () => {
-  it('shows an empty state without recipes', () => {
+  it('links only the requested summary cards', () => {
     render(
-      <DiscoverPage ingredients={[]} leftovers={[]} tools={[]} recipes={[]} />
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[]}
+          leftovers={[]}
+          mealPlanEntries={[]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
     );
-    expect(screen.getByText('No recipes are ready yet')).toBeTruthy();
-    expect(screen.getByText('No leftovers stored')).toBeTruthy();
+
+    const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
+    expect(readyCard.getAttribute('href')).toBe('/recipes/my-recipes');
+    expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-circle-check'
+    );
+    const leftoversCard = screen.getByRole('link', {
+      name: '0 leftovers stored',
+    });
+    expect(leftoversCard.getAttribute('href')).toBe('/leftovers');
+    expect(leftoversCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-snowflake'
+    );
+    const shoppingCard = screen.getByRole('link', {
+      name: '0 shopping list items',
+    });
+    expect(shoppingCard.getAttribute('href')).toBe(
+      '/meal-plan/shopping-list'
+    );
+    expect(shoppingCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-shopping-cart'
+    );
+    const mealPlanCard = screen.getByRole('link', {
+      name: '0 meals planned this week',
+    });
+    expect(mealPlanCard.getAttribute('href')).toBe('/meal-plan');
+    expect(mealPlanCard.querySelector('svg')?.getAttribute('class')).toContain(
+      'lucide-calendar-plus'
+    );
+    expect(screen.queryByText('ingredients available')).toBeNull();
+    expect(screen.queryByText('tools owned')).toBeNull();
+    expect(screen.queryByText('saved recipes')).toBeNull();
   });
 
-  it('links stored leftovers to their detail pages', () => {
+  it('counts this week meal entries and shopping list items', () => {
+    const today = new Date();
+    const date = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    render(
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[
+            {
+              id: 'ingredient-milk',
+              name: 'Milk',
+              normalizedName: 'milk',
+              category: 'Dairy',
+              location: 'Fridge',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'milliliter',
+              quantity: 0,
+              remainingQuantity: 0,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: false,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          leftovers={[]}
+          mealPlanEntries={[
+            {
+              id: 'entry-shopping',
+              date,
+              itemType: 'ingredient',
+              itemId: 'ingredient-milk',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+            {
+              id: 'entry-leftover',
+              date,
+              itemType: 'leftover',
+              itemId: 'leftover-soup',
+              mealTime: 'lunch',
+              portionQuantity: 1,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('link', { name: '1 shopping list items' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: '1 meals planned this week' })
+    ).toBeTruthy();
+  });
+
+  it('shows the stored leftover count without listing leftovers', () => {
     render(
       <MemoryRouter>
         <DiscoverPage
@@ -34,6 +142,7 @@ describe('DiscoverPage', () => {
               updatedAt: '2026-01-01T00:00:00.000Z',
             },
           ]}
+          mealPlanEntries={[]}
           tools={[]}
           recipes={[]}
         />
@@ -41,13 +150,61 @@ describe('DiscoverPage', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Garlic rice' }).getAttribute('href')
-    ).toBe('/leftovers/leftover-rice');
-    expect(screen.getByText('2 servings in the fridge')).toBeTruthy();
+      screen
+        .getByRole('link', { name: '1 leftovers stored' })
+        .getAttribute('href')
+    ).toBe('/leftovers');
+    expect(screen.queryByText('Garlic rice')).toBeNull();
+  });
+});
+
+describe('ShoppingListPage', () => {
+  it('renders the current shopping list as a Meal plan subpage', () => {
+    render(
+      <MemoryRouter>
+        <ShoppingListPage entries={[]} ingredients={[]} recipes={[]} />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Shopping list', level: 1 })
+    ).toBeTruthy();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.textContent).toBe('Meal planShopping list');
+    expect(
+      breadcrumb.getElementsByTagName('a').item(0)?.getAttribute('href')
+    ).toBe('/meal-plan');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(
+      screen.getByText('Nothing to buy for the meals in this week.')
+    ).toBeTruthy();
   });
 });
 
 describe('RecipesPage', () => {
+  it('links to My Recipes and Cookbooks from the dashboard', () => {
+    render(
+      <MemoryRouter>
+        <RecipesDashboard
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Recipes', level: 1 })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /My Recipes/ }).getAttribute('href')
+    ).toBe('/recipes/my-recipes');
+    expect(
+      screen.getByRole('link', { name: /Cookbooks/ }).getAttribute('href')
+    ).toBe('/recipes/cookbooks');
+  });
+
   it('shows the recipe list without the editor', () => {
     render(
       <MemoryRouter>
@@ -65,6 +222,9 @@ describe('RecipesPage', () => {
 
     expect(screen.queryByLabelText('Recipe title')).toBeNull();
     expect(
+      screen.getByRole('heading', { name: 'My Recipes', level: 1 })
+    ).toBeTruthy();
+    expect(
       screen.getByRole('link', { name: 'New recipe' }).getAttribute('href')
     ).toBe('/recipes/new');
     expect(
@@ -75,8 +235,6 @@ describe('RecipesPage', () => {
       'Ready to cook0',
       'All recipes0',
       'Favorites0',
-      'Cookbooks0',
-      'Cookbook library0',
     ]);
     expect(
       screen
@@ -91,6 +249,38 @@ describe('RecipesPage', () => {
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+  });
+
+  it('shows cookbook collection and library views on the Cookbooks page', () => {
+    render(
+        <MemoryRouter>
+          <RecipesPage
+            recipes={[]}
+            recipeBooks={[]}
+            ingredients={[]}
+            tools={[]}
+            mode="cookbooks"
+            onDelete={async () => undefined}
+            onAddLibraryBook={async () => undefined}
+            onCreateBook={async () => undefined}
+          />
+        </MemoryRouter>
+    );
+
+    expect(
+        screen.getByRole('heading', { name: 'Cookbooks', level: 1 })
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'New recipe' })).toBeNull();
+    expect(
+        within(screen.getByRole('tablist', { name: 'Recipe sections' }))
+          .getAllByRole('tab')
+          .map((tab) => tab.textContent)
+    ).toEqual(['Cookbooks0', 'Cookbook library0']);
+    expect(
+        screen.getByRole('tab', { name: 'Cookbooks' }).getAttribute(
+          'aria-selected'
+        )
+    ).toBe('true');
   });
 
   it('shows available-to-required ingredient and tool ratios on recipe cards', () => {
@@ -437,15 +627,11 @@ describe('RecipesPage', () => {
         </MemoryRouter>
       );
 
-      expect(
-        screen.getByText(/Scheduled after eat-by date/)
-      ).toBeTruthy();
+      expect(screen.getByText(/Scheduled after eat-by date/)).toBeTruthy();
       expect(
         screen.getByText(/Start defrosting by .+ \(1 hr 30 min\)/)
       ).toBeTruthy();
-      expect(
-        screen.getByText(/Start defrosting by .+ \(8 hr\)/)
-      ).toBeTruthy();
+      expect(screen.getByText(/Start defrosting by .+ \(8 hr\)/)).toBeTruthy();
     });
   });
 
