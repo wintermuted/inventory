@@ -24,6 +24,17 @@ describe('AppShell', () => {
     expect(within(navigation).getByText('Discover')).toBeTruthy();
     expect(within(navigation).getByText('Ingredients')).toBeTruthy();
     expect(within(navigation).getByText('Meal plan')).toBeTruthy();
+    const mealPlanMenuToggle = within(navigation).getByRole('button', {
+      name: 'Toggle Meal plan menu',
+    });
+    expect(mealPlanMenuToggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(mealPlanMenuToggle);
+    expect(mealPlanMenuToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      within(navigation)
+        .getByRole('link', { name: 'Shopping list' })
+        .getAttribute('href')
+    ).toBe('/meal-plan/shopping-list');
     expect(within(navigation).getByLabelText('3 leftovers').textContent).toBe(
       '3'
     );
@@ -39,6 +50,7 @@ describe('AppShell', () => {
       '/leftovers',
       '/recipes',
       '/meal-plan',
+      '/meal-plan/shopping-list',
       '/ingredients',
       '/tools',
       '/locations',
@@ -92,6 +104,7 @@ describe('AppShell', () => {
       '/leftovers',
       '/recipes',
       '/meal-plan',
+      '/meal-plan/shopping-list',
       '/ingredients',
       '/tools',
       '/locations',

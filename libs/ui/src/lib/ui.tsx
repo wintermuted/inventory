@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarDays,
   ChefHat,
+  ChevronDown,
   CookingPot,
   Menu,
   Moon,
@@ -9,6 +10,7 @@ import {
   PackageSearch,
   Settings,
   Snowflake,
+  ShoppingCart,
   Sun,
   Utensils,
   X,
@@ -89,30 +91,41 @@ export function AppShell({
 
   const isFullWidthPage = pathname === '/meal-plan';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMealPlanMenuOpen, setIsMealPlanMenuOpen] = useState(false);
   const menuId = useId();
+  const mealPlanMenuId = useId();
   const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const mealPlanMenuToggleRef = useRef<HTMLButtonElement>(null);
 
   // Close the menu on navigation so the panel never covers the page the user
   // just asked for.
   useEffect(() => {
     setIsMenuOpen(false);
+    setIsMealPlanMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!isMenuOpen) {
+    if (!isMenuOpen && !isMealPlanMenuOpen) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        const shouldRestoreMenuFocus = isMenuOpen;
+        const shouldRestoreMealPlanFocus = isMealPlanMenuOpen;
         setIsMenuOpen(false);
-        menuToggleRef.current?.focus();
+        setIsMealPlanMenuOpen(false);
+        if (shouldRestoreMenuFocus) {
+          menuToggleRef.current?.focus();
+        } else if (shouldRestoreMealPlanFocus) {
+          mealPlanMenuToggleRef.current?.focus();
+        }
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isMenuOpen]);
+  }, [isMealPlanMenuOpen, isMenuOpen]);
 
   const navigationCounts = new Map([
     [
@@ -162,6 +175,68 @@ export function AppShell({
     );
   };
 
+  const renderDesktopNavigationItem = (
+    item: (typeof navigation)[number]
+  ) => {
+    if (item.to !== '/meal-plan') {
+      return renderNavLink(item, 'bar');
+    }
+
+    return (
+      <div className={styles.navGroup} key={item.to}>
+        {renderNavLink(item, 'bar')}
+        <button
+          ref={mealPlanMenuToggleRef}
+          aria-controls={mealPlanMenuId}
+          aria-expanded={isMealPlanMenuOpen}
+          aria-label="Toggle Meal plan menu"
+          className={styles.navSubmenuToggle}
+          type="button"
+          onClick={() => setIsMealPlanMenuOpen((open) => !open)}
+        >
+          <ChevronDown aria-hidden="true" size={14} />
+        </button>
+        {isMealPlanMenuOpen ? (
+          <div
+            aria-label="Meal plan pages"
+            className={styles.navDropdown}
+            id={mealPlanMenuId}
+            role="group"
+          >
+            <NavLink
+              className={({ isActive }) =>
+                `${styles.navDropdownLink} ${isActive ? 'is-active' : ''}`
+              }
+              to="/meal-plan/shopping-list"
+            >
+              <ShoppingCart aria-hidden="true" size={16} />
+              <span>Shopping list</span>
+            </NavLink>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const renderMobileNavigationItem = (item: (typeof navigation)[number]) => (
+    <div className={styles.menuGroup} key={item.to}>
+      {renderNavLink(item, 'menu')}
+      {item.to === '/meal-plan' ? (
+        <NavLink
+          className={({ isActive }) =>
+            `${styles.menuLink} ${styles.nestedMenuLink} ${
+              isActive ? 'is-active' : ''
+            }`
+          }
+          to="/meal-plan/shopping-list"
+        >
+          <ShoppingCart aria-hidden="true" size={16} />
+          <span>Shopping list</span>
+        </NavLink>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className={styles.shell}>
       <header className={`docs-topbar ${styles.header}`}>
@@ -178,7 +253,7 @@ export function AppShell({
             className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
             aria-label="Primary navigation"
           >
-            {navigation.map((item) => renderNavLink(item, 'bar'))}
+            {navigation.map(renderDesktopNavigationItem)}
           </nav>
           <button
             ref={menuToggleRef}
@@ -222,7 +297,7 @@ export function AppShell({
             >
               <X aria-hidden="true" size={20} />
             </button>
-            {navigation.map((item) => renderNavLink(item, 'menu'))}
+            {navigation.map(renderMobileNavigationItem)}
           </nav>
         </>
       ) : null}

@@ -125,6 +125,18 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(
     navigation.getByRole('link', { name: 'Discover' })
   ).toHaveAttribute('aria-current', 'page');
+  const mealPlanMenuToggle = navigation.getByRole('button', {
+    name: 'Toggle Meal plan menu',
+  });
+  await mealPlanMenuToggle.click();
+  const desktopShoppingListLink = navigation.getByRole('link', {
+    name: 'Shopping list',
+  });
+  await expect(desktopShoppingListLink).toBeVisible();
+  await expect(desktopShoppingListLink).toHaveAttribute(
+    'href',
+    '/meal-plan/shopping-list'
+  );
   const desktopViewport = page.viewportSize();
   const desktopFooterBox = await footer.boundingBox();
   expect(desktopViewport).not.toBeNull();
@@ -156,6 +168,18 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   const menu = page.getByRole('navigation', { name: 'Menu' });
   await expect(navigation).toBeHidden();
   await menuToggle.click();
+  const mobileMealPlanLink = menu.getByRole('link', {
+    name: 'Meal plan',
+    exact: true,
+  });
+  const mobileShoppingListLink = menu.getByRole('link', {
+    name: 'Shopping list',
+  });
+  await expect(mobileMealPlanLink).toBeVisible();
+  await expect(mobileShoppingListLink).toBeVisible();
+  expect(
+    (await mobileShoppingListLink.boundingBox())?.x ?? 0
+  ).toBeGreaterThan((await mobileMealPlanLink.boundingBox())?.x ?? 0);
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
   await menu.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
@@ -167,6 +191,7 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await menu.getByRole('link', { name: 'Recipes' }).click();
   const recipesTitle = page.getByRole('heading', { level: 1, name: 'Recipes' });
   const newRecipe = page.getByRole('link', { name: 'New recipe' });
+  await page.getByRole('button', { name: 'Filters' }).click();
   const recipeTabs = page.getByRole('tablist', { name: 'Recipe sections' });
   const [recipesTitleBox, newRecipeBox, recipeTabsBox] = await Promise.all([
     recipesTitle.boundingBox(),
