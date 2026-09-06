@@ -22,8 +22,8 @@ describe('AppShell', () => {
     const navigation = screen.getByLabelText('Primary navigation');
     expect(navigation.tagName).toBe('NAV');
     expect(within(navigation).getByText('Discover')).toBeTruthy();
-    expect(within(navigation).getByText('Ingredients')).toBeTruthy();
     expect(within(navigation).getByText('Meal plan')).toBeTruthy();
+    expect(within(navigation).getByText('My Kitchen')).toBeTruthy();
     const mealPlanMenuToggle = within(navigation).getByRole('button', {
       name: 'Toggle Meal plan menu',
     });
@@ -35,6 +35,17 @@ describe('AppShell', () => {
         .getByRole('link', { name: 'Shopping list' })
         .getAttribute('href')
     ).toBe('/meal-plan/shopping-list');
+    const kitchenMenuToggle = within(navigation).getByRole('button', {
+      name: 'Toggle My Kitchen menu',
+    });
+    fireEvent.click(kitchenMenuToggle);
+    expect(mealPlanMenuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(kitchenMenuToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      within(navigation)
+        .getByRole('link', { name: 'Ingredients' })
+        .getAttribute('href')
+    ).toBe('/ingredients');
     expect(within(navigation).getByLabelText('3 leftovers').textContent).toBe(
       '3'
     );
@@ -47,10 +58,10 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
-      '/leftovers',
       '/recipes',
       '/meal-plan',
-      '/meal-plan/shopping-list',
+      '/kitchen',
+      '/leftovers',
       '/ingredients',
       '/tools',
       '/locations',
@@ -101,10 +112,11 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
-      '/leftovers',
       '/recipes',
       '/meal-plan',
       '/meal-plan/shopping-list',
+      '/kitchen',
+      '/leftovers',
       '/ingredients',
       '/tools',
       '/locations',
@@ -145,6 +157,9 @@ describe('AppShell', () => {
         </MemoryRouter>
       );
 
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Toggle My Kitchen menu' })
+      );
       const navigationIcon = screen
         .getByRole('link', { name: 'Ingredients' })
         .querySelector('svg');
