@@ -246,6 +246,17 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   expect(
     (await mobileIngredientsLink.boundingBox())?.x ?? 0
   ).toBeGreaterThan((await mobileKitchenLink.boundingBox())?.x ?? 0);
+  await expect(mobileIngredientsLink).toHaveCSS('display', 'flex');
+  await expect(mobileIngredientsLink).toHaveCSS('align-items', 'center');
+  await expect(mobileIngredientsLink).toHaveCSS(
+    'text-decoration-line',
+    'none'
+  );
+  await mobileIngredientsLink.click();
+  await menuToggle.click();
+  await expect(
+    menu.getByRole('link', { name: 'My Kitchen', exact: true })
+  ).toHaveCSS('border-bottom-width', '0px');
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
   await menu.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

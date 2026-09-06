@@ -411,6 +411,13 @@
     min-height: 2.75rem;
     padding: 0.5rem 0.65rem;
     font-size: 0.9rem;
+    text-decoration: none;
+    border-bottom: 0;
+  }
+
+  .menuLink > svg {
+    flex: 0 0 1.25rem;
+    width: 1.25rem;
   }
 
   .menuGroup {
