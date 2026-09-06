@@ -356,7 +356,9 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
     name: 'My Recipes',
   });
   const newRecipe = page.getByRole('link', { name: 'New recipe' });
-  await page.getByRole('button', { name: 'Filters' }).click();
+  await page
+    .getByRole('button', { name: 'Filters', exact: true })
+    .click();
   const recipeTabs = page.getByRole('tablist', { name: 'Recipe sections' });
   const [recipesTitleBox, newRecipeBox, recipeTabsBox] = await Promise.all([
     recipesTitle.boundingBox(),

@@ -243,12 +243,23 @@ describe('RecipesPage', () => {
     ).toBe('true');
     const filters = screen.getByRole('button', { name: 'Filters' });
     expect(filters.getAttribute('aria-expanded')).toBe('false');
+    const filterPanel = screen.getByRole('complementary', {
+      name: 'Recipe filters',
+    });
+    expect(filterPanel.contains(screen.getByLabelText('Search recipes'))).toBe(
+      false
+    );
     fireEvent.click(filters);
     expect(filters.getAttribute('aria-expanded')).toBe('true');
     expect(
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    fireEvent.click(
+      within(filterPanel).getByRole('button', { name: 'Close filters' })
+    );
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(filters);
   });
 
   it('shows cookbook collection and library views on the Cookbooks page', () => {

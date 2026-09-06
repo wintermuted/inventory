@@ -488,6 +488,12 @@
   display: none;
 }
 
+.recipeFilterScrim,
+.recipeFilterHeader,
+.recipeFilterClose {
+  display: none;
+}
+
 .recipeFilterControls {
   display: contents;
 }
@@ -2073,26 +2079,84 @@
 @media (max-width: 760px) {
   .recipeToolbar {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.5rem;
   }
 
   .filterToggle {
     display: inline-flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .filterToggleLabel {
+    display: none;
+  }
+
+  .recipeSearch {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+  }
+
+  .recipeSearch input {
+    width: 100%;
+  }
+
+  .recipeFilterScrim {
+    display: block;
+    position: fixed;
+    z-index: 200;
+    inset: 0;
+    padding: 0;
+    background: rgb(0 0 0 / 45%);
+    border: 0;
   }
 
   .recipeFilterControls {
     display: none;
-    grid-column: 1 / -1;
   }
 
   .recipeFilterControlsOpen {
-    display: grid;
-    gap: 0.75rem;
+    display: flex;
+    position: fixed;
+    z-index: 210;
+    inset-block: 0;
+    inset-inline-end: 0;
+    flex-direction: column;
+    gap: 1rem;
+    width: min(18rem, 82vw);
     padding: 0.75rem;
-    background: var(--wm-color-surface-muted);
+    overflow-y: auto;
+    background: var(--wm-color-surface-solid);
+    border-inline-start: 1px solid var(--wm-color-border);
+    box-shadow: -0.5rem 0 1.5rem rgb(0 0 0 / 18%);
+  }
+
+  .recipeFilterHeader {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .recipeFilterClose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: inherit;
+    background: none;
     border: 1px solid var(--wm-color-border);
-    border-radius: var(--wm-radius-md);
+    border-radius: 0.5rem;
+    cursor: pointer;
   }
 
   .recipeDetailedFilters {
@@ -2101,16 +2165,10 @@
   }
 
   .recipeFilterControlsOpen .pageTabs {
+    flex: 0 0 auto;
+    align-content: flex-start;
     margin-bottom: 0;
     padding-bottom: 0;
-  }
-
-  .recipeDetailedFilters .recipeSearch {
-    width: 100%;
-  }
-
-  .recipeDetailedFilters .recipeSearch input {
-    width: 100%;
   }
 
   .recipeDetailedFilters .groupSelect {
@@ -2122,6 +2180,7 @@
   }
 
   .recipeResultCount {
+    grid-column: 1 / -1;
     justify-self: end;
   }
 
