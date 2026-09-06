@@ -497,29 +497,16 @@
   margin-bottom: 1rem;
 }
 
-.recipesPageHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--wm-space-3);
-  margin-bottom: 1.5rem;
+.filterToggle {
+  display: none;
 }
 
-.recipesPageHeader h1 {
-  margin: 0;
-  font-size: clamp(1.35rem, 2vw, 1.75rem);
-  letter-spacing: -0.015em;
+.recipeFilterControls {
+  display: contents;
 }
 
-.recipesPageTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.recipesPageTitle svg {
-  flex: 0 0 auto;
-  color: var(--wm-color-accent);
+.recipeDetailedFilters {
+  display: contents;
 }
 
 .headerActions,
@@ -536,6 +523,7 @@
 }
 
 .pageTabs {
+  flex: 1 0 100%;
   gap: 0.5rem;
   margin-bottom: var(--wm-space-6);
   overflow-x: auto;
@@ -931,6 +919,21 @@
   display: flex !important;
   align-items: center;
   gap: 0.5rem;
+}
+
+.groupSelectButton select {
+  min-height: 2.25rem;
+  padding: 0.35rem 2rem 0.35rem 0.75rem;
+  color: var(--wm-color-text);
+  background-color: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.groupSelectButton select:hover {
+  border-color: var(--wm-color-accent);
 }
 
 .timeLimit {
@@ -2071,6 +2074,60 @@
 }
 
 @media (max-width: 760px) {
+  .recipeToolbar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem;
+  }
+
+  .filterToggle {
+    display: inline-flex;
+  }
+
+  .recipeFilterControls {
+    display: none;
+    grid-column: 1 / -1;
+  }
+
+  .recipeFilterControlsOpen {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--wm-color-surface-muted);
+    border: 1px solid var(--wm-color-border);
+    border-radius: var(--wm-radius-md);
+  }
+
+  .recipeDetailedFilters {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .recipeFilterControlsOpen .pageTabs {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .recipeDetailedFilters .recipeSearch {
+    width: 100%;
+  }
+
+  .recipeDetailedFilters .recipeSearch input {
+    width: 100%;
+  }
+
+  .recipeDetailedFilters .groupSelect {
+    justify-content: space-between;
+  }
+
+  .recipeDetailedFilters .viewOptions {
+    justify-content: flex-start;
+  }
+
+  .recipeResultCount {
+    justify-self: end;
+  }
+
   /* Horizontal tab scrolling had no visible affordance, so sections beyond the
      first two were undiscoverable. Wrap them onto multiple rows instead. */
   .pageTabs,

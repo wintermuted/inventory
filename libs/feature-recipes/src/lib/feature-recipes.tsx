@@ -17,7 +17,6 @@ import {
 } from '@inventory/domain';
 import {
   Breadcrumbs,
-  NavigationPageIcon,
   PageHeader,
   PreviewImage,
   RecipePreviewImage,
@@ -37,6 +36,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   ShoppingCart,
   Trash2,
   X,
@@ -1100,6 +1100,7 @@ export function RecipesPage({
   const [query, setQuery] = useState('');
   const [timeFilter, setTimeFilter] = useState<RecipeTimeFilter>('total');
   const [maximumTime, setMaximumTime] = useState('');
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
   const [groupBy, setGroupBy] = useState<RecipeGroupBy>('none');
   const [groupPresentation, setGroupPresentation] = useState<
@@ -1268,44 +1269,173 @@ export function RecipesPage({
 
   return (
     <>
-      <header className={styles.recipesPageHeader}>
-        <div className={styles.recipesPageTitle}>
-          <NavigationPageIcon path="/recipes" size={24} />
-          <h1>Recipes</h1>
-        </div>
-        <div>
+      <PageHeader
+        title="Recipes"
+        navigationPath="/recipes"
+        action={
           <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
             <Plus aria-hidden="true" size={18} />
             New recipe
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <div
-        aria-label="Recipe sections"
-        className={styles.pageTabs}
-        role="tablist"
-      >
-        {recipesPageTabs.map((tab) => (
-          <button
-            aria-controls={`recipes-${tab.id}-panel`}
-            aria-selected={activePageTab === tab.id}
-            className="btn btn-sm btn-secondary-neutral"
-            id={`recipes-${tab.id}-tab`}
-            key={tab.id}
-            role="tab"
-            type="button"
-            onClick={() => {
-              setActivePageTab(tab.id);
-              setActiveGroup('all');
-            }}
+      <div className={styles.recipeToolbar}>
+        <button
+          aria-controls="recipe-filter-controls"
+          aria-expanded={filtersExpanded}
+          className={`btn btn-sm btn-secondary-neutral ${styles.filterToggle}`}
+          type="button"
+          onClick={() => setFiltersExpanded((current) => !current)}
+        >
+          <SlidersHorizontal aria-hidden="true" size={18} />
+          Filters
+        </button>
+        <div
+          className={`${styles.recipeFilterControls} ${
+            filtersExpanded ? styles.recipeFilterControlsOpen : ''
+          }`}
+          id="recipe-filter-controls"
+        >
+          <div
+            aria-label="Recipe sections"
+            className={styles.pageTabs}
+            role="tablist"
           >
-            {tab.label}
-            <span aria-hidden="true" className="wm-badge">
-              {pageTabCounts[tab.id]}
-            </span>
-          </button>
-        ))}
+            {recipesPageTabs.map((tab) => (
+              <button
+                aria-controls={`recipes-${tab.id}-panel`}
+                aria-selected={activePageTab === tab.id}
+                className="btn btn-sm btn-secondary-neutral"
+                id={`recipes-${tab.id}-tab`}
+                key={tab.id}
+                role="tab"
+                type="button"
+                onClick={() => {
+                  setActivePageTab(tab.id);
+                  setActiveGroup('all');
+                  setFiltersExpanded(false);
+                }}
+              >
+                {tab.label}
+                <span aria-hidden="true" className="wm-badge">
+                  {pageTabCounts[tab.id]}
+                </span>
+              </button>
+            ))}
+          </div>
+          {isRecipeTab ? (
+            <div className={styles.recipeDetailedFilters}>
+              <label className={styles.recipeSearch}>
+                <Search aria-hidden="true" size={18} />
+                <span className="sr-only">Search recipes</span>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.currentTarget.value)}
+                  placeholder="Search recipes"
+                />
+              </label>
+              <label className={styles.groupSelect}>
+                Time
+                <select
+                  aria-label="Recipe time type"
+                  value={timeFilter}
+                  onChange={(event) =>
+                    setTimeFilter(
+                      event.currentTarget.value as RecipeTimeFilter
+                    )
+                  }
+                >
+                  <option value="prep">Prep time</option>
+                  <option value="cook">Cook time</option>
+                  <option value="total">Total time</option>
+                </select>
+              </label>
+              <label className={styles.groupSelect}>
+                Maximum minutes
+                <input
+                  className={styles.timeLimit}
+                  min="0"
+                  step="1"
+                  type="number"
+                  value={maximumTime}
+                  onChange={(event) =>
+                    setMaximumTime(event.currentTarget.value)
+                  }
+                />
+              </label>
+              <div
+                aria-label="Recipe view options"
+                className={styles.viewOptions}
+                role="group"
+              >
+                <button
+                  aria-label="Grid view"
+                  aria-pressed={viewMode === 'tiles'}
+                  className="btn btn-sm btn-secondary-neutral"
+                  type="button"
+                  onClick={() => setViewMode('tiles')}
+                >
+                  <LayoutGrid aria-hidden="true" size={18} />
+                </button>
+                <button
+                  aria-label="List view"
+                  aria-pressed={viewMode === 'list'}
+                  className="btn btn-sm btn-secondary-neutral"
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                >
+                  <List aria-hidden="true" size={18} />
+                </button>
+                <label
+                  className={`${styles.groupSelect} ${styles.groupSelectButton}`}
+                >
+                  <span className="sr-only">Group by</span>
+                  <select
+                    aria-label="Group by"
+                    value={groupBy}
+                    onChange={(event) => {
+                      setActiveGroup('all');
+                      setGroupBy(event.currentTarget.value as RecipeGroupBy);
+                    }}
+                  >
+                    <option value="none">Group by: None</option>
+                    <option value="category">Group by: Category</option>
+                    <option value="tag">Group by: Tag</option>
+                  </select>
+                </label>
+                {groupBy !== 'none' ? (
+                  <>
+                    <button
+                      aria-pressed={groupPresentation === 'sections'}
+                      className="btn btn-sm btn-secondary-neutral"
+                      type="button"
+                      onClick={() => setGroupPresentation('sections')}
+                    >
+                      Grouped sections
+                    </button>
+                    <button
+                      aria-pressed={groupPresentation === 'tabs'}
+                      className="btn btn-sm btn-secondary-neutral"
+                      type="button"
+                      onClick={() => {
+                        setActiveGroup('all');
+                        setGroupPresentation('tabs');
+                      }}
+                    >
+                      Tabs
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+        {isRecipeTab ? (
+          <span className={`wm-badge ${styles.recipeResultCount}`}>
+            {filteredRecipes.length} of {displayedRecipes.length} recipes
+          </span>
+        ) : null}
       </div>
 
       {activePageTab === 'cookbooks' ? (
@@ -1448,107 +1578,6 @@ export function RecipesPage({
           id={`recipes-${activePageTab}-panel`}
           role="tabpanel"
         >
-          <div className={styles.recipeToolbar}>
-            <label className={styles.recipeSearch}>
-              <Search aria-hidden="true" size={18} />
-              <span className="sr-only">Search recipes</span>
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-                placeholder="Search recipes"
-              />
-            </label>
-            <label className={styles.groupSelect}>
-              Time
-              <select
-                aria-label="Recipe time type"
-                value={timeFilter}
-                onChange={(event) =>
-                  setTimeFilter(event.currentTarget.value as RecipeTimeFilter)
-                }
-              >
-                <option value="prep">Prep time</option>
-                <option value="cook">Cook time</option>
-                <option value="total">Total time</option>
-              </select>
-            </label>
-            <label className={styles.groupSelect}>
-              Maximum minutes
-              <input
-                className={styles.timeLimit}
-                min="0"
-                step="1"
-                type="number"
-                value={maximumTime}
-                onChange={(event) => setMaximumTime(event.currentTarget.value)}
-              />
-            </label>
-            <span className="wm-badge">
-              {filteredRecipes.length} of {displayedRecipes.length} recipes
-            </span>
-            <div
-              aria-label="Recipe view options"
-              className={styles.viewOptions}
-              role="group"
-            >
-              <button
-                aria-label="Grid view"
-                aria-pressed={viewMode === 'tiles'}
-                className="btn btn-sm btn-secondary-neutral"
-                type="button"
-                onClick={() => setViewMode('tiles')}
-              >
-                <LayoutGrid aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label="List view"
-                aria-pressed={viewMode === 'list'}
-                className="btn btn-sm btn-secondary-neutral"
-                type="button"
-                onClick={() => setViewMode('list')}
-              >
-                <List aria-hidden="true" size={18} />
-              </button>
-              <label className={styles.groupSelect}>
-                Group by
-                <select
-                  value={groupBy}
-                  onChange={(event) => {
-                    setActiveGroup('all');
-                    setGroupBy(event.currentTarget.value as RecipeGroupBy);
-                  }}
-                >
-                  <option value="none">None</option>
-                  <option value="category">Category</option>
-                  <option value="tag">Tag</option>
-                </select>
-              </label>
-              {groupBy !== 'none' ? (
-                <>
-                  <button
-                    aria-pressed={groupPresentation === 'sections'}
-                    className="btn btn-sm btn-secondary-neutral"
-                    type="button"
-                    onClick={() => setGroupPresentation('sections')}
-                  >
-                    Grouped sections
-                  </button>
-                  <button
-                    aria-pressed={groupPresentation === 'tabs'}
-                    className="btn btn-sm btn-secondary-neutral"
-                    type="button"
-                    onClick={() => {
-                      setActiveGroup('all');
-                      setGroupPresentation('tabs');
-                    }}
-                  >
-                    Tabs
-                  </button>
-                </>
-              ) : null}
-            </div>
-          </div>
-
           {groupBy !== 'none' && groupPresentation === 'tabs' ? (
             <div
               aria-label={`Recipe ${groupBy} groups`}

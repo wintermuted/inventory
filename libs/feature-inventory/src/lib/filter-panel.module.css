@@ -1,0 +1,61 @@
+.toolbar,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.toolbar {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.controls {
+  flex: 1 1 auto;
+}
+
+.controls > * {
+  min-width: 0;
+}
+
+.toggle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem;
+  }
+
+  .toggle {
+    display: inline-flex;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .controls {
+    display: none;
+    grid-column: 1 / -1;
+  }
+
+  .controlsOpen {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--wm-color-surface-muted);
+    border: 1px solid var(--wm-color-border);
+    border-radius: var(--wm-radius-md);
+  }
+
+  .controlsOpen > * {
+    width: 100%;
+    max-width: none;
+  }
+
+  .summary {
+    justify-self: end;
+  }
+}
