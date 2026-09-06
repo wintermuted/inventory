@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FilterPanel } from './filter-panel';
 import styles from './locations.module.css';
 
 interface LocationsPageProps {
@@ -163,7 +164,7 @@ export function LocationsPage({
         }
       />
 
-      <div className={styles.toolbar}>
+      <FilterPanel>
         <label className={styles.search}>
           <Search aria-hidden="true" size={18} />
           <input
@@ -198,7 +199,7 @@ export function LocationsPage({
             <List aria-hidden="true" size={18} />
           </button>
         </div>
-      </div>
+      </FilterPanel>
 
       {actionError ? (
         <p className={styles.error} role="alert">

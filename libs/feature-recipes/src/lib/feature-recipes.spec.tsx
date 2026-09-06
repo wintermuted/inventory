@@ -83,6 +83,14 @@ describe('RecipesPage', () => {
         .getByRole('tab', { name: 'All recipes' })
         .getAttribute('aria-selected')
     ).toBe('true');
+    const filters = screen.getByRole('button', { name: 'Filters' });
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(filters);
+    expect(filters.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      screen.getByLabelText('Group by').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Group by: None');
   });
 
   it('shows available-to-required ingredient and tool ratios on recipe cards', () => {

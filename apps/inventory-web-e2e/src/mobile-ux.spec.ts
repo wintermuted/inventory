@@ -76,13 +76,45 @@ test.describe('mobile dialogs', () => {
 });
 
 test.describe('mobile recipe sections', () => {
+  test('expands filters only when they are needed', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, /Recipes/);
+
+    const filters = page.getByRole('button', { name: 'Filters' });
+    const search = page.getByLabel('Search recipes');
+    const sections = page.getByRole('tablist', { name: 'Recipe sections' });
+    await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    await expect(sections).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(page.getByText('18 of 18 recipes')).toBeVisible();
+
+    await filters.click();
+    await expect(filters).toHaveAttribute('aria-expanded', 'true');
+    await expect(sections).toBeVisible();
+    await expect(search).toBeVisible();
+    await search.fill('Braised Beef and Carrots');
+    await expect(page.getByText('1 of 18 recipes')).toBeVisible();
+    await expect(
+      page.getByRole('link', {
+        name: 'Braised Beef and Carrots',
+        exact: true,
+      })
+    ).toBeVisible();
+
+    await filters.click();
+    await expect(search).toBeHidden();
+    await expect(page.getByText('1 of 18 recipes')).toBeVisible();
+  });
+
   test('shows every section tab without hidden horizontal overflow', async ({
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, /Recipes/);
 
+    const filters = page.getByRole('button', { name: 'Filters' });
     const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
+    await filters.click();
     await expect(tablist).toBeVisible();
 
     const overflow = await tablist.evaluate((element) => ({
@@ -104,12 +136,95 @@ test.describe('mobile recipe sections', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
       // Each tab must also be operable, not merely laid out on screen.
       await tab.click();
-      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(tablist).toBeHidden();
+      await expect(filters).toHaveAttribute('aria-expanded', 'false');
+      await expect(filters).toBeVisible();
+      await filters.click();
+      await expect(tablist).toBeVisible();
+      await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
     }
   });
 });
 
+test.describe('mobile inventory filters', () => {
+  for (const destination of [
+    { navigation: 'Leftovers', search: 'Search leftovers' },
+    { navigation: 'Ingredients', search: 'Search ingredients' },
+    { navigation: 'Tools', search: 'Search cooking tools' },
+    { navigation: 'Locations', search: 'Search locations' },
+  ]) {
+    test(`expands ${destination.navigation.toLowerCase()} filters on demand`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(NARROW_VIEWPORT);
+      await navigateViaMenu(page, destination.navigation);
+
+      const filters = page.getByRole('button', { name: 'Filters' });
+      const search = page.getByLabel(destination.search);
+      await expect(filters).toHaveAttribute('aria-expanded', 'false');
+      await expect(search).toBeHidden();
+
+      await filters.click();
+      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(search).toBeVisible();
+
+      await filters.click();
+      await expect(search).toBeHidden();
+    });
+  }
+});
+
 test.describe('mobile page chrome', () => {
+  test('uses the compact recipes header across primary pages', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+
+    const destinations = [
+      { navigation: 'Leftovers', heading: 'Leftovers' },
+      { navigation: 'Recipes', heading: 'Recipes' },
+      { navigation: 'Meal plan', heading: 'Meal plan' },
+      { navigation: 'Ingredients', heading: 'Ingredients' },
+      { navigation: 'Tools', heading: 'Cooking tools' },
+      { navigation: 'Locations', heading: 'Locations' },
+      { navigation: 'Settings', heading: 'Settings' },
+      { navigation: 'Discover', heading: 'What can I cook?' },
+    ];
+
+    for (const destination of destinations) {
+      await navigateViaMenu(page, destination.navigation);
+      const heading = page.getByRole('heading', {
+        name: destination.heading,
+        exact: true,
+      });
+      await expect(heading).toBeVisible();
+
+      const header = heading.locator('xpath=ancestor::header[1]');
+      await expect(header).toBeVisible();
+      const presentation = await header.evaluate((element) => {
+        const title = element.querySelector('h1');
+        const box = element.getBoundingClientRect();
+        return {
+          alignItems: getComputedStyle(element).alignItems,
+          fontSize: title ? getComputedStyle(title).fontSize : null,
+          iconSize: element.querySelector('svg')?.getBoundingClientRect().width,
+          supportingCopyHidden: Array.from(
+            element.querySelectorAll('p')
+          ).every((paragraph) => getComputedStyle(paragraph).display === 'none'),
+          left: box.left,
+          right: box.right,
+        };
+      });
+
+      expect(presentation.alignItems).toBe('center');
+      expect(presentation.fontSize).toBe('21.6px');
+      expect(presentation.iconSize).toBe(24);
+      expect(presentation.supportingCopyHidden).toBe(true);
+      expect(presentation.left).toBeGreaterThanOrEqual(-1);
+      expect(presentation.right).toBeLessThanOrEqual(NARROW_VIEWPORT.width + 1);
+    }
+  });
+
   test('resets scroll position when navigating between routes', async ({
     page,
   }) => {
