@@ -21,8 +21,15 @@
   font-size: 2rem;
 }
 
-.summaryCard span {
+.summaryCard > span:last-child {
   color: var(--wm-color-text-muted);
+}
+
+.summaryCard .summaryValue {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--wm-color-accent);
 }
 
 .sectionHeading,

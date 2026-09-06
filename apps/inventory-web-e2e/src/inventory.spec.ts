@@ -15,6 +15,7 @@ test('links the Discover summary cards to their full views', async ({
     name: /\d+ ready to cook/,
   });
   await expect(summary.getByRole('link')).toHaveCount(4);
+  await expect(summary.locator('svg')).toHaveCount(4);
   await expect(summary).not.toContainText('ingredients available');
   await expect(summary).not.toContainText('tools owned');
   await expect(summary).not.toContainText('saved recipes');

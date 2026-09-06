@@ -38,6 +38,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Snowflake,
   ShoppingCart,
   Trash2,
   X,
@@ -339,22 +340,34 @@ export function DiscoverPage({
 
       <section className={styles.stats} aria-label="Inventory summary">
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
-          <strong>{readyRecipeCount}</strong>
+          <span className={styles.summaryValue}>
+            <CheckCircle2 aria-hidden="true" size={22} />
+            <strong>{readyRecipeCount}</strong>
+          </span>
           <span>ready to cook</span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
-          <strong>{leftovers.length}</strong>
+          <span className={styles.summaryValue}>
+            <Snowflake aria-hidden="true" size={22} />
+            <strong>{leftovers.length}</strong>
+          </span>
           <span>leftovers stored</span>
         </Link>
         <Link
           className={`${styles.summaryCard} wm-stat-card`}
           to="/meal-plan/shopping-list"
         >
-          <strong>{shoppingListItemCount}</strong>
+          <span className={styles.summaryValue}>
+            <ShoppingCart aria-hidden="true" size={22} />
+            <strong>{shoppingListItemCount}</strong>
+          </span>
           <span>shopping list items</span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/meal-plan">
-          <strong>{plannedMealCount}</strong>
+          <span className={styles.summaryValue}>
+            <CalendarPlus aria-hidden="true" size={22} />
+            <strong>{plannedMealCount}</strong>
+          </span>
           <span>meals planned this week</span>
         </Link>
       </section>
