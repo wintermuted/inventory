@@ -24,6 +24,20 @@ describe('AppShell', () => {
     expect(within(navigation).getByText('Discover')).toBeTruthy();
     expect(within(navigation).getByText('Meal plan')).toBeTruthy();
     expect(within(navigation).getByText('My Kitchen')).toBeTruthy();
+    const recipesMenuToggle = within(navigation).getByRole('button', {
+      name: 'Toggle Recipes menu',
+    });
+    fireEvent.click(recipesMenuToggle);
+    expect(
+      within(navigation)
+        .getByRole('link', { name: 'My Recipes' })
+        .getAttribute('href')
+    ).toBe('/recipes/my-recipes');
+    expect(
+      within(navigation)
+        .getByRole('link', { name: 'Cookbooks' })
+        .getAttribute('href')
+    ).toBe('/recipes/cookbooks');
     const mealPlanMenuToggle = within(navigation).getByRole('button', {
       name: 'Toggle Meal plan menu',
     });
@@ -113,6 +127,8 @@ describe('AppShell', () => {
     ).toEqual([
       '/',
       '/recipes',
+      '/recipes/my-recipes',
+      '/recipes/cookbooks',
       '/meal-plan',
       '/meal-plan/shopping-list',
       '/kitchen',

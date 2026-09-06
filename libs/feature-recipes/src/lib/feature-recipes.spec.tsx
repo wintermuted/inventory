@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
-import { DiscoverPage, RecipeDetailPage, RecipesPage } from './feature-recipes';
+import {
+  DiscoverPage,
+  RecipeDetailPage,
+  RecipesDashboard,
+  RecipesPage,
+} from './feature-recipes';
 import { MealPlanPage, ShoppingListPage } from './meal-plan';
 
 describe('DiscoverPage', () => {
@@ -19,7 +24,7 @@ describe('DiscoverPage', () => {
     );
 
     const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
-    expect(readyCard.getAttribute('href')).toBe('/recipes');
+    expect(readyCard.getAttribute('href')).toBe('/recipes/my-recipes');
     expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-circle-check'
     );
@@ -177,6 +182,29 @@ describe('ShoppingListPage', () => {
 });
 
 describe('RecipesPage', () => {
+  it('links to My Recipes and Cookbooks from the dashboard', () => {
+    render(
+      <MemoryRouter>
+        <RecipesDashboard
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Recipes', level: 1 })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /My Recipes/ }).getAttribute('href')
+    ).toBe('/recipes/my-recipes');
+    expect(
+      screen.getByRole('link', { name: /Cookbooks/ }).getAttribute('href')
+    ).toBe('/recipes/cookbooks');
+  });
+
   it('shows the recipe list without the editor', () => {
     render(
       <MemoryRouter>
@@ -194,6 +222,9 @@ describe('RecipesPage', () => {
 
     expect(screen.queryByLabelText('Recipe title')).toBeNull();
     expect(
+      screen.getByRole('heading', { name: 'My Recipes', level: 1 })
+    ).toBeTruthy();
+    expect(
       screen.getByRole('link', { name: 'New recipe' }).getAttribute('href')
     ).toBe('/recipes/new');
     expect(
@@ -204,8 +235,6 @@ describe('RecipesPage', () => {
       'Ready to cook0',
       'All recipes0',
       'Favorites0',
-      'Cookbooks0',
-      'Cookbook library0',
     ]);
     expect(
       screen
@@ -220,6 +249,38 @@ describe('RecipesPage', () => {
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+  });
+
+  it('shows cookbook collection and library views on the Cookbooks page', () => {
+    render(
+        <MemoryRouter>
+          <RecipesPage
+            recipes={[]}
+            recipeBooks={[]}
+            ingredients={[]}
+            tools={[]}
+            mode="cookbooks"
+            onDelete={async () => undefined}
+            onAddLibraryBook={async () => undefined}
+            onCreateBook={async () => undefined}
+          />
+        </MemoryRouter>
+    );
+
+    expect(
+        screen.getByRole('heading', { name: 'Cookbooks', level: 1 })
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'New recipe' })).toBeNull();
+    expect(
+        within(screen.getByRole('tablist', { name: 'Recipe sections' }))
+          .getAllByRole('tab')
+          .map((tab) => tab.textContent)
+    ).toEqual(['Cookbooks0', 'Cookbook library0']);
+    expect(
+        screen.getByRole('tab', { name: 'Cookbooks' }).getAttribute(
+          'aria-selected'
+        )
+    ).toBe('true');
   });
 
   it('shows available-to-required ingredient and tool ratios on recipe cards', () => {

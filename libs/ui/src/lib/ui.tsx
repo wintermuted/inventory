@@ -49,6 +49,11 @@ const mealPlanNavigation = [
   },
 ] as const;
 
+const recipesNavigation = [
+  { to: '/recipes/my-recipes', label: 'My Recipes', icon: ChefHat, end: true },
+  { to: '/recipes/cookbooks', label: 'Cookbooks', icon: BookOpen, end: true },
+] as const;
+
 const kitchenNavigation = [
   { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
   { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
@@ -58,6 +63,7 @@ const kitchenNavigation = [
 
 type NavigationItem =
   | (typeof navigation)[number]
+  | (typeof recipesNavigation)[number]
   | (typeof mealPlanNavigation)[number]
   | (typeof kitchenNavigation)[number];
 
@@ -110,12 +116,15 @@ export function AppShell({
 
   const isFullWidthPage = pathname === '/meal-plan';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isRecipesMenuOpen, setIsRecipesMenuOpen] = useState(false);
   const [isMealPlanMenuOpen, setIsMealPlanMenuOpen] = useState(false);
   const [isKitchenMenuOpen, setIsKitchenMenuOpen] = useState(false);
   const menuId = useId();
+  const recipesMenuId = useId();
   const mealPlanMenuId = useId();
   const kitchenMenuId = useId();
   const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const recipesMenuToggleRef = useRef<HTMLButtonElement>(null);
   const mealPlanMenuToggleRef = useRef<HTMLButtonElement>(null);
   const kitchenMenuToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -123,25 +132,35 @@ export function AppShell({
   // just asked for.
   useEffect(() => {
     setIsMenuOpen(false);
+    setIsRecipesMenuOpen(false);
     setIsMealPlanMenuOpen(false);
     setIsKitchenMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!isMenuOpen && !isMealPlanMenuOpen && !isKitchenMenuOpen) {
+    if (
+      !isMenuOpen &&
+      !isRecipesMenuOpen &&
+      !isMealPlanMenuOpen &&
+      !isKitchenMenuOpen
+    ) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const shouldRestoreMenuFocus = isMenuOpen;
+        const shouldRestoreRecipesFocus = isRecipesMenuOpen;
         const shouldRestoreMealPlanFocus = isMealPlanMenuOpen;
         const shouldRestoreKitchenFocus = isKitchenMenuOpen;
         setIsMenuOpen(false);
+        setIsRecipesMenuOpen(false);
         setIsMealPlanMenuOpen(false);
         setIsKitchenMenuOpen(false);
         if (shouldRestoreMenuFocus) {
           menuToggleRef.current?.focus();
+        } else if (shouldRestoreRecipesFocus) {
+          recipesMenuToggleRef.current?.focus();
         } else if (shouldRestoreMealPlanFocus) {
           mealPlanMenuToggleRef.current?.focus();
         } else if (shouldRestoreKitchenFocus) {
@@ -152,7 +171,12 @@ export function AppShell({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isKitchenMenuOpen, isMealPlanMenuOpen, isMenuOpen]);
+  }, [
+    isKitchenMenuOpen,
+    isMealPlanMenuOpen,
+    isMenuOpen,
+    isRecipesMenuOpen,
+  ]);
 
   const navigationCounts = new Map([
     [
@@ -212,7 +236,9 @@ export function AppShell({
     item: (typeof navigation)[number]
   ) => {
     const childItems =
-      item.to === '/meal-plan'
+      item.to === '/recipes'
+        ? recipesNavigation
+        : item.to === '/meal-plan'
         ? mealPlanNavigation
         : item.to === '/kitchen'
         ? kitchenNavigation
@@ -221,16 +247,26 @@ export function AppShell({
       return renderNavLink(item, 'bar');
     }
     const isOpen =
-      item.to === '/meal-plan' ? isMealPlanMenuOpen : isKitchenMenuOpen;
+      item.to === '/recipes'
+        ? isRecipesMenuOpen
+        : item.to === '/meal-plan'
+        ? isMealPlanMenuOpen
+        : isKitchenMenuOpen;
     const submenuId =
-      item.to === '/meal-plan' ? mealPlanMenuId : kitchenMenuId;
+      item.to === '/recipes'
+        ? recipesMenuId
+        : item.to === '/meal-plan'
+        ? mealPlanMenuId
+        : kitchenMenuId;
 
     return (
       <div className={styles.navGroup} key={item.to}>
         {renderNavLink(item, 'bar')}
         <button
           ref={
-            item.to === '/meal-plan'
+            item.to === '/recipes'
+              ? recipesMenuToggleRef
+              : item.to === '/meal-plan'
               ? mealPlanMenuToggleRef
               : kitchenMenuToggleRef
           }
@@ -240,10 +276,16 @@ export function AppShell({
           className={styles.navSubmenuToggle}
           type="button"
           onClick={() => {
-            if (item.to === '/meal-plan') {
+            if (item.to === '/recipes') {
+              setIsRecipesMenuOpen((open) => !open);
+              setIsMealPlanMenuOpen(false);
+              setIsKitchenMenuOpen(false);
+            } else if (item.to === '/meal-plan') {
+              setIsRecipesMenuOpen(false);
               setIsKitchenMenuOpen(false);
               setIsMealPlanMenuOpen((open) => !open);
             } else {
+              setIsRecipesMenuOpen(false);
               setIsMealPlanMenuOpen(false);
               setIsKitchenMenuOpen((open) => !open);
             }
@@ -290,7 +332,9 @@ export function AppShell({
   const renderMobileNavigationItem = (item: (typeof navigation)[number]) => (
     <div className={styles.menuGroup} key={item.to}>
       {renderNavLink(item, 'menu')}
-      {(item.to === '/meal-plan'
+      {(item.to === '/recipes'
+        ? recipesNavigation
+        : item.to === '/meal-plan'
         ? mealPlanNavigation
         : item.to === '/kitchen'
         ? kitchenNavigation
@@ -481,6 +525,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   const navigationItem = [
     ...navigation,
+    ...recipesNavigation,
     ...mealPlanNavigation,
     ...kitchenNavigation,
   ].find((item) => item.to === navigationPath);
