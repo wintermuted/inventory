@@ -31,6 +31,7 @@ import {
   CheckCircle2,
   Heart,
   LayoutGrid,
+  Library,
   List,
   PanelLeftClose,
   PanelLeftOpen,
@@ -65,6 +66,7 @@ interface RecipesPageProps {
   onDelete: (id: string) => Promise<void>;
   onAddLibraryBook: (id: string) => Promise<void>;
   onCreateBook: (draft: RecipeBookDraft) => Promise<void>;
+  mode?: 'recipes' | 'cookbooks';
 }
 
 interface RecipeEditorPageProps {
@@ -339,7 +341,10 @@ export function DiscoverPage({
       />
 
       <section className={styles.stats} aria-label="Inventory summary">
-        <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
+        <Link
+          className={`${styles.summaryCard} wm-stat-card`}
+          to="/recipes/my-recipes"
+        >
           <span className={styles.summaryValue}>
             <CheckCircle2 aria-hidden="true" size={22} />
             <strong>{readyRecipeCount}</strong>
@@ -413,7 +418,10 @@ export function RecipeDetailPage({
           <BookOpen aria-hidden="true" size={32} />
           <h1>Recipe not found</h1>
           <p>This recipe may have been deleted.</p>
-          <Link className="btn btn-sm btn-primary-neutral" to="/recipes">
+          <Link
+            className="btn btn-sm btn-primary-neutral"
+            to="/recipes/my-recipes"
+          >
             Back to recipes
           </Link>
         </div>
@@ -860,10 +868,70 @@ type RecipeGroupBy = 'none' | 'category' | 'tag';
 type RecipeTimeFilter = 'prep' | 'cook' | 'total';
 type RecipesPageTab = 'ready' | 'all' | 'favorites' | 'cookbooks' | 'library';
 
-const recipesPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
+export function RecipesDashboard({
+  recipes,
+  recipeBooks,
+  ingredients,
+  tools,
+}: Pick<
+  RecipesPageProps,
+  'recipes' | 'recipeBooks' | 'ingredients' | 'tools'
+>) {
+  const readyRecipeCount = recipes.filter(
+    (recipe) => evaluateRecipe(recipe, ingredients, tools).cookable
+  ).length;
+  const favoriteRecipeCount = recipes.filter(
+    (recipe) => recipe.favorite
+  ).length;
+  const cookbookCount = recipeBooks.filter(
+    (book) => book.inCollection
+  ).length;
+  const libraryBookCount = recipeBooks.filter(
+    (book) => book.source === 'library' && !book.inCollection
+  ).length;
+
+  return (
+    <>
+      <PageHeader title="Recipes" navigationPath="/recipes" />
+      <section
+        aria-label="Recipes overview"
+        className={styles.recipeDashboard}
+      >
+        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/my-recipes">
+          <div className={styles.recipeDashboardCardTitle}>
+            <BookOpen aria-hidden="true" size={24} />
+            <h2>My Recipes</h2>
+          </div>
+          <strong>{recipes.length}</strong>
+          <span>{recipes.length === 1 ? 'recipe' : 'recipes'}</span>
+          <div className={styles.recipeDashboardDetails}>
+            <span>{readyRecipeCount} ready to cook</span>
+            <span>{favoriteRecipeCount} favorites</span>
+          </div>
+        </Link>
+        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/cookbooks">
+          <div className={styles.recipeDashboardCardTitle}>
+            <Library aria-hidden="true" size={24} />
+            <h2>Cookbooks</h2>
+          </div>
+          <strong>{cookbookCount}</strong>
+          <span>{cookbookCount === 1 ? 'cookbook' : 'cookbooks'}</span>
+          <div className={styles.recipeDashboardDetails}>
+            <span>{libraryBookCount} available in the library</span>
+          </div>
+        </Link>
+      </section>
+    </>
+  );
+}
+
+const myRecipesPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
   { id: 'ready', label: 'Ready to cook' },
   { id: 'all', label: 'All recipes' },
   { id: 'favorites', label: 'Favorites' },
+];
+
+const cookbookPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
   { id: 'cookbooks', label: 'Cookbooks' },
   { id: 'library', label: 'Cookbook library' },
 ];
@@ -890,6 +958,7 @@ export function RecipesPage({
   onDelete,
   onAddLibraryBook,
   onCreateBook,
+  mode = 'recipes',
 }: RecipesPageProps) {
   const [query, setQuery] = useState('');
   const [timeFilter, setTimeFilter] = useState<RecipeTimeFilter>('total');
@@ -900,12 +969,21 @@ export function RecipesPage({
   const [groupPresentation, setGroupPresentation] = useState<
     'sections' | 'tabs'
   >('sections');
-  const [activePageTab, setActivePageTab] = useState<RecipesPageTab>('all');
+  const [activePageTab, setActivePageTab] = useState<RecipesPageTab>(
+    mode === 'cookbooks' ? 'cookbooks' : 'all'
+  );
   const [activeGroup, setActiveGroup] = useState('all');
   const [bookDialogOpen, setBookDialogOpen] = useState(false);
   const [bookDraft, setBookDraft] =
     useState<RecipeBookDraft>(emptyRecipeBookDraft);
   const [bookError, setBookError] = useState('');
+
+  useEffect(() => {
+    setActivePageTab(mode === 'cookbooks' ? 'cookbooks' : 'all');
+    setActiveGroup('all');
+    setFiltersExpanded(false);
+  }, [mode]);
+
   const collectedBooks = recipeBooks.filter((book) => book.inCollection);
   const libraryBooks = recipeBooks.filter(
     (book) => book.source === 'library' && !book.inCollection
@@ -934,6 +1012,8 @@ export function RecipesPage({
     cookbooks: collectedBooks.length,
     library: libraryBooks.length,
   };
+  const recipesPageTabs =
+    mode === 'cookbooks' ? cookbookPageTabs : myRecipesPageTabs;
   const ingredientNames = useMemo(
     () =>
       new Map(
@@ -1064,14 +1144,24 @@ export function RecipesPage({
 
   return (
     <>
+      <Breadcrumbs
+        items={[
+          { label: 'Recipes', to: '/recipes' },
+          { label: mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes' },
+        ]}
+      />
       <PageHeader
-        title="Recipes"
-        navigationPath="/recipes"
+        title={mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes'}
+        navigationPath={
+          mode === 'cookbooks' ? '/recipes/cookbooks' : '/recipes/my-recipes'
+        }
         action={
-          <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
-            <Plus aria-hidden="true" size={18} />
-            New recipe
-          </Link>
+          mode === 'recipes' ? (
+            <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
+              <Plus aria-hidden="true" size={18} />
+              New recipe
+            </Link>
+          ) : undefined
         }
       />
 
@@ -1863,7 +1953,9 @@ export function RecipeBookDetailPage({
               onClick={() => {
                 const verb = book.source === 'library' ? 'Remove' : 'Delete';
                 if (window.confirm(`${verb} "${book.title}"?`)) {
-                  void onRemove(book.id).then(() => navigate('/recipes'));
+                  void onRemove(book.id).then(() =>
+                    navigate('/recipes/cookbooks')
+                  );
                 }
               }}
             >
@@ -2438,7 +2530,7 @@ export function RecipeEditorPage({
     setError('');
     try {
       await onSave(draft, recipe?.id);
-      navigate('/recipes');
+      navigate('/recipes/my-recipes');
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Unable to save recipe.'
@@ -2858,7 +2950,10 @@ export function RecipeEditorPage({
           >
             {saving ? 'Saving...' : recipe ? 'Update recipe' : 'Save recipe'}
           </button>
-          <Link className="btn btn-sm btn-secondary-neutral" to="/recipes">
+          <Link
+            className="btn btn-sm btn-secondary-neutral"
+            to="/recipes/my-recipes"
+          >
             Cancel
           </Link>
         </div>

@@ -64,6 +64,7 @@ import {
   RecipeDetailPage,
   RecipeBookDetailPage,
   RecipeEditorPage,
+  RecipesDashboard,
   RecipesPage,
   ShoppingListPage,
   TagExplorerPage,
@@ -409,11 +410,41 @@ export function App() {
           <Route
             path="/recipes"
             element={
+              <RecipesDashboard
+                recipes={snapshot.recipes}
+                recipeBooks={snapshot.recipeBooks}
+                ingredients={snapshot.ingredients}
+                tools={snapshot.tools}
+              />
+            }
+          />
+          <Route
+            path="/recipes/my-recipes"
+            element={
               <RecipesPage
                 recipes={snapshot.recipes}
                 recipeBooks={snapshot.recipeBooks}
                 ingredients={snapshot.ingredients}
                 tools={snapshot.tools}
+                onDelete={(id) => mutate(() => deleteRecipe(id))}
+                onAddLibraryBook={(id) =>
+                  mutate(() => addRecipeBookToCollection(id))
+                }
+                onCreateBook={(draft: RecipeBookDraft) =>
+                  mutate(() => saveRecipeBook(draft))
+                }
+              />
+            }
+          />
+          <Route
+            path="/recipes/cookbooks"
+            element={
+              <RecipesPage
+                recipes={snapshot.recipes}
+                recipeBooks={snapshot.recipeBooks}
+                ingredients={snapshot.ingredients}
+                tools={snapshot.tools}
+                mode="cookbooks"
                 onDelete={(id) => mutate(() => deleteRecipe(id))}
                 onAddLibraryBook={(id) =>
                   mutate(() => addRecipeBookToCollection(id))
