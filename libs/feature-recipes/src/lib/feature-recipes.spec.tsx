@@ -2,18 +2,111 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { DiscoverPage, RecipeDetailPage, RecipesPage } from './feature-recipes';
-import { MealPlanPage } from './meal-plan';
+import { MealPlanPage, ShoppingListPage } from './meal-plan';
 
 describe('DiscoverPage', () => {
-  it('shows an empty state without recipes', () => {
+  it('links only the requested summary cards', () => {
     render(
-      <DiscoverPage ingredients={[]} leftovers={[]} tools={[]} recipes={[]} />
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[]}
+          leftovers={[]}
+          mealPlanEntries={[]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
     );
-    expect(screen.getByText('No recipes are ready yet')).toBeTruthy();
-    expect(screen.getByText('No leftovers stored')).toBeTruthy();
+
+    expect(
+      screen.getByRole('link', { name: '0 ready to cook' }).getAttribute('href')
+    ).toBe('/recipes');
+    expect(
+      screen
+        .getByRole('link', { name: '0 leftovers stored' })
+        .getAttribute('href')
+    ).toBe('/leftovers');
+    expect(
+      screen
+        .getByRole('link', { name: '0 shopping list items' })
+        .getAttribute('href')
+    ).toBe('/meal-plan/shopping-list');
+    expect(
+      screen
+        .getByRole('link', { name: '0 meals planned this week' })
+        .getAttribute('href')
+    ).toBe('/meal-plan');
+    expect(screen.queryByText('ingredients available')).toBeNull();
+    expect(screen.queryByText('tools owned')).toBeNull();
+    expect(screen.queryByText('saved recipes')).toBeNull();
   });
 
-  it('links stored leftovers to their detail pages', () => {
+  it('counts this week meal entries and shopping list items', () => {
+    const today = new Date();
+    const date = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    render(
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[
+            {
+              id: 'ingredient-milk',
+              name: 'Milk',
+              normalizedName: 'milk',
+              category: 'Dairy',
+              location: 'Fridge',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'milliliter',
+              quantity: 0,
+              remainingQuantity: 0,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: false,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          leftovers={[]}
+          mealPlanEntries={[
+            {
+              id: 'entry-shopping',
+              date,
+              itemType: 'ingredient',
+              itemId: 'ingredient-milk',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+            {
+              id: 'entry-leftover',
+              date,
+              itemType: 'leftover',
+              itemId: 'leftover-soup',
+              mealTime: 'lunch',
+              portionQuantity: 1,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('link', { name: '1 shopping list items' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: '1 meals planned this week' })
+    ).toBeTruthy();
+  });
+
+  it('shows the stored leftover count without listing leftovers', () => {
     render(
       <MemoryRouter>
         <DiscoverPage
@@ -34,6 +127,7 @@ describe('DiscoverPage', () => {
               updatedAt: '2026-01-01T00:00:00.000Z',
             },
           ]}
+          mealPlanEntries={[]}
           tools={[]}
           recipes={[]}
         />
@@ -41,9 +135,34 @@ describe('DiscoverPage', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Garlic rice' }).getAttribute('href')
-    ).toBe('/leftovers/leftover-rice');
-    expect(screen.getByText('2 servings in the fridge')).toBeTruthy();
+      screen
+        .getByRole('link', { name: '1 leftovers stored' })
+        .getAttribute('href')
+    ).toBe('/leftovers');
+    expect(screen.queryByText('Garlic rice')).toBeNull();
+  });
+});
+
+describe('ShoppingListPage', () => {
+  it('renders the current shopping list as a Meal plan subpage', () => {
+    render(
+      <MemoryRouter>
+        <ShoppingListPage entries={[]} ingredients={[]} recipes={[]} />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Shopping list', level: 1 })
+    ).toBeTruthy();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb.textContent).toBe('Meal planShopping list');
+    expect(
+      breadcrumb.getElementsByTagName('a').item(0)?.getAttribute('href')
+    ).toBe('/meal-plan');
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(
+      screen.getByText('Nothing to buy for the meals in this week.')
+    ).toBeTruthy();
   });
 });
 
@@ -437,15 +556,11 @@ describe('RecipesPage', () => {
         </MemoryRouter>
       );
 
-      expect(
-        screen.getByText(/Scheduled after eat-by date/)
-      ).toBeTruthy();
+      expect(screen.getByText(/Scheduled after eat-by date/)).toBeTruthy();
       expect(
         screen.getByText(/Start defrosting by .+ \(1 hr 30 min\)/)
       ).toBeTruthy();
-      expect(
-        screen.getByText(/Start defrosting by .+ \(8 hr\)/)
-      ).toBeTruthy();
+      expect(screen.getByText(/Start defrosting by .+ \(8 hr\)/)).toBeTruthy();
     });
   });
 
