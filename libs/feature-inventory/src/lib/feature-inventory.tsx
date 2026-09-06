@@ -4,12 +4,10 @@ import {
   KitchenLocation,
   MeasurementSystem,
   Recipe,
-  evaluateRecipe,
   ingredientQuantityStatus,
   normalizeName,
-  rankPartiallyMatchedRecipes,
 } from '@inventory/domain';
-import { PageHeader, PreviewImage, RecipePreviewImage } from '@inventory/ui';
+import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
   Image as ImageIcon,
   LayoutGrid,
@@ -1096,6 +1094,10 @@ function CatalogPage({
                         remainingQuantity: item.remainingQuantity ?? null,
                       })
                     : 'known';
+                const remainingQuantity =
+                  item.remainingQuantity == null
+                    ? null
+                    : `${item.remainingQuantity} ${item.quantityUnit ?? ''}`.trim();
                 return (
                   <article
                     className={`${styles.itemCard} wm-card ${
@@ -1112,6 +1114,16 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
+                  {noun === 'ingredient' ? (
+                    <span
+                      aria-label={`${item.name} quantity remaining: ${
+                        remainingQuantity ?? 'unknown'
+                      }`}
+                      className={styles.mobileQuantityBadge}
+                    >
+                      {remainingQuantity ?? '?'}
+                    </span>
+                  ) : null}
                   <div className={styles.itemCardContent}>
                     <div className={styles.item}>
                       <input
@@ -1312,8 +1324,6 @@ function CapacityFields({
 export function IngredientInventory({
   ingredients,
   locations,
-  tools,
-  recipes,
   onAdd,
   onAddFromCatalog,
   onSetImage,
@@ -1329,13 +1339,6 @@ export function IngredientInventory({
   const [remainingQuantity, setRemainingQuantity] = useState('0');
   const [quantityError, setQuantityError] = useState('');
   const [savingQuantity, setSavingQuantity] = useState(false);
-  const ingredientNames = new Map(
-    ingredients.map((ingredient) => [ingredient.id, ingredient.name])
-  );
-  const partialMatches = rankPartiallyMatchedRecipes(recipes, ingredients);
-  const readyRecipes = recipes
-    .filter((recipe) => evaluateRecipe(recipe, ingredients, tools).cookable)
-    .sort((left, right) => left.title.localeCompare(right.title));
 
   function openQuantityEditor(item: CatalogItem) {
     const ingredient = ingredients.find(({ id }) => id === item.id);
@@ -1447,67 +1450,6 @@ export function IngredientInventory({
           </div>
         </form>
       </dialog>
-
-      <section className={styles.partialRecipes} aria-labelledby="partial-recipes">
-        <div>
-          <h2 id="partial-recipes">Recipes from your ingredients</h2>
-          <p>
-            Start recipes that are ready now or see which ones are closest.
-          </p>
-        </div>
-        {readyRecipes.length > 0 || partialMatches.length > 0 ? (
-          <div className={styles.recipeList}>
-            {readyRecipes.map((recipe) => (
-              <article className="wm-card" key={recipe.id}>
-                <RecipePreviewImage
-                  className={styles.recipePreview}
-                  recipe={recipe}
-                />
-                <div className={styles.recipeProgress}>
-                  <div>
-                    <h3>{recipe.title}</h3>
-                    <p>Every required ingredient and tool is available.</p>
-                  </div>
-                  <Link
-                    className="btn btn-sm btn-primary-neutral"
-                    to={`/recipes/${encodeURIComponent(recipe.id)}`}
-                  >
-                    Ready to cook
-                  </Link>
-                </div>
-              </article>
-            ))}
-            {partialMatches.map((match) => (
-              <article className="wm-card" key={match.recipe.id}>
-                <RecipePreviewImage
-                  className={styles.recipePreview}
-                  recipe={match.recipe}
-                />
-                <div className={styles.recipeProgress}>
-                  <h3>{match.recipe.title}</h3>
-                  <span className="wm-badge">
-                    {match.availableIngredientCount} of{' '}
-                    {match.requiredIngredientCount} available
-                  </span>
-                </div>
-                <p>
-                  <strong>Still needed:</strong>{' '}
-                  {match.missingIngredientIds
-                    .map((id) => ingredientNames.get(id) ?? 'Unknown ingredient')
-                    .join(', ')}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="wm-empty-state">
-            <h3>No recipe matches yet</h3>
-            <p>
-              Select an ingredient to see recipes that are within reach.
-            </p>
-          </div>
-        )}
-      </section>
     </>
   );
 }

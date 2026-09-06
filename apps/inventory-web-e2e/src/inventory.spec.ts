@@ -2712,46 +2712,18 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   );
 });
 
-test('ranks partial recipe matches by available ingredients', async ({
-  page,
-}) => {
+test('keeps recipe suggestions off the ingredients page', async ({ page }) => {
   await navigateToKitchenPage(page, 'Ingredients');
   await page.getByRole('checkbox', { name: 'Butter', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Garlic', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Rice', exact: true }).check();
 
-  const recipeHeadings = page
-    .getByRole('region', { name: 'Recipes from your ingredients' })
-    .getByRole('heading', { level: 3 });
-  await expect(recipeHeadings.first()).toHaveText('Garlic Butter Rice');
   await expect(
-    page.getByText('3 of 4 available', { exact: true })
-  ).toBeVisible();
-});
-
-test('opens a ready recipe from the ingredients page', async ({ page }) => {
-  await navigateToKitchenPage(page, 'Ingredients');
-  await page.getByRole('checkbox', { name: 'Butter', exact: true }).check();
-  await page.getByRole('checkbox', { name: 'Eggs', exact: true }).check();
-
-  await navigateToKitchenPage(page, 'Tools');
-  await page.getByRole('checkbox', { name: 'Frying pan', exact: true }).check();
-  await page.getByRole('checkbox', { name: 'Spatula', exact: true }).check();
-
-  await navigateToKitchenPage(page, 'Ingredients');
-  await page
-    .getByRole('article')
-    .filter({ hasText: 'Butter-Fried Eggs' })
-    .getByRole('link', { name: 'Ready to cook' })
-    .click();
-
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Butter-Fried Eggs' })
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Instructions' })
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/recipes\/recipe-starter-fried-eggs$/);
+    page.getByRole('region', { name: 'Recipes from your ingredients' })
+  ).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Ready to cook' })).toHaveCount(
+    0
+  );
 });
 
 test('classifies recipes and saves servings, tags, and ingredient amounts', async ({
@@ -2969,17 +2941,6 @@ test('shows recipe preview images with placeholders and broken-image fallback', 
     page.getByRole('img', {
       name: 'Illustrated soup image placeholder',
     })
-  ).toBeVisible();
-
-  await navigateToKitchenPage(page, 'Ingredients');
-  await page.getByRole('checkbox', { name: 'Butter', exact: true }).check();
-  await expect(
-    page
-      .getByRole('article')
-      .filter({ hasText: 'Butter-Fried Eggs' })
-      .getByRole('img', {
-        name: 'Butter-Fried Eggs image placeholder',
-      })
   ).toBeVisible();
 });
 
