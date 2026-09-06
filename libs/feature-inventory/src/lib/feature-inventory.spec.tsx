@@ -165,6 +165,14 @@ describe('IngredientInventory', () => {
         .getByRole('link', { name: 'Butter', hidden: true })
         .getAttribute('href')
     ).toBe('/ingredients/ingredient-detail');
+    const filters = screen.getByRole('button', { name: 'Filters' });
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(filters);
+    expect(filters.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      screen.getByLabelText('Group by').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Group by: None');
   });
 
   it('renders inventory items', () => {

@@ -329,7 +329,7 @@ export function PageHeader({
       <div>
         {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
         <div className={styles.pageTitle}>
-          {TitleIcon ? <TitleIcon aria-hidden="true" size={28} /> : null}
+          {TitleIcon ? <TitleIcon aria-hidden="true" size={24} /> : null}
           <h1>{title}</h1>
         </div>
         {description ? <p>{description}</p> : null}

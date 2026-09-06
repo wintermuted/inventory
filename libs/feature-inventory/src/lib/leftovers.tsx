@@ -23,6 +23,7 @@ import {
   formatDefrostTime,
   requiresDefrost,
 } from './defrost-time';
+import { FilterPanel } from './filter-panel';
 import styles from './leftovers.module.css';
 
 interface LeftoversPageProps {
@@ -169,7 +170,7 @@ export function LeftoversPage({
         }
       />
 
-      <div className={styles.toolbar}>
+      <FilterPanel>
         <label className={styles.search}>
           <Search aria-hidden="true" size={18} />
           <input
@@ -204,7 +205,7 @@ export function LeftoversPage({
             <List aria-hidden="true" size={18} />
           </button>
         </div>
-      </div>
+      </FilterPanel>
 
       <div
         className={`${styles.storageGrid} ${
