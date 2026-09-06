@@ -4,17 +4,10 @@
   gap: 1.5rem;
 }
 
-.toolbar,
 .viewOptions,
 .search {
   display: flex;
   align-items: center;
-}
-
-.toolbar {
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
 }
 
 .viewOptions {
@@ -196,11 +189,6 @@
 
   .leftoverListRows .previewImage {
     height: 4rem;
-  }
-
-  .toolbar {
-    align-items: stretch;
-    flex-direction: column;
   }
 
   .search {

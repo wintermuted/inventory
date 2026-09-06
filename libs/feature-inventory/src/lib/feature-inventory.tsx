@@ -33,6 +33,7 @@ import {
   formatDefrostTime,
   requiresDefrost,
 } from './defrost-time';
+import { FilterPanel } from './filter-panel';
 import { QuantityFields, measurementUnits } from './quantity-fields';
 
 interface IngredientInventoryProps {
@@ -524,7 +525,19 @@ function CatalogPage({
         }
       />
 
-      <div className={styles.toolbar}>
+      <FilterPanel
+        summary={
+          <span className="wm-badge">
+            {
+              items.filter(
+                (item) => pendingSelections[item.id] ?? item.selected
+              ).length
+            }{' '}
+            of {items.length}{' '}
+            {noun === 'ingredient' ? 'available' : 'owned'}
+          </span>
+        }
+      >
         <label className={styles.search}>
           <Search aria-hidden="true" size={18} />
           <span className="sr-only">Search {title.toLocaleLowerCase()}</span>
@@ -534,15 +547,6 @@ function CatalogPage({
             placeholder={`Search ${title.toLocaleLowerCase()}`}
           />
         </label>
-        <span className="wm-badge">
-          {
-            items.filter(
-              (item) => pendingSelections[item.id] ?? item.selected
-            ).length
-          }{' '}
-          of {items.length}{' '}
-          {noun === 'ingredient' ? 'available' : 'owned'}
-        </span>
         {viewOptions ? (
           <div
             aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} view options`}
@@ -567,9 +571,12 @@ function CatalogPage({
             >
               <List aria-hidden="true" size={18} />
             </button>
-            <label className={styles.groupSelect}>
-              Group by
+            <label
+              className={`${styles.groupSelect} ${styles.groupSelectButton}`}
+            >
+              <span className="sr-only">Group by</span>
               <select
+                aria-label="Group by"
                 value={groupBy}
                 onChange={(event) => {
                   setActiveGroup('all');
@@ -581,9 +588,9 @@ function CatalogPage({
                   );
                 }}
               >
-                <option value="none">None</option>
-                <option value="category">Category</option>
-                <option value="location">Location</option>
+                <option value="none">Group by: None</option>
+                <option value="category">Group by: Category</option>
+                <option value="location">Group by: Location</option>
               </select>
             </label>
             {groupBy !== 'none' ? (
@@ -611,7 +618,7 @@ function CatalogPage({
             ) : null}
           </div>
         ) : null}
-      </div>
+      </FilterPanel>
 
       {toggleError ? (
         <p className={styles.error} role="alert">

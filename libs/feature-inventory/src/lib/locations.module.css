@@ -49,17 +49,10 @@
   grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
 }
 
-.toolbar,
 .viewOptions,
 .search {
   display: flex;
   align-items: center;
-}
-
-.toolbar {
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
 }
 
 .viewOptions {
@@ -188,11 +181,6 @@
   .itemColumns,
   .locationList .locationCard {
     grid-template-columns: 1fr;
-  }
-
-  .toolbar {
-    align-items: stretch;
-    flex-direction: column;
   }
 
   .search {
