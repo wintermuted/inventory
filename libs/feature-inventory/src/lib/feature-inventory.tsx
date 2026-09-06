@@ -511,7 +511,8 @@ function CatalogPage({
         navigationPath={noun === 'ingredient' ? '/ingredients' : '/tools'}
         action={
           <button
-            className="btn btn-sm btn-primary-neutral"
+            aria-label={`Add ${noun}`}
+            className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => {
               setAddError('');
@@ -520,7 +521,7 @@ function CatalogPage({
             }}
           >
             <Plus aria-hidden="true" size={18} />
-            Add {noun}
+            <span className="wm-mobile-action-label">Add {noun}</span>
           </button>
         }
       />

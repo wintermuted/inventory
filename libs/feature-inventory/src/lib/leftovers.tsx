@@ -163,9 +163,14 @@ export function LeftoversPage({
         description="Track prepared dishes stored in your fridge or freezer."
         navigationPath="/leftovers"
         action={
-          <button className="btn btn-sm btn-primary-neutral" type="button" onClick={() => openEditor()}>
+          <button
+            aria-label="Add leftovers"
+            className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
+            type="button"
+            onClick={() => openEditor()}
+          >
             <Plus aria-hidden="true" size={18} />
-            Add leftovers
+            <span className="wm-mobile-action-label">Add leftovers</span>
           </button>
         }
       />
