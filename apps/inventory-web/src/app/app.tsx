@@ -64,6 +64,7 @@ import {
   RecipeBookDetailPage,
   RecipeEditorPage,
   RecipesPage,
+  ShoppingListPage,
   TagExplorerPage,
 } from '@inventory/feature-recipes';
 import {
@@ -179,6 +180,7 @@ export function App() {
               <DiscoverPage
                 ingredients={snapshot.ingredients}
                 leftovers={snapshot.leftovers}
+                mealPlanEntries={snapshot.mealPlanEntries}
                 tools={snapshot.tools}
                 recipes={snapshot.recipes}
               />
@@ -462,6 +464,16 @@ export function App() {
                 onToggleFavorite={(id, favorite) =>
                   mutate(() => setRecipeFavorite(id, favorite))
                 }
+              />
+            }
+          />
+          <Route
+            path="/meal-plan/shopping-list"
+            element={
+              <ShoppingListPage
+                entries={snapshot.mealPlanEntries}
+                ingredients={snapshot.ingredients}
+                recipes={snapshot.recipes}
               />
             }
           />

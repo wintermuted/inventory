@@ -11,7 +11,12 @@ import {
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
-import { PageHeader, PreviewImage, RecipePreviewImage } from '@inventory/ui';
+import {
+  Breadcrumbs,
+  PageHeader,
+  PreviewImage,
+  RecipePreviewImage,
+} from '@inventory/ui';
 import {
   AlertCircle,
   CalendarDays,
@@ -154,12 +159,22 @@ function dateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function currentMealPlanDateKeys(date = new Date()): Set<string> {
+  const start = startOfDay(date);
+  return new Set(
+    Array.from({ length: 7 }, (_, index) => dateKey(addDays(start, index)))
+  );
+}
+
 function dateFromKey(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
-function shoppingQuantity(quantity: number | null, unit: string | null): string {
+function shoppingQuantity(
+  quantity: number | null,
+  unit: string | null
+): string {
   return quantity === null ? 'Needed' : `${quantity} ${unit}`;
 }
 
@@ -414,7 +429,9 @@ function MealIdeaPreviewDialog({
               </div>
               <div>
                 <dt>Eat by</dt>
-                <dd>{neededByFormatter.format(dateFromKey(preview.item.eatBy))}</dd>
+                <dd>
+                  {neededByFormatter.format(dateFromKey(preview.item.eatBy))}
+                </dd>
               </div>
               {preview.item.storage === 'freezer' ? (
                 <div>
@@ -559,6 +576,263 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
   );
 });
 
+function buildShoppingListGroups(
+  shoppingList: ReturnType<typeof buildMealPlanShoppingList>,
+  entries: MealPlanEntry[],
+  recipes: Recipe[]
+) {
+  const recipesById = new Map(recipes.map((recipe) => [recipe.id, recipe]));
+  const sharedShoppingItems = shoppingList.filter(
+    (item) => item.neededBy.length > 1
+  );
+  const itemsByEntryId = new Map<string, (typeof shoppingList)[number][]>();
+  shoppingList.forEach((item) => {
+    if (item.neededBy.length !== 1) {
+      return;
+    }
+    const entryId = item.neededBy[0].mealPlanEntryId;
+    const groupedItems = itemsByEntryId.get(entryId);
+    if (groupedItems) {
+      groupedItems.push(item);
+    } else {
+      itemsByEntryId.set(entryId, [item]);
+    }
+  });
+
+  return {
+    sharedShoppingItems,
+    dishShoppingGroups: entries.flatMap((entry) => {
+      if (entry.itemType !== 'recipe') {
+        return [];
+      }
+      const recipe = recipesById.get(entry.itemId);
+      const items = itemsByEntryId.get(entry.id) ?? [];
+      return recipe && items.length ? [{ entry, recipe, items }] : [];
+    }),
+    addedIngredientGroups: entries.flatMap((entry) => {
+      if (entry.itemType !== 'ingredient') {
+        return [];
+      }
+      const item = itemsByEntryId.get(entry.id)?.[0];
+      return item ? [{ entry, item }] : [];
+    }),
+  };
+}
+
+interface ShoppingListContentsProps {
+  entries: MealPlanEntry[];
+  ingredients: Ingredient[];
+  recipes: Recipe[];
+  labelledBy?: string;
+  panelId?: string;
+  showHeading?: boolean;
+}
+
+function ShoppingListContents({
+  entries,
+  ingredients,
+  recipes,
+  labelledBy,
+  panelId,
+  showHeading = true,
+}: ShoppingListContentsProps) {
+  const shoppingList = useMemo(
+    () => buildMealPlanShoppingList(entries, recipes, ingredients),
+    [entries, ingredients, recipes]
+  );
+  const { addedIngredientGroups, dishShoppingGroups, sharedShoppingItems } =
+    useMemo(
+      () => buildShoppingListGroups(shoppingList, entries, recipes),
+      [entries, recipes, shoppingList]
+    );
+
+  return (
+    <div
+      aria-labelledby={labelledBy}
+      className={styles.sidebarTabPanel}
+      id={panelId}
+      role={labelledBy ? 'tabpanel' : undefined}
+    >
+      {showHeading ? (
+        <div className={styles.shoppingListHeading}>
+          <ShoppingCart aria-hidden="true" size={22} />
+          <div>
+            <h2>Shopping list</h2>
+            <p>Missing recipe supplies and ingredients added for this week.</p>
+          </div>
+        </div>
+      ) : null}
+      {shoppingList.length ? (
+        <div className={styles.shoppingGroups}>
+          {sharedShoppingItems.length ? (
+            <section
+              aria-labelledby="shared-shopping-ingredients"
+              className={styles.shoppingGroup}
+            >
+              <div className={styles.shoppingGroupHeading}>
+                <h3 id="shared-shopping-ingredients">Shared ingredients</h3>
+                <p>Combined across multiple planned dishes.</p>
+              </div>
+              <ul>
+                {sharedShoppingItems.map((item) => (
+                  <li
+                    className={styles.shoppingItem}
+                    key={`${item.ingredientId}-${item.unit ?? ''}`}
+                  >
+                    <div className={styles.shoppingItemHeading}>
+                      <span className={styles.shoppingItemName}>
+                        {item.name}
+                      </span>
+                      <strong>
+                        {shoppingQuantity(item.quantity, item.unit)}
+                      </strong>
+                    </div>
+                    <ul
+                      aria-label={`${item.name} needed by`}
+                      className={styles.shoppingNeededBy}
+                    >
+                      {item.neededBy.map((need) => (
+                        <li key={need.mealPlanEntryId}>
+                          {need.recipeId ? (
+                            <Link
+                              to={`/recipes/${encodeURIComponent(
+                                need.recipeId
+                              )}`}
+                            >
+                              {need.recipeTitle}
+                            </Link>
+                          ) : (
+                            <span>Added ingredient</span>
+                          )}
+                          <span>
+                            Needed by{' '}
+                            {neededByFormatter.format(dateFromKey(need.date))}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {addedIngredientGroups.map(({ entry, item }) => (
+            <section
+              aria-labelledby={`shopping-ingredient-${entry.id}`}
+              className={styles.shoppingGroup}
+              key={entry.id}
+            >
+              <div className={styles.shoppingGroupHeading}>
+                <h3 id={`shopping-ingredient-${entry.id}`}>Added ingredient</h3>
+                <p>
+                  Needed by{' '}
+                  <time dateTime={entry.date}>
+                    {neededByFormatter.format(dateFromKey(entry.date))}
+                  </time>
+                </p>
+              </div>
+              <ul>
+                <li className={styles.shoppingItemHeading}>
+                  <Link
+                    className={styles.shoppingItemName}
+                    to={`/ingredients/${encodeURIComponent(item.ingredientId)}`}
+                  >
+                    {item.name}
+                  </Link>
+                  <strong>Needed</strong>
+                </li>
+              </ul>
+            </section>
+          ))}
+          {dishShoppingGroups.map(({ entry, recipe, items }) => (
+            <section
+              aria-labelledby={`shopping-dish-${entry.id}`}
+              className={styles.shoppingGroup}
+              key={entry.id}
+            >
+              <div className={styles.shoppingGroupHeading}>
+                <h3 id={`shopping-dish-${entry.id}`}>
+                  <Link to={`/recipes/${encodeURIComponent(recipe.id)}`}>
+                    {recipe.title}
+                  </Link>
+                </h3>
+                <p>
+                  Needed by{' '}
+                  <time dateTime={entry.date}>
+                    {neededByFormatter.format(dateFromKey(entry.date))}
+                  </time>
+                </p>
+              </div>
+              <ul>
+                {items.map((item) => (
+                  <li
+                    className={styles.shoppingItemHeading}
+                    key={`${item.ingredientId}-${item.unit ?? ''}`}
+                  >
+                    <span className={styles.shoppingItemName}>{item.name}</span>
+                    <strong>
+                      {shoppingQuantity(item.quantity, item.unit)}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.shoppingListEmpty}>
+          <p>Nothing to buy for the meals in this week.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ShoppingListPageProps {
+  entries: MealPlanEntry[];
+  ingredients: Ingredient[];
+  recipes: Recipe[];
+}
+
+export function ShoppingListPage({
+  entries,
+  ingredients,
+  recipes,
+}: ShoppingListPageProps) {
+  const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
+  const visibleEntries = useMemo(
+    () => entries.filter((entry) => dateKeys.has(entry.date)),
+    [dateKeys, entries]
+  );
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Meal plan', to: '/meal-plan' },
+          { label: 'Shopping list' },
+        ]}
+      />
+      <PageHeader
+        title="Shopping list"
+        description="Missing recipe supplies and ingredients added for this week."
+        navigationPath="/meal-plan"
+      />
+      <section
+        aria-label="Shopping list"
+        className={`wm-card ${styles.shoppingList} ${styles.shoppingListPage}`}
+      >
+        <ShoppingListContents
+          entries={visibleEntries}
+          ingredients={ingredients}
+          recipes={recipes}
+          showHeading={false}
+        />
+      </section>
+    </>
+  );
+}
+
 export function MealPlanPage({
   candidates,
   entries,
@@ -686,8 +960,7 @@ export function MealPlanPage({
     [recipes]
   );
   const ingredientsById = useMemo(
-    () =>
-      new Map(ingredients.map((ingredient) => [ingredient.id, ingredient])),
+    () => new Map(ingredients.map((ingredient) => [ingredient.id, ingredient])),
     [ingredients]
   );
   const toolsById = useMemo(
@@ -718,8 +991,7 @@ export function MealPlanPage({
             {
               missingIngredients:
                 match?.missingIngredientIds.map(
-                  (id) =>
-                    ingredientsById.get(id)?.name ?? 'Deleted ingredient'
+                  (id) => ingredientsById.get(id)?.name ?? 'Deleted ingredient'
                 ) ?? [],
               missingTools:
                 match?.missingToolIds.map(
@@ -774,8 +1046,7 @@ export function MealPlanPage({
       if (candidate.itemType === 'leftover') {
         totals.set(
           candidate.itemId,
-          (totals.get(candidate.itemId) ?? 0) +
-            (candidate.portionQuantity ?? 0)
+          (totals.get(candidate.itemId) ?? 0) + (candidate.portionQuantity ?? 0)
         );
       }
     });
@@ -850,13 +1121,7 @@ export function MealPlanPage({
             ]
           : [];
       }),
-    [
-      entries,
-      leftoversById,
-      recipesById,
-      ingredientsById,
-      visibleDateKeys,
-    ]
+    [entries, leftoversById, recipesById, ingredientsById, visibleDateKeys]
   );
   const preparationReminders = useMemo(
     () =>
@@ -865,17 +1130,13 @@ export function MealPlanPage({
           return [];
         }
         const recipe = recipesById.get(entry.itemId);
-        const durationMinutes = recipe
-          ? recipeTotalTimeMinutes(recipe)
-          : 0;
+        const durationMinutes = recipe ? recipeTotalTimeMinutes(recipe) : 0;
         if (!recipe || durationMinutes < longRecipeMinutes) {
           return [];
         }
 
         const endsAt = plannedMealTime(entry.date, entry.mealTime);
-        const startAt = new Date(
-          endsAt.getTime() - durationMinutes * 60_000
-        );
+        const startAt = new Date(endsAt.getTime() - durationMinutes * 60_000);
         const reminderDate = dateKey(startAt);
         return visibleDateKeys.has(reminderDate)
           ? [
@@ -1045,9 +1306,11 @@ export function MealPlanPage({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: `${recipe.category} · ${recipe.prepTimeMinutes} min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
-              recipe
-            )} min total`,
+            description: `${recipe.category} · ${
+              recipe.prepTimeMinutes
+            } min prep · ${
+              recipe.cookTimeMinutes
+            } min cook · ${recipeTotalTimeMinutes(recipe)} min total`,
             recipe,
           })),
       },
@@ -1061,9 +1324,11 @@ export function MealPlanPage({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: `${recipe.category} · ${recipe.prepTimeMinutes} min prep · ${recipe.cookTimeMinutes} min cook · ${recipeTotalTimeMinutes(
-              recipe
-            )} min total`,
+            description: `${recipe.category} · ${
+              recipe.prepTimeMinutes
+            } min prep · ${
+              recipe.cookTimeMinutes
+            } min cook · ${recipeTotalTimeMinutes(recipe)} min total`,
             recipe,
           })),
       },
@@ -1077,44 +1342,6 @@ export function MealPlanPage({
     ]
   );
   const mealIdeaCount = leftovers.length + recipes.length;
-  const { addedIngredientGroups, dishShoppingGroups, sharedShoppingItems } =
-    useMemo(() => {
-      const shared = shoppingList.filter((item) => item.neededBy.length > 1);
-      const itemsByEntryId = new Map<
-        string,
-        (typeof shoppingList)[number][]
-      >();
-      shoppingList.forEach((item) => {
-        if (item.neededBy.length !== 1) {
-          return;
-        }
-        const entryId = item.neededBy[0].mealPlanEntryId;
-        const groupedItems = itemsByEntryId.get(entryId);
-        if (groupedItems) {
-          groupedItems.push(item);
-        } else {
-          itemsByEntryId.set(entryId, [item]);
-        }
-      });
-      return {
-        sharedShoppingItems: shared,
-        dishShoppingGroups: visibleEntries.flatMap((entry) => {
-          if (entry.itemType !== 'recipe') {
-            return [];
-          }
-          const recipe = recipesById.get(entry.itemId);
-          const items = itemsByEntryId.get(entry.id) ?? [];
-          return recipe && items.length ? [{ entry, recipe, items }] : [];
-        }),
-        addedIngredientGroups: visibleEntries.flatMap((entry) => {
-          if (entry.itemType !== 'ingredient') {
-            return [];
-          }
-          const item = itemsByEntryId.get(entry.id)?.[0];
-          return item ? [{ entry, item }] : [];
-        }),
-      };
-    }, [shoppingList, visibleEntries, recipesById]);
 
   async function addItemToPlan(
     itemType: MealPlanEntry['itemType'],
@@ -1147,8 +1374,7 @@ export function MealPlanPage({
     const candidateId =
       candidate?.itemType === 'leftover' ? candidate.id : undefined;
     const maximumQuantity = Math.max(
-      leftover.quantity -
-        allocatedLeftoverQuantity(leftover.id, candidateId),
+      leftover.quantity - allocatedLeftoverQuantity(leftover.id, candidateId),
       0
     );
     const initialQuantity =
@@ -1178,10 +1404,7 @@ export function MealPlanPage({
     });
   }
 
-  async function addEntry(
-    itemType: MealPlanEntry['itemType'],
-    itemId: string
-  ) {
+  async function addEntry(itemType: MealPlanEntry['itemType'], itemId: string) {
     if (!addTarget) {
       setError('Choose a meal time before adding an item.');
       return;
@@ -1192,11 +1415,7 @@ export function MealPlanPage({
         setError('Leftover not found.');
         return;
       }
-      requestLeftoverPortions(
-        leftover,
-        addTarget.date,
-        addTarget.mealTime
-      );
+      requestLeftoverPortions(leftover, addTarget.date, addTarget.mealTime);
       setAddTarget(null);
       return;
     }
@@ -1211,7 +1430,8 @@ export function MealPlanPage({
 
   async function moveEntry(id: string, date: string, mealTime: MealTime) {
     const mealTimeLabel =
-      mealTimes.find((candidate) => candidate.id === mealTime)?.label ?? mealTime;
+      mealTimes.find((candidate) => candidate.id === mealTime)?.label ??
+      mealTime;
     try {
       await onMove(id, date, mealTime);
       setMoveStatus(
@@ -1245,7 +1465,8 @@ export function MealPlanPage({
     portionQuantity?: number
   ) {
     const mealTimeLabel =
-      mealTimes.find((candidate) => candidate.id === mealTime)?.label ?? mealTime;
+      mealTimes.find((candidate) => candidate.id === mealTime)?.label ??
+      mealTime;
     try {
       await onScheduleCandidate(id, date, mealTime, portionQuantity);
       setMoveStatus(
@@ -1372,10 +1593,7 @@ export function MealPlanPage({
 
   return (
     <>
-      <PageHeader
-        title="Meal plan"
-        navigationPath="/meal-plan"
-      />
+      <PageHeader title="Meal plan" navigationPath="/meal-plan" />
 
       <div className={styles.mealPlanToolbar}>
         <div className={styles.weekControls}>
@@ -1444,9 +1662,9 @@ export function MealPlanPage({
                   <div className={styles.mealLaneLabel} key={mealTime.id}>
                     <button
                       aria-expanded={isExpanded}
-                      aria-label={`${
-                        isExpanded ? 'Collapse' : 'Expand'
-                      } ${mealTime.label} swim lane`}
+                      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${
+                        mealTime.label
+                      } swim lane`}
                       type="button"
                       onClick={() =>
                         setCollapsedMealTimes((current) => {
@@ -1481,345 +1699,383 @@ export function MealPlanPage({
               })}
             </div>
             {days.map((day) => {
-            const date = dateKey(day);
-            return (
-              <article className={`wm-card ${styles.mealDay}`} key={date}>
-                <div className={styles.mealDayHeading}>
-                  <div>
-                    <h2>{dayFormatter.format(day)}</h2>
-                    <time dateTime={date}>{date}</time>
+              const date = dateKey(day);
+              return (
+                <article className={`wm-card ${styles.mealDay}`} key={date}>
+                  <div className={styles.mealDayHeading}>
+                    <div>
+                      <h2>{dayFormatter.format(day)}</h2>
+                      <time dateTime={date}>{date}</time>
+                    </div>
+                    <span className="wm-badge">
+                      {mealEntryCountsByDate.get(date) ?? 0}
+                    </span>
                   </div>
-                  <span className="wm-badge">
-                    {mealEntryCountsByDate.get(date) ?? 0}
-                  </span>
-                </div>
 
-                {mealTimes.map((mealTime) => {
-                  const laneKey = `${date}:${mealTime.id}`;
-                  const laneEntries = mealEntriesByLane.get(laneKey) ?? [];
-                  const laneReminders = remindersByLane.get(laneKey) ?? [];
-                  const lanePreparationReminders =
-                    preparationRemindersByLane.get(laneKey) ?? [];
-                  const isExpanded = !collapsedMealTimes.has(mealTime.id);
-                  return (
-                    <section
-                      aria-label={`${mealTime.label} on ${dayFormatter.format(
-                        day
-                      )}`}
-                      className={`${styles.mealLane} ${
-                        isExpanded ? '' : styles.mealLaneCollapsed
-                      }`}
-                      key={mealTime.id}
-                      onDragEnter={(event) => {
-                        setCollapsedMealTimes((current) => {
-                          const next = new Set(current);
-                          next.delete(mealTime.id);
-                          return next;
-                        });
-                        event.currentTarget.classList.add(
-                          styles.mealLaneDropTarget
-                        );
-                      }}
-                      onDragOver={(event) => {
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect =
-                          event.dataTransfer.types.includes(
-                            'application/x-inventory-meal-item'
-                          )
-                            ? 'copy'
-                            : 'move';
-                      }}
-                      onDragLeave={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                  {mealTimes.map((mealTime) => {
+                    const laneKey = `${date}:${mealTime.id}`;
+                    const laneEntries = mealEntriesByLane.get(laneKey) ?? [];
+                    const laneReminders = remindersByLane.get(laneKey) ?? [];
+                    const lanePreparationReminders =
+                      preparationRemindersByLane.get(laneKey) ?? [];
+                    const isExpanded = !collapsedMealTimes.has(mealTime.id);
+                    return (
+                      <section
+                        aria-label={`${mealTime.label} on ${dayFormatter.format(
+                          day
+                        )}`}
+                        className={`${styles.mealLane} ${
+                          isExpanded ? '' : styles.mealLaneCollapsed
+                        }`}
+                        key={mealTime.id}
+                        onDragEnter={(event) => {
+                          setCollapsedMealTimes((current) => {
+                            const next = new Set(current);
+                            next.delete(mealTime.id);
+                            return next;
+                          });
+                          event.currentTarget.classList.add(
+                            styles.mealLaneDropTarget
+                          );
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect =
+                            event.dataTransfer.types.includes(
+                              'application/x-inventory-meal-item'
+                            )
+                              ? 'copy'
+                              : 'move';
+                        }}
+                        onDragLeave={(event) => {
+                          if (
+                            !event.currentTarget.contains(
+                              event.relatedTarget as Node
+                            )
+                          ) {
+                            event.currentTarget.classList.remove(
+                              styles.mealLaneDropTarget
+                            );
+                          }
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
                           event.currentTarget.classList.remove(
                             styles.mealLaneDropTarget
                           );
-                        }
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        event.currentTarget.classList.remove(
-                          styles.mealLaneDropTarget
-                        );
-                        const catalogItem = event.dataTransfer.getData(
-                          'application/x-inventory-meal-item'
-                        );
-                        const separator = catalogItem.indexOf(':');
-                        const itemType = catalogItem.slice(0, separator);
-                        const itemId = catalogItem.slice(separator + 1);
-                        if (
-                          separator > 0 &&
-                          itemId &&
-                          (itemType === 'recipe' || itemType === 'leftover')
-                        ) {
-                          if (itemType === 'leftover') {
-                            const leftover = leftoversById.get(itemId);
-                            if (leftover) {
-                              requestLeftoverPortions(
-                                leftover,
-                                date,
-                                mealTime.id
-                              );
-                            } else {
-                              setError('Leftover not found.');
+                          const catalogItem = event.dataTransfer.getData(
+                            'application/x-inventory-meal-item'
+                          );
+                          const separator = catalogItem.indexOf(':');
+                          const itemType = catalogItem.slice(0, separator);
+                          const itemId = catalogItem.slice(separator + 1);
+                          if (
+                            separator > 0 &&
+                            itemId &&
+                            (itemType === 'recipe' || itemType === 'leftover')
+                          ) {
+                            if (itemType === 'leftover') {
+                              const leftover = leftoversById.get(itemId);
+                              if (leftover) {
+                                requestLeftoverPortions(
+                                  leftover,
+                                  date,
+                                  mealTime.id
+                                );
+                              } else {
+                                setError('Leftover not found.');
+                              }
+                              return;
                             }
+                            void addItemToPlan(
+                              itemType,
+                              itemId,
+                              date,
+                              mealTime.id,
+                              false
+                            );
                             return;
                           }
-                          void addItemToPlan(
-                            itemType,
-                            itemId,
-                            date,
-                            mealTime.id,
-                            false
-                          );
-                          return;
-                        }
-                        const transferredId =
-                          event.dataTransfer.getData('text/plain');
-                        const candidateId =
-                          event.dataTransfer.getData(
-                            'application/x-inventory-meal-candidate'
-                          ) ||
-                          (transferredId.startsWith('candidate:')
-                            ? transferredId.slice('candidate:'.length)
-                            : '');
-                        if (candidateId) {
-                          const candidate = candidates.find(
-                            (item) => item.id === candidateId
-                          );
-                          if (candidate?.itemType === 'leftover') {
-                            const leftover = leftoversById.get(
-                              candidate.itemId
+                          const transferredId =
+                            event.dataTransfer.getData('text/plain');
+                          const candidateId =
+                            event.dataTransfer.getData(
+                              'application/x-inventory-meal-candidate'
+                            ) ||
+                            (transferredId.startsWith('candidate:')
+                              ? transferredId.slice('candidate:'.length)
+                              : '');
+                          if (candidateId) {
+                            const candidate = candidates.find(
+                              (item) => item.id === candidateId
                             );
-                            if (leftover) {
-                              requestLeftoverPortions(
-                                leftover,
-                                date,
-                                mealTime.id,
-                                candidate
+                            if (candidate?.itemType === 'leftover') {
+                              const leftover = leftoversById.get(
+                                candidate.itemId
                               );
-                            } else {
-                              setError('Leftover not found.');
+                              if (leftover) {
+                                requestLeftoverPortions(
+                                  leftover,
+                                  date,
+                                  mealTime.id,
+                                  candidate
+                                );
+                              } else {
+                                setError('Leftover not found.');
+                              }
+                              return;
                             }
+                            void scheduleCandidate(
+                              candidateId,
+                              date,
+                              mealTime.id
+                            );
                             return;
                           }
-                          void scheduleCandidate(
-                            candidateId,
-                            date,
-                            mealTime.id
-                          );
-                          return;
-                        }
-                        const entryId =
-                          transferredId ||
-                          draggingEntryId.current;
-                        if (entryId) {
-                          void moveEntry(entryId, date, mealTime.id);
-                        }
-                      }}
-                    >
-                      <div className={styles.mealLaneHeading}>
-                        <span className="wm-badge">{laneEntries.length}</span>
-                      </div>
-                      {isExpanded ? (
-                        <>
-                      {laneReminders.length ? (
-                        <ul
-                          aria-label={`${mealTime.label} defrost reminders`}
-                          className={styles.defrostReminders}
-                        >
-                          {laneReminders.map((reminder) => (
-                            <li key={`${reminder.entryId}-${reminder.date}`}>
-                              <Snowflake aria-hidden="true" size={16} />
-                              <div>
-                                <strong>
-                                  Defrost {reminder.itemTitle} for{' '}
-                                  {
-                                    mealTimes.find(
-                                      ({ id }) =>
-                                        id === reminder.plannedMealTime
-                                    )?.label
-                                  }
-                                </strong>
-                                <span>
-                                  Start by{' '}
-                                  {defrostByFormatter.format(reminder.startAt)} ·{' '}
-                                  {formatDuration(reminder.durationMinutes)}
-                                </span>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {lanePreparationReminders.length ? (
-                        <ul
-                          aria-label={`${mealTime.label} preparation reminders`}
-                          className={`${styles.defrostReminders} ${styles.preparationReminders}`}
-                        >
-                          {lanePreparationReminders.map((reminder) => (
-                            <li key={`${reminder.entryId}-${reminder.date}`}>
-                              <Clock3 aria-hidden="true" size={16} />
-                              <div>
-                                <strong>
-                                  Start {reminder.recipeTitle} for{' '}
-                                  {
-                                    mealTimes.find(
-                                      ({ id }) =>
-                                        id === reminder.plannedMealTime
-                                    )?.label
-                                  }
-                                </strong>
-                                <span>
-                                  Start by{' '}
-                                  {defrostByFormatter.format(reminder.startAt)} ·{' '}
-                                  {formatDuration(reminder.prepTimeMinutes)} prep
-                                  · {formatDuration(reminder.cookTimeMinutes)} cook
-                                </span>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {laneEntries.length ? (
-                        <ul className={styles.plannedMeals}>
-                          {laneEntries.map((entry) => {
-                            const recipe =
-                              entry.itemType === 'recipe'
-                                ? recipesById.get(entry.itemId)
-                                : undefined;
-                            const leftover =
-                              entry.itemType === 'leftover'
-                                ? leftoversById.get(entry.itemId)
-                                : undefined;
-                            const item = recipe ?? leftover;
-                            const match = recipe
-                              ? recipeMatchesById.get(recipe.id)
-                              : undefined;
-                            const supplyDetails = recipe
-                              ? recipeSupplyDetailsById.get(recipe.id)
-                              : undefined;
-                            const path =
-                              entry.itemType === 'recipe'
-                                ? `/recipes/${encodeURIComponent(entry.itemId)}`
-                                : `/leftovers/${encodeURIComponent(entry.itemId)}`;
-                            return (
-                              <li
-                                draggable
-                                key={entry.id}
-                                title="Drag to another meal time or day"
-                                onDragEnd={(event) => {
-                                  draggingEntryId.current = null;
-                                  event.currentTarget.classList.remove(
-                                    styles.plannedMealDragging
-                                  );
-                                }}
-                                onDragStart={(event) => {
-                                  draggingEntryId.current = entry.id;
-                                  event.dataTransfer.effectAllowed = 'move';
-                                  event.dataTransfer.setData(
-                                    'text/plain',
-                                    entry.id
-                                  );
-                                  event.currentTarget.classList.add(
-                                    styles.plannedMealDragging
-                                  );
-                                }}
-                              >
-                                <div>
-                                  <span className={styles.mealType}>
-                                    {entry.itemType}
-                                  </span>
-                                  {item ? (
-                                    <Link draggable={false} to={path}>
-                                      {'title' in item ? item.title : item.name}
-                                    </Link>
-                                  ) : (
-                                    <span>Deleted item</span>
-                                  )}
-                                  {entry.itemType === 'leftover' && leftover ? (
-                                    <span className={styles.mealPortion}>
-                                      {entry.portionQuantity} {leftover.unit}
-                                    </span>
-                                  ) : null}
-                                  {match ? (
-                                    match.cookable ? (
-                                      <div className={styles.mealReadiness}>
-                                        <span
-                                          className={`${styles.mealReadinessStatus} ${styles.mealReady}`}
-                                        >
-                                          <CheckCircle2
-                                            aria-hidden="true"
-                                            size={14}
-                                          />
-                                          Ready to cook
-                                        </span>
-                                      </div>
-                                    ) : (
-                                      <MealSupplyStatus
-                                        entryId={entry.id}
-                                        missingIngredients={
-                                          supplyDetails?.missingIngredients ?? []
-                                        }
-                                        missingTools={
-                                          supplyDetails?.missingTools ?? []
-                                        }
-                                        recipeTitle={recipe?.title ?? 'recipe'}
-                                      />
-                                    )
-                                  ) : null}
-                                  <FoodTimingGuidance
-                                    date={entry.date}
-                                    ingredientsById={ingredientsById}
-                                    leftover={leftover}
-                                    mealTime={entry.mealTime}
-                                    recipe={recipe}
-                                  />
-                                </div>
-                                <button
-                                  aria-label={`Remove ${
-                                    item
-                                      ? 'title' in item
-                                        ? item.title
-                                        : item.name
-                                      : 'deleted item'
-                                  } from ${mealTime.label} on ${dayFormatter.format(
-                                    day
-                                  )}`}
-                                  className="btn btn-sm btn-secondary-neutral"
-                                  type="button"
-                                  onClick={() => void removeEntry(entry.id)}
-                                >
-                                  <Trash2 aria-hidden="true" size={15} />
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ) : (
-                        <p className={styles.mealDayEmpty}>
-                          No {mealTime.label.toLocaleLowerCase()} planned.
-                        </p>
-                      )}
-                      <button
-                        className={`btn btn-sm btn-secondary-neutral ${styles.addMealButton}`}
-                        type="button"
-                        onClick={() => {
-                          setChooserQuery('');
-                          setError('');
-                          setAddTarget({ date, mealTime: mealTime.id });
+                          const entryId =
+                            transferredId || draggingEntryId.current;
+                          if (entryId) {
+                            void moveEntry(entryId, date, mealTime.id);
+                          }
                         }}
                       >
-                        <Plus aria-hidden="true" size={16} />
-                        Add
-                      </button>
-                        </>
-                      ) : null}
-                    </section>
-                  );
-                })}
-              </article>
-            );
-          })}
+                        <div className={styles.mealLaneHeading}>
+                          <span className="wm-badge">{laneEntries.length}</span>
+                        </div>
+                        {isExpanded ? (
+                          <>
+                            {laneReminders.length ? (
+                              <ul
+                                aria-label={`${mealTime.label} defrost reminders`}
+                                className={styles.defrostReminders}
+                              >
+                                {laneReminders.map((reminder) => (
+                                  <li
+                                    key={`${reminder.entryId}-${reminder.date}`}
+                                  >
+                                    <Snowflake aria-hidden="true" size={16} />
+                                    <div>
+                                      <strong>
+                                        Defrost {reminder.itemTitle} for{' '}
+                                        {
+                                          mealTimes.find(
+                                            ({ id }) =>
+                                              id === reminder.plannedMealTime
+                                          )?.label
+                                        }
+                                      </strong>
+                                      <span>
+                                        Start by{' '}
+                                        {defrostByFormatter.format(
+                                          reminder.startAt
+                                        )}{' '}
+                                        ·{' '}
+                                        {formatDuration(
+                                          reminder.durationMinutes
+                                        )}
+                                      </span>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            {lanePreparationReminders.length ? (
+                              <ul
+                                aria-label={`${mealTime.label} preparation reminders`}
+                                className={`${styles.defrostReminders} ${styles.preparationReminders}`}
+                              >
+                                {lanePreparationReminders.map((reminder) => (
+                                  <li
+                                    key={`${reminder.entryId}-${reminder.date}`}
+                                  >
+                                    <Clock3 aria-hidden="true" size={16} />
+                                    <div>
+                                      <strong>
+                                        Start {reminder.recipeTitle} for{' '}
+                                        {
+                                          mealTimes.find(
+                                            ({ id }) =>
+                                              id === reminder.plannedMealTime
+                                          )?.label
+                                        }
+                                      </strong>
+                                      <span>
+                                        Start by{' '}
+                                        {defrostByFormatter.format(
+                                          reminder.startAt
+                                        )}{' '}
+                                        ·{' '}
+                                        {formatDuration(
+                                          reminder.prepTimeMinutes
+                                        )}{' '}
+                                        prep ·{' '}
+                                        {formatDuration(
+                                          reminder.cookTimeMinutes
+                                        )}{' '}
+                                        cook
+                                      </span>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            {laneEntries.length ? (
+                              <ul className={styles.plannedMeals}>
+                                {laneEntries.map((entry) => {
+                                  const recipe =
+                                    entry.itemType === 'recipe'
+                                      ? recipesById.get(entry.itemId)
+                                      : undefined;
+                                  const leftover =
+                                    entry.itemType === 'leftover'
+                                      ? leftoversById.get(entry.itemId)
+                                      : undefined;
+                                  const item = recipe ?? leftover;
+                                  const match = recipe
+                                    ? recipeMatchesById.get(recipe.id)
+                                    : undefined;
+                                  const supplyDetails = recipe
+                                    ? recipeSupplyDetailsById.get(recipe.id)
+                                    : undefined;
+                                  const path =
+                                    entry.itemType === 'recipe'
+                                      ? `/recipes/${encodeURIComponent(
+                                          entry.itemId
+                                        )}`
+                                      : `/leftovers/${encodeURIComponent(
+                                          entry.itemId
+                                        )}`;
+                                  return (
+                                    <li
+                                      draggable
+                                      key={entry.id}
+                                      title="Drag to another meal time or day"
+                                      onDragEnd={(event) => {
+                                        draggingEntryId.current = null;
+                                        event.currentTarget.classList.remove(
+                                          styles.plannedMealDragging
+                                        );
+                                      }}
+                                      onDragStart={(event) => {
+                                        draggingEntryId.current = entry.id;
+                                        event.dataTransfer.effectAllowed =
+                                          'move';
+                                        event.dataTransfer.setData(
+                                          'text/plain',
+                                          entry.id
+                                        );
+                                        event.currentTarget.classList.add(
+                                          styles.plannedMealDragging
+                                        );
+                                      }}
+                                    >
+                                      <div>
+                                        <span className={styles.mealType}>
+                                          {entry.itemType}
+                                        </span>
+                                        {item ? (
+                                          <Link draggable={false} to={path}>
+                                            {'title' in item
+                                              ? item.title
+                                              : item.name}
+                                          </Link>
+                                        ) : (
+                                          <span>Deleted item</span>
+                                        )}
+                                        {entry.itemType === 'leftover' &&
+                                        leftover ? (
+                                          <span className={styles.mealPortion}>
+                                            {entry.portionQuantity}{' '}
+                                            {leftover.unit}
+                                          </span>
+                                        ) : null}
+                                        {match ? (
+                                          match.cookable ? (
+                                            <div
+                                              className={styles.mealReadiness}
+                                            >
+                                              <span
+                                                className={`${styles.mealReadinessStatus} ${styles.mealReady}`}
+                                              >
+                                                <CheckCircle2
+                                                  aria-hidden="true"
+                                                  size={14}
+                                                />
+                                                Ready to cook
+                                              </span>
+                                            </div>
+                                          ) : (
+                                            <MealSupplyStatus
+                                              entryId={entry.id}
+                                              missingIngredients={
+                                                supplyDetails?.missingIngredients ??
+                                                []
+                                              }
+                                              missingTools={
+                                                supplyDetails?.missingTools ??
+                                                []
+                                              }
+                                              recipeTitle={
+                                                recipe?.title ?? 'recipe'
+                                              }
+                                            />
+                                          )
+                                        ) : null}
+                                        <FoodTimingGuidance
+                                          date={entry.date}
+                                          ingredientsById={ingredientsById}
+                                          leftover={leftover}
+                                          mealTime={entry.mealTime}
+                                          recipe={recipe}
+                                        />
+                                      </div>
+                                      <button
+                                        aria-label={`Remove ${
+                                          item
+                                            ? 'title' in item
+                                              ? item.title
+                                              : item.name
+                                            : 'deleted item'
+                                        } from ${
+                                          mealTime.label
+                                        } on ${dayFormatter.format(day)}`}
+                                        className="btn btn-sm btn-secondary-neutral"
+                                        type="button"
+                                        onClick={() =>
+                                          void removeEntry(entry.id)
+                                        }
+                                      >
+                                        <Trash2 aria-hidden="true" size={15} />
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <p className={styles.mealDayEmpty}>
+                                No {mealTime.label.toLocaleLowerCase()} planned.
+                              </p>
+                            )}
+                            <button
+                              className={`btn btn-sm btn-secondary-neutral ${styles.addMealButton}`}
+                              type="button"
+                              onClick={() => {
+                                setChooserQuery('');
+                                setError('');
+                                setAddTarget({ date, mealTime: mealTime.id });
+                              }}
+                            >
+                              <Plus aria-hidden="true" size={16} />
+                              Add
+                            </button>
+                          </>
+                        ) : null}
+                      </section>
+                    );
+                  })}
+                </article>
+              );
+            })}
           </section>
 
           <section
@@ -1829,28 +2085,21 @@ export function MealPlanPage({
               event.currentTarget.classList.add(styles.mealLaneDropTarget)
             }
             onDragLeave={(event) => {
-              if (
-                !event.currentTarget.contains(event.relatedTarget as Node)
-              ) {
-                event.currentTarget.classList.remove(
-                  styles.mealLaneDropTarget
-                );
+              if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                event.currentTarget.classList.remove(styles.mealLaneDropTarget);
               }
             }}
             onDragOver={(event) => {
               event.preventDefault();
-              event.dataTransfer.dropEffect =
-                event.dataTransfer.types.includes(
-                  'application/x-inventory-meal-item'
-                )
-                  ? 'copy'
-                  : 'move';
+              event.dataTransfer.dropEffect = event.dataTransfer.types.includes(
+                'application/x-inventory-meal-item'
+              )
+                ? 'copy'
+                : 'move';
             }}
             onDrop={(event) => {
               event.preventDefault();
-              event.currentTarget.classList.remove(
-                styles.mealLaneDropTarget
-              );
+              event.currentTarget.classList.remove(styles.mealLaneDropTarget);
               const catalogItem = event.dataTransfer.getData(
                 'application/x-inventory-meal-item'
               );
@@ -2034,156 +2283,13 @@ export function MealPlanPage({
             </button>
           </div>
           {sidebarTab === 'shopping' ? (
-            <div
-              aria-labelledby="meal-plan-shopping-tab"
-              className={styles.sidebarTabPanel}
-              id="meal-plan-shopping-panel"
-              role="tabpanel"
-            >
-              <div className={styles.shoppingListHeading}>
-                <ShoppingCart aria-hidden="true" size={22} />
-                <div>
-                  <h2>Shopping list</h2>
-                  <p>
-                    Missing recipe supplies and ingredients added for this week.
-                  </p>
-                </div>
-              </div>
-              {shoppingList.length ? (
-                <div className={styles.shoppingGroups}>
-                  {sharedShoppingItems.length ? (
-                    <section
-                      aria-labelledby="shared-shopping-ingredients"
-                      className={styles.shoppingGroup}
-                    >
-                      <div className={styles.shoppingGroupHeading}>
-                        <h3 id="shared-shopping-ingredients">
-                          Shared ingredients
-                        </h3>
-                        <p>Combined across multiple planned dishes.</p>
-                      </div>
-                      <ul>
-                        {sharedShoppingItems.map((item) => (
-                          <li
-                            className={styles.shoppingItem}
-                            key={`${item.ingredientId}-${item.unit ?? ''}`}
-                          >
-                            <div className={styles.shoppingItemHeading}>
-                              <span className={styles.shoppingItemName}>
-                                {item.name}
-                              </span>
-                              <strong>
-                                {shoppingQuantity(item.quantity, item.unit)}
-                              </strong>
-                            </div>
-                            <ul
-                              aria-label={`${item.name} needed by`}
-                              className={styles.shoppingNeededBy}
-                            >
-                              {item.neededBy.map((need) => (
-                                <li key={need.mealPlanEntryId}>
-                                  {need.recipeId ? (
-                                    <Link
-                                      to={`/recipes/${encodeURIComponent(
-                                        need.recipeId
-                                      )}`}
-                                    >
-                                      {need.recipeTitle}
-                                    </Link>
-                                  ) : (
-                                    <span>Added ingredient</span>
-                                  )}
-                                  <span>
-                                    Needed by{' '}
-                                    {neededByFormatter.format(
-                                      dateFromKey(need.date)
-                                    )}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ) : null}
-                  {addedIngredientGroups.map(({ entry, item }) => (
-                    <section
-                      aria-labelledby={`shopping-ingredient-${entry.id}`}
-                      className={styles.shoppingGroup}
-                      key={entry.id}
-                    >
-                      <div className={styles.shoppingGroupHeading}>
-                        <h3 id={`shopping-ingredient-${entry.id}`}>
-                          Added ingredient
-                        </h3>
-                        <p>
-                          Needed by{' '}
-                          <time dateTime={entry.date}>
-                            {neededByFormatter.format(dateFromKey(entry.date))}
-                          </time>
-                        </p>
-                      </div>
-                      <ul>
-                        <li className={styles.shoppingItemHeading}>
-                          <Link
-                            className={styles.shoppingItemName}
-                            to={`/ingredients/${encodeURIComponent(
-                              item.ingredientId
-                            )}`}
-                          >
-                            {item.name}
-                          </Link>
-                          <strong>Needed</strong>
-                        </li>
-                      </ul>
-                    </section>
-                  ))}
-                  {dishShoppingGroups.map(({ entry, recipe, items }) => (
-                    <section
-                      aria-labelledby={`shopping-dish-${entry.id}`}
-                      className={styles.shoppingGroup}
-                      key={entry.id}
-                    >
-                      <div className={styles.shoppingGroupHeading}>
-                        <h3 id={`shopping-dish-${entry.id}`}>
-                          <Link
-                            to={`/recipes/${encodeURIComponent(recipe.id)}`}
-                          >
-                            {recipe.title}
-                          </Link>
-                        </h3>
-                        <p>
-                          Needed by{' '}
-                          <time dateTime={entry.date}>
-                            {neededByFormatter.format(dateFromKey(entry.date))}
-                          </time>
-                        </p>
-                      </div>
-                      <ul>
-                        {items.map((item) => (
-                          <li
-                            className={styles.shoppingItemHeading}
-                            key={`${item.ingredientId}-${item.unit ?? ''}`}
-                          >
-                            <span className={styles.shoppingItemName}>
-                              {item.name}
-                            </span>
-                            <strong>
-                              {shoppingQuantity(item.quantity, item.unit)}
-                            </strong>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles.shoppingListEmpty}>
-                  <p>Nothing to buy for the meals in this week.</p>
-                </div>
-              )}
-            </div>
+            <ShoppingListContents
+              entries={visibleEntries}
+              ingredients={ingredients}
+              labelledBy="meal-plan-shopping-tab"
+              panelId="meal-plan-shopping-panel"
+              recipes={recipes}
+            />
           ) : (
             <div
               aria-labelledby="meal-plan-ideas-tab"
@@ -2218,95 +2324,94 @@ export function MealPlanPage({
                     </summary>
                     {openIdeaSections[section.openKey] ? (
                       <div className={styles.mealIdeaList}>
-                      {section.items.map((item) => (
-                        <article
-                          draggable={
-                            !(
-                              'fullyAllocated' in item &&
-                              item.fullyAllocated
-                            )
-                          }
-                          key={`${item.itemType}-${item.id}`}
-                          title={
-                            'fullyAllocated' in item && item.fullyAllocated
-                              ? 'Planned for use'
-                              : 'Drag into the meal calendar'
-                          }
-                          onDragStart={(event) => {
-                            if (
-                              'fullyAllocated' in item &&
-                              item.fullyAllocated
-                            ) {
-                              event.preventDefault();
-                              return;
+                        {section.items.map((item) => (
+                          <article
+                            draggable={
+                              !('fullyAllocated' in item && item.fullyAllocated)
                             }
-                            event.dataTransfer.effectAllowed = 'copy';
-                            event.dataTransfer.setData(
-                              'application/x-inventory-meal-item',
-                              `${item.itemType}:${item.id}`
-                            );
-                          }}
-                        >
-                          <Link
-                            className={styles.mealIdeaTitle}
-                            draggable={false}
-                            to={
-                              item.itemType === 'leftover'
-                                ? `/leftovers/${encodeURIComponent(item.id)}`
-                                : `/recipes/${encodeURIComponent(item.id)}`
+                            key={`${item.itemType}-${item.id}`}
+                            title={
+                              'fullyAllocated' in item && item.fullyAllocated
+                                ? 'Planned for use'
+                                : 'Drag into the meal calendar'
                             }
-                            onClick={(event) => {
+                            onDragStart={(event) => {
                               if (
-                                event.button !== 0 ||
-                                event.metaKey ||
-                                event.ctrlKey ||
-                                event.shiftKey ||
-                                event.altKey
+                                'fullyAllocated' in item &&
+                                item.fullyAllocated
                               ) {
+                                event.preventDefault();
                                 return;
                               }
-                              event.preventDefault();
-                              setMealIdeaPreview(
-                                'leftover' in item
-                                  ? {
-                                      itemType: 'leftover',
-                                      item: item.leftover,
-                                    }
-                                  : {
-                                      itemType: 'recipe',
-                                      item: item.recipe,
-                                    }
+                              event.dataTransfer.effectAllowed = 'copy';
+                              event.dataTransfer.setData(
+                                'application/x-inventory-meal-item',
+                                `${item.itemType}:${item.id}`
                               );
                             }}
                           >
-                            {item.title}
-                          </Link>
-                          <span>{item.description}</span>
-                          <FoodTimingGuidance
-                            ingredientsById={ingredientsById}
-                            leftover={
-                              'leftover' in item ? item.leftover : undefined
-                            }
-                            recipe={'recipe' in item ? item.recipe : undefined}
-                          />
-                          {'fullyAllocated' in item &&
-                          item.fullyAllocated &&
-                          'leftover' in item ? (
-                            <button
-                              className="btn btn-sm btn-secondary-neutral"
-                              type="button"
-                              onClick={() =>
-                                setAllocationEditorLeftover(item.leftover)
+                            <Link
+                              className={styles.mealIdeaTitle}
+                              draggable={false}
+                              to={
+                                item.itemType === 'leftover'
+                                  ? `/leftovers/${encodeURIComponent(item.id)}`
+                                  : `/recipes/${encodeURIComponent(item.id)}`
                               }
+                              onClick={(event) => {
+                                if (
+                                  event.button !== 0 ||
+                                  event.metaKey ||
+                                  event.ctrlKey ||
+                                  event.shiftKey ||
+                                  event.altKey
+                                ) {
+                                  return;
+                                }
+                                event.preventDefault();
+                                setMealIdeaPreview(
+                                  'leftover' in item
+                                    ? {
+                                        itemType: 'leftover',
+                                        item: item.leftover,
+                                      }
+                                    : {
+                                        itemType: 'recipe',
+                                        item: item.recipe,
+                                      }
+                                );
+                              }}
                             >
-                              Edit allocations
-                            </button>
-                          ) : null}
-                        </article>
-                      ))}
-                      {section.items.length === 0 ? (
-                        <p>No items available.</p>
-                      ) : null}
+                              {item.title}
+                            </Link>
+                            <span>{item.description}</span>
+                            <FoodTimingGuidance
+                              ingredientsById={ingredientsById}
+                              leftover={
+                                'leftover' in item ? item.leftover : undefined
+                              }
+                              recipe={
+                                'recipe' in item ? item.recipe : undefined
+                              }
+                            />
+                            {'fullyAllocated' in item &&
+                            item.fullyAllocated &&
+                            'leftover' in item ? (
+                              <button
+                                className="btn btn-sm btn-secondary-neutral"
+                                type="button"
+                                onClick={() =>
+                                  setAllocationEditorLeftover(item.leftover)
+                                }
+                              >
+                                Edit allocations
+                              </button>
+                            ) : null}
+                          </article>
+                        ))}
+                        {section.items.length === 0 ? (
+                          <p>No items available.</p>
+                        ) : null}
                       </div>
                     ) : null}
                   </details>
@@ -2370,8 +2475,7 @@ export function MealPlanPage({
                         }
                       </span>
                       <strong>
-                        {entry.portionQuantity}{' '}
-                        {allocationEditorLeftover.unit}
+                        {entry.portionQuantity} {allocationEditorLeftover.unit}
                       </strong>
                     </li>
                   ) : null
@@ -2453,11 +2557,7 @@ export function MealPlanPage({
                   ({ id }) => id === leftoverPortionTarget.mealTime
                 )?.label
               }{' '}
-              on{' '}
-              {dayFormatter.format(
-                dateFromKey(leftoverPortionTarget.date)
-              )}
-              .
+              on {dayFormatter.format(dateFromKey(leftoverPortionTarget.date))}.
             </p>
             <form
               className={styles.leftoverPortionForm}
@@ -2677,39 +2777,39 @@ export function MealPlanPage({
                 </summary>
                 {openChooserSections.leftovers ? (
                   <div className={styles.mealChooserList}>
-                  {filteredLeftovers.map((leftover) => (
-                    <article key={leftover.id}>
-                      <div>
-                        <h3>{leftover.name}</h3>
-                        <p>
-                          {remainingLeftoverQuantity(leftover)} of{' '}
-                          {leftover.quantity} {leftover.unit} unallocated ·{' '}
-                          {leftover.storage}
-                        </p>
-                        <FoodTimingGuidance
-                          date={addTarget.date}
-                          ingredientsById={ingredientsById}
-                          leftover={leftover}
-                          mealTime={addTarget.mealTime}
-                        />
-                      </div>
-                      <button
-                        aria-label={`Add ${leftover.name}`}
-                        className="btn btn-sm btn-primary-neutral"
-                        disabled={remainingLeftoverQuantity(leftover) <= 0}
-                        type="button"
-                        onClick={() => void addEntry('leftover', leftover.id)}
-                      >
-                        <Plus aria-hidden="true" size={16} />
-                        Add
-                      </button>
-                    </article>
-                  ))}
-                  {filteredLeftovers.length === 0 ? (
-                    <p className={styles.mealChooserEmpty}>
-                      No matching leftovers.
-                    </p>
-                  ) : null}
+                    {filteredLeftovers.map((leftover) => (
+                      <article key={leftover.id}>
+                        <div>
+                          <h3>{leftover.name}</h3>
+                          <p>
+                            {remainingLeftoverQuantity(leftover)} of{' '}
+                            {leftover.quantity} {leftover.unit} unallocated ·{' '}
+                            {leftover.storage}
+                          </p>
+                          <FoodTimingGuidance
+                            date={addTarget.date}
+                            ingredientsById={ingredientsById}
+                            leftover={leftover}
+                            mealTime={addTarget.mealTime}
+                          />
+                        </div>
+                        <button
+                          aria-label={`Add ${leftover.name}`}
+                          className="btn btn-sm btn-primary-neutral"
+                          disabled={remainingLeftoverQuantity(leftover) <= 0}
+                          type="button"
+                          onClick={() => void addEntry('leftover', leftover.id)}
+                        >
+                          <Plus aria-hidden="true" size={16} />
+                          Add
+                        </button>
+                      </article>
+                    ))}
+                    {filteredLeftovers.length === 0 ? (
+                      <p className={styles.mealChooserEmpty}>
+                        No matching leftovers.
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </details>
@@ -2718,7 +2818,9 @@ export function MealPlanPage({
                 onToggle={(event) => {
                   const open = event.currentTarget.open;
                   setOpenChooserSections((current) =>
-                    current.ready === open ? current : { ...current, ready: open }
+                    current.ready === open
+                      ? current
+                      : { ...current, ready: open }
                   );
                 }}
               >
@@ -2734,8 +2836,8 @@ export function MealPlanPage({
                       <div>
                         <h3>{recipe.title}</h3>
                         <p>
-                          {recipe.category} · {recipe.prepTimeMinutes} min prep ·{' '}
-                          {recipe.cookTimeMinutes} min cook ·{' '}
+                          {recipe.category} · {recipe.prepTimeMinutes} min prep
+                          · {recipe.cookTimeMinutes} min cook ·{' '}
                           {recipeTotalTimeMinutes(recipe)} min total
                         </p>
                         <FoodTimingGuidance
@@ -2786,8 +2888,8 @@ export function MealPlanPage({
                       <div>
                         <h3>{recipe.title}</h3>
                         <p>
-                          {recipe.category} · {recipe.prepTimeMinutes} min prep ·{' '}
-                          {recipe.cookTimeMinutes} min cook ·{' '}
+                          {recipe.category} · {recipe.prepTimeMinutes} min prep
+                          · {recipe.cookTimeMinutes} min cook ·{' '}
                           {recipeTotalTimeMinutes(recipe)} min total
                         </p>
                         <FoodTimingGuidance
@@ -2834,30 +2936,32 @@ export function MealPlanPage({
                 </summary>
                 {openChooserSections.ingredients ? (
                   <div className={styles.mealChooserList}>
-                  {filteredShoppingIngredients.map((ingredient) => (
-                    <article key={ingredient.id}>
-                      <div>
-                        <h3>{ingredient.name}</h3>
-                        <p>
-                          {ingredient.category} · {ingredient.location}
-                        </p>
-                      </div>
-                      <button
-                        aria-label={`Add ${ingredient.name}`}
-                        className="btn btn-sm btn-primary-neutral"
-                        type="button"
-                        onClick={() => void addEntry('ingredient', ingredient.id)}
-                      >
-                        <Plus aria-hidden="true" size={16} />
-                        Add
-                      </button>
-                    </article>
-                  ))}
-                  {filteredShoppingIngredients.length === 0 ? (
-                    <p className={styles.mealChooserEmpty}>
-                      No matching shopping ingredients.
-                    </p>
-                  ) : null}
+                    {filteredShoppingIngredients.map((ingredient) => (
+                      <article key={ingredient.id}>
+                        <div>
+                          <h3>{ingredient.name}</h3>
+                          <p>
+                            {ingredient.category} · {ingredient.location}
+                          </p>
+                        </div>
+                        <button
+                          aria-label={`Add ${ingredient.name}`}
+                          className="btn btn-sm btn-primary-neutral"
+                          type="button"
+                          onClick={() =>
+                            void addEntry('ingredient', ingredient.id)
+                          }
+                        >
+                          <Plus aria-hidden="true" size={16} />
+                          Add
+                        </button>
+                      </article>
+                    ))}
+                    {filteredShoppingIngredients.length === 0 ? (
+                      <p className={styles.mealChooserEmpty}>
+                        No matching shopping ingredients.
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </details>

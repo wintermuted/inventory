@@ -7,6 +7,47 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
+test('links the Discover summary cards to their full views', async ({
+  page,
+}) => {
+  const summary = page.getByRole('region', { name: 'Inventory summary' });
+  const readyRecipes = summary.getByRole('link', {
+    name: /\d+ ready to cook/,
+  });
+  await expect(summary.getByRole('link')).toHaveCount(4);
+  await expect(summary).not.toContainText('ingredients available');
+  await expect(summary).not.toContainText('tools owned');
+  await expect(summary).not.toContainText('saved recipes');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expect(
+    summary.getByRole('link', { name: /\d+ ready to cook/ })
+  ).toHaveAttribute('href', '/recipes');
+  await expect(
+    summary.getByRole('link', { name: /\d+ leftovers stored/ })
+  ).toHaveAttribute('href', '/leftovers');
+  await expect(
+    summary.getByRole('link', { name: /\d+ shopping list items/ })
+  ).toHaveAttribute('href', '/meal-plan/shopping-list');
+  await expect(
+    summary.getByRole('link', { name: /\d+ meals planned this week/ })
+  ).toHaveAttribute('href', '/meal-plan');
+
+  await readyRecipes.click();
+  await expect(
+    page.getByRole('heading', { name: 'Recipes', exact: true })
+  ).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('link', { name: /\d+ shopping list items/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Shopping list', exact: true, level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' })
+  ).toContainText('Meal planShopping list');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+});
+
 test('shows live leftover and ready recipe counts in navigation', async ({
   page,
 }) => {
