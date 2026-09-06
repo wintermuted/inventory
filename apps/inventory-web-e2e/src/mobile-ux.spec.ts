@@ -199,6 +199,52 @@ test.describe('mobile inventory filters', () => {
       await expect(filters).toBeFocused();
     });
   }
+
+  test('switches ingredients between two-column grid and list views', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Ingredients');
+
+    const butterCard = page.getByRole('article').filter({
+      has: page.getByRole('link', { name: 'Butter', exact: true }),
+    });
+    const eggsCard = page.getByRole('article').filter({
+      has: page.getByRole('link', { name: 'Eggs', exact: true }),
+    });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
+
+    const expectColumns = async (columns: 1 | 2) => {
+      const butter = await boundingBoxOf(butterCard);
+      const eggs = await boundingBoxOf(eggsCard);
+
+      if (columns === 2) {
+        expect(Math.abs(butter.y - eggs.y)).toBeLessThanOrEqual(1);
+        expect(eggs.x).toBeGreaterThan(butter.x + butter.width - 1);
+      } else {
+        expect(eggs.y).toBeGreaterThan(butter.y + butter.height - 1);
+        expect(Math.abs(butter.x - eggs.x)).toBeLessThanOrEqual(1);
+      }
+    };
+
+    await expectColumns(2);
+
+    await filters.click();
+    const options = page.getByRole('group', {
+      name: 'Ingredient view options',
+    });
+    await options.getByRole('button', { name: 'List view' }).click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expectColumns(1);
+
+    await filters.click();
+    await options.getByRole('button', { name: 'Grid view' }).click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expectColumns(2);
+  });
 });
 
 test.describe('mobile page chrome', () => {
