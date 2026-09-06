@@ -80,16 +80,27 @@ test.describe('mobile recipe sections', () => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
 
-    const filters = page.getByRole('button', { name: 'Filters' });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
     const search = page.getByLabel('Search recipes');
+    const filterLabel = filters.getByText('Filters');
+    const filterPanel = page.getByRole('complementary', {
+      name: 'Recipe filters',
+    });
     const sections = page.getByRole('tablist', { name: 'Recipe sections' });
     await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    await expect(filterLabel).toBeHidden();
+    await expect(filterPanel).toBeHidden();
     await expect(sections).toBeHidden();
-    await expect(search).toBeHidden();
+    await expect(search).toBeVisible();
     await expect(page.getByText('18 of 18 recipes')).toBeVisible();
 
     await filters.click();
     await expect(filters).toHaveAttribute('aria-expanded', 'true');
+    await expect(filterPanel).toBeVisible();
+    await expect(filterPanel).toHaveCSS('position', 'fixed');
     await expect(sections).toBeVisible();
     await expect(search).toBeVisible();
     await search.fill('Braised Beef and Carrots');
@@ -101,8 +112,9 @@ test.describe('mobile recipe sections', () => {
       })
     ).toBeVisible();
 
-    await filters.click();
-    await expect(search).toBeHidden();
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+    await expect(filterPanel).toBeHidden();
+    await expect(search).toBeVisible();
     await expect(page.getByText('1 of 18 recipes')).toBeVisible();
   });
 
@@ -112,7 +124,10 @@ test.describe('mobile recipe sections', () => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
 
-    const filters = page.getByRole('button', { name: 'Filters' });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
     const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
     await filters.click();
     await expect(tablist).toBeVisible();
@@ -159,7 +174,10 @@ test.describe('mobile inventory filters', () => {
       await page.setViewportSize(NARROW_VIEWPORT);
       await navigateViaMenu(page, destination.navigation);
 
-      const filters = page.getByRole('button', { name: 'Filters' });
+      const filters = page.getByRole('button', {
+        name: 'Filters',
+        exact: true,
+      });
       const search = page.getByLabel(destination.search);
       await expect(filters).toHaveAttribute('aria-expanded', 'false');
       await expect(search).toBeHidden();
