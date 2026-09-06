@@ -47,6 +47,7 @@ import {
   IngredientInventory,
   IngredientDetailPage,
   IngredientEditPage,
+  KitchenDashboard,
   LeftoverDetailPage,
   LeftoversPage,
   LocationDetailPage,
@@ -183,6 +184,17 @@ export function App() {
                 mealPlanEntries={snapshot.mealPlanEntries}
                 tools={snapshot.tools}
                 recipes={snapshot.recipes}
+              />
+            }
+          />
+          <Route
+            path="/kitchen"
+            element={
+              <KitchenDashboard
+                ingredients={snapshot.ingredients}
+                leftovers={snapshot.leftovers}
+                locations={snapshot.locations}
+                tools={snapshot.tools}
               />
             }
           />

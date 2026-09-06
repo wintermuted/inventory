@@ -4,6 +4,7 @@ import {
   ChefHat,
   ChevronDown,
   CookingPot,
+  House,
   Menu,
   Moon,
   MapPin,
@@ -33,16 +34,34 @@ import styles from './ui.module.css';
 
 const navigation = [
   { to: '/', label: 'Discover', icon: PackageSearch, end: true },
-  { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
   { to: '/recipes', label: 'Recipes', icon: BookOpen, end: false },
   { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays, end: false },
-  { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
-  { to: '/tools', label: 'Tools', icon: Utensils, end: false },
-  { to: '/locations', label: 'Locations', icon: MapPin, end: false },
+  { to: '/kitchen', label: 'My Kitchen', icon: House, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ] as const;
 
-export type NavigationPath = (typeof navigation)[number]['to'];
+const mealPlanNavigation = [
+  {
+    to: '/meal-plan/shopping-list',
+    label: 'Shopping list',
+    icon: ShoppingCart,
+    end: true,
+  },
+] as const;
+
+const kitchenNavigation = [
+  { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
+  { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
+  { to: '/tools', label: 'Tools', icon: Utensils, end: false },
+  { to: '/locations', label: 'Locations', icon: MapPin, end: false },
+] as const;
+
+type NavigationItem =
+  | (typeof navigation)[number]
+  | (typeof mealPlanNavigation)[number]
+  | (typeof kitchenNavigation)[number];
+
+export type NavigationPath = NavigationItem['to'];
 
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
@@ -92,20 +111,24 @@ export function AppShell({
   const isFullWidthPage = pathname === '/meal-plan';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMealPlanMenuOpen, setIsMealPlanMenuOpen] = useState(false);
+  const [isKitchenMenuOpen, setIsKitchenMenuOpen] = useState(false);
   const menuId = useId();
   const mealPlanMenuId = useId();
+  const kitchenMenuId = useId();
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const mealPlanMenuToggleRef = useRef<HTMLButtonElement>(null);
+  const kitchenMenuToggleRef = useRef<HTMLButtonElement>(null);
 
   // Close the menu on navigation so the panel never covers the page the user
   // just asked for.
   useEffect(() => {
     setIsMenuOpen(false);
     setIsMealPlanMenuOpen(false);
+    setIsKitchenMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!isMenuOpen && !isMealPlanMenuOpen) {
+    if (!isMenuOpen && !isMealPlanMenuOpen && !isKitchenMenuOpen) {
       return;
     }
 
@@ -113,19 +136,23 @@ export function AppShell({
       if (event.key === 'Escape') {
         const shouldRestoreMenuFocus = isMenuOpen;
         const shouldRestoreMealPlanFocus = isMealPlanMenuOpen;
+        const shouldRestoreKitchenFocus = isKitchenMenuOpen;
         setIsMenuOpen(false);
         setIsMealPlanMenuOpen(false);
+        setIsKitchenMenuOpen(false);
         if (shouldRestoreMenuFocus) {
           menuToggleRef.current?.focus();
         } else if (shouldRestoreMealPlanFocus) {
           mealPlanMenuToggleRef.current?.focus();
+        } else if (shouldRestoreKitchenFocus) {
+          kitchenMenuToggleRef.current?.focus();
         }
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isMealPlanMenuOpen, isMenuOpen]);
+  }, [isKitchenMenuOpen, isMealPlanMenuOpen, isMenuOpen]);
 
   const navigationCounts = new Map([
     [
@@ -149,17 +176,23 @@ export function AppShell({
   ]);
 
   const renderNavLink = (
-    { to, label, icon: Icon, end }: (typeof navigation)[number],
+    { to, label, icon: Icon, end }: NavigationItem,
     variant: 'bar' | 'menu'
   ) => {
     const count = navigationCounts.get(to);
+    const isKitchenParentActive =
+      to === '/kitchen' &&
+      kitchenNavigation.some(
+        (item) =>
+          pathname === item.to || pathname.startsWith(`${item.to}/`)
+      );
     return (
       <NavLink
         key={to}
         className={({ isActive }) =>
           `docs-topbar-link-devdocs ${styles.navLink} ${
             variant === 'menu' ? styles.menuLink : ''
-          } ${isActive ? 'is-active' : ''}`
+          } ${isActive || isKitchenParentActive ? 'is-active' : ''}`
         }
         end={end}
         to={to}
@@ -178,40 +211,76 @@ export function AppShell({
   const renderDesktopNavigationItem = (
     item: (typeof navigation)[number]
   ) => {
-    if (item.to !== '/meal-plan') {
+    const childItems =
+      item.to === '/meal-plan'
+        ? mealPlanNavigation
+        : item.to === '/kitchen'
+        ? kitchenNavigation
+        : null;
+    if (!childItems) {
       return renderNavLink(item, 'bar');
     }
+    const isOpen =
+      item.to === '/meal-plan' ? isMealPlanMenuOpen : isKitchenMenuOpen;
+    const submenuId =
+      item.to === '/meal-plan' ? mealPlanMenuId : kitchenMenuId;
 
     return (
       <div className={styles.navGroup} key={item.to}>
         {renderNavLink(item, 'bar')}
         <button
-          ref={mealPlanMenuToggleRef}
-          aria-controls={mealPlanMenuId}
-          aria-expanded={isMealPlanMenuOpen}
-          aria-label="Toggle Meal plan menu"
+          ref={
+            item.to === '/meal-plan'
+              ? mealPlanMenuToggleRef
+              : kitchenMenuToggleRef
+          }
+          aria-controls={submenuId}
+          aria-expanded={isOpen}
+          aria-label={`Toggle ${item.label} menu`}
           className={styles.navSubmenuToggle}
           type="button"
-          onClick={() => setIsMealPlanMenuOpen((open) => !open)}
+          onClick={() => {
+            if (item.to === '/meal-plan') {
+              setIsKitchenMenuOpen(false);
+              setIsMealPlanMenuOpen((open) => !open);
+            } else {
+              setIsMealPlanMenuOpen(false);
+              setIsKitchenMenuOpen((open) => !open);
+            }
+          }}
         >
           <ChevronDown aria-hidden="true" size={14} />
         </button>
-        {isMealPlanMenuOpen ? (
+        {isOpen ? (
           <div
-            aria-label="Meal plan pages"
+            aria-label={`${item.label} pages`}
             className={styles.navDropdown}
-            id={mealPlanMenuId}
+            id={submenuId}
             role="group"
           >
-            <NavLink
-              className={({ isActive }) =>
-                `${styles.navDropdownLink} ${isActive ? 'is-active' : ''}`
-              }
-              to="/meal-plan/shopping-list"
-            >
-              <ShoppingCart aria-hidden="true" size={16} />
-              <span>Shopping list</span>
-            </NavLink>
+            {childItems.map(({ to, label, icon: Icon }) => {
+              const count = navigationCounts.get(to);
+              return (
+                <NavLink
+                  className={({ isActive }) =>
+                    `${styles.navDropdownLink} ${isActive ? 'is-active' : ''}`
+                  }
+                  key={to}
+                  to={to}
+                >
+                  <Icon aria-hidden="true" size={16} />
+                  <span>{label}</span>
+                  {count ? (
+                    <span
+                      aria-label={count.accessibleLabel}
+                      className="wm-badge"
+                    >
+                      {count.count}
+                    </span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
           </div>
         ) : null}
       </div>
@@ -221,19 +290,33 @@ export function AppShell({
   const renderMobileNavigationItem = (item: (typeof navigation)[number]) => (
     <div className={styles.menuGroup} key={item.to}>
       {renderNavLink(item, 'menu')}
-      {item.to === '/meal-plan' ? (
-        <NavLink
-          className={({ isActive }) =>
-            `${styles.menuLink} ${styles.nestedMenuLink} ${
-              isActive ? 'is-active' : ''
-            }`
-          }
-          to="/meal-plan/shopping-list"
-        >
-          <ShoppingCart aria-hidden="true" size={16} />
-          <span>Shopping list</span>
-        </NavLink>
-      ) : null}
+      {(item.to === '/meal-plan'
+        ? mealPlanNavigation
+        : item.to === '/kitchen'
+        ? kitchenNavigation
+        : []
+      ).map(({ to, label, icon: Icon }) => {
+        const count = navigationCounts.get(to);
+        return (
+          <NavLink
+            className={({ isActive }) =>
+              `${styles.menuLink} ${styles.nestedMenuLink} ${
+                isActive ? 'is-active' : ''
+              }`
+            }
+            key={to}
+            to={to}
+          >
+            <Icon aria-hidden="true" size={16} />
+            <span>{label}</span>
+            {count ? (
+              <span aria-label={count.accessibleLabel} className="wm-badge">
+                {count.count}
+              </span>
+            ) : null}
+          </NavLink>
+        );
+      })}
     </div>
   );
 
@@ -396,7 +479,11 @@ export function PageHeader({
   action,
   navigationPath,
 }: PageHeaderProps) {
-  const navigationItem = navigation.find((item) => item.to === navigationPath);
+  const navigationItem = [
+    ...navigation,
+    ...mealPlanNavigation,
+    ...kitchenNavigation,
+  ].find((item) => item.to === navigationPath);
   const TitleIcon = navigationItem?.icon;
 
   return (

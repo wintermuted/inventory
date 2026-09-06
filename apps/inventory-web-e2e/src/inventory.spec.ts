@@ -54,6 +54,9 @@ test('shows live leftover and ready recipe counts in navigation', async ({
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
+  await navigation
+    .getByRole('button', { name: 'Toggle My Kitchen menu' })
+    .click();
   const leftoversLink = navigation.getByRole('link', { name: /Leftovers/ });
   const recipesLink = navigation.getByRole('link', { name: /Recipes/ });
 
@@ -63,9 +66,10 @@ test('shows live leftover and ready recipe counts in navigation', async ({
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   ).toEqual([
     '/',
-    '/leftovers',
     '/recipes',
     '/meal-plan',
+    '/kitchen',
+    '/leftovers',
     '/ingredients',
     '/tools',
     '/locations',
@@ -81,13 +85,52 @@ test('shows live leftover and ready recipe counts in navigation', async ({
     recipesLink.getByLabel(`${readyCount} ready recipes`)
   ).toHaveText(readyCount ?? '');
 
+  await navigation
+    .getByRole('button', { name: 'Toggle My Kitchen menu' })
+    .click();
   await leftoversLink.click();
   await page.getByRole('button', { name: 'Add leftovers' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
   await dialog.getByLabel('Dish name').fill('Badge test leftovers');
   await dialog.getByRole('button', { name: 'Add leftovers' }).click();
 
-  await expect(leftoversLink.getByLabel('4 leftovers')).toHaveText('4');
+  await navigation
+    .getByRole('button', { name: 'Toggle My Kitchen menu' })
+    .click();
+  await expect(
+    navigation
+      .getByRole('link', { name: /Leftovers/ })
+      .getByLabel('4 leftovers')
+  ).toHaveText('4');
+});
+
+test('uses My Kitchen as the inventory dashboard', async ({ page }) => {
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  });
+  await navigation.getByRole('link', { name: 'My Kitchen' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'My Kitchen', level: 1 })
+  ).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Kitchen summary' });
+  await expect(summary.getByRole('link')).toHaveCount(4);
+  await expect(
+    summary.getByRole('link', { name: /\d+ leftovers stored/ })
+  ).toHaveAttribute('href', '/leftovers');
+  await expect(
+    summary.getByRole('link', { name: /\d+ ingredients available/ })
+  ).toHaveAttribute('href', '/ingredients');
+  await expect(
+    summary.getByRole('link', { name: /\d+ tools owned/ })
+  ).toHaveAttribute('href', '/tools');
+  await expect(
+    summary.getByRole('link', { name: /\d+ storage locations/ })
+  ).toHaveAttribute('href', '/locations');
+  await expect(page.getByRole('heading', { name: 'Use soon' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Needs attention' })
+  ).toBeVisible();
 });
 
 test('uses the shared compact app navigation at desktop and mobile widths', async ({
@@ -137,6 +180,16 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
     'href',
     '/meal-plan/shopping-list'
   );
+  await navigation
+    .getByRole('button', { name: 'Toggle My Kitchen menu' })
+    .click();
+  const desktopKitchenPages = navigation.getByRole('group', {
+    name: 'My Kitchen pages',
+  });
+  await expect(desktopKitchenPages.getByRole('link')).toHaveCount(4);
+  await expect(
+    desktopKitchenPages.getByRole('link', { name: 'Locations' })
+  ).toHaveAttribute('href', '/locations');
   const desktopViewport = page.viewportSize();
   const desktopFooterBox = await footer.boundingBox();
   expect(desktopViewport).not.toBeNull();
@@ -180,6 +233,18 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   expect(
     (await mobileShoppingListLink.boundingBox())?.x ?? 0
   ).toBeGreaterThan((await mobileMealPlanLink.boundingBox())?.x ?? 0);
+  const mobileKitchenLink = menu.getByRole('link', {
+    name: 'My Kitchen',
+    exact: true,
+  });
+  const mobileIngredientsLink = menu.getByRole('link', {
+    name: 'Ingredients',
+  });
+  await expect(mobileKitchenLink).toBeVisible();
+  await expect(mobileIngredientsLink).toBeVisible();
+  expect(
+    (await mobileIngredientsLink.boundingBox())?.x ?? 0
+  ).toBeGreaterThan((await mobileKitchenLink.boundingBox())?.x ?? 0);
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
   await menu.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
