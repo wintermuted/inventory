@@ -333,7 +333,7 @@ describe('IngredientInventory', () => {
     expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
   });
 
-  it('shows partial recipe matches with the closest recipe first', () => {
+  it('does not render partial recipe suggestions', () => {
     const ingredients: Ingredient[] = [
       {
         id: 'flour',
@@ -441,17 +441,15 @@ describe('IngredientInventory', () => {
       </MemoryRouter>
     );
 
-    const recipeHeadings = screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent);
-    expect(recipeHeadings).toEqual(['Two available', 'One available']);
     expect(
-      screen.getAllByText('Still needed:')[0]?.parentElement?.textContent
-    ).toContain('Butter');
-    expect(screen.queryByRole('checkbox', { name: /^Butter$/ })).toBeNull();
+      screen.queryByRole('heading', {
+        name: 'Recipes from your ingredients',
+      })
+    ).toBeNull();
+    expect(screen.queryByText('Still needed:')).toBeNull();
   });
 
-  it('links ready recipes to their detail page', () => {
+  it('does not render ready recipe links', () => {
     render(
       <MemoryRouter>
         <IngredientInventory
@@ -517,8 +515,6 @@ describe('IngredientInventory', () => {
       </MemoryRouter>
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Ready to cook' }).getAttribute('href')
-    ).toBe('/recipes/recipe-ready');
+    expect(screen.queryByRole('link', { name: 'Ready to cook' })).toBeNull();
   });
 });

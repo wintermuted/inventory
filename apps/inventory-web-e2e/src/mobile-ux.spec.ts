@@ -231,6 +231,28 @@ test.describe('mobile inventory filters', () => {
     };
 
     await expectColumns(2);
+    await expect(
+      butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
+    ).toBeHidden();
+    await expect(butterCard.getByText('Dairy', { exact: true })).toBeHidden();
+    await expect(
+      butterCard.getByRole('button', { name: 'Edit image for Butter' })
+    ).toBeHidden();
+    const quantityBadge = butterCard.locator(
+      '[aria-label="Butter quantity remaining: unknown"]'
+    );
+    await expect(quantityBadge).toBeVisible();
+    await expect(quantityBadge).toHaveText('?');
+    const gridImage = await boundingBoxOf(
+      butterCard.getByRole('img', { name: 'Butter preview' })
+    );
+    const gridName = await boundingBoxOf(
+      butterCard.getByRole('link', { name: 'Butter', exact: true })
+    );
+    expect(gridName.y).toBeGreaterThanOrEqual(gridImage.y);
+    expect(gridName.y + gridName.height).toBeLessThanOrEqual(
+      gridImage.y + gridImage.height + 1
+    );
 
     await filters.click();
     const options = page.getByRole('group', {
@@ -239,11 +261,37 @@ test.describe('mobile inventory filters', () => {
     await options.getByRole('button', { name: 'List view' }).click();
     await page.getByRole('button', { name: 'Close filters' }).click();
     await expectColumns(1);
+    await expect(
+      butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
+    ).toBeVisible();
+    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
+    await expect(
+      butterCard.getByRole('button', { name: 'Edit image for Butter' })
+    ).toBeVisible();
+    await expect(quantityBadge).toBeHidden();
+    await butterCard
+      .getByRole('button', { name: 'Edit quantity for Butter' })
+      .click();
+    const quantityDialog = page.getByRole('dialog', {
+      name: 'Edit Butter quantity',
+    });
+    await quantityDialog.getByLabel('Unit system').selectOption('imperial');
+    await quantityDialog
+      .getByRole('combobox', { name: 'Unit', exact: true })
+      .selectOption('lb');
+    await quantityDialog.getByLabel('Total quantity').fill('2');
+    await quantityDialog.getByLabel('Quantity remaining').fill('0.5');
+    await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
 
     await filters.click();
     await options.getByRole('button', { name: 'Grid view' }).click();
     await page.getByRole('button', { name: 'Close filters' }).click();
     await expectColumns(2);
+    await expect(
+      butterCard.locator(
+        '[aria-label="Butter quantity remaining: 0.5 lb"]'
+      )
+    ).toHaveText('0.5 lb');
   });
 });
 
@@ -346,7 +394,7 @@ test.describe('mobile page chrome', () => {
 
     await navigateViaMenu(page, /Ingredients/);
     await expect(
-      page.getByRole('region', { name: 'Ingredients' })
+      page.getByRole('heading', { name: 'Ingredients', level: 1 })
     ).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
 
@@ -497,8 +545,14 @@ test.describe('mobile touch targets', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await navigateViaMenu(page, /Ingredients/);
     await expect(
-      page.getByRole('region', { name: 'Ingredients' })
+      page.getByRole('heading', { name: 'Ingredients', level: 1 })
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Ingredient view options' })
+      .getByRole('button', { name: 'List view' })
+      .click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
 
     // Inline name/location links sit in running text, which WCAG 2.5.8 exempts,
     // so only the discrete control clusters are measured here.
