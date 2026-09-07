@@ -305,14 +305,15 @@ test.describe('mobile inventory filters', () => {
     const butterAvailability = butterCard.getByRole('checkbox', {
       name: 'Butter',
       exact: true,
+      includeHidden: true,
     });
-    await expect(butterAvailability).toBeVisible();
+    await expect(butterAvailability).toBeHidden();
     await expect(butterAvailability).toBeChecked();
     const listCategory = butterCard.getByText('Dairy', { exact: true });
     await expect(listCategory).toBeVisible();
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
-    ).toBeVisible();
+    ).toBeHidden();
     await expect(quantityButton).toBeHidden();
     const listImage = await boundingBoxOf(butterImage);
     const listName = await boundingBoxOf(

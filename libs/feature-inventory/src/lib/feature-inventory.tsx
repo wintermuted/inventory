@@ -1221,7 +1221,7 @@ function CatalogPage({
                     <div className={styles.itemCardActions}>
                       <button
                         aria-label={`Edit image for ${item.name}`}
-                        className="btn btn-sm btn-secondary-neutral"
+                        className={`${styles.imageEditButton} btn btn-sm btn-secondary-neutral`}
                         type="button"
                         onClick={() => openImageEditor(item)}
                       >
