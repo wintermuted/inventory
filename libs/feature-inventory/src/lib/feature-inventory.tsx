@@ -1417,7 +1417,6 @@ export function IngredientInventory({
             <h2 id="edit-quantity-title">
               Edit {quantityIngredient?.name ?? 'ingredient'} quantity
             </h2>
-            <p>Track the total amount and how much remains.</p>
           </div>
           <QuantityFields
             idPrefix="edit-ingredient"

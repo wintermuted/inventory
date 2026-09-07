@@ -415,7 +415,6 @@ export function IngredientDetailPage({
             <h2 id="ingredient-quantity-dialog-title">
               Update {ingredient.name} quantity
             </h2>
-            <p>Track the total amount and how much remains.</p>
           </div>
           <QuantityFields
             idPrefix="detail-ingredient"
