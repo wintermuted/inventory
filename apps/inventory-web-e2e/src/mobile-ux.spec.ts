@@ -216,6 +216,22 @@ test.describe('mobile inventory filters', () => {
       name: 'Filters',
       exact: true,
     });
+    await filters.click();
+    const filterPanel = page.getByRole('complementary', {
+      name: 'Filter controls',
+    });
+    await expect(filterPanel.getByLabel('Sort by')).toBeVisible();
+    await filterPanel.getByLabel('Sort direction').selectOption('descending');
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+    await expect(
+      page.getByRole('article').first().getByRole('link', {
+        name: 'Sugar',
+        exact: true,
+      })
+    ).toBeVisible();
+    await filters.click();
+    await filterPanel.getByLabel('Sort direction').selectOption('ascending');
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
 
     const expectColumns = async (columns: 1 | 2) => {
       const butter = await boundingBoxOf(butterCard);
