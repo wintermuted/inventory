@@ -343,6 +343,22 @@ describe('IngredientInventory', () => {
               source: 'starter',
               updatedAt: '2026-01-01T00:00:00.000Z',
             },
+            {
+              ...detailIngredient,
+              id: 'ingredient-2',
+              name: 'Eggs',
+              normalizedName: 'eggs',
+              inKitchen: true,
+              present: false,
+            },
+            {
+              ...detailIngredient,
+              id: 'ingredient-3',
+              name: 'Milk',
+              normalizedName: 'milk',
+              inKitchen: false,
+              present: false,
+            },
           ]}
           tools={[]}
           recipes={[]}
@@ -356,6 +372,15 @@ describe('IngredientInventory', () => {
     );
 
     expect(screen.getByText('Flour')).toBeTruthy();
+    const eggsCard = screen
+      .getByRole('link', { name: 'Eggs' })
+      .closest('article');
+    if (!eggsCard) {
+      throw new Error('Expected Eggs to render in an ingredient card.');
+    }
+    expect(within(eggsCard).getByText('Out of stock')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
+    expect(screen.getByText('1 of 2 in stock')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')
     ).toBe('/locations/location-pantry');

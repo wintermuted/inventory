@@ -231,6 +231,14 @@ test.describe('mobile inventory filters', () => {
     };
 
     await expectColumns(2);
+    const butterImage = butterCard.getByRole('img', {
+      name: 'Butter preview',
+    });
+    const outOfStock = butterCard.getByText('Out of stock', {
+      exact: true,
+    });
+    await expect(outOfStock).toBeVisible();
+    await expect(butterImage).toHaveCSS('filter', 'grayscale(1)');
     await expect(
       butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
     ).toBeHidden();
@@ -281,9 +289,7 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
-    const gridImage = await boundingBoxOf(
-      butterCard.getByRole('img', { name: 'Butter preview' })
-    );
+    const gridImage = await boundingBoxOf(butterImage);
     const gridName = await boundingBoxOf(
       butterCard.getByRole('link', { name: 'Butter', exact: true })
     );
@@ -299,9 +305,14 @@ test.describe('mobile inventory filters', () => {
     await options.getByRole('button', { name: 'List view' }).click();
     await page.getByRole('button', { name: 'Close filters' }).click();
     await expectColumns(1);
-    await expect(
-      butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
-    ).toBeVisible();
+    const butterAvailability = butterCard.getByRole('checkbox', {
+      name: 'Butter',
+      exact: true,
+    });
+    await expect(butterAvailability).toBeVisible();
+    await expect(butterAvailability).not.toBeChecked();
+    await butterAvailability.check();
+    await expect(butterAvailability).toBeChecked();
     await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
@@ -317,6 +328,8 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
+    await expect(outOfStock).toHaveCount(0);
+    await expect(butterImage).toHaveCSS('filter', 'none');
   });
 });
 

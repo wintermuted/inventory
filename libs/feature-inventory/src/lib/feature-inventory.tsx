@@ -541,12 +541,12 @@ function CatalogPage({
         summary={
           <span className="wm-badge">
             {
-              items.filter(
+              kitchenItems.filter(
                 (item) => pendingSelections[item.id] ?? item.selected
               ).length
             }{' '}
-            of {items.length}{' '}
-            {noun === 'ingredient' ? 'available' : 'owned'}
+            of {kitchenItems.length}{' '}
+            {noun === 'ingredient' ? 'in stock' : 'owned'}
           </span>
         }
       >
@@ -1098,6 +1098,9 @@ function CatalogPage({
                   item.remainingQuantity == null
                     ? null
                     : `${item.remainingQuantity} ${item.quantityUnit ?? ''}`.trim();
+                const selected =
+                  pendingSelections[item.id] ?? item.selected;
+                const outOfStock = noun === 'ingredient' && !selected;
                 return (
                   <article
                     className={`${styles.itemCard} wm-card ${
@@ -1106,7 +1109,7 @@ function CatalogPage({
                         : stockStatus === 'unknown'
                         ? styles.itemUnknownQuantity
                         : ''
-                    }`}
+                    } ${outOfStock ? styles.itemOutOfStock : ''}`}
                     key={item.id}
                   >
                   <PreviewImage
@@ -1114,6 +1117,9 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
+                  {outOfStock ? (
+                    <span className={styles.outOfStockBadge}>Out of stock</span>
+                  ) : null}
                   {noun === 'ingredient' && onEditQuantity ? (
                     <button
                       aria-label={`Set ${item.name} quantity, currently ${
@@ -1131,7 +1137,7 @@ function CatalogPage({
                       <input
                         aria-label={item.name}
                         type="checkbox"
-                        checked={pendingSelections[item.id] ?? item.selected}
+                        checked={selected}
                         onChange={(event) =>
                           void toggle(item.id, event.currentTarget.checked)
                         }
@@ -1389,7 +1395,7 @@ export function IngredientInventory({
         noun="ingredient"
         viewOptions
         title="Ingredients"
-        description="Mark the ingredients currently available in your kitchen."
+        description="Manage your ingredient library and mark what is currently in stock."
         managedLocations={locations}
         locationOptions={locations.map((location) => location.name)}
         items={ingredients.map((ingredient) => ({
