@@ -154,27 +154,31 @@ export function LocationsPage({
         navigationPath="/locations"
         action={
           <button
-            className="btn btn-sm btn-primary-neutral"
+            aria-label="Add location"
+            className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => openEditor()}
           >
             <Plus aria-hidden="true" size={18} />
-            Add location
+            <span className="wm-mobile-action-label">Add location</span>
           </button>
         }
       />
 
-      <FilterPanel>
-        <label className={styles.search}>
-          <Search aria-hidden="true" size={18} />
-          <input
-            aria-label="Search locations"
-            type="search"
-            value={searchQuery}
-            placeholder="Search locations, rooms, or stored items"
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
-          />
-        </label>
+      <FilterPanel
+        search={
+          <label className={styles.search}>
+            <Search aria-hidden="true" size={18} />
+            <input
+              aria-label="Search locations"
+              type="search"
+              value={searchQuery}
+              placeholder="Search locations, rooms, or stored items"
+              onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            />
+          </label>
+        }
+      >
         <div
           aria-label="Location view options"
           className={styles.viewOptions}

@@ -1,5 +1,11 @@
 import { Ingredient } from '@inventory/domain';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { IngredientInventory } from './feature-inventory';
@@ -177,9 +183,11 @@ describe('IngredientDetailPage', () => {
     fireEvent.change(screen.getByLabelText('Total quantity'), {
       target: { value: '4' },
     });
-    fireEvent.change(screen.getByLabelText('Quantity remaining'), {
-      target: { value: '3' },
+    fireEvent.click(screen.getByRole('radio', { name: 'Percentage' }));
+    fireEvent.change(screen.getByLabelText('Percentage remaining'), {
+      target: { value: '25' },
     });
+    expect(screen.getByText('Estimated: 1 g')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
     await waitFor(() =>
       expect(onSetQuantity).toHaveBeenCalledWith(
@@ -187,7 +195,34 @@ describe('IngredientDetailPage', () => {
         'metric',
         'g',
         4,
-        3
+        1
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update quantity' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Count' }));
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Total quantity'), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Amount' }));
+    fireEvent.change(screen.getByLabelText('Quantity remaining'), {
+      target: { value: '6' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Percentage' }));
+    expect(screen.getByLabelText('Percentage remaining')).toHaveProperty(
+      'value',
+      '50'
+    );
+    expect(screen.getByText('Estimated: 6 units')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
+    await waitFor(() =>
+      expect(onSetQuantity).toHaveBeenLastCalledWith(
+        'ingredient-detail',
+        'metric',
+        'units',
+        12,
+        6
       )
     );
   });
@@ -254,12 +289,23 @@ describe('IngredientInventory', () => {
     ).toBe('/ingredients/ingredient-detail');
     const filters = screen.getByRole('button', { name: 'Filters' });
     expect(filters.getAttribute('aria-expanded')).toBe('false');
+    const filterPanel = screen.getByRole('complementary', {
+      name: 'Filter controls',
+    });
+    expect(
+      filterPanel.contains(screen.getByLabelText('Search ingredients'))
+    ).toBe(false);
     fireEvent.click(filters);
     expect(filters.getAttribute('aria-expanded')).toBe('true');
     expect(
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    fireEvent.click(
+      within(filterPanel).getByRole('button', { name: 'Close filters' })
+    );
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(filters);
   });
 
   it('renders inventory items', () => {
@@ -297,6 +343,22 @@ describe('IngredientInventory', () => {
               source: 'starter',
               updatedAt: '2026-01-01T00:00:00.000Z',
             },
+            {
+              ...detailIngredient,
+              id: 'ingredient-2',
+              name: 'Eggs',
+              normalizedName: 'eggs',
+              inKitchen: true,
+              present: false,
+            },
+            {
+              ...detailIngredient,
+              id: 'ingredient-3',
+              name: 'Milk',
+              normalizedName: 'milk',
+              inKitchen: false,
+              present: false,
+            },
           ]}
           tools={[]}
           recipes={[]}
@@ -310,13 +372,22 @@ describe('IngredientInventory', () => {
     );
 
     expect(screen.getByText('Flour')).toBeTruthy();
+    const eggsCard = screen
+      .getByRole('link', { name: 'Eggs' })
+      .closest('article');
+    if (!eggsCard) {
+      throw new Error('Expected Eggs to render in an ingredient card.');
+    }
+    expect(within(eggsCard).getByText('Out of stock')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
+    expect(screen.getByText('1 of 2 in stock')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')
     ).toBe('/locations/location-pantry');
     expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
   });
 
-  it('shows partial recipe matches with the closest recipe first', () => {
+  it('does not render partial recipe suggestions', () => {
     const ingredients: Ingredient[] = [
       {
         id: 'flour',
@@ -424,17 +495,15 @@ describe('IngredientInventory', () => {
       </MemoryRouter>
     );
 
-    const recipeHeadings = screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent);
-    expect(recipeHeadings).toEqual(['Two available', 'One available']);
     expect(
-      screen.getAllByText('Still needed:')[0]?.parentElement?.textContent
-    ).toContain('Butter');
-    expect(screen.queryByRole('checkbox', { name: /^Butter$/ })).toBeNull();
+      screen.queryByRole('heading', {
+        name: 'Recipes from your ingredients',
+      })
+    ).toBeNull();
+    expect(screen.queryByText('Still needed:')).toBeNull();
   });
 
-  it('links ready recipes to their detail page', () => {
+  it('does not render ready recipe links', () => {
     render(
       <MemoryRouter>
         <IngredientInventory
@@ -500,8 +569,6 @@ describe('IngredientInventory', () => {
       </MemoryRouter>
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Ready to cook' }).getAttribute('href')
-    ).toBe('/recipes/recipe-ready');
+    expect(screen.queryByRole('link', { name: 'Ready to cook' })).toBeNull();
   });
 });
