@@ -2512,6 +2512,28 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   await expect(
     page.getByRole('checkbox', { name: /^Butter/ }).locator('..')
   ).toContainText('0.5 of 2 lb remaining');
+
+  await page.getByRole('button', { name: 'Edit quantity for Eggs' }).click();
+  const eggsDialog = page.getByRole('dialog', {
+    name: 'Edit Eggs quantity',
+  });
+  await eggsDialog.getByRole('radio', { name: 'Count' }).check();
+  await expect(
+    eggsDialog.getByRole('combobox', { name: 'Unit', exact: true })
+  ).toHaveCount(0);
+  await eggsDialog.getByLabel('Total quantity').fill('12');
+  await eggsDialog.getByLabel('Quantity remaining').fill('6');
+  await eggsDialog.getByRole('radio', { name: 'Percentage' }).check();
+  await expect(
+    eggsDialog.getByRole('slider', { name: 'Percentage remaining' })
+  ).toHaveValue('50');
+  await expect(eggsDialog.getByText('Estimated: 6 units')).toBeVisible();
+  await eggsDialog.getByRole('button', { name: 'Save quantity' }).click();
+
+  await expect(eggsDialog).toBeHidden();
+  await expect(
+    page.getByRole('checkbox', { name: /^Eggs/ }).locator('..')
+  ).toContainText('6 of 12 units remaining');
 });
 
 test('shows editable ingredient previews and tool placeholders', async ({
