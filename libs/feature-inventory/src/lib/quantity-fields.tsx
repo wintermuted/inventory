@@ -233,36 +233,40 @@ export function QuantityFields({
           <label htmlFor={`${idPrefix}-remaining-percentage`}>
             Percentage remaining
           </label>
-          <div className={styles.percentageSliderRow}>
-            <input
-              aria-describedby={`${idPrefix}-remaining-estimate`}
-              id={`${idPrefix}-remaining-percentage`}
-              list={`${idPrefix}-remaining-stops`}
-              max="100"
-              min="0"
-              step={remainingPercentageStep}
-              type="range"
-              value={remainingPercentage}
-              onChange={(event) =>
-                changeRemainingPercentage(event.currentTarget.value)
-              }
-            />
-            <output htmlFor={`${idPrefix}-remaining-percentage`}>
-              {remainingPercentage}%
-            </output>
-          </div>
+          <input
+            aria-describedby={`${idPrefix}-remaining-estimate`}
+            className={styles.percentageSlider}
+            id={`${idPrefix}-remaining-percentage`}
+            list={`${idPrefix}-remaining-stops`}
+            max="100"
+            min="0"
+            step={remainingPercentageStep}
+            type="range"
+            value={remainingPercentage}
+            onChange={(event) =>
+              changeRemainingPercentage(event.currentTarget.value)
+            }
+          />
           <datalist id={`${idPrefix}-remaining-stops`}>
             {remainingPercentageStops.map((stop) => (
               <option key={stop} value={stop} />
             ))}
           </datalist>
-          <span
-            aria-live="polite"
-            className={styles.quantityEstimate}
-            id={`${idPrefix}-remaining-estimate`}
-          >
-            Estimated: {estimatedRemainingQuantity} {quantityUnit}
-          </span>
+          <div className={styles.percentageSummary}>
+            <output
+              className={styles.percentageValue}
+              htmlFor={`${idPrefix}-remaining-percentage`}
+            >
+              {remainingPercentage}%
+            </output>
+            <span
+              aria-live="polite"
+              className={styles.quantityEstimate}
+              id={`${idPrefix}-remaining-estimate`}
+            >
+              Estimated: {estimatedRemainingQuantity} {quantityUnit}
+            </span>
+          </div>
         </div>
       )}
     </div>
