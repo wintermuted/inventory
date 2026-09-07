@@ -260,7 +260,21 @@ test.describe('mobile inventory filters', () => {
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption('lb');
     await quantityDialog.getByLabel('Total quantity').fill('2');
-    await quantityDialog.getByLabel('Quantity remaining').fill('0.5');
+    await expect(
+      quantityDialog.getByRole('radio', { name: 'Amount' })
+    ).toBeChecked();
+    await quantityDialog
+      .getByRole('radio', { name: 'Percentage' })
+      .check();
+    const percentageSlider = quantityDialog.getByRole('slider', {
+      name: 'Percentage remaining',
+    });
+    await percentageSlider.press('ArrowRight');
+    await expect(percentageSlider).toHaveValue('12.5');
+    await expect(quantityDialog.getByText('Estimated: 0.25 lb')).toBeVisible();
+    await percentageSlider.press('ArrowRight');
+    await expect(percentageSlider).toHaveValue('25');
+    await expect(quantityDialog.getByText('Estimated: 0.5 lb')).toBeVisible();
     await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
     await expect(
       butterCard.getByRole('button', {

@@ -183,9 +183,11 @@ describe('IngredientDetailPage', () => {
     fireEvent.change(screen.getByLabelText('Total quantity'), {
       target: { value: '4' },
     });
-    fireEvent.change(screen.getByLabelText('Quantity remaining'), {
-      target: { value: '3' },
+    fireEvent.click(screen.getByRole('radio', { name: 'Percentage' }));
+    fireEvent.change(screen.getByLabelText('Percentage remaining'), {
+      target: { value: '25' },
     });
+    expect(screen.getByText('Estimated: 1 g')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
     await waitFor(() =>
       expect(onSetQuantity).toHaveBeenCalledWith(
@@ -193,7 +195,7 @@ describe('IngredientDetailPage', () => {
         'metric',
         'g',
         4,
-        3
+        1
       )
     );
   });
