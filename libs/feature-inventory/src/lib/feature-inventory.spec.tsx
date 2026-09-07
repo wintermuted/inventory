@@ -301,6 +301,14 @@ describe('IngredientInventory', () => {
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    expect(
+      screen.getByLabelText('Sort by').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Sort by: Name');
+    expect(
+      screen.getByLabelText('Sort direction').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Ascending');
     fireEvent.click(
       within(filterPanel).getByRole('button', { name: 'Close filters' })
     );
