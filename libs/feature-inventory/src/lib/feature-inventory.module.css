@@ -678,11 +678,17 @@
   }
 
   .catalogList .catalogImage span,
+  .catalogList .item input,
   .catalogList .itemLocation,
   .catalogList .itemQuantity,
   .catalogList .itemTags,
-  .catalogList .stockBadge {
+  .catalogList .stockBadge,
+  .catalogList .imageEditButton {
     display: none;
+  }
+
+  .catalogList .itemCardContent {
+    padding-right: 3rem;
   }
 
   .catalogList .catalogImage svg {
