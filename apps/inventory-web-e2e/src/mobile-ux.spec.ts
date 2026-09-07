@@ -308,11 +308,26 @@ test.describe('mobile inventory filters', () => {
     });
     await expect(butterAvailability).toBeVisible();
     await expect(butterAvailability).toBeChecked();
-    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
+    const listCategory = butterCard.getByText('Dairy', { exact: true });
+    await expect(listCategory).toBeVisible();
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
     ).toBeVisible();
     await expect(quantityButton).toBeHidden();
+    const listImage = await boundingBoxOf(butterImage);
+    const listName = await boundingBoxOf(
+      butterCard.getByRole('link', { name: 'Butter', exact: true })
+    );
+    const listCategoryBox = await boundingBoxOf(listCategory);
+    expect(listImage.width).toBe(56);
+    expect(listImage.height).toBe(56);
+    expect(listName.x).toBeGreaterThan(listImage.x + listImage.width);
+    expect(listCategoryBox.x).toBe(listName.x);
+    expect(listCategoryBox.y).toBeGreaterThan(listName.y);
+    await expect(butterCard.getByText('Location:', { exact: true })).toBeHidden();
+    await expect(
+      butterCard.getByText('0.5 of 2 lb remaining', { exact: true })
+    ).toBeHidden();
 
     await filters.click();
     await options.getByRole('button', { name: 'Grid view' }).click();
