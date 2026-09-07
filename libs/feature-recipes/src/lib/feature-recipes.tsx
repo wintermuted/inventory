@@ -45,7 +45,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
+import {
+  FormEvent,
+  KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import { currentMealPlanDateKeys } from './meal-plan';
@@ -972,6 +979,8 @@ export function RecipesPage({
   const [activePageTab, setActivePageTab] = useState<RecipesPageTab>(
     mode === 'cookbooks' ? 'cookbooks' : 'all'
   );
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
+  const previousModeRef = useRef(mode);
   const [activeGroup, setActiveGroup] = useState('all');
   const [bookDialogOpen, setBookDialogOpen] = useState(false);
   const [bookDraft, setBookDraft] =
@@ -979,10 +988,33 @@ export function RecipesPage({
   const [bookError, setBookError] = useState('');
 
   useEffect(() => {
+    if (previousModeRef.current === mode) {
+      return;
+    }
+    previousModeRef.current = mode;
     setActivePageTab(mode === 'cookbooks' ? 'cookbooks' : 'all');
     setActiveGroup('all');
     setFiltersExpanded(false);
-  }, [mode]);
+    if (filtersExpanded) {
+      requestAnimationFrame(() => filterToggleRef.current?.focus());
+    }
+  }, [filtersExpanded, mode]);
+
+  useEffect(() => {
+    if (!filtersExpanded) {
+      return;
+    }
+
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFiltersExpanded(false);
+        filterToggleRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [filtersExpanded]);
 
   const collectedBooks = recipeBooks.filter((book) => book.inCollection);
   const libraryBooks = recipeBooks.filter(
@@ -1157,16 +1189,33 @@ export function RecipesPage({
         }
         action={
           mode === 'recipes' ? (
-            <Link className="btn btn-sm btn-primary-neutral" to="/recipes/new">
+            <Link
+              aria-label="New recipe"
+              className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
+              to="/recipes/new"
+            >
               <Plus aria-hidden="true" size={18} />
-              New recipe
+              <span className="wm-mobile-action-label">New recipe</span>
             </Link>
           ) : undefined
         }
       />
 
       <div className={styles.recipeToolbar}>
+        {isRecipeTab ? (
+          <label className={styles.recipeSearch}>
+            <Search aria-hidden="true" size={18} />
+            <span className="sr-only">Search recipes</span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Search recipes"
+            />
+          </label>
+        ) : null}
         <button
+          ref={filterToggleRef}
+          aria-label="Filters"
           aria-controls="recipe-filter-controls"
           aria-expanded={filtersExpanded}
           className={`btn btn-sm btn-secondary-neutral ${styles.filterToggle}`}
@@ -1174,14 +1223,40 @@ export function RecipesPage({
           onClick={() => setFiltersExpanded((current) => !current)}
         >
           <SlidersHorizontal aria-hidden="true" size={18} />
-          Filters
+          <span className={styles.filterToggleLabel}>Filters</span>
         </button>
-        <div
+        {filtersExpanded ? (
+          <button
+            aria-label="Dismiss filters"
+            className={styles.recipeFilterScrim}
+            type="button"
+            onClick={() => {
+              setFiltersExpanded(false);
+              filterToggleRef.current?.focus();
+            }}
+          />
+        ) : null}
+        <aside
+          aria-label="Recipe filters"
           className={`${styles.recipeFilterControls} ${
             filtersExpanded ? styles.recipeFilterControlsOpen : ''
           }`}
           id="recipe-filter-controls"
         >
+          <div className={styles.recipeFilterHeader}>
+            <strong>Filters</strong>
+            <button
+              aria-label="Close filters"
+              className={styles.recipeFilterClose}
+              type="button"
+              onClick={() => {
+                setFiltersExpanded(false);
+                filterToggleRef.current?.focus();
+              }}
+            >
+              <X aria-hidden="true" size={20} />
+            </button>
+          </div>
           <div
             aria-label="Recipe sections"
             className={styles.pageTabs}
@@ -1211,15 +1286,6 @@ export function RecipesPage({
           </div>
           {isRecipeTab ? (
             <div className={styles.recipeDetailedFilters}>
-              <label className={styles.recipeSearch}>
-                <Search aria-hidden="true" size={18} />
-                <span className="sr-only">Search recipes</span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.currentTarget.value)}
-                  placeholder="Search recipes"
-                />
-              </label>
               <label className={styles.groupSelect}>
                 Time
                 <select
@@ -1313,7 +1379,7 @@ export function RecipesPage({
               </div>
             </div>
           ) : null}
-        </div>
+        </aside>
         {isRecipeTab ? (
           <span className={`wm-badge ${styles.recipeResultCount}`}>
             {filteredRecipes.length} of {displayedRecipes.length} recipes

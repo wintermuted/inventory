@@ -80,16 +80,27 @@ test.describe('mobile recipe sections', () => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
 
-    const filters = page.getByRole('button', { name: 'Filters' });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
     const search = page.getByLabel('Search recipes');
+    const filterLabel = filters.getByText('Filters');
+    const filterPanel = page.getByRole('complementary', {
+      name: 'Recipe filters',
+    });
     const sections = page.getByRole('tablist', { name: 'Recipe sections' });
     await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    await expect(filterLabel).toBeHidden();
+    await expect(filterPanel).toBeHidden();
     await expect(sections).toBeHidden();
-    await expect(search).toBeHidden();
+    await expect(search).toBeVisible();
     await expect(page.getByText('18 of 18 recipes')).toBeVisible();
 
     await filters.click();
     await expect(filters).toHaveAttribute('aria-expanded', 'true');
+    await expect(filterPanel).toBeVisible();
+    await expect(filterPanel).toHaveCSS('position', 'fixed');
     await expect(sections).toBeVisible();
     await expect(search).toBeVisible();
     await search.fill('Braised Beef and Carrots');
@@ -101,8 +112,9 @@ test.describe('mobile recipe sections', () => {
       })
     ).toBeVisible();
 
-    await filters.click();
-    await expect(search).toBeHidden();
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+    await expect(filterPanel).toBeHidden();
+    await expect(search).toBeVisible();
     await expect(page.getByText('1 of 18 recipes')).toBeVisible();
   });
 
@@ -112,7 +124,10 @@ test.describe('mobile recipe sections', () => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
 
-    const filters = page.getByRole('button', { name: 'Filters' });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
     const tablist = page.getByRole('tablist', { name: 'Recipe sections' });
     await filters.click();
     await expect(tablist).toBeVisible();
@@ -159,22 +174,197 @@ test.describe('mobile inventory filters', () => {
       await page.setViewportSize(NARROW_VIEWPORT);
       await navigateViaMenu(page, destination.navigation);
 
-      const filters = page.getByRole('button', { name: 'Filters' });
+      const filters = page.getByRole('button', {
+        name: 'Filters',
+        exact: true,
+      });
       const search = page.getByLabel(destination.search);
+      const filterPanel = page.getByRole('complementary', {
+        name: 'Filter controls',
+      });
       await expect(filters).toHaveAttribute('aria-expanded', 'false');
-      await expect(search).toBeHidden();
-
-      await filters.click();
-      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(filters.getByText('Filters')).toBeHidden();
+      await expect(filterPanel).toBeHidden();
       await expect(search).toBeVisible();
 
       await filters.click();
-      await expect(search).toBeHidden();
+      await expect(filters).toHaveAttribute('aria-expanded', 'true');
+      await expect(filterPanel).toBeVisible();
+      await expect(filterPanel).toHaveCSS('position', 'fixed');
+      await expect(search).toBeVisible();
+
+      await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+      await expect(filterPanel).toBeHidden();
+      await expect(search).toBeVisible();
+      await expect(filters).toBeFocused();
     });
   }
+
+  test('switches ingredients between two-column grid and list views', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Ingredients');
+
+    const butterCard = page.getByRole('article').filter({
+      has: page.getByRole('link', { name: 'Butter', exact: true }),
+    });
+    const eggsCard = page.getByRole('article').filter({
+      has: page.getByRole('link', { name: 'Eggs', exact: true }),
+    });
+    const filters = page.getByRole('button', {
+      name: 'Filters',
+      exact: true,
+    });
+
+    const expectColumns = async (columns: 1 | 2) => {
+      const butter = await boundingBoxOf(butterCard);
+      const eggs = await boundingBoxOf(eggsCard);
+
+      if (columns === 2) {
+        expect(Math.abs(butter.y - eggs.y)).toBeLessThanOrEqual(1);
+        expect(eggs.x).toBeGreaterThan(butter.x + butter.width - 1);
+      } else {
+        expect(eggs.y).toBeGreaterThan(butter.y + butter.height - 1);
+        expect(Math.abs(butter.x - eggs.x)).toBeLessThanOrEqual(1);
+      }
+    };
+
+    await expectColumns(2);
+    const butterImage = butterCard.getByRole('img', {
+      name: 'Butter preview',
+    });
+    const outOfStock = butterCard.getByText('Out of stock', {
+      exact: true,
+    });
+    await expect(outOfStock).toBeVisible();
+    await expect(butterImage).toHaveCSS('filter', 'grayscale(1)');
+    await expect(
+      butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
+    ).toBeHidden();
+    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
+    await expect(
+      butterCard.getByRole('button', { name: 'Edit image for Butter' })
+    ).toBeHidden();
+    const quantityButton = butterCard.getByRole('button', {
+      name: 'Set Butter quantity, currently unknown',
+    });
+    await expect(quantityButton).toBeVisible();
+    await expect(quantityButton).toHaveText('?');
+    const quantityButtonBox = await boundingBoxOf(quantityButton);
+    expect(quantityButtonBox.width).toBe(44);
+    expect(quantityButtonBox.height).toBe(44);
+    await quantityButton.click();
+    const quantityDialog = page.getByRole('dialog', {
+      name: 'Edit Butter quantity',
+    });
+    await expect(
+      quantityDialog.getByText('Track the total amount and how much remains.')
+    ).toHaveCount(0);
+    await quantityDialog
+      .getByRole('radio', { name: 'Imperial' })
+      .check();
+    await quantityDialog
+      .getByRole('combobox', { name: 'Unit', exact: true })
+      .selectOption('lb');
+    await quantityDialog.getByLabel('Total quantity').fill('2');
+    await expect(
+      quantityDialog.getByRole('radio', { name: 'Amount' })
+    ).toBeChecked();
+    await quantityDialog
+      .getByRole('radio', { name: 'Percentage' })
+      .check();
+    const percentageSlider = quantityDialog.getByRole('slider', {
+      name: 'Percentage remaining',
+    });
+    await percentageSlider.press('ArrowRight');
+    await expect(percentageSlider).toHaveValue('12.5');
+    await expect(quantityDialog.getByText('Estimated: 0.25 lb')).toBeVisible();
+    await percentageSlider.press('ArrowRight');
+    await expect(percentageSlider).toHaveValue('25');
+    await expect(quantityDialog.getByText('Estimated: 0.5 lb')).toBeVisible();
+    await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+    await expect(
+      butterCard.getByRole('button', {
+        name: 'Set Butter quantity, currently 0.5 lb',
+      })
+    ).toHaveText('0.5 lb');
+    const gridImage = await boundingBoxOf(butterImage);
+    const gridName = await boundingBoxOf(
+      butterCard.getByRole('link', { name: 'Butter', exact: true })
+    );
+    expect(gridName.y).toBeGreaterThanOrEqual(gridImage.y);
+    expect(gridName.y + gridName.height).toBeLessThanOrEqual(
+      gridImage.y + gridImage.height + 1
+    );
+
+    await filters.click();
+    const options = page.getByRole('group', {
+      name: 'Ingredient view options',
+    });
+    await options.getByRole('button', { name: 'List view' }).click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expectColumns(1);
+    const butterAvailability = butterCard.getByRole('checkbox', {
+      name: 'Butter',
+      exact: true,
+    });
+    await expect(butterAvailability).toBeVisible();
+    await expect(butterAvailability).not.toBeChecked();
+    await butterAvailability.check();
+    await expect(butterAvailability).toBeChecked();
+    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
+    await expect(
+      butterCard.getByRole('button', { name: 'Edit image for Butter' })
+    ).toBeVisible();
+    await expect(quantityButton).toBeHidden();
+
+    await filters.click();
+    await options.getByRole('button', { name: 'Grid view' }).click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expectColumns(2);
+    await expect(
+      butterCard.getByRole('button', {
+        name: 'Set Butter quantity, currently 0.5 lb',
+      })
+    ).toHaveText('0.5 lb');
+    await expect(outOfStock).toHaveCount(0);
+    await expect(butterImage).toHaveCSS('filter', 'none');
+  });
 });
 
 test.describe('mobile page chrome', () => {
+  test('shows page add actions as accessible icon buttons', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+
+    const destinations = [
+      { navigation: 'Leftovers', action: 'Add leftovers' },
+      { navigation: 'My Recipes', action: 'New recipe' },
+      { navigation: 'Ingredients', action: 'Add ingredient' },
+      { navigation: 'Tools', action: 'Add tool' },
+      { navigation: 'Locations', action: 'Add location' },
+    ];
+
+    for (const destination of destinations) {
+      await navigateViaMenu(page, destination.navigation);
+      const button = page.getByRole('main').getByRole('button', {
+        name: destination.action,
+      });
+      const link = page.getByRole('main').getByRole('link', {
+        name: destination.action,
+      });
+      const control = (await button.count()) > 0 ? button : link;
+
+      await expect(control).toBeVisible();
+      await expect(
+        control.getByText(destination.action, { exact: true })
+      ).toBeHidden();
+      const box = await boundingBoxOf(control);
+      expect(box.width).toBe(44);
+      expect(box.height).toBe(44);
+    }
+  });
+
   test('uses the compact recipes header across primary pages', async ({
     page,
   }) => {
@@ -229,16 +419,20 @@ test.describe('mobile page chrome', () => {
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'My Recipes');
+    await expect(
+      page.getByRole('heading', { name: 'My Recipes', level: 1 })
+    ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const scrolledOffset = await page.evaluate(() => window.scrollY);
     expect(
       scrolledOffset,
-      'expected discover to be tall enough to scroll'
+      'expected My Recipes to be tall enough to scroll'
     ).toBeGreaterThan(200);
 
     await navigateViaMenu(page, /Ingredients/);
     await expect(
-      page.getByRole('region', { name: 'Ingredients' })
+      page.getByRole('heading', { name: 'Ingredients', level: 1 })
     ).toBeVisible();
     expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
 
@@ -309,7 +503,9 @@ test.describe('mobile primary navigation', () => {
       'Locations',
       'Settings',
     ]) {
-      const link = menu.getByRole('link', { name: new RegExp(label) });
+      const link = menu.getByRole('link', {
+        name: label === 'Recipes' ? /^Recipes\b/ : new RegExp(label),
+      });
       await expect(link).toBeVisible();
       const box = await boundingBoxOf(link);
       expect(box.x).toBeGreaterThanOrEqual(-1);
@@ -387,8 +583,14 @@ test.describe('mobile touch targets', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await navigateViaMenu(page, /Ingredients/);
     await expect(
-      page.getByRole('region', { name: 'Ingredients' })
+      page.getByRole('heading', { name: 'Ingredients', level: 1 })
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Ingredient view options' })
+      .getByRole('button', { name: 'List view' })
+      .click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
 
     // Inline name/location links sit in running text, which WCAG 2.5.8 exempts,
     // so only the discrete control clusters are measured here.

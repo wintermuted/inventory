@@ -4,12 +4,10 @@ import {
   KitchenLocation,
   MeasurementSystem,
   Recipe,
-  evaluateRecipe,
   ingredientQuantityStatus,
   normalizeName,
-  rankPartiallyMatchedRecipes,
 } from '@inventory/domain';
-import { PageHeader, PreviewImage, RecipePreviewImage } from '@inventory/ui';
+import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
   Image as ImageIcon,
   LayoutGrid,
@@ -511,7 +509,8 @@ function CatalogPage({
         navigationPath={noun === 'ingredient' ? '/ingredients' : '/tools'}
         action={
           <button
-            className="btn btn-sm btn-primary-neutral"
+            aria-label={`Add ${noun}`}
+            className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => {
               setAddError('');
@@ -520,33 +519,37 @@ function CatalogPage({
             }}
           >
             <Plus aria-hidden="true" size={18} />
-            Add {noun}
+            <span className="wm-mobile-action-label">Add {noun}</span>
           </button>
         }
       />
 
       <FilterPanel
+        search={
+          <label className={styles.search}>
+            <Search aria-hidden="true" size={18} />
+            <span className="sr-only">
+              Search {title.toLocaleLowerCase()}
+            </span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${title.toLocaleLowerCase()}`}
+            />
+          </label>
+        }
         summary={
           <span className="wm-badge">
             {
-              items.filter(
+              kitchenItems.filter(
                 (item) => pendingSelections[item.id] ?? item.selected
               ).length
             }{' '}
-            of {items.length}{' '}
-            {noun === 'ingredient' ? 'available' : 'owned'}
+            of {kitchenItems.length}{' '}
+            {noun === 'ingredient' ? 'in stock' : 'owned'}
           </span>
         }
       >
-        <label className={styles.search}>
-          <Search aria-hidden="true" size={18} />
-          <span className="sr-only">Search {title.toLocaleLowerCase()}</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${title.toLocaleLowerCase()}`}
-          />
-        </label>
         {viewOptions ? (
           <div
             aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} view options`}
@@ -1071,7 +1074,11 @@ function CatalogPage({
             ) : null}
             <div
               className={`${styles.catalog} ${
-                viewMode === 'list' ? styles.catalogList : ''
+                viewMode === 'list'
+                  ? styles.catalogList
+                  : noun === 'ingredient'
+                  ? styles.ingredientCatalogTiles
+                  : ''
               }`}
             >
               {group.items.map((item) => {
@@ -1087,6 +1094,13 @@ function CatalogPage({
                         remainingQuantity: item.remainingQuantity ?? null,
                       })
                     : 'known';
+                const remainingQuantity =
+                  item.remainingQuantity == null
+                    ? null
+                    : `${item.remainingQuantity} ${item.quantityUnit ?? ''}`.trim();
+                const selected =
+                  pendingSelections[item.id] ?? item.selected;
+                const outOfStock = noun === 'ingredient' && !selected;
                 return (
                   <article
                     className={`${styles.itemCard} wm-card ${
@@ -1095,7 +1109,7 @@ function CatalogPage({
                         : stockStatus === 'unknown'
                         ? styles.itemUnknownQuantity
                         : ''
-                    }`}
+                    } ${outOfStock ? styles.itemOutOfStock : ''}`}
                     key={item.id}
                   >
                   <PreviewImage
@@ -1103,12 +1117,27 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
+                  {outOfStock ? (
+                    <span className={styles.outOfStockBadge}>Out of stock</span>
+                  ) : null}
+                  {noun === 'ingredient' && onEditQuantity ? (
+                    <button
+                      aria-label={`Set ${item.name} quantity, currently ${
+                        remainingQuantity ?? 'unknown'
+                      }`}
+                      className={styles.mobileQuantityBadge}
+                      type="button"
+                      onClick={() => onEditQuantity(item)}
+                    >
+                      {remainingQuantity ?? '?'}
+                    </button>
+                  ) : null}
                   <div className={styles.itemCardContent}>
                     <div className={styles.item}>
                       <input
                         aria-label={item.name}
                         type="checkbox"
-                        checked={pendingSelections[item.id] ?? item.selected}
+                        checked={selected}
                         onChange={(event) =>
                           void toggle(item.id, event.currentTarget.checked)
                         }
@@ -1122,7 +1151,7 @@ function CatalogPage({
                             {item.name}
                           </Link>
                         </strong>
-                        <small>
+                        <small className={styles.itemCategory}>
                           {item.category}
                           {item.source === 'custom' ? ' · custom' : ''}
                         </small>
@@ -1303,8 +1332,6 @@ function CapacityFields({
 export function IngredientInventory({
   ingredients,
   locations,
-  tools,
-  recipes,
   onAdd,
   onAddFromCatalog,
   onSetImage,
@@ -1320,13 +1347,6 @@ export function IngredientInventory({
   const [remainingQuantity, setRemainingQuantity] = useState('0');
   const [quantityError, setQuantityError] = useState('');
   const [savingQuantity, setSavingQuantity] = useState(false);
-  const ingredientNames = new Map(
-    ingredients.map((ingredient) => [ingredient.id, ingredient.name])
-  );
-  const partialMatches = rankPartiallyMatchedRecipes(recipes, ingredients);
-  const readyRecipes = recipes
-    .filter((recipe) => evaluateRecipe(recipe, ingredients, tools).cookable)
-    .sort((left, right) => left.title.localeCompare(right.title));
 
   function openQuantityEditor(item: CatalogItem) {
     const ingredient = ingredients.find(({ id }) => id === item.id);
@@ -1375,7 +1395,7 @@ export function IngredientInventory({
         noun="ingredient"
         viewOptions
         title="Ingredients"
-        description="Mark the ingredients currently available in your kitchen."
+        description="Manage your ingredient library and mark what is currently in stock."
         managedLocations={locations}
         locationOptions={locations.map((location) => location.name)}
         items={ingredients.map((ingredient) => ({
@@ -1403,7 +1423,6 @@ export function IngredientInventory({
             <h2 id="edit-quantity-title">
               Edit {quantityIngredient?.name ?? 'ingredient'} quantity
             </h2>
-            <p>Track the total amount and how much remains.</p>
           </div>
           <QuantityFields
             idPrefix="edit-ingredient"
@@ -1438,67 +1457,6 @@ export function IngredientInventory({
           </div>
         </form>
       </dialog>
-
-      <section className={styles.partialRecipes} aria-labelledby="partial-recipes">
-        <div>
-          <h2 id="partial-recipes">Recipes from your ingredients</h2>
-          <p>
-            Start recipes that are ready now or see which ones are closest.
-          </p>
-        </div>
-        {readyRecipes.length > 0 || partialMatches.length > 0 ? (
-          <div className={styles.recipeList}>
-            {readyRecipes.map((recipe) => (
-              <article className="wm-card" key={recipe.id}>
-                <RecipePreviewImage
-                  className={styles.recipePreview}
-                  recipe={recipe}
-                />
-                <div className={styles.recipeProgress}>
-                  <div>
-                    <h3>{recipe.title}</h3>
-                    <p>Every required ingredient and tool is available.</p>
-                  </div>
-                  <Link
-                    className="btn btn-sm btn-primary-neutral"
-                    to={`/recipes/${encodeURIComponent(recipe.id)}`}
-                  >
-                    Ready to cook
-                  </Link>
-                </div>
-              </article>
-            ))}
-            {partialMatches.map((match) => (
-              <article className="wm-card" key={match.recipe.id}>
-                <RecipePreviewImage
-                  className={styles.recipePreview}
-                  recipe={match.recipe}
-                />
-                <div className={styles.recipeProgress}>
-                  <h3>{match.recipe.title}</h3>
-                  <span className="wm-badge">
-                    {match.availableIngredientCount} of{' '}
-                    {match.requiredIngredientCount} available
-                  </span>
-                </div>
-                <p>
-                  <strong>Still needed:</strong>{' '}
-                  {match.missingIngredientIds
-                    .map((id) => ingredientNames.get(id) ?? 'Unknown ingredient')
-                    .join(', ')}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="wm-empty-state">
-            <h3>No recipe matches yet</h3>
-            <p>
-              Select an ingredient to see recipes that are within reach.
-            </p>
-          </div>
-        )}
-      </section>
     </>
   );
 }

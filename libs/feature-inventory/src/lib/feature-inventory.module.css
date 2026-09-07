@@ -143,15 +143,97 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 0;
-  padding: 0.85rem;
+  padding: 0;
+  border: 0;
+}
+
+.unitSystem {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.unitSystem legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.unitSystemOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--wm-color-surface-muted);
   border: 1px solid var(--wm-color-border);
   border-radius: var(--wm-radius-md);
 }
 
-.quantityFields legend {
-  padding: 0 0.35rem;
-  font-size: 0.8rem;
+.unitSystemOption {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.unitSystemOption input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.unitSystemOption span {
+  display: grid;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--wm-radius-md) - 0.2rem);
+  place-items: center;
+  font-size: 0.85rem;
   font-weight: 800;
+}
+
+.unitSystemOption input:checked + span {
+  color: var(--wm-color-accent);
+  background: var(--wm-color-accent-soft);
+  border-color: var(--wm-color-accent-border);
+}
+
+.unitSystemOption input:focus-visible + span {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
+.quantityEstimate {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.percentageField {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.percentageSlider {
+  width: 100%;
+  min-width: 0;
+}
+
+.percentageValue {
+  font-weight: 800;
+}
+
+.percentageSummary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .tokenInput {
@@ -347,6 +429,27 @@
   margin: 0;
 }
 
+.itemOutOfStock .catalogImage {
+  filter: grayscale(1);
+}
+
+.outOfStockBadge {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 1;
+  width: fit-content;
+  padding: 0.2rem 0.45rem;
+  color: #fff;
+  background: rgb(0 0 0 / 78%);
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  backdrop-filter: blur(4px);
+}
+
 .itemCardContent {
   display: flex;
   align-items: center;
@@ -426,6 +529,10 @@
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
+.mobileQuantityBadge {
+  display: none;
+}
+
 .itemCardActions {
   position: absolute;
   top: 0.65rem;
@@ -449,45 +556,6 @@
 .item small {
   margin-top: 0.2rem;
   color: var(--wm-color-text-muted);
-}
-
-.partialRecipes {
-  display: grid;
-  gap: 1rem;
-  margin-top: 2rem;
-}
-
-.partialRecipes h2,
-.partialRecipes h3,
-.partialRecipes p {
-  margin: 0;
-}
-
-.partialRecipes > div > p,
-.recipeProgress p,
-.recipeList article > p {
-  margin-top: 0.35rem;
-  color: var(--wm-color-text-muted);
-}
-
-.recipeList {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.recipePreview {
-  height: 9rem;
-}
-
-.recipeProgress {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.recipeProgress > div {
-  min-width: 0;
 }
 
 @media (max-width: 760px) {
@@ -518,9 +586,87 @@
 }
 
 @media (max-width: 560px) {
-  .recipeProgress {
-    align-items: flex-start;
-    flex-direction: column;
+  .ingredientCatalogTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .ingredientCatalogTiles .itemCard {
+    aspect-ratio: 1;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .ingredientCatalogTiles .catalogImage {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    margin: 0;
+    border-radius: inherit;
+  }
+
+  .ingredientCatalogTiles .itemCardContent {
+    position: absolute;
+    inset: 0;
+    align-items: flex-end;
+    padding: 0.65rem;
+    background: linear-gradient(to top, rgb(0 0 0 / 82%), transparent 62%);
+    pointer-events: none;
+  }
+
+  .ingredientCatalogTiles .item {
+    display: block;
+  }
+
+  .ingredientCatalogTiles .item span {
+    width: 100%;
+  }
+
+  .ingredientCatalogTiles .item input,
+  .ingredientCatalogTiles .item small,
+  .ingredientCatalogTiles .itemCardActions {
+    display: none;
+  }
+
+  .ingredientCatalogTiles .item .itemCategory {
+    display: block;
+    margin-top: 0.1rem;
+    color: rgb(255 255 255 / 82%);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  }
+
+  .ingredientCatalogTiles .itemNameLink {
+    color: #fff;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+    pointer-events: auto;
+  }
+
+  .ingredientCatalogTiles .itemNameLink:hover {
+    color: #fff;
+  }
+
+  .ingredientCatalogTiles .mobileQuantityBadge {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0.2rem 0.45rem;
+    color: #fff;
+    background: rgb(0 0 0 / 72%);
+    border: 1px solid rgb(255 255 255 / 30%);
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    backdrop-filter: blur(4px);
+    cursor: pointer;
   }
 
   .dialogActions {

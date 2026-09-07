@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import {
@@ -243,12 +249,23 @@ describe('RecipesPage', () => {
     ).toBe('true');
     const filters = screen.getByRole('button', { name: 'Filters' });
     expect(filters.getAttribute('aria-expanded')).toBe('false');
+    const filterPanel = screen.getByRole('complementary', {
+      name: 'Recipe filters',
+    });
+    expect(filterPanel.contains(screen.getByLabelText('Search recipes'))).toBe(
+      false
+    );
     fireEvent.click(filters);
     expect(filters.getAttribute('aria-expanded')).toBe('true');
     expect(
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    fireEvent.click(
+      within(filterPanel).getByRole('button', { name: 'Close filters' })
+    );
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(filters);
   });
 
   it('shows cookbook collection and library views on the Cookbooks page', () => {
@@ -281,6 +298,45 @@ describe('RecipesPage', () => {
           'aria-selected'
         )
     ).toBe('true');
+  });
+
+  it('restores filter-toggle focus when switching recipe page modes', async () => {
+    const callbacks = {
+      onDelete: async () => undefined,
+      onAddLibraryBook: async () => undefined,
+      onCreateBook: async () => undefined,
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <RecipesPage
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+          {...callbacks}
+        />
+      </MemoryRouter>
+    );
+    const filters = screen.getByRole('button', { name: /^Filters$/ });
+    fireEvent.click(filters);
+    screen.getByRole('button', { name: 'Close filters' }).focus();
+
+    rerender(
+      <MemoryRouter>
+        <RecipesPage
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+          mode="cookbooks"
+          {...callbacks}
+        />
+      </MemoryRouter>
+    );
+
+    const updatedFilters = screen.getByRole('button', { name: /^Filters$/ });
+    expect(updatedFilters.getAttribute('aria-expanded')).toBe('false');
+    await waitFor(() => expect(document.activeElement).toBe(updatedFilters));
   });
 
   it('shows available-to-required ingredient and tool ratios on recipe cards', () => {

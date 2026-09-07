@@ -381,6 +381,16 @@
     display: none;
   }
 
+  .pageHeaderAction :global(.wm-mobile-icon-action) {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .pageHeaderAction :global(.wm-mobile-action-label) {
+    display: none;
+  }
+
   .menuScrim {
     display: block;
     position: fixed;
