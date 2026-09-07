@@ -9,6 +9,7 @@ import {
   LeftoverStorage,
   MeasurementSystem,
   ToolUpdateDraft,
+  ingredientIsInStock,
   normalizeName,
 } from '@inventory/domain';
 import { Breadcrumbs, PageHeader, PreviewImage } from '@inventory/ui';
@@ -348,7 +349,7 @@ export function IngredientDetailPage({
           <dl className={styles.details}>
             <div>
               <dt>Status</dt>
-              <dd>{ingredient.present ? 'Available' : 'Not available'}</dd>
+              <dd>{ingredientIsInStock(ingredient) ? 'Available' : 'Not available'}</dd>
             </div>
             <div>
               <dt>Category</dt>

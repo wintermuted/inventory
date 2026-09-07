@@ -10,6 +10,7 @@ import {
   buildMealPlanShoppingList,
   estimatedRecipeCost,
   evaluateRecipe,
+  ingredientIsInStock,
   ingredientQuantityStatus,
   normalizeName,
   orderedChapterRecipeIds,
@@ -745,12 +746,12 @@ export function RecipeDetailPage({
                             </span>
                             <span
                               className={`${styles.availabilityBadge} ${
-                                ingredient?.present
+                                ingredient && ingredientIsInStock(ingredient)
                                   ? styles.available
                                   : styles.unavailable
                               }`}
                             >
-                              {ingredient?.present
+                              {ingredient && ingredientIsInStock(ingredient)
                                 ? 'Available'
                                 : 'Not available'}
                             </span>

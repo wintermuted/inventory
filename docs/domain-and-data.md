@@ -253,7 +253,7 @@ Confirmed guest imports copy records with unchanged IDs into an account partitio
 
 ### Derived data rather than persisted projections
 
-Recipe readiness, partial match ranking, shopping lists, costs, scaled quantities, tag summaries, and quantity status are computed by domain functions rather than stored as separate records ([domain.ts:282](../libs/domain/src/lib/domain.ts#L282), [domain.ts:338](../libs/domain/src/lib/domain.ts#L338), [domain.ts:423](../libs/domain/src/lib/domain.ts#L423), [domain.ts:436](../libs/domain/src/lib/domain.ts#L436), [domain.ts:482](../libs/domain/src/lib/domain.ts#L482)).
+Recipe readiness, partial match ranking, shopping lists, costs, scaled quantities, tag summaries, and quantity status are computed by domain functions rather than stored as separate records. Ingredient stock is derived from a tracked remaining quantity when available (`remainingQuantity > 0`); ingredients without tracked quantities fall back to the manual `present` flag ([domain.ts:282](../libs/domain/src/lib/domain.ts#L282), [domain.ts:338](../libs/domain/src/lib/domain.ts#L338), [domain.ts:425](../libs/domain/src/lib/domain.ts#L425), [domain.ts:436](../libs/domain/src/lib/domain.ts#L436), [domain.ts:482](../libs/domain/src/lib/domain.ts#L482)).
 
 ## References
 

@@ -378,7 +378,12 @@ describe('IngredientInventory', () => {
     if (!eggsCard) {
       throw new Error('Expected Eggs to render in an ingredient card.');
     }
-    expect(within(eggsCard).getByText('Out of stock')).toBeTruthy();
+    expect(
+      within(eggsCard).getByRole('button', {
+        name: 'Set Eggs quantity, currently out of stock',
+      })
+    ).toBeTruthy();
+    expect(within(eggsCard).queryByText('Out of stock')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
     expect(screen.getByText('1 of 2 in stock')).toBeTruthy();
     expect(

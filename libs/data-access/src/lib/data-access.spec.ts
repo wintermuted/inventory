@@ -14,6 +14,7 @@ import {
   loadInventory,
   readSyncOutbox,
   setIngredientPresent,
+  setIngredientQuantity,
   setSyncImportState,
   useAccountInventoryPartition,
   useGuestInventoryPartition,
@@ -240,6 +241,38 @@ describe('data access contract', () => {
     expect((await loadInventory()).ingredients[0].present).toBe(true);
     expect(await readSyncOutbox()).toHaveLength(2);
     database.close();
+  });
+
+  it('keeps availability synchronized with tracked quantity', async () => {
+    await useUniqueAccount();
+    await addIngredient(
+      'Eggs',
+      'Dairy',
+      'Fridge',
+      null,
+      [],
+      'metric',
+      'units',
+      12,
+      0,
+      null
+    );
+    let [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(false);
+
+    await setIngredientQuantity(ingredient.id, 'metric', 'units', 12, 6);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(true);
+
+    await setIngredientPresent(ingredient.id, false);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(false);
+    expect(ingredient.remainingQuantity).toBe(0);
+
+    await setIngredientPresent(ingredient.id, true);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(true);
+    expect(ingredient.remainingQuantity).toBe(12);
   });
 
   it('retains delete tombstones until the matching mutation is acknowledged', async () => {

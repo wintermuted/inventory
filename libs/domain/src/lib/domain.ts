@@ -381,7 +381,7 @@ export function buildMealPlanShoppingList(
     );
     for (const ingredientId of recipe.requiredIngredientIds) {
       const ingredient = ingredientLookup.get(ingredientId);
-      if (ingredient?.present) {
+      if (ingredient && ingredientIsInStock(ingredient)) {
         continue;
       }
       const amount = quantityLookup.get(ingredientId);
@@ -422,6 +422,16 @@ export function normalizeName(value: string): string {
 
 export type IngredientQuantityStatus = 'known' | 'low' | 'unknown';
 
+export function ingredientIsInStock(
+  ingredient: Pick<Ingredient, 'present' | 'quantity' | 'remainingQuantity'>
+): boolean {
+  if (ingredient.quantity !== null && ingredient.remainingQuantity !== null) {
+    return ingredient.remainingQuantity > 0;
+  }
+
+  return ingredient.present;
+}
+
 export function ingredientQuantityStatus(
   ingredient: Pick<Ingredient, 'quantity' | 'remainingQuantity'>
 ): IngredientQuantityStatus {
@@ -459,7 +469,7 @@ export function evaluateRecipe(
   tools: CookingTool[]
 ): RecipeMatch {
   const presentIngredients = new Set(
-    ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
+    ingredients.filter(ingredientIsInStock).map(({ id }) => id)
   );
   const ownedTools = new Set(
     tools.filter((tool) => tool.owned).map(({ id }) => id)
@@ -484,7 +494,7 @@ export function rankPartiallyMatchedRecipes(
   ingredients: Ingredient[]
 ): PartialRecipeMatch[] {
   const presentIngredientIds = new Set(
-    ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
+    ingredients.filter(ingredientIsInStock).map(({ id }) => id)
   );
 
   return recipes
