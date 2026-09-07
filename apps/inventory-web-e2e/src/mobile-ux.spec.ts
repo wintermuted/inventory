@@ -234,15 +234,34 @@ test.describe('mobile inventory filters', () => {
     await expect(
       butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
     ).toBeHidden();
-    await expect(butterCard.getByText('Dairy', { exact: true })).toBeHidden();
+    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
     ).toBeHidden();
-    const quantityBadge = butterCard.locator(
-      '[aria-label="Butter quantity remaining: unknown"]'
-    );
-    await expect(quantityBadge).toBeVisible();
-    await expect(quantityBadge).toHaveText('?');
+    const quantityButton = butterCard.getByRole('button', {
+      name: 'Set Butter quantity, currently unknown',
+    });
+    await expect(quantityButton).toBeVisible();
+    await expect(quantityButton).toHaveText('?');
+    const quantityButtonBox = await boundingBoxOf(quantityButton);
+    expect(quantityButtonBox.width).toBe(44);
+    expect(quantityButtonBox.height).toBe(44);
+    await quantityButton.click();
+    const quantityDialog = page.getByRole('dialog', {
+      name: 'Edit Butter quantity',
+    });
+    await quantityDialog.getByLabel('Unit system').selectOption('imperial');
+    await quantityDialog
+      .getByRole('combobox', { name: 'Unit', exact: true })
+      .selectOption('lb');
+    await quantityDialog.getByLabel('Total quantity').fill('2');
+    await quantityDialog.getByLabel('Quantity remaining').fill('0.5');
+    await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+    await expect(
+      butterCard.getByRole('button', {
+        name: 'Set Butter quantity, currently 0.5 lb',
+      })
+    ).toHaveText('0.5 lb');
     const gridImage = await boundingBoxOf(
       butterCard.getByRole('img', { name: 'Butter preview' })
     );
@@ -268,29 +287,16 @@ test.describe('mobile inventory filters', () => {
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
     ).toBeVisible();
-    await expect(quantityBadge).toBeHidden();
-    await butterCard
-      .getByRole('button', { name: 'Edit quantity for Butter' })
-      .click();
-    const quantityDialog = page.getByRole('dialog', {
-      name: 'Edit Butter quantity',
-    });
-    await quantityDialog.getByLabel('Unit system').selectOption('imperial');
-    await quantityDialog
-      .getByRole('combobox', { name: 'Unit', exact: true })
-      .selectOption('lb');
-    await quantityDialog.getByLabel('Total quantity').fill('2');
-    await quantityDialog.getByLabel('Quantity remaining').fill('0.5');
-    await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+    await expect(quantityButton).toBeHidden();
 
     await filters.click();
     await options.getByRole('button', { name: 'Grid view' }).click();
     await page.getByRole('button', { name: 'Close filters' }).click();
     await expectColumns(2);
     await expect(
-      butterCard.locator(
-        '[aria-label="Butter quantity remaining: 0.5 lb"]'
-      )
+      butterCard.getByRole('button', {
+        name: 'Set Butter quantity, currently 0.5 lb',
+      })
     ).toHaveText('0.5 lb');
   });
 });

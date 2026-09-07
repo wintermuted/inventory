@@ -525,6 +525,15 @@
     display: none;
   }
 
+  .ingredientCatalogTiles .item .itemCategory {
+    display: block;
+    margin-top: 0.1rem;
+    color: rgb(255 255 255 / 82%);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  }
+
   .ingredientCatalogTiles .itemNameLink {
     color: #fff;
     text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
@@ -544,14 +553,17 @@
     align-items: center;
     justify-content: center;
     min-width: 1.75rem;
-    min-height: 1.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
     padding: 0.2rem 0.45rem;
     color: #fff;
     background: rgb(0 0 0 / 72%);
+    border: 1px solid rgb(255 255 255 / 30%);
     border-radius: 999px;
     font-size: 0.72rem;
     font-weight: 800;
     backdrop-filter: blur(4px);
+    cursor: pointer;
   }
 
   .dialogActions {

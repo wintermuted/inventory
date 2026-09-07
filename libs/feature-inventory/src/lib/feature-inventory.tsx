@@ -1114,15 +1114,17 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
-                  {noun === 'ingredient' ? (
-                    <span
-                      aria-label={`${item.name} quantity remaining: ${
+                  {noun === 'ingredient' && onEditQuantity ? (
+                    <button
+                      aria-label={`Set ${item.name} quantity, currently ${
                         remainingQuantity ?? 'unknown'
                       }`}
                       className={styles.mobileQuantityBadge}
+                      type="button"
+                      onClick={() => onEditQuantity(item)}
                     >
                       {remainingQuantity ?? '?'}
-                    </span>
+                    </button>
                   ) : null}
                   <div className={styles.itemCardContent}>
                     <div className={styles.item}>
@@ -1143,7 +1145,7 @@ function CatalogPage({
                             {item.name}
                           </Link>
                         </strong>
-                        <small>
+                        <small className={styles.itemCategory}>
                           {item.category}
                           {item.source === 'custom' ? ' · custom' : ''}
                         </small>
