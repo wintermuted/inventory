@@ -30,23 +30,26 @@ export function QuantityFields({
   onRemainingQuantityChange,
 }: QuantityFieldsProps) {
   return (
-    <fieldset className={styles.quantityFields}>
-      <legend>Quantity</legend>
-      <label htmlFor={`${idPrefix}-system`}>
-        Unit system
-        <select
-          id={`${idPrefix}-system`}
-          value={measurementSystem}
-          onChange={(event) =>
-            onMeasurementSystemChange(
-              event.currentTarget.value as MeasurementSystem
-            )
-          }
-        >
-          <option value="metric">Metric</option>
-          <option value="imperial">Imperial</option>
-        </select>
-      </label>
+    <div className={styles.quantityFields}>
+      <fieldset className={styles.unitSystem}>
+        <legend>Unit system</legend>
+        <div className={styles.unitSystemOptions}>
+          {(['metric', 'imperial'] as const).map((system) => (
+            <label className={styles.unitSystemOption} key={system}>
+              <input
+                checked={measurementSystem === system}
+                name={`${idPrefix}-system`}
+                type="radio"
+                value={system}
+                onChange={() => onMeasurementSystemChange(system)}
+              />
+              <span>
+                {system === 'metric' ? 'Metric' : 'Imperial'}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label htmlFor={`${idPrefix}-unit`}>
         Unit
         <select
@@ -87,6 +90,6 @@ export function QuantityFields({
           }
         />
       </label>
-    </fieldset>
+    </div>
   );
 }

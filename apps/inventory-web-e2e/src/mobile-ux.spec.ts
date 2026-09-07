@@ -250,7 +250,9 @@ test.describe('mobile inventory filters', () => {
     const quantityDialog = page.getByRole('dialog', {
       name: 'Edit Butter quantity',
     });
-    await quantityDialog.getByLabel('Unit system').selectOption('imperial');
+    await quantityDialog
+      .getByRole('radio', { name: 'Imperial' })
+      .check();
     await quantityDialog
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption('lb');
