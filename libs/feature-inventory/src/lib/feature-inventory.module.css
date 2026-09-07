@@ -429,6 +429,27 @@
   margin: 0;
 }
 
+.itemOutOfStock .catalogImage {
+  filter: grayscale(1);
+}
+
+.outOfStockBadge {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 1;
+  width: fit-content;
+  padding: 0.2rem 0.45rem;
+  color: #fff;
+  background: rgb(0 0 0 / 78%);
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  backdrop-filter: blur(4px);
+}
+
 .itemCardContent {
   display: flex;
   align-items: center;
