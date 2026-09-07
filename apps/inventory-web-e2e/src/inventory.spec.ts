@@ -1932,7 +1932,9 @@ test('adds custom catalog items from a modal', async ({ page }) => {
   await dialog
     .getByLabel('Custom location', { exact: true })
     .fill('Root cellar');
-  await expect(dialog.getByLabel('Unit system')).toHaveValue('metric');
+  await expect(
+    dialog.getByRole('radio', { name: 'Metric' })
+  ).toBeChecked();
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('kg');
@@ -2498,7 +2500,7 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit quantity for Butter' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Edit Butter quantity' });
-  await dialog.getByLabel('Unit system').selectOption('imperial');
+  await dialog.getByRole('radio', { name: 'Imperial' }).check();
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('lb');

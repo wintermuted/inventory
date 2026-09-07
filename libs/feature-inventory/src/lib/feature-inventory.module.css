@@ -143,15 +143,67 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 0;
-  padding: 0.85rem;
+  padding: 0;
+  border: 0;
+}
+
+.unitSystem {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.unitSystem legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.unitSystemOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--wm-color-surface-muted);
   border: 1px solid var(--wm-color-border);
   border-radius: var(--wm-radius-md);
 }
 
-.quantityFields legend {
-  padding: 0 0.35rem;
-  font-size: 0.8rem;
+.unitSystemOption {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.unitSystemOption input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.unitSystemOption span {
+  display: grid;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--wm-radius-md) - 0.2rem);
+  place-items: center;
+  font-size: 0.85rem;
   font-weight: 800;
+}
+
+.unitSystemOption input:checked + span {
+  color: var(--wm-color-accent);
+  background: var(--wm-color-accent-soft);
+  border-color: var(--wm-color-accent-border);
+}
+
+.unitSystemOption input:focus-visible + span {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
 }
 
 .tokenInput {
