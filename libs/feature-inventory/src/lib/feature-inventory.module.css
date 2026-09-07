@@ -206,6 +206,36 @@
   outline-offset: 2px;
 }
 
+.quantityEstimate {
+  color: var(--wm-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.percentageField {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.percentageSliderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.percentageSliderRow input {
+  min-width: 0;
+  flex: 1;
+}
+
+.percentageSliderRow output {
+  min-width: 3.25rem;
+  text-align: right;
+}
+
 .tokenInput {
   display: flex;
   flex-wrap: wrap;
