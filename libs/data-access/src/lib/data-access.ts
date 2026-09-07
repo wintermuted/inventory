@@ -2834,7 +2834,7 @@ export async function addIngredient(
     defrostTimeMinutes: resolvedDefrostTime,
     notes: '',
     inKitchen: true,
-    present: true,
+    present: remainingQuantity > 0,
     source: 'custom',
     updatedAt: now(),
   };
@@ -2887,6 +2887,7 @@ export async function setIngredientQuantity(
     quantityUnit,
     quantity,
     remainingQuantity,
+    present: remainingQuantity > 0,
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
@@ -2909,9 +2910,20 @@ export async function setIngredientPresent(
     throw new Error('Ingredient not found.');
   }
 
+  let nextPresent = present;
+  let nextRemainingQuantity = ingredient.remainingQuantity;
+  if (ingredient.quantity !== null && ingredient.remainingQuantity !== null) {
+    nextRemainingQuantity = present
+      ? ingredient.remainingQuantity > 0
+        ? ingredient.remainingQuantity
+        : ingredient.quantity
+      : 0;
+    nextPresent = nextRemainingQuantity > 0;
+  }
   const updatedIngredient: Ingredient = {
     ...ingredient,
-    present,
+    present: nextPresent,
+    remainingQuantity: nextRemainingQuantity,
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
@@ -3024,6 +3036,10 @@ export async function updateIngredient(
     quantityUnit: draft.quantityUnit.trim(),
     quantity: draft.quantity,
     remainingQuantity: draft.remainingQuantity,
+    present:
+      draft.quantity !== null && draft.remainingQuantity !== null
+        ? draft.remainingQuantity > 0
+        : ingredient.present,
     defrostTimeMinutes,
     updatedAt: now(),
   };

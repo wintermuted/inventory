@@ -4,11 +4,13 @@ import {
   KitchenLocation,
   MeasurementSystem,
   Recipe,
+  ingredientIsInStock,
   ingredientQuantityStatus,
   normalizeName,
 } from '@inventory/domain';
 import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
+  CircleOff,
   Image as ImageIcon,
   LayoutGrid,
   List,
@@ -1117,19 +1119,22 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
-                  {outOfStock ? (
-                    <span className={styles.outOfStockBadge}>Out of stock</span>
-                  ) : null}
                   {noun === 'ingredient' && onEditQuantity ? (
                     <button
                       aria-label={`Set ${item.name} quantity, currently ${
-                        remainingQuantity ?? 'unknown'
+                        outOfStock
+                          ? 'out of stock'
+                          : remainingQuantity ?? 'unknown'
                       }`}
                       className={styles.mobileQuantityBadge}
                       type="button"
                       onClick={() => onEditQuantity(item)}
                     >
-                      {remainingQuantity ?? '?'}
+                      {outOfStock ? (
+                        <CircleOff aria-hidden="true" size={18} />
+                      ) : (
+                        remainingQuantity ?? '?'
+                      )}
                     </button>
                   ) : null}
                   <div className={styles.itemCardContent}>
@@ -1400,7 +1405,7 @@ export function IngredientInventory({
         locationOptions={locations.map((location) => location.name)}
         items={ingredients.map((ingredient) => ({
           ...ingredient,
-          selected: ingredient.present,
+          selected: ingredientIsInStock(ingredient),
         }))}
         onAdd={onAdd}
         onAddExisting={onAddFromCatalog}

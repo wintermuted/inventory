@@ -234,10 +234,6 @@ test.describe('mobile inventory filters', () => {
     const butterImage = butterCard.getByRole('img', {
       name: 'Butter preview',
     });
-    const outOfStock = butterCard.getByText('Out of stock', {
-      exact: true,
-    });
-    await expect(outOfStock).toBeVisible();
     await expect(butterImage).toHaveCSS('filter', 'grayscale(1)');
     await expect(
       butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
@@ -247,10 +243,10 @@ test.describe('mobile inventory filters', () => {
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
     ).toBeHidden();
     const quantityButton = butterCard.getByRole('button', {
-      name: 'Set Butter quantity, currently unknown',
+      name: 'Set Butter quantity, currently out of stock',
     });
     await expect(quantityButton).toBeVisible();
-    await expect(quantityButton).toHaveText('?');
+    await expect(quantityButton).not.toHaveText('Out of stock');
     const quantityButtonBox = await boundingBoxOf(quantityButton);
     expect(quantityButtonBox.width).toBe(44);
     expect(quantityButtonBox.height).toBe(44);
@@ -289,6 +285,7 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
+    await expect(butterImage).toHaveCSS('filter', 'none');
     const gridImage = await boundingBoxOf(butterImage);
     const gridName = await boundingBoxOf(
       butterCard.getByRole('link', { name: 'Butter', exact: true })
@@ -310,8 +307,6 @@ test.describe('mobile inventory filters', () => {
       exact: true,
     });
     await expect(butterAvailability).toBeVisible();
-    await expect(butterAvailability).not.toBeChecked();
-    await butterAvailability.check();
     await expect(butterAvailability).toBeChecked();
     await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
     await expect(
@@ -328,7 +323,7 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
-    await expect(outOfStock).toHaveCount(0);
+    await expect(butterCard.getByText('Out of stock')).toHaveCount(0);
     await expect(butterImage).toHaveCSS('filter', 'none');
   });
 });

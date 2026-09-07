@@ -3,6 +3,7 @@ import {
   Ingredient,
   KitchenLocation,
   Leftover,
+  ingredientIsInStock,
   ingredientQuantityStatus,
 } from '@inventory/domain';
 import { PageHeader } from '@inventory/ui';
@@ -57,7 +58,7 @@ export function KitchenDashboard({
     (ingredient) => ingredient.inKitchen
   );
   const availableIngredientCount = kitchenIngredients.filter(
-    (ingredient) => ingredient.present
+    ingredientIsInStock
   ).length;
   const ownedToolCount = tools.filter((tool) => tool.owned).length;
   const today = startOfDay(new Date());
@@ -76,7 +77,8 @@ export function KitchenDashboard({
   const ingredientsNeedingAttention = kitchenIngredients
     .filter(
       (ingredient) =>
-        !ingredient.present || ingredientQuantityStatus(ingredient) === 'low'
+        !ingredientIsInStock(ingredient) ||
+        ingredientQuantityStatus(ingredient) === 'low'
     )
     .sort((left, right) => left.name.localeCompare(right.name))
     .slice(0, 6);
@@ -161,7 +163,10 @@ export function KitchenDashboard({
                     {ingredient.name}
                   </Link>
                   <span>
-                    {!ingredient.present ? 'Unavailable' : 'Low quantity'} ·{' '}
+                    {!ingredientIsInStock(ingredient)
+                      ? 'Unavailable'
+                      : 'Low quantity'}{' '}
+                    ·{' '}
                     {ingredient.location}
                   </span>
                 </li>

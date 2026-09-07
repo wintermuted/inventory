@@ -8,6 +8,7 @@ import {
   Recipe,
   buildMealPlanShoppingList,
   evaluateRecipe,
+  ingredientIsInStock,
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
@@ -250,7 +251,7 @@ function defrostTiming(
       .filter(
         (ingredient): ingredient is Ingredient =>
           ingredient !== undefined &&
-          ingredient.present &&
+          ingredientIsInStock(ingredient) &&
           normalizeName(ingredient.location) === 'freezer'
       ) ?? [];
   const knownDefrostTimes = frozenIngredients
