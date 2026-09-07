@@ -250,6 +250,9 @@ test.describe('mobile inventory filters', () => {
     const quantityDialog = page.getByRole('dialog', {
       name: 'Edit Butter quantity',
     });
+    await expect(
+      quantityDialog.getByText('Track the total amount and how much remains.')
+    ).toHaveCount(0);
     await quantityDialog
       .getByRole('radio', { name: 'Imperial' })
       .check();
