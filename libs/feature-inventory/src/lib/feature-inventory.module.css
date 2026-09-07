@@ -220,20 +220,20 @@
   font-weight: 700;
 }
 
-.percentageSliderRow {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.percentageSliderRow input {
+.percentageSlider {
+  width: 100%;
   min-width: 0;
-  flex: 1;
 }
 
-.percentageSliderRow output {
-  min-width: 3.25rem;
-  text-align: right;
+.percentageValue {
+  font-weight: 800;
+}
+
+.percentageSummary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .tokenInput {
