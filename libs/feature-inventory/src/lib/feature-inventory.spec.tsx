@@ -198,6 +198,33 @@ describe('IngredientDetailPage', () => {
         1
       )
     );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update quantity' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Count' }));
+    expect(screen.queryByLabelText('Unit')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Total quantity'), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Amount' }));
+    fireEvent.change(screen.getByLabelText('Quantity remaining'), {
+      target: { value: '6' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Percentage' }));
+    expect(screen.getByLabelText('Percentage remaining')).toHaveProperty(
+      'value',
+      '50'
+    );
+    expect(screen.getByText('Estimated: 6 units')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
+    await waitFor(() =>
+      expect(onSetQuantity).toHaveBeenLastCalledWith(
+        'ingredient-detail',
+        'metric',
+        'units',
+        12,
+        6
+      )
+    );
   });
 
   it('uses the category and provides an add-to-kitchen action for catalog ingredients', async () => {

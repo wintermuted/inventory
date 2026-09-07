@@ -7,6 +7,9 @@ export const measurementUnits: Record<MeasurementSystem, string[]> = {
   imperial: ['oz', 'lb', 'fl oz', 'cup'],
 };
 
+type QuantitySystem = MeasurementSystem | 'count';
+const quantitySystems: QuantitySystem[] = ['metric', 'imperial', 'count'];
+const countUnits = ['units'];
 const remainingPercentageStops = [
   0, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100,
 ] as const;
@@ -120,6 +123,18 @@ export function QuantityFields({
     quantity,
     remainingPercentage
   );
+  const quantitySystem: QuantitySystem =
+    quantityUnit === countUnits[0] ? 'count' : measurementSystem;
+  const quantityUnitOptions = measurementUnits[measurementSystem];
+
+  function changeQuantitySystem(system: QuantitySystem) {
+    if (system === 'count') {
+      onQuantityUnitChange(countUnits[0]);
+      return;
+    }
+
+    onMeasurementSystemChange(system);
+  }
 
   function changeRemainingQuantityMode(mode: RemainingQuantityMode) {
     setRemainingQuantityMode(mode);
@@ -152,38 +167,44 @@ export function QuantityFields({
   return (
     <div className={styles.quantityFields}>
       <fieldset className={styles.unitSystem}>
-        <legend>Unit system</legend>
+        <legend>Quantity type</legend>
         <div className={styles.unitSystemOptions}>
-          {(['metric', 'imperial'] as const).map((system) => (
+          {quantitySystems.map((system) => (
             <label className={styles.unitSystemOption} key={system}>
               <input
-                checked={measurementSystem === system}
+                checked={quantitySystem === system}
                 name={`${idPrefix}-system`}
                 type="radio"
                 value={system}
-                onChange={() => onMeasurementSystemChange(system)}
+                onChange={() => changeQuantitySystem(system)}
               />
               <span>
-                {system === 'metric' ? 'Metric' : 'Imperial'}
+                {system === 'metric'
+                  ? 'Metric'
+                  : system === 'imperial'
+                    ? 'Imperial'
+                    : 'Count'}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
-      <label htmlFor={`${idPrefix}-unit`}>
-        Unit
-        <select
-          id={`${idPrefix}-unit`}
-          value={quantityUnit}
-          onChange={(event) => onQuantityUnitChange(event.currentTarget.value)}
-        >
-          {measurementUnits[measurementSystem].map((unit) => (
-            <option key={unit} value={unit}>
-              {unit}
-            </option>
-          ))}
-        </select>
-      </label>
+      {quantitySystem === 'count' ? null : (
+        <label htmlFor={`${idPrefix}-unit`}>
+          Unit
+          <select
+            id={`${idPrefix}-unit`}
+            value={quantityUnit}
+            onChange={(event) => onQuantityUnitChange(event.currentTarget.value)}
+          >
+            {quantityUnitOptions.map((unit) => (
+              <option key={unit} value={unit}>
+                {unit}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label htmlFor={`${idPrefix}-total`}>
         Total quantity
         <input
