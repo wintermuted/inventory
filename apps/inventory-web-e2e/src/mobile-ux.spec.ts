@@ -267,6 +267,40 @@ test.describe('mobile ingredient details', () => {
     ]);
     expect(statusValue?.x).toBeGreaterThan(statusLabel?.x ?? 0);
     expect((categoryLabel?.y ?? 0) - (statusLabel?.y ?? 0)).toBeGreaterThan(24);
+
+    await updateQuantity.click();
+    const quantityDialog = page.getByRole('dialog', {
+      name: 'Update Butter quantity',
+    });
+    const [dialogBox, headingBox, quantityTypeBox] = await Promise.all([
+      boundingBoxOf(quantityDialog),
+      boundingBoxOf(
+        quantityDialog.getByRole('heading', {
+          name: 'Update Butter quantity',
+        })
+      ),
+      boundingBoxOf(
+        quantityDialog.getByRole('group', { name: 'Quantity type' })
+      ),
+    ]);
+    expect(headingBox.x - dialogBox.x).toBeGreaterThanOrEqual(16);
+    expect(headingBox.y - dialogBox.y).toBeGreaterThanOrEqual(16);
+    expect(quantityTypeBox.x - dialogBox.x).toBeGreaterThanOrEqual(16);
+    expect(
+      dialogBox.x + dialogBox.width - (quantityTypeBox.x + quantityTypeBox.width)
+    ).toBeGreaterThanOrEqual(16);
+    await quantityDialog.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const saveButtonBox = await boundingBoxOf(
+      quantityDialog.getByRole('button', { name: 'Save quantity' })
+    );
+    expect(
+      dialogBox.x + dialogBox.width - (saveButtonBox.x + saveButtonBox.width)
+    ).toBeGreaterThanOrEqual(16);
+    expect(
+      dialogBox.y + dialogBox.height - (saveButtonBox.y + saveButtonBox.height)
+    ).toBeGreaterThanOrEqual(16);
   });
 });
 
