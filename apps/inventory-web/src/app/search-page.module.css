@@ -1,0 +1,53 @@
+.summary {
+  color: var(--wm-color-text-muted);
+}
+
+.results {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.resultGroup {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.resultGroup h2 {
+  margin: 0;
+  color: var(--wm-color-text);
+  font-size: 1rem;
+}
+
+.resultGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.result {
+  display: grid;
+  gap: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.result:hover,
+.result:focus-visible {
+  border-color: var(--wm-color-accent-border);
+}
+
+.result span:last-child {
+  color: var(--wm-color-text-muted);
+  font-size: 0.85rem;
+}
+
+.resultType {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--wm-color-accent);
+  background: var(--wm-color-accent-soft);
+  border-radius: var(--wm-radius-sm);
+}

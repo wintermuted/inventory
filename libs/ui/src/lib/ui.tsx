@@ -9,6 +9,7 @@ import {
   Moon,
   MapPin,
   PackageSearch,
+  Search,
   Settings,
   Snowflake,
   ShoppingCart,
@@ -28,8 +29,10 @@ import {
   Link,
   NavLink,
   useLocation,
+  useNavigate,
   useNavigationType,
 } from 'react-router-dom';
+import { SearchItem, SearchTypeahead } from './search';
 import styles from './ui.module.css';
 
 const navigation = [
@@ -89,6 +92,7 @@ interface AppShellProps extends PropsWithChildren {
   flavor: ThemeFlavor;
   leftoverCount: number;
   readyRecipeCount: number;
+  searchItems?: readonly SearchItem[];
   onToggleTheme: () => void;
   onFlavorChange: (flavor: ThemeFlavor) => void;
 }
@@ -99,11 +103,16 @@ export function AppShell({
   flavor,
   leftoverCount,
   readyRecipeCount,
+  searchItems = [],
   onToggleTheme,
   onFlavorChange,
 }: AppShellProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const [searchQuery, setSearchQuery] = useState(
+    () => new URLSearchParams(search).get('q') ?? ''
+  );
 
   // React Router keeps the window scroll offset across route changes, which on
   // mobile drops you into the middle of the next page. Reset on forward
@@ -139,6 +148,16 @@ export function AppShell({
   }, [pathname]);
 
   useEffect(() => {
+    if (pathname === '/search') {
+      setSearchQuery(new URLSearchParams(search).get('q') ?? '');
+    }
+  }, [pathname, search]);
+
+  const submitSearch = (query: string) => {
+    navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
+  };
+
+  useEffect(() => {
     if (
       !isMenuOpen &&
       !isRecipesMenuOpen &&
@@ -172,12 +191,7 @@ export function AppShell({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isKitchenMenuOpen,
-    isMealPlanMenuOpen,
-    isMenuOpen,
-    isRecipesMenuOpen,
-  ]);
+  }, [isKitchenMenuOpen, isMealPlanMenuOpen, isMenuOpen, isRecipesMenuOpen]);
 
   const navigationCounts = new Map([
     [
@@ -200,6 +214,12 @@ export function AppShell({
     ],
   ]);
 
+  const setOpenDesktopMenu = (path: NavigationPath | null) => {
+    setIsRecipesMenuOpen(path === '/recipes');
+    setIsMealPlanMenuOpen(path === '/meal-plan');
+    setIsKitchenMenuOpen(path === '/kitchen');
+  };
+
   const renderNavLink = (
     { to, label, icon: Icon, end }: NavigationItem,
     variant: 'bar' | 'menu'
@@ -208,8 +228,7 @@ export function AppShell({
     const isKitchenParentActive =
       to === '/kitchen' &&
       kitchenNavigation.some(
-        (item) =>
-          pathname === item.to || pathname.startsWith(`${item.to}/`)
+        (item) => pathname === item.to || pathname.startsWith(`${item.to}/`)
       );
     return (
       <NavLink
@@ -233,9 +252,7 @@ export function AppShell({
     );
   };
 
-  const renderDesktopNavigationItem = (
-    item: (typeof navigation)[number]
-  ) => {
+  const renderDesktopNavigationItem = (item: (typeof navigation)[number]) => {
     const childItems =
       item.to === '/recipes'
         ? recipesNavigation
@@ -261,7 +278,12 @@ export function AppShell({
         : kitchenMenuId;
 
     return (
-      <div className={styles.navGroup} key={item.to}>
+      <div
+        className={styles.navGroup}
+        key={item.to}
+        onMouseEnter={() => setOpenDesktopMenu(item.to)}
+        onMouseLeave={() => setOpenDesktopMenu(null)}
+      >
         {renderNavLink(item, 'bar')}
         <button
           ref={
@@ -276,21 +298,7 @@ export function AppShell({
           aria-label={`Toggle ${item.label} menu`}
           className={styles.navSubmenuToggle}
           type="button"
-          onClick={() => {
-            if (item.to === '/recipes') {
-              setIsRecipesMenuOpen((open) => !open);
-              setIsMealPlanMenuOpen(false);
-              setIsKitchenMenuOpen(false);
-            } else if (item.to === '/meal-plan') {
-              setIsRecipesMenuOpen(false);
-              setIsKitchenMenuOpen(false);
-              setIsMealPlanMenuOpen((open) => !open);
-            } else {
-              setIsRecipesMenuOpen(false);
-              setIsMealPlanMenuOpen(false);
-              setIsKitchenMenuOpen((open) => !open);
-            }
-          }}
+          onClick={() => setOpenDesktopMenu(isOpen ? null : item.to)}
         >
           <ChevronDown aria-hidden="true" size={14} />
         </button>
@@ -383,6 +391,21 @@ export function AppShell({
           >
             {navigation.map(renderDesktopNavigationItem)}
           </nav>
+          <SearchTypeahead
+            formLabel="Global search"
+            inputLabel="Global search"
+            items={searchItems}
+            value={searchQuery}
+            onSubmit={submitSearch}
+            onValueChange={setSearchQuery}
+          />
+          <Link
+            aria-label="Search inventory"
+            className={`docs-topbar-toggle ${styles.mobileSearchButton}`}
+            to="/search"
+          >
+            <Search aria-hidden="true" size={20} />
+          </Link>
           <button
             ref={menuToggleRef}
             className={`docs-topbar-toggle ${styles.menuToggle}`}

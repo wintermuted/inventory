@@ -44,14 +44,78 @@ async function navigateToKitchenPage(
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
+});
+
+test('uses global search from the desktop top bar', async ({ page }) => {
+  const globalSearch = page.getByRole('search', { name: 'Global search' });
+  await expect(globalSearch).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: "Let's eat!" })
+    page.getByRole('link', { name: 'Search inventory' })
+  ).toBeHidden();
+
+  const input = globalSearch.getByRole('combobox', { name: 'Global search' });
+  await input.fill('Butter');
+  const suggestions = globalSearch.getByRole('listbox', {
+    name: 'Search suggestions',
+  });
+  await expect(
+    suggestions.getByRole('group', { name: 'Ingredients' })
+  ).toBeVisible();
+  await expect(
+    suggestions.getByRole('group', { name: 'Recipes' })
+  ).toBeVisible();
+  const suggestion = suggestions.getByRole('option', {
+    name: /Butter-Fried Eggs/,
+  });
+  await expect(suggestion).toBeVisible();
+  expect((await suggestion.locator('mark').allTextContents()).join('')).toBe(
+    'Butter'
+  );
+  const highlightUsesThemeColor = await suggestion
+    .locator('mark')
+    .first()
+    .evaluate((highlight) => {
+      const themeColor = document.createElement('span');
+      themeColor.style.backgroundColor = 'var(--wm-color-accent-soft)';
+      highlight.parentElement?.append(themeColor);
+      const expectedColor = getComputedStyle(themeColor).backgroundColor;
+      themeColor.remove();
+      return getComputedStyle(highlight).backgroundColor === expectedColor;
+    });
+  expect(highlightUsesThemeColor).toBe(true);
+  await expect(suggestion.locator('.lucide-chef-hat')).toBeVisible();
+  const [searchBox, suggestionsBox] = await Promise.all([
+    globalSearch.boundingBox(),
+    suggestions.boundingBox(),
+  ]);
+  expect(suggestionsBox?.y).toBeGreaterThanOrEqual(
+    (searchBox?.y ?? 0) + (searchBox?.height ?? 0)
+  );
+  await input.press('Enter');
+
+  await expect(page).toHaveURL(/\/search\?q=Butter$/);
+  const recipeResults = page.getByRole('region', { name: 'Recipe results' });
+  const ingredientResults = page.getByRole('region', {
+    name: 'Ingredient results',
+  });
+  await expect(
+    recipeResults.getByRole('heading', { name: 'Recipes' })
+  ).toBeVisible();
+  await expect(
+    ingredientResults.getByRole('heading', { name: 'Ingredients' })
+  ).toBeVisible();
+  await expect(
+    recipeResults.getByRole('link', { name: /Butter-Fried Eggs/ })
+  ).toBeVisible();
+  await expect(
+    recipeResults
+      .getByRole('link', { name: /Butter-Fried Eggs/ })
+      .locator('.lucide-chef-hat')
   ).toBeVisible();
 });
 
-test('links the Home summary cards to their full views', async ({
-  page,
-}) => {
+test('links the Home summary cards to their full views', async ({ page }) => {
   await expect(page.getByText('Ready when you are')).toHaveCount(0);
   await expect(page.getByText(/Recipes appear ready only when/)).toHaveCount(0);
   const cookingOverview = page.getByRole('region', {
@@ -311,24 +375,64 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
-  await expect(
-    navigation.getByRole('link', { name: 'Home' })
-  ).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  const navigationUnderlinePositions = await navigation
+    .locator('a')
+    .evaluateAll((links) =>
+      links.map((link) => link.getBoundingClientRect().bottom)
+    );
+  expect(
+    Math.max(...navigationUnderlinePositions) -
+      Math.min(...navigationUnderlinePositions)
+  ).toBeLessThanOrEqual(1);
   const recipesMenuToggle = navigation.getByRole('button', {
     name: 'Toggle Recipes menu',
   });
-  await recipesMenuToggle.click();
+  await expect(
+    navigation.getByRole('group', { name: 'Recipes pages' })
+  ).toHaveCount(0);
+  const recipesParentLink = navigation.getByRole('link', { name: 'Recipes' });
+  await recipesParentLink.hover();
+  await expect(recipesMenuToggle).toHaveAttribute('aria-expanded', 'true');
   const desktopRecipesPages = navigation.getByRole('group', {
     name: 'Recipes pages',
   });
   await expect(desktopRecipesPages.getByRole('link')).toHaveCount(2);
+  const parentLabelBox = await recipesParentLink
+    .locator('span')
+    .first()
+    .boundingBox();
+  const myRecipesLabelBox = await desktopRecipesPages
+    .getByRole('link', { name: 'My Recipes' })
+    .locator('span')
+    .first()
+    .boundingBox();
+  const cookbooksLabelBox = await desktopRecipesPages
+    .getByRole('link', { name: 'Cookbooks' })
+    .locator('span')
+    .first()
+    .boundingBox();
+  expect(parentLabelBox).not.toBeNull();
+  expect(myRecipesLabelBox).not.toBeNull();
+  expect(cookbooksLabelBox).not.toBeNull();
+  expect(
+    Math.abs((myRecipesLabelBox?.x ?? 0) - (parentLabelBox?.x ?? 0))
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((cookbooksLabelBox?.x ?? 0) - (myRecipesLabelBox?.x ?? 0))
+  ).toBeLessThanOrEqual(1);
   await expect(
     desktopRecipesPages.getByRole('link', { name: 'Cookbooks' })
   ).toHaveAttribute('href', '/recipes/cookbooks');
   const mealPlanMenuToggle = navigation.getByRole('button', {
     name: 'Toggle Meal plan menu',
   });
-  await mealPlanMenuToggle.click();
+  await navigation.getByRole('link', { name: 'Meal plan' }).hover();
+  await expect(recipesMenuToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(mealPlanMenuToggle).toHaveAttribute('aria-expanded', 'true');
   const desktopShoppingListLink = navigation.getByRole('link', {
     name: 'Shopping list',
   });
@@ -337,9 +441,8 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
     'href',
     '/meal-plan/shopping-list'
   );
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await navigation.getByRole('link', { name: 'My Kitchen' }).hover();
+  await expect(mealPlanMenuToggle).toHaveAttribute('aria-expanded', 'false');
   const desktopKitchenPages = navigation.getByRole('group', {
     name: 'My Kitchen pages',
   });
@@ -395,9 +498,9 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   });
   await expect(mobileMealPlanLink).toBeVisible();
   await expect(mobileShoppingListLink).toBeVisible();
-  expect(
-    (await mobileShoppingListLink.boundingBox())?.x ?? 0
-  ).toBeGreaterThan((await mobileMealPlanLink.boundingBox())?.x ?? 0);
+  expect((await mobileShoppingListLink.boundingBox())?.x ?? 0).toBeGreaterThan(
+    (await mobileMealPlanLink.boundingBox())?.x ?? 0
+  );
   const mobileKitchenLink = menu.getByRole('link', {
     name: 'My Kitchen',
     exact: true,
@@ -407,15 +510,12 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   });
   await expect(mobileKitchenLink).toBeVisible();
   await expect(mobileIngredientsLink).toBeVisible();
-  expect(
-    (await mobileIngredientsLink.boundingBox())?.x ?? 0
-  ).toBeGreaterThan((await mobileKitchenLink.boundingBox())?.x ?? 0);
+  expect((await mobileIngredientsLink.boundingBox())?.x ?? 0).toBeGreaterThan(
+    (await mobileKitchenLink.boundingBox())?.x ?? 0
+  );
   await expect(mobileIngredientsLink).toHaveCSS('display', 'flex');
   await expect(mobileIngredientsLink).toHaveCSS('align-items', 'center');
-  await expect(mobileIngredientsLink).toHaveCSS(
-    'text-decoration-line',
-    'none'
-  );
+  await expect(mobileIngredientsLink).toHaveCSS('text-decoration-line', 'none');
   await mobileIngredientsLink.click();
   await menuToggle.click();
   await expect(
@@ -442,11 +542,11 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   });
   const [recipesTitleBox, newRecipeBox, recipeSearchBox, recipeFiltersBox] =
     await Promise.all([
-    recipesTitle.boundingBox(),
-    newRecipe.boundingBox(),
-    recipeSearch.boundingBox(),
-    recipeFilters.boundingBox(),
-  ]);
+      recipesTitle.boundingBox(),
+      newRecipe.boundingBox(),
+      recipeSearch.boundingBox(),
+      recipeFilters.boundingBox(),
+    ]);
   expect(recipesTitleBox).not.toBeNull();
   expect(newRecipeBox).not.toBeNull();
   expect(recipeSearchBox).not.toBeNull();
@@ -2004,9 +2104,7 @@ test('adds custom catalog items from a modal', async ({ page }) => {
   await dialog
     .getByLabel('Custom location', { exact: true })
     .fill('Root cellar');
-  await expect(
-    dialog.getByRole('radio', { name: 'Metric' })
-  ).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Metric' })).toBeChecked();
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('kg');
