@@ -129,6 +129,12 @@ describe('DiscoverPage', () => {
     const kitchenSection = screen.getByRole('region', { name: 'My kitchen' });
     expect(
       within(kitchenSection)
+        .getByRole('heading', { name: 'My kitchen' })
+        .querySelector('svg')
+        ?.getAttribute('class')
+    ).toContain('lucide-house');
+    expect(
+      within(kitchenSection)
         .getByRole('link', { name: '1 ingredients out of stock' })
         .getAttribute('href')
     ).toBe('/ingredients');
