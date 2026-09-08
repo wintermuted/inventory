@@ -364,7 +364,7 @@ export function DiscoverPage({
 
   return (
     <>
-      <PageHeader title="What can I cook?" navigationPath="/" />
+      <PageHeader title="Let's eat!" navigationPath="/" />
 
       <section className={styles.stats} aria-label="Cooking overview">
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">

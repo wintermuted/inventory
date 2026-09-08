@@ -76,6 +76,9 @@ describe('DiscoverPage', () => {
     expect(
       screen.queryByText(/Recipes appear ready only when/)
     ).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 1, name: "Let's eat!" })
+    ).toBeTruthy();
     const cookingOverview = screen.getByRole('region', {
       name: 'Cooking overview',
     });

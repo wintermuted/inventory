@@ -45,7 +45,7 @@ async function navigateToKitchenPage(
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'What can I cook?' })
+    page.getByRole('heading', { name: "Let's eat!" })
   ).toBeVisible();
 });
 
