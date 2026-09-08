@@ -264,6 +264,26 @@
 }
 
 @media (max-width: 40rem) {
+  .headerActions {
+    flex-wrap: nowrap;
+    column-gap: var(--wm-space-2);
+  }
+
+  .ingredientDetails {
+    gap: 0;
+  }
+
+  .ingredientDetails > div {
+    grid-template-columns: minmax(6.5rem, 0.8fr) minmax(0, 1.2fr);
+    align-items: baseline;
+    column-gap: var(--wm-space-3);
+    padding-block: var(--wm-space-3);
+  }
+
+  .ingredientDetails > div:first-child {
+    padding-top: 0;
+  }
+
   .formGrid {
     grid-template-columns: 1fr;
   }

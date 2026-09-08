@@ -227,6 +227,49 @@ test.describe('mobile recipe sections', () => {
   });
 });
 
+test.describe('mobile ingredient details', () => {
+  test('aligns header actions and inventory detail rows', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Ingredients');
+    await page.getByRole('link', { name: 'Butter', exact: true }).click();
+
+    const updateQuantity = page.getByRole('button', {
+      name: 'Update quantity',
+    });
+    const addToShoppingList = page.getByRole('button', {
+      name: 'Add to shopping list',
+    });
+    const edit = page.getByRole('link', { name: 'Edit' });
+    const actionBoxes = await Promise.all([
+      updateQuantity.boundingBox(),
+      addToShoppingList.boundingBox(),
+      edit.boundingBox(),
+    ]);
+
+    for (const actionBox of actionBoxes) {
+      expect(actionBox?.width).toBe(44);
+      expect(actionBox?.height).toBe(44);
+      expect(actionBox?.y).toBe(actionBoxes[0]?.y);
+    }
+    await expect(updateQuantity.getByText('Update quantity')).toBeHidden();
+    await expect(
+      addToShoppingList.getByText('Add to shopping list')
+    ).toBeHidden();
+    await expect(edit.getByText('Edit')).toBeHidden();
+
+    const details = page
+      .getByRole('heading', { name: 'Inventory details' })
+      .locator('..');
+    const [statusLabel, statusValue, categoryLabel] = await Promise.all([
+      details.getByText('Status', { exact: true }).boundingBox(),
+      details.getByText('Not available', { exact: true }).boundingBox(),
+      details.getByText('Category', { exact: true }).boundingBox(),
+    ]);
+    expect(statusValue?.x).toBeGreaterThan(statusLabel?.x ?? 0);
+    expect((categoryLabel?.y ?? 0) - (statusLabel?.y ?? 0)).toBeGreaterThan(24);
+  });
+});
+
 test.describe('mobile inventory filters', () => {
   for (const destination of [
     { navigation: 'Leftovers', search: 'Search leftovers' },
