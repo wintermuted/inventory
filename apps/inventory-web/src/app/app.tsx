@@ -194,6 +194,7 @@ export function App() {
             path="/discovery"
             element={
               <DiscoveryPage
+                ingredients={snapshot.ingredients}
                 recipeBooks={snapshot.recipeBooks}
                 recipes={snapshot.recipes}
               />

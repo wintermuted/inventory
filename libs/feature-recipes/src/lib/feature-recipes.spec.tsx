@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { Recipe, RecipeBook } from '@inventory/domain';
+import type { Ingredient, Recipe, RecipeBook } from '@inventory/domain';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import {
@@ -317,11 +317,38 @@ describe('DiscoveryPage', () => {
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
+  const ingredient = (
+    id: string,
+    name: string,
+    inKitchen: boolean
+  ): Ingredient => ({
+    id,
+    name,
+    normalizedName: name.toLocaleLowerCase(),
+    category: 'Pantry',
+    location: 'Cupboard',
+    imageUrl: null,
+    tags: [],
+    measurementSystem: 'metric',
+    quantityUnit: 'g',
+    quantity: null,
+    remainingQuantity: null,
+    defrostTimeMinutes: null,
+    notes: '',
+    inKitchen,
+    present: false,
+    source: 'starter',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
 
-  it('lists only recipes outside the user library', () => {
+  it('lists only recipes and ingredients outside the user collections', () => {
     render(
       <MemoryRouter>
         <DiscoveryPage
+          ingredients={[
+            ingredient('ingredient-saffron', 'Saffron', false),
+            ingredient('ingredient-salt', 'Salt', true),
+          ]}
           recipeBooks={[
             recipeBook('available-book', false),
             recipeBook('collected-book', true),
@@ -354,6 +381,16 @@ describe('DiscoveryPage', () => {
     expect(screen.queryByText('Collected recipe')).toBeNull();
     expect(screen.queryByText('Shared recipe')).toBeNull();
     expect(screen.queryByText('Standalone recipe')).toBeNull();
+    const ingredientScroller = screen.getByRole('region', {
+      name: 'Ingredients outside your kitchen',
+    });
+    expect(within(ingredientScroller).getAllByRole('link')).toHaveLength(1);
+    expect(
+      within(ingredientScroller)
+        .getByRole('link', { name: /Saffron/ })
+        .getAttribute('href')
+    ).toBe('/ingredients/ingredient-saffron');
+    expect(screen.queryByText('Salt')).toBeNull();
   });
 });
 

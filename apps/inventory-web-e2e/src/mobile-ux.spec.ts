@@ -76,7 +76,7 @@ test.describe('mobile dialogs', () => {
 });
 
 test.describe('mobile recipe sections', () => {
-  test('scrolls recipes that are outside the user library horizontally', async ({
+  test('scrolls recipes and ingredients outside user collections horizontally', async ({
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
@@ -93,22 +93,34 @@ test.describe('mobile recipe sections', () => {
       scroller.getByRole('heading', { name: 'Chicken Fajitas' })
     ).toHaveCount(0);
 
-    const initialLayout = await scroller.evaluate((element) => ({
-      clientWidth: element.clientWidth,
-      overflowX: getComputedStyle(element).overflowX,
-      scrollWidth: element.scrollWidth,
-    }));
-    expect(initialLayout.overflowX).toBe('auto');
-    expect(initialLayout.scrollWidth).toBeGreaterThan(
-      initialLayout.clientWidth
-    );
-
-    await scroller.evaluate((element) => {
-      element.scrollLeft = element.scrollWidth;
+    const ingredientScroller = page.getByRole('region', {
+      name: 'Ingredients outside your kitchen',
     });
-    await expect
-      .poll(() => scroller.evaluate((element) => element.scrollLeft))
-      .toBeGreaterThan(0);
+    await expect(ingredientScroller).toBeVisible();
+    await expect(
+      ingredientScroller.getByRole('heading', { name: 'Beef broth' })
+    ).toHaveCount(1);
+
+    for (const horizontalScroller of [scroller, ingredientScroller]) {
+      const initialLayout = await horizontalScroller.evaluate((element) => ({
+        clientWidth: element.clientWidth,
+        overflowX: getComputedStyle(element).overflowX,
+        scrollWidth: element.scrollWidth,
+      }));
+      expect(initialLayout.overflowX).toBe('auto');
+      expect(initialLayout.scrollWidth).toBeGreaterThan(
+        initialLayout.clientWidth
+      );
+
+      await horizontalScroller.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      await expect
+        .poll(() =>
+          horizontalScroller.evaluate((element) => element.scrollLeft)
+        )
+        .toBeGreaterThan(0);
+    }
   });
 
   test('expands filters only when they are needed', async ({ page }) => {

@@ -28,10 +28,12 @@ import {
   AlertCircle,
   BookOpen,
   CalendarDays,
+  ChefHat,
   ChevronDown,
   ChevronUp,
   CalendarPlus,
   CheckCircle2,
+  CookingPot,
   Heart,
   House,
   LayoutGrid,
@@ -470,9 +472,10 @@ interface RecipeDetailPageProps {
 }
 
 export function DiscoveryPage({
+  ingredients,
   recipes,
   recipeBooks,
-}: Pick<RecipesPageProps, 'recipes' | 'recipeBooks'>) {
+}: Pick<RecipesPageProps, 'ingredients' | 'recipes' | 'recipeBooks'>) {
   const discoveryRecipes = useMemo(() => {
     const collectedBookIds = new Set(
       recipeBooks.filter((book) => book.inCollection).map((book) => book.id)
@@ -489,26 +492,39 @@ export function DiscoveryPage({
         !recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
     );
   }, [recipeBooks, recipes]);
+  const discoveryIngredients = useMemo(
+    () => ingredients.filter((ingredient) => !ingredient.inKitchen),
+    [ingredients]
+  );
 
   return (
     <>
       <PageHeader title="Discovery" navigationPath="/discovery" />
-      <section aria-labelledby="discovery-recipes-title">
-        <h2 id="discovery-recipes-title">Recipes to discover</h2>
+      <section
+        aria-labelledby="discovery-recipes-title"
+        className={styles.discoverSection}
+      >
+        <h2
+          className={styles.discoverSectionHeading}
+          id="discovery-recipes-title"
+        >
+          <ChefHat aria-hidden="true" size={22} />
+          Recipes to discover
+        </h2>
         {discoveryRecipes.length > 0 ? (
           <div
             aria-label="Recipes outside your library"
-            className={styles.discoveryRecipeScroller}
+            className={styles.discoveryScroller}
             role="region"
           >
             {discoveryRecipes.map((recipe) => (
               <Link
-                className={`${styles.discoveryRecipeCard} wm-card`}
+                className={`${styles.discoveryCard} wm-card`}
                 key={recipe.id}
                 to={`/recipes/${encodeURIComponent(recipe.id)}`}
               >
                 <RecipePreviewImage
-                  className={styles.discoveryRecipeImage}
+                  className={styles.discoveryImage}
                   recipe={recipe}
                 />
                 <div>
@@ -524,6 +540,50 @@ export function DiscoveryPage({
           <div className="wm-empty-state">
             <h3>No new recipes to discover</h3>
             <p>Your recipe library already includes every available recipe.</p>
+          </div>
+        )}
+      </section>
+      <section
+        aria-labelledby="discovery-ingredients-title"
+        className={styles.discoverSection}
+      >
+        <h2
+          className={styles.discoverSectionHeading}
+          id="discovery-ingredients-title"
+        >
+          <CookingPot aria-hidden="true" size={22} />
+          Ingredients to discover
+        </h2>
+        {discoveryIngredients.length > 0 ? (
+          <div
+            aria-label="Ingredients outside your kitchen"
+            className={styles.discoveryScroller}
+            role="region"
+          >
+            {discoveryIngredients.map((ingredient) => (
+              <Link
+                className={`${styles.discoveryCard} wm-card`}
+                key={ingredient.id}
+                to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+              >
+                <PreviewImage
+                  className={styles.discoveryImage}
+                  imageUrl={ingredient.imageUrl}
+                  name={ingredient.name}
+                />
+                <div>
+                  <h3>{ingredient.name}</h3>
+                  <p>
+                    {ingredient.category} · {ingredient.location}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="wm-empty-state">
+            <h3>No new ingredients to discover</h3>
+            <p>Your kitchen already includes every available ingredient.</p>
           </div>
         )}
       </section>
