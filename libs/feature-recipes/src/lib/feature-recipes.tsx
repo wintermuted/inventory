@@ -33,6 +33,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   Heart,
+  House,
   LayoutGrid,
   Library,
   List,
@@ -424,7 +425,13 @@ export function DiscoverPage({
         aria-labelledby="discover-kitchen-title"
         className={styles.discoverSection}
       >
-        <h2 id="discover-kitchen-title">My kitchen</h2>
+        <h2
+          className={styles.discoverSectionHeading}
+          id="discover-kitchen-title"
+        >
+          <House aria-hidden="true" size={22} />
+          My kitchen
+        </h2>
         <div className={styles.stats}>
           <Link
             className={`${styles.summaryCard} wm-stat-card`}

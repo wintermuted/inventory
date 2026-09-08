@@ -87,6 +87,9 @@ test('links the Discover summary cards to their full views', async ({
   ).toHaveAttribute('href', '/meal-plan');
   const kitchen = page.getByRole('region', { name: 'My kitchen' });
   await expect(
+    kitchen.getByRole('heading', { name: 'My kitchen' }).locator('svg')
+  ).toHaveClass(/lucide-house/);
+  await expect(
     kitchen.getByRole('link', { name: /\d+ ingredients out of stock/ })
   ).toHaveAttribute('href', '/ingredients');
   await expect(
