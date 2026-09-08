@@ -843,6 +843,7 @@ export function ShoppingListPage({
   onAddSuggestedIngredient,
   onSetIngredientQuantity,
 }: ShoppingListPageProps) {
+  const quantityDialog = useRef<HTMLDialogElement>(null);
   const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
   const [addingIngredientId, setAddingIngredientId] = useState<string>();
   const [suggestionError, setSuggestionError] = useState('');
@@ -900,6 +901,7 @@ export function ShoppingListPage({
     );
     setPurchaseUnit(entry.purchaseUnit ?? '');
     setQuantityError('');
+    quantityDialog.current?.showModal();
   }
 
   async function saveIngredientQuantity(
@@ -988,106 +990,96 @@ export function ShoppingListPage({
           ) : null}
         </section>
       ) : null}
-      {quantityTarget ? (
-        <div
-          className={styles.modalBackdrop}
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !savingQuantity) {
-              setQuantityTarget(null);
+      <dialog
+        aria-labelledby="shopping-quantity-title"
+        className={styles.shoppingQuantityModal}
+        ref={quantityDialog}
+        onClose={() => {
+          setQuantityTarget(null);
+          setQuantityError('');
+        }}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const quantity = Number(purchaseQuantity);
+            if (!Number.isFinite(quantity) || quantity <= 0) {
+              setQuantityError('Enter a quantity greater than zero.');
+              return;
             }
+            if (!purchaseUnit.trim()) {
+              setQuantityError('Enter a unit.');
+              return;
+            }
+            void saveIngredientQuantity(quantity, purchaseUnit);
           }}
         >
-          <section
-            aria-labelledby="shopping-quantity-title"
-            aria-modal="true"
-            className={`${styles.modal} ${styles.shoppingQuantityModal}`}
-            role="dialog"
-          >
-            <div className={styles.modalHeader}>
-              <h2 id="shopping-quantity-title">
-                How much {quantityTarget.ingredientName}?
-              </h2>
+          <div>
+            <h2 id="shopping-quantity-title">
+              How much {quantityTarget?.ingredientName ?? 'ingredient'}?
+            </h2>
+          </div>
+          <div className={styles.shoppingQuantityFields}>
+            <label>
+              Quantity
+              <input
+                autoFocus
+                min="0.01"
+                required
+                step="any"
+                type="number"
+                value={purchaseQuantity}
+                onChange={(event) =>
+                  setPurchaseQuantity(event.currentTarget.value)
+                }
+              />
+            </label>
+            <label>
+              Unit
+              <input
+                placeholder="cartons, kg, cans..."
+                required
+                value={purchaseUnit}
+                onChange={(event) =>
+                  setPurchaseUnit(event.currentTarget.value)
+                }
+              />
+            </label>
+          </div>
+          {quantityError ? (
+            <p className={styles.error} role="alert">
+              {quantityError}
+            </p>
+          ) : null}
+          <div className={styles.shoppingQuantityActions}>
+            <button
+              className="btn btn-sm btn-secondary-neutral"
+              disabled={savingQuantity}
+              type="button"
+              onClick={() => quantityDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            {quantityTarget?.entry.purchaseQuantity != null ? (
               <button
-                aria-label="Close quantity editor"
-                className="btn btn-sm btn-ghost-neutral"
+                className="btn btn-sm btn-secondary-neutral"
                 disabled={savingQuantity}
                 type="button"
-                onClick={() => setQuantityTarget(null)}
+                onClick={() => void saveIngredientQuantity(null, null)}
               >
-                <X aria-hidden="true" size={18} />
+                Clear quantity
               </button>
-            </div>
-            <form
-              className={styles.shoppingQuantityForm}
-              onSubmit={(event) => {
-                event.preventDefault();
-                const quantity = Number(purchaseQuantity);
-                if (!Number.isFinite(quantity) || quantity <= 0) {
-                  setQuantityError('Enter a quantity greater than zero.');
-                  return;
-                }
-                if (!purchaseUnit.trim()) {
-                  setQuantityError('Enter a unit.');
-                  return;
-                }
-                void saveIngredientQuantity(quantity, purchaseUnit);
-              }}
+            ) : null}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingQuantity}
+              type="submit"
             >
-              <div className={styles.shoppingQuantityFields}>
-                <label>
-                  Quantity
-                  <input
-                    autoFocus
-                    min="0.01"
-                    required
-                    step="any"
-                    type="number"
-                    value={purchaseQuantity}
-                    onChange={(event) =>
-                      setPurchaseQuantity(event.currentTarget.value)
-                    }
-                  />
-                </label>
-                <label>
-                  Unit
-                  <input
-                    placeholder="cartons, kg, cans..."
-                    required
-                    value={purchaseUnit}
-                    onChange={(event) =>
-                      setPurchaseUnit(event.currentTarget.value)
-                    }
-                  />
-                </label>
-              </div>
-              {quantityError ? (
-                <p className={styles.error} role="alert">
-                  {quantityError}
-                </p>
-              ) : null}
-              <div className={styles.actions}>
-                <button
-                  className="btn btn-primary"
-                  disabled={savingQuantity}
-                  type="submit"
-                >
-                  {savingQuantity ? 'Saving…' : 'Save quantity'}
-                </button>
-                {quantityTarget.entry.purchaseQuantity != null ? (
-                  <button
-                    className="btn btn-secondary-neutral"
-                    disabled={savingQuantity}
-                    type="button"
-                    onClick={() => void saveIngredientQuantity(null, null)}
-                  >
-                    Clear quantity
-                  </button>
-                ) : null}
-              </div>
-            </form>
-          </section>
-        </div>
-      ) : null}
+              {savingQuantity ? 'Saving...' : 'Save quantity'}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </>
   );
 }

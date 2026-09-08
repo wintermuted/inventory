@@ -307,6 +307,12 @@ describe('ShoppingListPage', () => {
         />
       </MemoryRouter>
     );
+    const quantityDialog = document.querySelector(
+      'dialog'
+    ) as HTMLDialogElement;
+    quantityDialog.showModal = vi.fn(() =>
+      quantityDialog.setAttribute('open', '')
+    );
 
     fireEvent.click(
       screen.getByRole('button', {
