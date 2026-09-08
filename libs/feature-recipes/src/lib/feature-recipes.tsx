@@ -27,6 +27,7 @@ import {
 import {
   AlertCircle,
   BookOpen,
+  CalendarDays,
   ChevronDown,
   ChevronUp,
   CalendarPlus,
@@ -388,7 +389,13 @@ export function DiscoverPage({
         aria-labelledby="discover-meal-plan-title"
         className={styles.discoverSection}
       >
-        <h2 id="discover-meal-plan-title">Meal plan</h2>
+        <h2
+          className={styles.discoverSectionHeading}
+          id="discover-meal-plan-title"
+        >
+          <CalendarDays aria-hidden="true" size={22} />
+          Meal plan
+        </h2>
         <div className={styles.stats}>
           <Link
             className={`${styles.summaryCard} wm-stat-card`}

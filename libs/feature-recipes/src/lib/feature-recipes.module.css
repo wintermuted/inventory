@@ -86,8 +86,20 @@
   margin-top: 1.5rem;
 }
 
+.discoverSectionHeading,
 .discoverSection > h2 {
   margin: 0 0 0.75rem;
+}
+
+.discoverSectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.discoverSectionHeading svg {
+  flex: 0 0 auto;
+  color: var(--wm-color-accent);
 }
 
 .sectionHeading,

@@ -103,6 +103,12 @@ describe('DiscoverPage', () => {
     const mealPlanSection = screen.getByRole('region', { name: 'Meal plan' });
     expect(
       within(mealPlanSection)
+        .getByRole('heading', { name: 'Meal plan' })
+        .querySelector('svg')
+        ?.getAttribute('class')
+    ).toContain('lucide-calendar-days');
+    expect(
+      within(mealPlanSection)
         .getAllByRole('link')
         .map((link) => link.textContent)
     ).toEqual(['0meals planned this week', '0shopping list items']);
