@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 
-test('links the Discover summary cards to their full views', async ({
+test('links the Home summary cards to their full views', async ({
   page,
 }) => {
   await expect(page.getByText('Ready when you are')).toHaveCount(0);
@@ -312,7 +312,7 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
   await expect(
-    navigation.getByRole('link', { name: 'Discover' })
+    navigation.getByRole('link', { name: 'Home' })
   ).toHaveAttribute('aria-current', 'page');
   const recipesMenuToggle = navigation.getByRole('button', {
     name: 'Toggle Recipes menu',

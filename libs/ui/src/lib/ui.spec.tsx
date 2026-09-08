@@ -21,7 +21,8 @@ describe('AppShell', () => {
 
     const navigation = screen.getByLabelText('Primary navigation');
     expect(navigation.tagName).toBe('NAV');
-    expect(within(navigation).getByText('Discover')).toBeTruthy();
+    expect(within(navigation).getByText('Home')).toBeTruthy();
+    expect(within(navigation).getByText('Discovery')).toBeTruthy();
     expect(within(navigation).getByText('Meal plan')).toBeTruthy();
     expect(within(navigation).getByText('My Kitchen')).toBeTruthy();
     const recipesMenuToggle = within(navigation).getByRole('button', {
@@ -72,6 +73,7 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
+      '/discovery',
       '/recipes',
       '/meal-plan',
       '/kitchen',
@@ -81,7 +83,9 @@ describe('AppShell', () => {
       '/locations',
       '/settings',
     ]);
-    expect(screen.getByRole('link', { name: 'Inventory home' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Inventory home' }).getAttribute('href')
+    ).toBe('/');
     expect(
       screen.getByRole('link', { name: 'Install app' }).getAttribute('href')
     ).toBe('/download');
@@ -126,6 +130,7 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
+      '/discovery',
       '/recipes',
       '/recipes/my-recipes',
       '/recipes/cookbooks',

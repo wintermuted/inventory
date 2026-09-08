@@ -33,7 +33,8 @@ import {
 import styles from './ui.module.css';
 
 const navigation = [
-  { to: '/', label: 'Discover', icon: PackageSearch, end: true },
+  { to: '/', label: 'Home', icon: ChefHat, end: true },
+  { to: '/discovery', label: 'Discovery', icon: PackageSearch, end: true },
   { to: '/recipes', label: 'Recipes', icon: BookOpen, end: false },
   { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays, end: false },
   { to: '/kitchen', label: 'My Kitchen', icon: House, end: false },
