@@ -232,6 +232,9 @@ test.describe('mobile ingredient details', () => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'Ingredients');
     await page.getByRole('link', { name: 'Butter', exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: 'Back to ingredients' })
+    ).toHaveCount(0);
 
     const updateQuantity = page.getByRole('button', {
       name: 'Update quantity',

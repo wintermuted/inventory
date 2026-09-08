@@ -418,9 +418,6 @@ export function IngredientDetailPage({
           </dl>
         </section>
       </div>
-      <Link className="btn btn-sm btn-secondary-neutral" to="/ingredients">
-        Back to ingredients
-      </Link>
       <dialog
         aria-labelledby="ingredient-quantity-dialog-title"
         className={styles.actionDialog}
