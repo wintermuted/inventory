@@ -122,7 +122,7 @@ interface InventoryDatabase extends DBSchema {
 
 const DATABASE_NAME = 'wintermuted-inventory';
 const DATABASE_VERSION = 10;
-const STARTER_CATALOG_VERSION = 34;
+const STARTER_CATALOG_VERSION = 37;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 let activePartition: InventoryPartition = { kind: 'guest' };
 
@@ -165,7 +165,19 @@ type PendingLocalMutation = {
       };
 }[SyncEntityType];
 
-// Default previews use CC0 images hosted by Wikimedia Commons.
+function unsplashPreviewImage(photoPath: string): string {
+  const host = photoPath.startsWith('premium_')
+    ? 'plus.unsplash.com'
+    : 'images.unsplash.com';
+  return `https://${host}/${photoPath}?auto=format&fit=crop&w=800&h=600&q=80`;
+}
+
+const supersededStarterImageUrls = new Set([
+  unsplashPreviewImage('premium_photo-1726862874540-531140b04f62'),
+  unsplashPreviewImage('photo-1587735243615-c03f25aaff15'),
+]);
+
+// Default previews use freely licensed images hosted by Wikimedia Commons and Unsplash.
 const starterIngredients: Array<
   Pick<Ingredient, 'name' | 'category' | 'imageUrl'>
 > = [
@@ -199,23 +211,121 @@ const starterIngredients: Array<
     imageUrl:
       'https://commons.wikimedia.org/wiki/Special:FilePath/Glass_of_milk_on_tablecloth.jpg?width=800',
   },
-  { name: 'Bell pepper', category: 'Produce', imageUrl: null },
-  { name: 'Beef broth', category: 'Pantry', imageUrl: null },
-  { name: 'Beef chuck', category: 'Protein', imageUrl: null },
-  { name: 'Black beans', category: 'Pantry', imageUrl: null },
-  { name: 'Carrots', category: 'Produce', imageUrl: null },
-  { name: 'Chicken breast', category: 'Protein', imageUrl: null },
-  { name: 'Cilantro', category: 'Produce', imageUrl: null },
-  { name: 'Corn tortillas', category: 'Pantry', imageUrl: null },
-  { name: 'Dried chiles', category: 'Spices', imageUrl: null },
-  { name: 'Frozen peas', category: 'Frozen', imageUrl: null },
-  { name: 'Lime', category: 'Produce', imageUrl: null },
-  { name: 'Peanuts', category: 'Pantry', imageUrl: null },
-  { name: 'Pork shoulder', category: 'Protein', imageUrl: null },
-  { name: 'Rice vinegar', category: 'Pantry', imageUrl: null },
-  { name: 'Sesame oil', category: 'Pantry', imageUrl: null },
-  { name: 'Soy sauce', category: 'Pantry', imageUrl: null },
-  { name: 'Yeast', category: 'Baking', imageUrl: null },
+  {
+    name: 'Bell pepper',
+    category: 'Produce',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1724849347630-a7d35a7fb08a'
+    ),
+  },
+  {
+    name: 'Beef broth',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1723676421151-6581c33afc55'
+    ),
+  },
+  {
+    name: 'Beef chuck',
+    category: 'Protein',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1726138640100-37e644d59628'
+    ),
+  },
+  {
+    name: 'Black beans',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1671130295242-582789bd9861'
+    ),
+  },
+  {
+    name: 'Carrots',
+    category: 'Produce',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1724849305142-498abc1f7b89'
+    ),
+  },
+  {
+    name: 'Chicken breast',
+    category: 'Protein',
+    imageUrl: unsplashPreviewImage('photo-1604503468506-a8da13d82791'),
+  },
+  {
+    name: 'Cilantro',
+    category: 'Produce',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1674666544747-c6b7a4f07ef3'
+    ),
+  },
+  {
+    name: 'Corn tortillas',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1678051141689-1f7a7861b3b4'
+    ),
+  },
+  {
+    name: 'Dried chiles',
+    category: 'Spices',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1675864033932-058885f9bfc2'
+    ),
+  },
+  {
+    name: 'Frozen peas',
+    category: 'Frozen',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1663844169236-ff32474d1dc8'
+    ),
+  },
+  {
+    name: 'Lime',
+    category: 'Produce',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1675237625086-995637f2b112'
+    ),
+  },
+  {
+    name: 'Peanuts',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1726072356924-e29e8999df09'
+    ),
+  },
+  {
+    name: 'Pork shoulder',
+    category: 'Protein',
+    imageUrl: unsplashPreviewImage('photo-1544025162-d76694265947'),
+  },
+  {
+    name: 'Rice vinegar',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1705404738215-3428300767a2'
+    ),
+  },
+  {
+    name: 'Sesame oil',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1706800175527-cfb4ef0a8685'
+    ),
+  },
+  {
+    name: 'Soy sauce',
+    category: 'Pantry',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1723874570807-570c56b41e4e'
+    ),
+  },
+  {
+    name: 'Yeast',
+    category: 'Baking',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1671377660174-e43996bfdf03'
+    ),
+  },
   {
     name: 'Olive oil',
     category: 'Pantry',
@@ -344,6 +454,7 @@ interface StarterRecipe {
   title: string;
   category: string;
   description: string;
+  imageUrl?: string;
   instructions: string[];
   servings: number;
   prepTimeMinutes: number;
@@ -366,6 +477,9 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Garlic Butter Rice',
     category: 'Side dish',
     description: 'Savory rice cooked with garlic and finished with butter.',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1675814316651-3ce3c6409922'
+    ),
     instructions: [
       'Melt half the butter in a saucepan over medium heat.',
       'Cook the minced garlic until fragrant, about 30 seconds.',
@@ -394,6 +508,9 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Butter-Fried Eggs',
     category: 'Breakfast',
     description: 'Simple fried eggs with crisp edges and buttery flavor.',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1676106621595-74d78ff8b184'
+    ),
     instructions: [
       'Melt the butter in a frying pan over medium heat.',
       'Crack in the eggs and cook until the whites are set.',
@@ -419,6 +536,9 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Easy Butter Cookies',
     category: 'Dessert',
     description: 'Tender pantry cookies made from butter, flour, and sugar.',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1677661619416-1b07fe8348a5'
+    ),
     instructions: [
       'Heat the oven to 350°F.',
       'Cream the butter and sugar in a mixing bowl.',
@@ -446,6 +566,9 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Brunch',
     description:
       'Simple pancakes that exercise both ingredient and tool readiness.',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1663854478296-dd00b6257021'
+    ),
     instructions: [
       'Whisk the flour, eggs, sugar, salt, and water in a mixing bowl.',
       'Heat a frying pan over medium heat.',
@@ -473,6 +596,7 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Main dish',
     description:
       'A pantry meal for testing several missing ingredients and tools.',
+    imageUrl: unsplashPreviewImage('photo-1512058564366-18510be2db19'),
     instructions: [
       'Dice the onion on a cutting board.',
       'Cook the onion in olive oil until golden.',
@@ -500,6 +624,8 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Appetizer',
     description:
       'A small recipe for testing a short shopping list and one missing tool.',
+    imageUrl:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_%28Allium_sativum%29.jpg?width=800',
     instructions: [
       'Coat the garlic with olive oil and salt.',
       'Roast until soft and golden.',
@@ -525,6 +651,9 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Brunch',
     description:
       'A readiness test recipe with a newly seeded ingredient and tool.',
+    imageUrl: unsplashPreviewImage(
+      'premium_photo-1672846027109-e2c91500afef'
+    ),
     instructions: [
       'Whisk the flour, milk, eggs, sugar, and salt in a mixing bowl.',
       'Cook portions in a frying pan until golden on both sides.',
@@ -1935,8 +2064,12 @@ async function seedStarterCatalog(
   );
 
   for (const ingredient of ingredientRecords) {
+    const shouldUpdateStarterImage =
+      ingredient.source === 'starter' &&
+      (!ingredient.imageUrl ||
+        supersededStarterImageUrls.has(ingredient.imageUrl));
     const starterImageUrl =
-      version < 14 && ingredient.source === 'starter' && !ingredient.imageUrl
+      version < 37 && shouldUpdateStarterImage
         ? starterIngredients.find(
             ({ name }) => normalizeName(name) === ingredient.normalizedName
           )?.imageUrl ?? null
@@ -2078,6 +2211,13 @@ async function seedStarterCatalog(
     }
   }
   for (const recipe of recipeRecords) {
+    const starterRecipe = starterRecipes.find(
+      (candidate) => candidate.id === recipe.id
+    );
+    const starterImageUrl =
+      version < 37 && starterRecipe?.imageUrl && !recipe.imageUrl
+        ? starterRecipe.imageUrl
+        : recipe.imageUrl ?? null;
     const ingredientCount = Math.max(
       recipe.ingredientQuantities?.length ?? 0,
       1
@@ -2108,11 +2248,9 @@ async function seedStarterCatalog(
         (amount) =>
           !Number.isFinite(amount.estimatedCost) || amount.estimatedCost < 0
       ) ||
-      recipe.imageUrl === undefined
+      recipe.imageUrl === undefined ||
+      starterImageUrl !== (recipe.imageUrl ?? null)
     ) {
-      const starterRecipe = starterRecipes.find(
-        (candidate) => candidate.id === recipe.id
-      );
       const selectedIngredientIds = [
         ...recipe.requiredIngredientIds,
         ...recipe.optionalIngredientIds,
@@ -2120,7 +2258,7 @@ async function seedStarterCatalog(
       await transaction.objectStore('recipes').put({
         ...recipe,
         category: recipe.category || starterRecipe?.category || 'Other',
-        imageUrl: recipe.imageUrl ?? null,
+        imageUrl: starterImageUrl,
         favorite: recipe.favorite === true,
         bookIds: Array.isArray(recipe.bookIds)
           ? recipe.bookIds
@@ -2208,7 +2346,7 @@ async function seedStarterCatalog(
       title: recipe.title,
       category: recipe.category,
       description: recipe.description,
-      imageUrl: null,
+      imageUrl: recipe.imageUrl ?? null,
       instructions: recipe.instructions,
       servings: recipe.servings,
       prepTimeMinutes: recipe.prepTimeMinutes,

@@ -146,6 +146,11 @@
 @media (max-width: 44rem) {
   .discoveryScroller {
     grid-auto-columns: minmax(14rem, 82vw);
+    scrollbar-width: none;
+  }
+
+  .discoveryScroller::-webkit-scrollbar {
+    display: none;
   }
 }
 

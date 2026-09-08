@@ -127,6 +127,42 @@ describe('data access contract', () => {
     database.close();
   });
 
+  it('provides preview images for every starter item shown in discovery', async () => {
+    await resetInventory();
+    const snapshot = await loadInventory();
+    const collectedBookIds = new Set(
+      snapshot.recipeBooks
+        .filter((book) => book.inCollection)
+        .map((book) => book.id)
+    );
+    const availableBookIds = new Set(
+      snapshot.recipeBooks
+        .filter((book) => book.source === 'library' && !book.inCollection)
+        .map((book) => book.id)
+    );
+    const discoveryRecipes = snapshot.recipes.filter(
+      (recipe) =>
+        recipe.bookIds.some((bookId) => availableBookIds.has(bookId)) &&
+        !recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+    );
+    const discoveryIngredients = snapshot.ingredients.filter(
+      (ingredient) => !ingredient.inKitchen
+    );
+
+    expect(discoveryRecipes.length).toBeGreaterThan(0);
+    expect(discoveryIngredients.length).toBeGreaterThan(0);
+    expect(
+      discoveryRecipes
+        .filter((recipe) => !recipe.imageUrl)
+        .map((recipe) => recipe.title)
+    ).toEqual([]);
+    expect(
+      discoveryIngredients
+        .filter((ingredient) => !ingredient.imageUrl)
+        .map((ingredient) => ingredient.name)
+    ).toEqual([]);
+  });
+
   it('persists purchase quantities for shopping list ingredients', async () => {
     await resetInventory();
     await addIngredient(
