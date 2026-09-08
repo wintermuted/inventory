@@ -102,7 +102,7 @@
   color: var(--wm-color-accent);
 }
 
-.discoveryRecipeScroller {
+.discoveryScroller {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(15rem, 20rem);
@@ -113,7 +113,7 @@
   scroll-snap-type: inline proximity;
 }
 
-.discoveryRecipeCard {
+.discoveryCard {
   display: grid;
   grid-template-rows: auto 1fr;
   align-content: start;
@@ -124,27 +124,27 @@
   scroll-snap-align: start;
 }
 
-.discoveryRecipeCard:hover {
+.discoveryCard:hover {
   border-color: var(--wm-color-accent);
 }
 
-.discoveryRecipeImage {
+.discoveryImage {
   width: 100%;
   height: 10rem;
 }
 
-.discoveryRecipeCard h3,
-.discoveryRecipeCard p {
+.discoveryCard h3,
+.discoveryCard p {
   margin: 0;
 }
 
-.discoveryRecipeCard p {
+.discoveryCard p {
   margin-top: 0.25rem;
   color: var(--wm-color-text-muted);
 }
 
 @media (max-width: 44rem) {
-  .discoveryRecipeScroller {
+  .discoveryScroller {
     grid-auto-columns: minmax(14rem, 82vw);
   }
 }
