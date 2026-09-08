@@ -322,8 +322,12 @@ describe('ShoppingListPage', () => {
     fireEvent.change(screen.getByLabelText('Quantity'), {
       target: { value: '2' },
     });
+    fireEvent.click(screen.getByRole('radio', { name: 'Imperial' }));
+    expect(
+      (screen.getByLabelText('Unit') as HTMLSelectElement).value
+    ).toBe('oz');
     fireEvent.change(screen.getByLabelText('Unit'), {
-      target: { value: 'cartons' },
+      target: { value: 'lb' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
 
@@ -331,7 +335,7 @@ describe('ShoppingListPage', () => {
       expect(onSetIngredientQuantity).toHaveBeenCalledWith(
         'meal-eggs',
         2,
-        'cartons'
+        'lb'
       )
     );
   });

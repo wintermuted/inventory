@@ -5,10 +5,12 @@ import {
   MealPlanCandidate,
   MealPlanEntry,
   MealTime,
+  MeasurementSystem,
   Recipe,
   buildMealPlanShoppingList,
   evaluateRecipe,
   ingredientIsInStock,
+  measurementUnits,
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
@@ -177,6 +179,30 @@ function shoppingQuantity(
   unit: string | null
 ): string {
   return quantity === null ? 'Quantity needed' : `${quantity} ${unit}`;
+}
+
+type PurchaseQuantitySystem = MeasurementSystem | 'count';
+const purchaseQuantitySystems: PurchaseQuantitySystem[] = [
+  'metric',
+  'imperial',
+  'count',
+];
+const countUnit = 'units';
+
+function quantitySystemForUnit(
+  unit: string | null | undefined,
+  fallback: MeasurementSystem
+): PurchaseQuantitySystem {
+  if (unit === countUnit) {
+    return 'count';
+  }
+  if (unit && measurementUnits.imperial.includes(unit)) {
+    return 'imperial';
+  }
+  if (unit && measurementUnits.metric.includes(unit)) {
+    return 'metric';
+  }
+  return fallback;
 }
 
 function errorMessage(caught: unknown): string {
@@ -852,6 +878,8 @@ export function ShoppingListPage({
     ingredientName: string;
   } | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState('');
+  const [purchaseQuantitySystem, setPurchaseQuantitySystem] =
+    useState<PurchaseQuantitySystem>('metric');
   const [purchaseUnit, setPurchaseUnit] = useState('');
   const [quantityError, setQuantityError] = useState('');
   const [savingQuantity, setSavingQuantity] = useState(false);
@@ -893,15 +921,33 @@ export function ShoppingListPage({
     entry: Extract<MealPlanEntry, { itemType: 'ingredient' }>,
     ingredientName: string
   ) {
+    const ingredient = ingredients.find(({ id }) => id === entry.itemId);
+    const quantitySystem = quantitySystemForUnit(
+      entry.purchaseUnit ?? ingredient?.quantityUnit,
+      ingredient?.measurementSystem ?? 'metric'
+    );
     setQuantityTarget({ entry, ingredientName });
     setPurchaseQuantity(
       entry.purchaseQuantity === null || entry.purchaseQuantity === undefined
         ? ''
         : String(entry.purchaseQuantity)
     );
-    setPurchaseUnit(entry.purchaseUnit ?? '');
+    setPurchaseQuantitySystem(quantitySystem);
+    setPurchaseUnit(
+      entry.purchaseUnit ??
+        (quantitySystem === 'count'
+          ? countUnit
+          : measurementUnits[quantitySystem][0])
+    );
     setQuantityError('');
     quantityDialog.current?.showModal();
+  }
+
+  function changePurchaseQuantitySystem(system: PurchaseQuantitySystem) {
+    setPurchaseQuantitySystem(system);
+    setPurchaseUnit(
+      system === 'count' ? countUnit : measurementUnits[system][0]
+    );
   }
 
   async function saveIngredientQuantity(
@@ -1020,6 +1066,49 @@ export function ShoppingListPage({
             </h2>
           </div>
           <div className={styles.shoppingQuantityFields}>
+            <fieldset className={styles.shoppingQuantitySystem}>
+              <legend>Quantity type</legend>
+              <div className={styles.shoppingQuantitySystemOptions}>
+                {purchaseQuantitySystems.map((system) => (
+                  <label
+                    className={styles.shoppingQuantitySystemOption}
+                    key={system}
+                  >
+                    <input
+                      checked={purchaseQuantitySystem === system}
+                      name="shopping-quantity-system"
+                      type="radio"
+                      value={system}
+                      onChange={() => changePurchaseQuantitySystem(system)}
+                    />
+                    <span>
+                      {system === 'metric'
+                        ? 'Metric'
+                        : system === 'imperial'
+                          ? 'Imperial'
+                          : 'Count'}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {purchaseQuantitySystem === 'count' ? null : (
+              <label>
+                Unit
+                <select
+                  value={purchaseUnit}
+                  onChange={(event) =>
+                    setPurchaseUnit(event.currentTarget.value)
+                  }
+                >
+                  {measurementUnits[purchaseQuantitySystem].map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Quantity
               <input
@@ -1031,17 +1120,6 @@ export function ShoppingListPage({
                 value={purchaseQuantity}
                 onChange={(event) =>
                   setPurchaseQuantity(event.currentTarget.value)
-                }
-              />
-            </label>
-            <label>
-              Unit
-              <input
-                placeholder="cartons, kg, cans..."
-                required
-                value={purchaseUnit}
-                onChange={(event) =>
-                  setPurchaseUnit(event.currentTarget.value)
                 }
               />
             </label>
