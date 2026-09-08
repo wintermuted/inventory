@@ -314,7 +314,7 @@ function RequiredItemBadges({
   );
 }
 
-export function DiscoverPage({
+export function HomePage({
   ingredients,
   leftovers,
   mealPlanEntries,
@@ -467,6 +467,68 @@ interface RecipeDetailPageProps {
   recipeBooks: RecipeBook[];
   activeBookId?: string;
   onToggleFavorite?: (id: string, favorite: boolean) => Promise<void>;
+}
+
+export function DiscoveryPage({
+  recipes,
+  recipeBooks,
+}: Pick<RecipesPageProps, 'recipes' | 'recipeBooks'>) {
+  const discoveryRecipes = useMemo(() => {
+    const collectedBookIds = new Set(
+      recipeBooks.filter((book) => book.inCollection).map((book) => book.id)
+    );
+    const availableBookIds = new Set(
+      recipeBooks
+        .filter((book) => book.source === 'library' && !book.inCollection)
+        .map((book) => book.id)
+    );
+
+    return recipes.filter(
+      (recipe) =>
+        recipe.bookIds.some((bookId) => availableBookIds.has(bookId)) &&
+        !recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+    );
+  }, [recipeBooks, recipes]);
+
+  return (
+    <>
+      <PageHeader title="Discovery" navigationPath="/discovery" />
+      <section aria-labelledby="discovery-recipes-title">
+        <h2 id="discovery-recipes-title">Recipes to discover</h2>
+        {discoveryRecipes.length > 0 ? (
+          <div
+            aria-label="Recipes outside your library"
+            className={styles.discoveryRecipeScroller}
+            role="region"
+          >
+            {discoveryRecipes.map((recipe) => (
+              <Link
+                className={`${styles.discoveryRecipeCard} wm-card`}
+                key={recipe.id}
+                to={`/recipes/${encodeURIComponent(recipe.id)}`}
+              >
+                <RecipePreviewImage
+                  className={styles.discoveryRecipeImage}
+                  recipe={recipe}
+                />
+                <div>
+                  <h3>{recipe.title}</h3>
+                  <p>
+                    {recipe.category} · {recipeTotalTimeMinutes(recipe)} min
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="wm-empty-state">
+            <h3>No new recipes to discover</h3>
+            <p>Your recipe library already includes every available recipe.</p>
+          </div>
+        )}
+      </section>
+    </>
+  );
 }
 
 export function RecipeDetailPage({

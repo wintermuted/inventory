@@ -137,7 +137,7 @@ describe('App', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('renders the discovery experience', async () => {
+  it('renders the home experience', async () => {
     render(
       <BrowserRouter>
         <App />
@@ -150,6 +150,19 @@ describe('App', () => {
     );
     expect(screen.getByLabelText('1 leftover').textContent).toBe('1');
     expect(screen.getByLabelText('1 ready recipe').textContent).toBe('1');
+  });
+
+  it('renders the discovery page', async () => {
+    window.history.pushState({}, '', '/discovery');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Discovery' })
+    ).toBeTruthy();
   });
 
   it('renders install guidance from the footer and download route', async () => {

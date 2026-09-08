@@ -59,7 +59,8 @@ import {
   ToolInventory,
 } from '@inventory/feature-inventory';
 import {
-  DiscoverPage,
+  DiscoveryPage,
+  HomePage,
   MealPlanPage,
   RecipeBookChapterPage,
   RecipeDetailPage,
@@ -180,11 +181,20 @@ export function App() {
           <Route
             path="/"
             element={
-              <DiscoverPage
+              <HomePage
                 ingredients={snapshot.ingredients}
                 leftovers={snapshot.leftovers}
                 mealPlanEntries={snapshot.mealPlanEntries}
                 tools={snapshot.tools}
+                recipes={snapshot.recipes}
+              />
+            }
+          />
+          <Route
+            path="/discovery"
+            element={
+              <DiscoveryPage
+                recipeBooks={snapshot.recipeBooks}
                 recipes={snapshot.recipes}
               />
             }

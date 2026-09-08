@@ -87,8 +87,8 @@ export default defineConfig(() => {
           ],
           shortcuts: [
             {
-              name: 'Discover',
-              short_name: 'Discover',
+              name: 'Home',
+              short_name: 'Home',
               url: base,
               icons: [
                 {

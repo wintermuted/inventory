@@ -5,10 +5,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { Recipe, RecipeBook } from '@inventory/domain';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import {
-  DiscoverPage,
+  DiscoveryPage,
+  HomePage,
   RecipeDetailPage,
   RecipesDashboard,
   RecipesPage,
@@ -19,11 +21,11 @@ import {
   currentMealPlanDateKeys,
 } from './meal-plan';
 
-describe('DiscoverPage', () => {
+describe('HomePage', () => {
   it('groups overview cards and counts kitchen stock statuses', () => {
     render(
       <MemoryRouter>
-        <DiscoverPage
+        <HomePage
           ingredients={[
             {
               id: 'ingredient-milk',
@@ -154,7 +156,7 @@ describe('DiscoverPage', () => {
   it('shows a zero count when every kitchen ingredient is in stock', () => {
     render(
       <MemoryRouter>
-        <DiscoverPage
+        <HomePage
           ingredients={[]}
           leftovers={[]}
           mealPlanEntries={[]}
@@ -182,7 +184,7 @@ describe('DiscoverPage', () => {
 
     render(
       <MemoryRouter>
-        <DiscoverPage
+        <HomePage
           ingredients={[
             {
               id: 'ingredient-milk',
@@ -240,7 +242,7 @@ describe('DiscoverPage', () => {
   it('shows the stored leftover count without listing leftovers', () => {
     render(
       <MemoryRouter>
-        <DiscoverPage
+        <HomePage
           ingredients={[]}
           leftovers={[
             {
@@ -271,6 +273,87 @@ describe('DiscoverPage', () => {
         .getAttribute('href')
     ).toBe('/leftovers');
     expect(screen.queryByText('Garlic rice')).toBeNull();
+  });
+});
+
+describe('DiscoveryPage', () => {
+  const recipe = (
+    id: string,
+    title: string,
+    bookIds: string[]
+  ): Recipe => ({
+    id,
+    title,
+    category: 'Dinner',
+    description: '',
+    imageUrl: null,
+    instructions: ['Cook'],
+    servings: 2,
+    prepTimeMinutes: 10,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 3,
+    favorite: false,
+    bookIds,
+    requiredIngredientIds: [],
+    optionalIngredientIds: [],
+    ingredientQuantities: [],
+    requiredToolIds: [],
+    tags: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+  const recipeBook = (id: string, inCollection: boolean): RecipeBook => ({
+    id,
+    title: id,
+    normalizedTitle: id,
+    description: '',
+    coverImageUrl: null,
+    category: 'Dinner',
+    tags: [],
+    chapters: [],
+    publication: null,
+    source: 'library',
+    inCollection,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  it('lists only recipes outside the user library', () => {
+    render(
+      <MemoryRouter>
+        <DiscoveryPage
+          recipeBooks={[
+            recipeBook('available-book', false),
+            recipeBook('collected-book', true),
+          ]}
+          recipes={[
+            recipe('available-recipe', 'Available recipe', ['available-book']),
+            recipe('collected-recipe', 'Collected recipe', ['collected-book']),
+            recipe('shared-recipe', 'Shared recipe', [
+              'available-book',
+              'collected-book',
+            ]),
+            recipe('standalone-recipe', 'Standalone recipe', []),
+          ]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Discovery' })
+    ).toBeTruthy();
+    const scroller = screen.getByRole('region', {
+      name: 'Recipes outside your library',
+    });
+    expect(within(scroller).getAllByRole('link')).toHaveLength(1);
+    expect(
+      within(scroller)
+        .getByRole('link', { name: /Available recipe/ })
+        .getAttribute('href')
+    ).toBe('/recipes/available-recipe');
+    expect(screen.queryByText('Collected recipe')).toBeNull();
+    expect(screen.queryByText('Shared recipe')).toBeNull();
+    expect(screen.queryByText('Standalone recipe')).toBeNull();
   });
 });
 

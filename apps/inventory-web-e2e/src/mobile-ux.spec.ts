@@ -76,6 +76,41 @@ test.describe('mobile dialogs', () => {
 });
 
 test.describe('mobile recipe sections', () => {
+  test('scrolls recipes that are outside the user library horizontally', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Discovery');
+
+    const scroller = page.getByRole('region', {
+      name: 'Recipes outside your library',
+    });
+    await expect(scroller).toBeVisible();
+    await expect(
+      scroller.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(1);
+    await expect(
+      scroller.getByRole('heading', { name: 'Chicken Fajitas' })
+    ).toHaveCount(0);
+
+    const initialLayout = await scroller.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      overflowX: getComputedStyle(element).overflowX,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(initialLayout.overflowX).toBe('auto');
+    expect(initialLayout.scrollWidth).toBeGreaterThan(
+      initialLayout.clientWidth
+    );
+
+    await scroller.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+  });
+
   test('expands filters only when they are needed', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
@@ -405,7 +440,8 @@ test.describe('mobile page chrome', () => {
       { navigation: 'Tools', heading: 'Cooking tools' },
       { navigation: 'Locations', heading: 'Locations' },
       { navigation: 'Settings', heading: 'Settings' },
-      { navigation: 'Discover', heading: "Let's eat!" },
+      { navigation: 'Home', heading: "Let's eat!" },
+      { navigation: 'Discovery', heading: 'Discovery' },
     ];
 
     for (const destination of destinations) {
@@ -521,7 +557,8 @@ test.describe('mobile primary navigation', () => {
 
     const viewportWidth = page.viewportSize()?.width ?? 0;
     for (const label of [
-      'Discover',
+      'Home',
+      'Discovery',
       'Leftovers',
       'Recipes',
       'Meal plan',
