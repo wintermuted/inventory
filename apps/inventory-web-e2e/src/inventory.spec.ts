@@ -122,18 +122,22 @@ test('adds out-of-stock ingredient suggestions to the shopping list', async ({
   await quantityDialog
     .getByRole('spinbutton', { name: 'Quantity', exact: true })
     .fill('2');
+  await quantityDialog.getByRole('radio', { name: 'Imperial' }).click();
+  await expect(
+    quantityDialog.getByRole('combobox', { name: 'Unit' })
+  ).toHaveValue('oz');
   await quantityDialog
-    .getByRole('textbox', { name: 'Unit', exact: true })
-    .fill('cartons');
+    .getByRole('combobox', { name: 'Unit' })
+    .selectOption('lb');
   await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
-  await expect(quantityButton).toContainText('2 cartons');
+  await expect(quantityButton).toContainText('2 lb');
 
   await page.reload();
   await expect(
     page
       .getByRole('region', { name: 'Shopping list' })
       .getByRole('button', { name: 'Set purchase quantity for Eggs' })
-  ).toContainText('2 cartons');
+  ).toContainText('2 lb');
 });
 
 test('uses Recipes as a dashboard for recipe and cookbook pages', async ({

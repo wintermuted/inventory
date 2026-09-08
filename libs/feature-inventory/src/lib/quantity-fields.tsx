@@ -1,11 +1,8 @@
-import { MeasurementSystem } from '@inventory/domain';
+import { MeasurementSystem, measurementUnits } from '@inventory/domain';
 import { useEffect, useState } from 'react';
 import styles from './feature-inventory.module.css';
 
-export const measurementUnits: Record<MeasurementSystem, string[]> = {
-  metric: ['g', 'kg', 'mL', 'L'],
-  imperial: ['oz', 'lb', 'fl oz', 'cup'],
-};
+export { measurementUnits };
 
 type QuantitySystem = MeasurementSystem | 'count';
 const quantitySystems: QuantitySystem[] = ['metric', 'imperial', 'count'];

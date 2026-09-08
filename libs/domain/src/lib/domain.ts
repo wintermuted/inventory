@@ -6,6 +6,10 @@ export type LeftoverId = string;
 export type LocationId = string;
 export type MealPlanEntryId = string;
 export type MeasurementSystem = 'metric' | 'imperial';
+export const measurementUnits: Record<MeasurementSystem, string[]> = {
+  metric: ['g', 'kg', 'mL', 'L'],
+  imperial: ['oz', 'lb', 'fl oz', 'cup'],
+};
 export type LeftoverStorage = 'fridge' | 'freezer';
 
 export interface Ingredient {
