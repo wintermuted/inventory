@@ -36,6 +36,159 @@
   overflow: visible;
 }
 
+.navigation .navLink {
+  min-height: 2.45rem;
+}
+
+.searchForm {
+  position: relative;
+  display: flex;
+  flex: 0 1 15rem;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 9rem;
+  padding: 0.35rem 0.55rem;
+  color: var(--wm-color-text-muted);
+  background: var(--wm-color-surface-muted);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.searchForm:focus-within {
+  color: var(--wm-color-text);
+  border-color: var(--wm-color-accent-border);
+  box-shadow: 0 0 0 2px var(--wm-color-accent-soft);
+}
+
+.searchForm input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  color: var(--wm-color-text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.pageSearchForm {
+  max-width: 44rem;
+  margin-bottom: 1.25rem;
+  padding: 0.65rem;
+  gap: 0.6rem;
+  color: var(--wm-color-text-muted);
+  background: var(--wm-color-surface);
+}
+
+.pageSearchForm input {
+  padding: 0.35rem 0;
+}
+
+.pageSearchForm button {
+  flex: 0 0 auto;
+}
+
+.searchDropdown {
+  position: absolute;
+  z-index: 300;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  display: grid;
+  width: max(100%, 22rem);
+  max-height: min(24rem, 65vh);
+  padding: 0.35rem;
+  overflow-y: auto;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface-solid);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 24%);
+}
+
+.pageSearchDropdown {
+  right: auto;
+  left: 0;
+  width: 100%;
+}
+
+.searchSuggestionGroup {
+  display: grid;
+}
+
+.searchSuggestionGroup + .searchSuggestionGroup {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--wm-color-border);
+}
+
+.searchSuggestionHeading {
+  padding: 0.35rem 0.6rem 0.2rem;
+  color: var(--wm-color-text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.searchSuggestion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--wm-radius-sm);
+}
+
+.searchSuggestion:hover,
+.searchSuggestion:focus-visible,
+.searchSuggestionActive {
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface-muted);
+  outline: 0;
+}
+
+.searchSuggestionType {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wm-color-accent);
+}
+
+.searchSuggestionContent {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.searchSuggestionContent > span {
+  overflow: hidden;
+  color: var(--wm-color-text-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchMatch {
+  padding: 0;
+  color: var(--wm-color-text);
+  font-weight: 800;
+  background: var(--wm-color-accent-soft);
+  border-radius: 0.15rem;
+  box-shadow: inset 0 0 0 1px var(--wm-color-accent-border);
+}
+
+.searchEmpty {
+  padding: 0.8rem;
+  color: var(--wm-color-text-muted);
+  font-size: 0.85rem;
+}
+
+.mobileSearchButton {
+  display: none;
+}
+
 .navLink {
   display: inline-flex;
   align-items: center;
@@ -78,8 +231,9 @@
 .navDropdown {
   position: absolute;
   z-index: 100;
-  top: calc(100% + 0.35rem);
-  right: 0;
+  top: 100%;
+  /* Offset the panel so its text column aligns with the parent link text. */
+  left: calc(-1.03rem - 2px);
   display: grid;
   min-width: 11rem;
   padding: 0.4rem;
@@ -90,7 +244,8 @@
 }
 
 .navDropdownLink {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   min-height: 2.5rem;
@@ -375,6 +530,38 @@
   .menuToggle {
     display: inline-flex;
     order: 3;
+  }
+
+  .compactSearchForm {
+    display: none;
+  }
+
+  .pageSearchForm {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .pageSearchForm svg {
+    align-self: center;
+  }
+
+  .pageSearchForm input {
+    flex: 1 1 calc(100% - 2rem);
+  }
+
+  .pageSearchForm button {
+    width: 100%;
+  }
+
+  .mobileSearchButton {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
   }
 
   .pageHeader p {

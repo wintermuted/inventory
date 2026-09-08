@@ -21,8 +21,48 @@ async function navigateViaMenu(
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
+});
+
+test('opens global search from the top bar', async ({ page }) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+
+  const searchButton = page.getByRole('link', { name: 'Search inventory' });
+  await expect(searchButton).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: "Let's eat!" })
+    page.getByRole('search', { name: 'Global search' })
+  ).toBeHidden();
+  await searchButton.click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Search', exact: true })
+  ).toBeVisible();
+  const search = page.getByRole('search').getByLabel('Search inventory');
+  await expect(search).toBeFocused();
+  await search.fill('Bter Fried Egs');
+  const searchForm = page.getByRole('search', { name: 'Inventory search' });
+  const suggestions = searchForm.getByRole('listbox', {
+    name: 'Search suggestions',
+  });
+  const suggestion = suggestions.getByRole('option', {
+    name: /Butter-Fried Eggs/,
+  });
+  await expect(suggestion).toBeVisible();
+  expect((await suggestion.locator('mark').allTextContents()).join('')).toBe(
+    'BterFriedEgs'
+  );
+  await expect(suggestion.locator('.lucide-chef-hat')).toBeVisible();
+  const [searchFormBox, suggestionsBox] = await Promise.all([
+    boundingBoxOf(searchForm),
+    boundingBoxOf(suggestions),
+  ]);
+  expect(suggestionsBox.y).toBeGreaterThanOrEqual(
+    searchFormBox.y + searchFormBox.height
+  );
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=Bter%20Fried%20Egs$/);
+  await expect(
+    page.getByRole('link', { name: /Butter-Fried Eggs/ })
   ).toBeVisible();
 });
 
@@ -290,7 +330,9 @@ test.describe('mobile ingredient details', () => {
     expect(headingBox.y - dialogBox.y).toBeGreaterThanOrEqual(16);
     expect(quantityTypeBox.x - dialogBox.x).toBeGreaterThanOrEqual(16);
     expect(
-      dialogBox.x + dialogBox.width - (quantityTypeBox.x + quantityTypeBox.width)
+      dialogBox.x +
+        dialogBox.width -
+        (quantityTypeBox.x + quantityTypeBox.width)
     ).toBeGreaterThanOrEqual(16);
     await quantityDialog.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
@@ -419,9 +461,7 @@ test.describe('mobile inventory filters', () => {
     await expect(
       quantityDialog.getByText('Track the total amount and how much remains.')
     ).toHaveCount(0);
-    await quantityDialog
-      .getByRole('radio', { name: 'Imperial' })
-      .check();
+    await quantityDialog.getByRole('radio', { name: 'Imperial' }).check();
     await quantityDialog
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption('lb');
@@ -429,9 +469,7 @@ test.describe('mobile inventory filters', () => {
     await expect(
       quantityDialog.getByRole('radio', { name: 'Amount' })
     ).toBeChecked();
-    await quantityDialog
-      .getByRole('radio', { name: 'Percentage' })
-      .check();
+    await quantityDialog.getByRole('radio', { name: 'Percentage' }).check();
     const percentageSlider = quantityDialog.getByRole('slider', {
       name: 'Percentage remaining',
     });
@@ -487,7 +525,9 @@ test.describe('mobile inventory filters', () => {
     expect(listName.x).toBeGreaterThan(listImage.x + listImage.width);
     expect(listCategoryBox.x).toBe(listName.x);
     expect(listCategoryBox.y).toBeGreaterThan(listName.y);
-    await expect(butterCard.getByText('Location:', { exact: true })).toBeHidden();
+    await expect(
+      butterCard.getByText('Location:', { exact: true })
+    ).toBeHidden();
     await expect(
       butterCard.getByText('0.5 of 2 lb remaining', { exact: true })
     ).toBeHidden();
@@ -507,7 +547,9 @@ test.describe('mobile inventory filters', () => {
 });
 
 test.describe('mobile page chrome', () => {
-  test('shows page add actions as accessible icon buttons', async ({ page }) => {
+  test('shows page add actions as accessible icon buttons', async ({
+    page,
+  }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
 
     const destinations = [
@@ -572,9 +614,9 @@ test.describe('mobile page chrome', () => {
           alignItems: getComputedStyle(element).alignItems,
           fontSize: title ? getComputedStyle(title).fontSize : null,
           iconSize: element.querySelector('svg')?.getBoundingClientRect().width,
-          supportingCopyHidden: Array.from(
-            element.querySelectorAll('p')
-          ).every((paragraph) => getComputedStyle(paragraph).display === 'none'),
+          supportingCopyHidden: Array.from(element.querySelectorAll('p')).every(
+            (paragraph) => getComputedStyle(paragraph).display === 'none'
+          ),
           left: box.left,
           right: box.right,
         };
