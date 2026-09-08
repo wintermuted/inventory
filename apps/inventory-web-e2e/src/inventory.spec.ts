@@ -52,28 +52,46 @@ test.beforeEach(async ({ page }) => {
 test('links the Discover summary cards to their full views', async ({
   page,
 }) => {
-  const summary = page.getByRole('region', { name: 'Inventory summary' });
-  const readyRecipes = summary.getByRole('link', {
+  await expect(page.getByText('Ready when you are')).toHaveCount(0);
+  await expect(page.getByText(/Recipes appear ready only when/)).toHaveCount(0);
+  const cookingOverview = page.getByRole('region', {
+    name: 'Cooking overview',
+  });
+  const readyRecipes = cookingOverview.getByRole('link', {
     name: /\d+ ready to cook/,
   });
-  await expect(summary.getByRole('link')).toHaveCount(4);
-  await expect(summary.locator('svg')).toHaveCount(4);
-  await expect(summary).not.toContainText('ingredients available');
-  await expect(summary).not.toContainText('tools owned');
-  await expect(summary).not.toContainText('saved recipes');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expect(cookingOverview.getByRole('link')).toHaveCount(2);
+  await expect(cookingOverview.getByRole('link').first()).toContainText(
+    'leftovers stored'
+  );
+  const mealPlan = page.getByRole('region', { name: 'Meal plan' });
+  await expect(mealPlan.getByRole('link')).toHaveCount(2);
+  await expect(mealPlan.getByRole('link').first()).toContainText(
+    'meals planned this week'
+  );
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Meal plan',
+    'My kitchen',
+  ]);
   await expect(
-    summary.getByRole('link', { name: /\d+ ready to cook/ })
+    cookingOverview.getByRole('link', { name: /\d+ ready to cook/ })
   ).toHaveAttribute('href', '/recipes/my-recipes');
   await expect(
-    summary.getByRole('link', { name: /\d+ leftovers stored/ })
+    cookingOverview.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveAttribute('href', '/leftovers');
   await expect(
-    summary.getByRole('link', { name: /\d+ shopping list items/ })
+    mealPlan.getByRole('link', { name: /\d+ shopping list items/ })
   ).toHaveAttribute('href', '/meal-plan/shopping-list');
   await expect(
-    summary.getByRole('link', { name: /\d+ meals planned this week/ })
+    mealPlan.getByRole('link', { name: /\d+ meals planned this week/ })
   ).toHaveAttribute('href', '/meal-plan');
+  const kitchen = page.getByRole('region', { name: 'My kitchen' });
+  await expect(
+    kitchen.getByRole('link', { name: /\d+ ingredients out of stock/ })
+  ).toHaveAttribute('href', '/ingredients');
+  await expect(
+    kitchen.getByRole('link', { name: /\d+ ingredients running low/ })
+  ).toHaveAttribute('href', '/ingredients');
 
   await readyRecipes.click();
   await expect(
