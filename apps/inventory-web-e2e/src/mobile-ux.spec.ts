@@ -92,6 +92,10 @@ test.describe('mobile recipe sections', () => {
     await expect(
       scroller.getByRole('heading', { name: 'Chicken Fajitas' })
     ).toHaveCount(0);
+    const recipePreview = scroller.getByRole('img', {
+      name: 'Butter-Fried Eggs preview',
+    });
+    await expect(recipePreview).toBeVisible();
 
     const ingredientScroller = page.getByRole('region', {
       name: 'Ingredients outside your kitchen',
@@ -100,14 +104,29 @@ test.describe('mobile recipe sections', () => {
     await expect(
       ingredientScroller.getByRole('heading', { name: 'Beef broth' })
     ).toHaveCount(1);
+    const ingredientPreview = ingredientScroller.getByRole('img', {
+      name: 'Beef broth preview',
+    });
+    await expect(ingredientPreview).toBeVisible();
+    for (const preview of [recipePreview, ingredientPreview]) {
+      await expect
+        .poll(() =>
+          preview.evaluate(
+            (image: HTMLImageElement) => image.complete && image.naturalWidth
+          )
+        )
+        .toBeGreaterThan(0);
+    }
 
     for (const horizontalScroller of [scroller, ingredientScroller]) {
       const initialLayout = await horizontalScroller.evaluate((element) => ({
         clientWidth: element.clientWidth,
         overflowX: getComputedStyle(element).overflowX,
+        scrollbarWidth: getComputedStyle(element).scrollbarWidth,
         scrollWidth: element.scrollWidth,
       }));
       expect(initialLayout.overflowX).toBe('auto');
+      expect(initialLayout.scrollbarWidth).toBe('none');
       expect(initialLayout.scrollWidth).toBeGreaterThan(
         initialLayout.clientWidth
       );

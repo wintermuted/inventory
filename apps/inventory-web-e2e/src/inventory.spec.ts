@@ -692,7 +692,7 @@ test('shows recipe ingredients and required tools as separate cards', async ({
     .click();
 
   const preview = page.getByRole('img', {
-    name: 'Butter-Fried Eggs image placeholder',
+    name: 'Butter-Fried Eggs preview',
   });
   const detailsCard = page
     .getByRole('heading', { level: 2, name: 'Recipe details' })
@@ -2974,15 +2974,21 @@ test('searches recipes and groups tile or list views by category or tag', async 
   ).toHaveCount(0);
 });
 
-test('shows recipe preview images with placeholders and broken-image fallback', async ({
+test('shows starter preview images with broken-image fallback', async ({
   page,
 }) => {
   await navigateToMyRecipes(page);
-  await expect(
-    page.getByRole('img', {
-      name: 'Butter-Fried Eggs image placeholder',
-    })
-  ).toBeVisible();
+  const starterPreview = page.getByRole('img', {
+    name: 'Butter-Fried Eggs preview',
+  });
+  await expect(starterPreview).toBeVisible();
+  await expect
+    .poll(() =>
+      starterPreview.evaluate(
+        (image: HTMLImageElement) => image.complete && image.naturalWidth
+      )
+    )
+    .toBeGreaterThan(0);
 
   await page.getByRole('link', { name: 'New recipe' }).click();
   const imageUrl = new URL('/icon.svg', page.url()).href;
