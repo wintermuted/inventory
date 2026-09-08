@@ -27,6 +27,7 @@ import {
   setIngredientPresent,
   setIngredientImage,
   setIngredientQuantity,
+  setShoppingListItemQuantity,
   setToolCapacity,
   setToolImage,
   setToolOwned,
@@ -517,6 +518,16 @@ export function App() {
                 entries={snapshot.mealPlanEntries}
                 ingredients={snapshot.ingredients}
                 recipes={snapshot.recipes}
+                onAddSuggestedIngredient={(id) =>
+                  mutate(() =>
+                    addMealPlanEntry(localDateKey(new Date()), 'ingredient', id)
+                  )
+                }
+                onSetIngredientQuantity={(entryId, quantity, unit) =>
+                  mutate(() =>
+                    setShoppingListItemQuantity(entryId, quantity, unit)
+                  )
+                }
               />
             }
           />

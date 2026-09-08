@@ -256,6 +256,59 @@ describe('inventory domain', () => {
     ]);
   });
 
+  it('uses saved purchase quantities for manually added ingredients', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-manual',
+            date: '2026-08-24',
+            itemType: 'ingredient',
+            itemId: 'flour',
+            purchaseQuantity: 2,
+            purchaseUnit: 'bags',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [],
+        [ingredient('flour', false)]
+      )
+    ).toEqual([
+      {
+        ingredientId: 'flour',
+        name: 'flour',
+        quantity: 2,
+        unit: 'bags',
+        neededBy: [
+          {
+            mealPlanEntryId: 'meal-manual',
+            recipeId: null,
+            recipeTitle: 'Shopping list',
+            date: '2026-08-24',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves a manually added ingredient quantity unspecified by default', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-manual',
+            date: '2026-08-24',
+            itemType: 'ingredient',
+            itemId: 'flour',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [],
+        [ingredient('flour', false)]
+      )[0]
+    ).toMatchObject({ quantity: null, unit: null });
+  });
+
   it('ranks partial recipe matches by available required ingredients', () => {
     const recipes: Recipe[] = [
       {

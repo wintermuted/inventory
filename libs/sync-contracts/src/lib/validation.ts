@@ -251,7 +251,13 @@ function isMealPlanEntry(value: unknown): value is MealPlanEntry {
   }
 
   if (value['itemType'] === 'ingredient') {
-    return true;
+    const purchaseQuantity = value['purchaseQuantity'];
+    const purchaseUnit = value['purchaseUnit'];
+    return (
+      (purchaseQuantity === undefined && purchaseUnit === undefined) ||
+      (purchaseQuantity === null && purchaseUnit === null) ||
+      (isPositiveNumber(purchaseQuantity) && isNonEmptyString(purchaseUnit))
+    );
   }
 
   if (!isOneOf(value['mealTime'], ['breakfast', 'lunch', 'dinner'] as const)) {

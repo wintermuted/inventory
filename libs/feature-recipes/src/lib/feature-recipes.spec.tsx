@@ -13,7 +13,11 @@ import {
   RecipesDashboard,
   RecipesPage,
 } from './feature-recipes';
-import { MealPlanPage, ShoppingListPage } from './meal-plan';
+import {
+  MealPlanPage,
+  ShoppingListPage,
+  currentMealPlanDateKeys,
+} from './meal-plan';
 
 describe('DiscoverPage', () => {
   it('links only the requested summary cards', () => {
@@ -168,7 +172,13 @@ describe('ShoppingListPage', () => {
   it('renders the current shopping list as a Meal plan subpage', () => {
     render(
       <MemoryRouter>
-        <ShoppingListPage entries={[]} ingredients={[]} recipes={[]} />
+        <ShoppingListPage
+          entries={[]}
+          ingredients={[]}
+          recipes={[]}
+          onAddSuggestedIngredient={async () => undefined}
+          onSetIngredientQuantity={async () => undefined}
+        />
       </MemoryRouter>
     );
 
@@ -184,6 +194,140 @@ describe('ShoppingListPage', () => {
     expect(
       screen.getByText('Nothing to buy for the meals in this week.')
     ).toBeTruthy();
+  });
+
+  it('moves an out-of-stock suggestion into the main shopping list', async () => {
+    const ingredient = {
+      id: 'ingredient-eggs',
+      name: 'Eggs',
+      normalizedName: 'eggs',
+      category: 'Dairy',
+      location: 'Fridge',
+      imageUrl: null,
+      tags: [],
+      measurementSystem: 'metric' as const,
+      quantityUnit: 'units',
+      quantity: 12,
+      remainingQuantity: 0,
+      defrostTimeMinutes: null,
+      notes: '',
+      inKitchen: true,
+      present: false,
+      source: 'custom' as const,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const onAddSuggestedIngredient = vi.fn(async () => undefined);
+    const { rerender } = render(
+      <MemoryRouter>
+        <ShoppingListPage
+          entries={[]}
+          ingredients={[ingredient]}
+          recipes={[]}
+          onAddSuggestedIngredient={onAddSuggestedIngredient}
+          onSetIngredientQuantity={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add Eggs to shopping list' })
+    );
+    await waitFor(() =>
+      expect(onAddSuggestedIngredient).toHaveBeenCalledWith('ingredient-eggs')
+    );
+
+    rerender(
+      <MemoryRouter>
+        <ShoppingListPage
+          entries={[
+            {
+              id: 'meal-eggs',
+              date: Array.from(currentMealPlanDateKeys())[0],
+              itemType: 'ingredient',
+              itemId: 'ingredient-eggs',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          ingredients={[ingredient]}
+          recipes={[]}
+          onAddSuggestedIngredient={onAddSuggestedIngredient}
+          onSetIngredientQuantity={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Add Eggs to shopping list' })
+    ).toBeNull();
+    expect(screen.getByText('Added ingredient')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Eggs' })).toBeTruthy();
+    expect(screen.getByText('Quantity needed')).toBeTruthy();
+  });
+
+  it('sets the purchase quantity for a manually added ingredient', async () => {
+    const onSetIngredientQuantity = vi.fn(async () => undefined);
+    render(
+      <MemoryRouter>
+        <ShoppingListPage
+          entries={[
+            {
+              id: 'meal-eggs',
+              date: Array.from(currentMealPlanDateKeys())[0],
+              itemType: 'ingredient',
+              itemId: 'ingredient-eggs',
+              purchaseQuantity: null,
+              purchaseUnit: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          ingredients={[
+            {
+              id: 'ingredient-eggs',
+              name: 'Eggs',
+              normalizedName: 'eggs',
+              category: 'Dairy',
+              location: 'Fridge',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'units',
+              quantity: 12,
+              remainingQuantity: 0,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: false,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          recipes={[]}
+          onAddSuggestedIngredient={async () => undefined}
+          onSetIngredientQuantity={onSetIngredientQuantity}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Set purchase quantity for Eggs',
+      })
+    );
+    fireEvent.change(screen.getByLabelText('Quantity'), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByLabelText('Unit'), {
+      target: { value: 'cartons' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
+
+    await waitFor(() =>
+      expect(onSetIngredientQuantity).toHaveBeenCalledWith(
+        'meal-eggs',
+        2,
+        'cartons'
+      )
+    );
   });
 });
 

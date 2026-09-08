@@ -181,7 +181,12 @@ export type MealPlanEntry = {
       mealTime: MealTime;
       portionQuantity: number;
     }
-  | { itemType: 'ingredient'; itemId: IngredientId }
+  | {
+      itemType: 'ingredient';
+      itemId: IngredientId;
+      purchaseQuantity?: number | null;
+      purchaseUnit?: string | null;
+    }
 );
 
 export type MealPlanCandidate = {
@@ -352,7 +357,9 @@ export function buildMealPlanShoppingList(
       if (!ingredient) {
         continue;
       }
-      const key = `${ingredient.id}:`;
+      const quantity = entry.purchaseQuantity ?? null;
+      const unit = entry.purchaseUnit?.trim() || null;
+      const key = `${ingredient.id}:${unit ?? ''}`;
       const existing = shoppingItems.get(key);
       const neededBy = {
         mealPlanEntryId: entry.id,
@@ -363,8 +370,13 @@ export function buildMealPlanShoppingList(
       shoppingItems.set(key, {
         ingredientId: ingredient.id,
         name: ingredient.name,
-        quantity: null,
-        unit: null,
+        quantity:
+          existing === undefined
+            ? quantity
+            : existing.quantity !== null && quantity !== null
+              ? existing.quantity + quantity
+              : null,
+        unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
       continue;

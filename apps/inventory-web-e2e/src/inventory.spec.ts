@@ -91,6 +91,51 @@ test('links the Discover summary cards to their full views', async ({
   await expect(page.getByRole('tablist')).toHaveCount(0);
 });
 
+test('adds out-of-stock ingredient suggestions to the shopping list', async ({
+  page,
+}) => {
+  await page.goto('/meal-plan/shopping-list');
+
+  const suggestions = page.getByRole('region', {
+    name: 'Out-of-stock suggestions',
+  });
+  const addEggs = suggestions.getByRole('button', {
+    name: 'Add Eggs to shopping list',
+  });
+  await expect(addEggs).toBeVisible();
+  await addEggs.click();
+
+  await expect(addEggs).toHaveCount(0);
+  const shoppingList = page.getByRole('region', { name: 'Shopping list' });
+  await expect(shoppingList).toContainText('Added ingredient');
+  await expect(
+    shoppingList.getByRole('link', { name: 'Eggs', exact: true })
+  ).toBeVisible();
+  const quantityButton = shoppingList.getByRole('button', {
+    name: 'Set purchase quantity for Eggs',
+  });
+  await expect(quantityButton).toContainText('Quantity needed');
+  await quantityButton.click();
+  const quantityDialog = page.getByRole('dialog', {
+    name: 'How much Eggs?',
+  });
+  await quantityDialog
+    .getByRole('spinbutton', { name: 'Quantity', exact: true })
+    .fill('2');
+  await quantityDialog
+    .getByRole('textbox', { name: 'Unit', exact: true })
+    .fill('cartons');
+  await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+  await expect(quantityButton).toContainText('2 cartons');
+
+  await page.reload();
+  await expect(
+    page
+      .getByRole('region', { name: 'Shopping list' })
+      .getByRole('button', { name: 'Set purchase quantity for Eggs' })
+  ).toContainText('2 cartons');
+});
+
 test('uses Recipes as a dashboard for recipe and cookbook pages', async ({
   page,
 }) => {
@@ -745,7 +790,9 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   await expect(page.getByRole('complementary')).toContainText(
     'Added ingredientNeeded by'
   );
-  await expect(page.getByRole('complementary')).toContainText('ButterNeeded');
+  await expect(page.getByRole('complementary')).toContainText(
+    'ButterQuantity needed'
+  );
 });
 
 test('includes the leftovers count on discover', async ({ page }) => {
