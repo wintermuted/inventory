@@ -20,11 +20,50 @@ import {
 } from './meal-plan';
 
 describe('DiscoverPage', () => {
-  it('links only the requested summary cards', () => {
+  it('groups overview cards and counts kitchen stock statuses', () => {
     render(
       <MemoryRouter>
         <DiscoverPage
-          ingredients={[]}
+          ingredients={[
+            {
+              id: 'ingredient-milk',
+              name: 'Milk',
+              normalizedName: 'milk',
+              category: 'Dairy',
+              location: 'Fridge',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'mL',
+              quantity: 1000,
+              remainingQuantity: 0,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: false,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+            {
+              id: 'ingredient-flour',
+              name: 'Flour',
+              normalizedName: 'flour',
+              category: 'Baking',
+              location: 'Pantry',
+              imageUrl: null,
+              tags: [],
+              measurementSystem: 'metric',
+              quantityUnit: 'g',
+              quantity: 1000,
+              remainingQuantity: 200,
+              defrostTimeMinutes: null,
+              notes: '',
+              inKitchen: true,
+              present: true,
+              source: 'custom',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
           leftovers={[]}
           mealPlanEntries={[]}
           tools={[]}
@@ -33,7 +72,20 @@ describe('DiscoverPage', () => {
       </MemoryRouter>
     );
 
+    expect(screen.queryByText('Ready when you are')).toBeNull();
+    expect(
+      screen.queryByText(/Recipes appear ready only when/)
+    ).toBeNull();
+    const cookingOverview = screen.getByRole('region', {
+      name: 'Cooking overview',
+    });
+    expect(
+      within(cookingOverview)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['0leftovers stored', '0ready to cook']);
     const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
+    expect(cookingOverview.contains(readyCard)).toBe(true);
     expect(readyCard.getAttribute('href')).toBe('/recipes/my-recipes');
     expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-circle-check'
@@ -48,6 +100,13 @@ describe('DiscoverPage', () => {
     const shoppingCard = screen.getByRole('link', {
       name: '0 shopping list items',
     });
+    const mealPlanSection = screen.getByRole('region', { name: 'Meal plan' });
+    expect(
+      within(mealPlanSection)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['0meals planned this week', '0shopping list items']);
+    expect(mealPlanSection.contains(shoppingCard)).toBe(true);
     expect(shoppingCard.getAttribute('href')).toBe(
       '/meal-plan/shopping-list'
     );
@@ -61,9 +120,41 @@ describe('DiscoverPage', () => {
     expect(mealPlanCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-calendar-plus'
     );
+    const kitchenSection = screen.getByRole('region', { name: 'My kitchen' });
+    expect(
+      within(kitchenSection)
+        .getByRole('link', { name: '1 ingredients out of stock' })
+        .getAttribute('href')
+    ).toBe('/ingredients');
+    expect(
+      within(kitchenSection)
+        .getByRole('link', { name: '1 ingredients running low' })
+        .getAttribute('href')
+    ).toBe('/ingredients');
     expect(screen.queryByText('ingredients available')).toBeNull();
     expect(screen.queryByText('tools owned')).toBeNull();
     expect(screen.queryByText('saved recipes')).toBeNull();
+  });
+
+  it('shows a zero count when every kitchen ingredient is in stock', () => {
+    render(
+      <MemoryRouter>
+        <DiscoverPage
+          ingredients={[]}
+          leftovers={[]}
+          mealPlanEntries={[]}
+          tools={[]}
+          recipes={[]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('link', { name: '0 ingredients out of stock' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: '0 ingredients running low' })
+    ).toBeTruthy();
   });
 
   it('counts this week meal entries and shopping list items', () => {

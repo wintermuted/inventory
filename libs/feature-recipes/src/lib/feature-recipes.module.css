@@ -82,6 +82,14 @@
   color: var(--wm-color-accent);
 }
 
+.discoverSection {
+  margin-top: 1.5rem;
+}
+
+.discoverSection > h2 {
+  margin: 0 0 0.75rem;
+}
+
 .sectionHeading,
 .editorHeading,
 .recipeList article {

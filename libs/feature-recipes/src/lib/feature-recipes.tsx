@@ -25,6 +25,7 @@ import {
   RecipePreviewImage,
 } from '@inventory/ui';
 import {
+  AlertCircle,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -338,17 +339,39 @@ export function DiscoverPage({
   const plannedMealCount = currentEntries.filter(
     (entry) => entry.itemType !== 'ingredient'
   ).length;
+  const outOfStockIngredients = useMemo(
+    () =>
+      ingredients
+        .filter(
+          (ingredient) =>
+            ingredient.inKitchen && !ingredientIsInStock(ingredient)
+        )
+        .sort((left, right) => left.name.localeCompare(right.name)),
+    [ingredients]
+  );
+  const lowStockIngredientCount = useMemo(
+    () =>
+      ingredients.filter(
+        (ingredient) =>
+          ingredient.inKitchen &&
+          ingredientIsInStock(ingredient) &&
+          ingredientQuantityStatus(ingredient) === 'low'
+      ).length,
+    [ingredients]
+  );
 
   return (
     <>
-      <PageHeader
-        eyebrow="Ready when you are"
-        title="What can I cook?"
-        description="Recipes appear ready only when every required ingredient is available and every required tool is owned."
-        navigationPath="/"
-      />
+      <PageHeader title="What can I cook?" navigationPath="/" />
 
-      <section className={styles.stats} aria-label="Inventory summary">
+      <section className={styles.stats} aria-label="Cooking overview">
+        <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
+          <span className={styles.summaryValue}>
+            <Snowflake aria-hidden="true" size={22} />
+            <strong>{leftovers.length}</strong>
+          </span>
+          <span>leftovers stored</span>
+        </Link>
         <Link
           className={`${styles.summaryCard} wm-stat-card`}
           to="/recipes/my-recipes"
@@ -359,30 +382,64 @@ export function DiscoverPage({
           </span>
           <span>ready to cook</span>
         </Link>
-        <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
-          <span className={styles.summaryValue}>
-            <Snowflake aria-hidden="true" size={22} />
-            <strong>{leftovers.length}</strong>
-          </span>
-          <span>leftovers stored</span>
-        </Link>
-        <Link
-          className={`${styles.summaryCard} wm-stat-card`}
-          to="/meal-plan/shopping-list"
-        >
-          <span className={styles.summaryValue}>
-            <ShoppingCart aria-hidden="true" size={22} />
-            <strong>{shoppingListItemCount}</strong>
-          </span>
-          <span>shopping list items</span>
-        </Link>
-        <Link className={`${styles.summaryCard} wm-stat-card`} to="/meal-plan">
-          <span className={styles.summaryValue}>
-            <CalendarPlus aria-hidden="true" size={22} />
-            <strong>{plannedMealCount}</strong>
-          </span>
-          <span>meals planned this week</span>
-        </Link>
+      </section>
+
+      <section
+        aria-labelledby="discover-meal-plan-title"
+        className={styles.discoverSection}
+      >
+        <h2 id="discover-meal-plan-title">Meal plan</h2>
+        <div className={styles.stats}>
+          <Link
+            className={`${styles.summaryCard} wm-stat-card`}
+            to="/meal-plan"
+          >
+            <span className={styles.summaryValue}>
+              <CalendarPlus aria-hidden="true" size={22} />
+              <strong>{plannedMealCount}</strong>
+            </span>
+            <span>meals planned this week</span>
+          </Link>
+          <Link
+            className={`${styles.summaryCard} wm-stat-card`}
+            to="/meal-plan/shopping-list"
+          >
+            <span className={styles.summaryValue}>
+              <ShoppingCart aria-hidden="true" size={22} />
+              <strong>{shoppingListItemCount}</strong>
+            </span>
+            <span>shopping list items</span>
+          </Link>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="discover-kitchen-title"
+        className={styles.discoverSection}
+      >
+        <h2 id="discover-kitchen-title">My kitchen</h2>
+        <div className={styles.stats}>
+          <Link
+            className={`${styles.summaryCard} wm-stat-card`}
+            to="/ingredients"
+          >
+            <span className={styles.summaryValue}>
+              <XCircle aria-hidden="true" size={22} />
+              <strong>{outOfStockIngredients.length}</strong>
+            </span>
+            <span>ingredients out of stock</span>
+          </Link>
+          <Link
+            className={`${styles.summaryCard} wm-stat-card`}
+            to="/ingredients"
+          >
+            <span className={styles.summaryValue}>
+              <AlertCircle aria-hidden="true" size={22} />
+              <strong>{lowStockIngredientCount}</strong>
+            </span>
+            <span>ingredients running low</span>
+          </Link>
+        </div>
       </section>
     </>
   );
