@@ -144,7 +144,7 @@ describe('App', () => {
       </BrowserRouter>
     );
 
-    expect(await screen.findByText('What can I cook?')).toBeTruthy();
+    expect(await screen.findByText("Let's eat!")).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Toggle My Kitchen menu' })
     );

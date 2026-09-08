@@ -22,7 +22,7 @@ async function navigateViaMenu(
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'What can I cook?' })
+    page.getByRole('heading', { name: "Let's eat!" })
   ).toBeVisible();
 });
 
@@ -405,7 +405,7 @@ test.describe('mobile page chrome', () => {
       { navigation: 'Tools', heading: 'Cooking tools' },
       { navigation: 'Locations', heading: 'Locations' },
       { navigation: 'Settings', heading: 'Settings' },
-      { navigation: 'Discover', heading: 'What can I cook?' },
+      { navigation: 'Discover', heading: "Let's eat!" },
     ];
 
     for (const destination of destinations) {
