@@ -6,6 +6,7 @@ import { openDB } from 'idb';
 import {
   acknowledgeSyncMutations,
   addIngredient,
+  addMealPlanEntry,
   applyRemoteRecords,
   confirmGuestInventoryImport,
   deleteLocation,
@@ -13,8 +14,10 @@ import {
   getSyncMetadata,
   loadInventory,
   readSyncOutbox,
+  resetInventory,
   setIngredientPresent,
   setIngredientQuantity,
+  setShoppingListItemQuantity,
   setSyncImportState,
   useAccountInventoryPartition,
   useGuestInventoryPartition,
@@ -76,6 +79,13 @@ async function createVersionEightGuestDatabase(): Promise<void> {
     },
   });
   await database.put('ingredients', migratedIngredient);
+  await database.put('mealPlanEntries', {
+    id: 'meal-plan-legacy',
+    date: '2026-08-26',
+    itemType: 'ingredient',
+    itemId: migratedIngredient.id,
+    createdAt: '2026-08-26T00:00:00.000Z',
+  });
   await database.put('metadata', {
     key: 'starter-catalog-version',
     value: '34',
@@ -101,11 +111,61 @@ describe('data access contract', () => {
     const database = await openDB('wintermuted-inventory');
 
     expect(snapshot.ingredients).toContainEqual(migratedIngredient);
-    expect(database.version).toBe(9);
+    expect(database.version).toBe(10);
+    expect(snapshot.mealPlanEntries).toContainEqual({
+      id: 'meal-plan-legacy',
+      date: '2026-08-26',
+      itemType: 'ingredient',
+      itemId: migratedIngredient.id,
+      purchaseQuantity: null,
+      purchaseUnit: null,
+      createdAt: '2026-08-26T00:00:00.000Z',
+    });
     expect([...database.objectStoreNames]).toEqual(
       expect.arrayContaining(['syncOutbox', 'syncMetadata', 'syncTombstones'])
     );
     database.close();
+  });
+
+  it('persists purchase quantities for shopping list ingredients', async () => {
+    await resetInventory();
+    await addIngredient(
+      'Purchase quantity test ingredient',
+      'Dairy',
+      'Fridge',
+      null,
+      [],
+      'metric',
+      'units',
+      12,
+      0,
+      null
+    );
+    const ingredientId = (await loadInventory()).ingredients.find(
+      ({ name }) => name === 'Purchase quantity test ingredient'
+    )?.id;
+    if (!ingredientId) {
+      throw new Error('Expected the test ingredient to be created.');
+    }
+
+    await addMealPlanEntry('2026-08-26', 'ingredient', ingredientId);
+    const entry = (await loadInventory()).mealPlanEntries.find(
+      ({ itemType }) => itemType === 'ingredient'
+    );
+    if (!entry) {
+      throw new Error('Expected the shopping list entry to be created.');
+    }
+
+    await setShoppingListItemQuantity(entry.id, 2, 'cartons');
+
+    expect(
+      (await loadInventory()).mealPlanEntries.find(
+        ({ id }) => id === entry.id
+      )
+    ).toMatchObject({
+      purchaseQuantity: 2,
+      purchaseUnit: 'cartons',
+    });
   });
 
   it('keeps guest and account records in separate local partitions', async () => {

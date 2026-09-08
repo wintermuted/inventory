@@ -121,7 +121,7 @@ interface InventoryDatabase extends DBSchema {
 }
 
 const DATABASE_NAME = 'wintermuted-inventory';
-const DATABASE_VERSION = 9;
+const DATABASE_VERSION = 10;
 const STARTER_CATALOG_VERSION = 34;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 let activePartition: InventoryPartition = { kind: 'guest' };
@@ -1275,6 +1275,21 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
           database.createObjectStore('syncMetadata', {
             keyPath: 'partitionKey',
           });
+        }
+        if (oldVersion >= 4 && oldVersion < 10) {
+          const mealPlanEntries = transaction.objectStore('mealPlanEntries');
+          let cursor = await mealPlanEntries.openCursor();
+          while (cursor) {
+            const entry = cursor.value;
+            if (entry.itemType === 'ingredient') {
+              await cursor.update({
+                ...entry,
+                purchaseQuantity: entry.purchaseQuantity ?? null,
+                purchaseUnit: entry.purchaseUnit ?? null,
+              });
+            }
+            cursor = await cursor.continue();
+          }
         }
       },
     }
@@ -2454,6 +2469,8 @@ export async function addMealPlanEntry(
       date,
       itemType,
       itemId,
+      purchaseQuantity: null,
+      purchaseUnit: null,
       createdAt,
     };
     await commitLocalMutations(database, [
@@ -2506,6 +2523,44 @@ export async function addMealPlanEntry(
       entityId: entry.id,
       operation: 'put',
       payload: entry,
+    },
+  ]);
+}
+
+export async function setShoppingListItemQuantity(
+  id: string,
+  purchaseQuantity: number | null,
+  purchaseUnit: string | null
+): Promise<void> {
+  const database = await getDatabase();
+  const entry = await database.get('mealPlanEntries', id);
+  if (!entry || entry.itemType !== 'ingredient') {
+    throw new Error('Shopping list ingredient not found.');
+  }
+  if (
+    purchaseQuantity !== null &&
+    (!Number.isFinite(purchaseQuantity) || purchaseQuantity <= 0)
+  ) {
+    throw new Error('Purchase quantity must be greater than zero.');
+  }
+  const normalizedUnit = purchaseUnit?.trim() || null;
+  if (
+    (purchaseQuantity === null && normalizedUnit !== null) ||
+    (purchaseQuantity !== null && normalizedUnit === null)
+  ) {
+    throw new Error('Purchase quantity and unit must be provided together.');
+  }
+  const updatedEntry: MealPlanEntry = {
+    ...entry,
+    purchaseQuantity,
+    purchaseUnit: normalizedUnit,
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'mealPlanEntry',
+      entityId: id,
+      operation: 'put',
+      payload: updatedEntry,
     },
   ]);
 }

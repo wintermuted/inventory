@@ -178,6 +178,32 @@ describe('sync entity payload validation', () => {
     }
   );
 
+  it('validates paired shopping-list purchase quantities', () => {
+    const entry = {
+      id: 'meal-entry-eggs',
+      date: '2026-08-28',
+      createdAt: now,
+      itemType: 'ingredient',
+      itemId: 'ingredient-eggs',
+      purchaseQuantity: 2,
+      purchaseUnit: 'cartons',
+    };
+
+    expect(validateSyncEntityPayload('mealPlanEntry', entry)).toEqual({
+      valid: true,
+      value: entry,
+    });
+    expect(
+      validateSyncEntityPayload('mealPlanEntry', {
+        ...entry,
+        purchaseUnit: null,
+      })
+    ).toEqual({
+      valid: false,
+      errors: ['payload is not a valid mealPlanEntry record'],
+    });
+  });
+
   it.each(SYNC_ENTITY_TYPES)(
     'rejects a structurally invalid %s payload',
     (entityType) => {
