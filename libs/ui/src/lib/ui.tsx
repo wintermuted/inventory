@@ -389,7 +389,9 @@ export function AppShell({
             className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
             aria-label="Primary navigation"
           >
-            {navigation.map(renderDesktopNavigationItem)}
+            {navigation
+              .filter(({ to }) => to !== '/settings')
+              .map(renderDesktopNavigationItem)}
           </nav>
           <SearchTypeahead
             formLabel="Global search"
@@ -399,6 +401,17 @@ export function AppShell({
             onSubmit={submitSearch}
             onValueChange={setSearchQuery}
           />
+          <NavLink
+            aria-label="Settings"
+            className={({ isActive }) =>
+              `docs-topbar-toggle ${styles.settingsButton} ${
+                isActive ? 'is-active' : ''
+              }`
+            }
+            to="/settings"
+          >
+            <Settings aria-hidden="true" size={20} />
+          </NavLink>
           <Link
             aria-label="Search inventory"
             className={`docs-topbar-toggle ${styles.mobileSearchButton}`}

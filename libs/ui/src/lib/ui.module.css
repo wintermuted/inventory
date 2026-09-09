@@ -189,6 +189,16 @@
   display: none;
 }
 
+.settingsButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+}
+
 .navLink {
   display: inline-flex;
   align-items: center;
@@ -533,6 +543,10 @@
   }
 
   .compactSearchForm {
+    display: none;
+  }
+
+  .settingsButton {
     display: none;
   }
 
