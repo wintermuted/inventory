@@ -91,8 +91,12 @@ describe('AppShell', () => {
       '/ingredients',
       '/tools',
       '/locations',
-      '/settings',
     ]);
+    const settings = screen.getByRole('link', { name: 'Settings' });
+    expect(settings.getAttribute('href')).toBe('/settings');
+    expect(settings.textContent).toBe('');
+    expect(settings.querySelector('.lucide-settings')).toBeTruthy();
+    expect(navigation.contains(settings)).toBe(false);
     expect(
       screen.getByRole('link', { name: 'Inventory home' }).getAttribute('href')
     ).toBe('/');

@@ -53,6 +53,16 @@ test('uses global search from the desktop top bar', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'Search inventory' })
   ).toBeHidden();
+  const settings = page.getByRole('link', { name: 'Settings' });
+  await expect(settings.locator('.lucide-settings')).toBeVisible();
+  await expect(settings).toHaveText('');
+  const [initialSearchBox, settingsBox] = await Promise.all([
+    globalSearch.boundingBox(),
+    settings.boundingBox(),
+  ]);
+  expect(settingsBox?.x).toBeGreaterThanOrEqual(
+    (initialSearchBox?.x ?? 0) + (initialSearchBox?.width ?? 0)
+  );
 
   const input = globalSearch.getByRole('combobox', { name: 'Global search' });
   await input.fill('Butter');
