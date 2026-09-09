@@ -203,6 +203,15 @@ describe('sync entity payload validation', () => {
       valid: false,
       errors: ['payload is not a valid mealPlanEntry record'],
     });
+    expect(
+      validateSyncEntityPayload('mealPlanEntry', {
+        ...entry,
+        purchaseUnit: '   ',
+      })
+    ).toEqual({
+      valid: false,
+      errors: ['payload is not a valid mealPlanEntry record'],
+    });
   });
 
   it.each(SYNC_ENTITY_TYPES)(

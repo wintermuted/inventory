@@ -961,7 +961,7 @@ export function ShoppingListPage({
     setQuantityError('');
     try {
       await onSetIngredientQuantity(quantityTarget.entry.id, quantity, unit);
-      setQuantityTarget(null);
+      quantityDialog.current?.close();
     } catch (caught) {
       setQuantityError(errorMessage(caught));
     } finally {
