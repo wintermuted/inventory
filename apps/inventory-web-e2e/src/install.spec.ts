@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 async function openInventory(page: import('@playwright/test').Page) {
   await page.goto('./');
   await expect(
-    page.getByRole('heading', { name: 'What can I cook?' })
+    page.getByRole('heading', { name: "Let's eat!" })
   ).toBeVisible();
 }
 

@@ -5,6 +5,7 @@ import {
   buildMealPlanShoppingList,
   estimatedRecipeCost,
   evaluateRecipe,
+  ingredientIsInStock,
   ingredientQuantityStatus,
   normalizeName,
   orderedChapterRecipeIds,
@@ -26,7 +27,7 @@ const ingredient = (id: string, present: boolean): Ingredient => ({
   measurementSystem: 'metric',
   quantityUnit: 'g',
   quantity: 1,
-  remainingQuantity: 1,
+  remainingQuantity: present ? 1 : 0,
   defrostTimeMinutes: null,
   notes: '',
   inKitchen: true,
@@ -143,6 +144,30 @@ describe('inventory domain', () => {
     ).toBe('known');
   });
 
+  it('derives stock from tracked quantity and falls back to availability', () => {
+    expect(
+      ingredientIsInStock({
+        present: false,
+        quantity: 12,
+        remainingQuantity: 6,
+      })
+    ).toBe(true);
+    expect(
+      ingredientIsInStock({
+        present: true,
+        quantity: 12,
+        remainingQuantity: 0,
+      })
+    ).toBe(false);
+    expect(
+      ingredientIsInStock({
+        present: true,
+        quantity: null,
+        remainingQuantity: null,
+      })
+    ).toBe(true);
+  });
+
   it('scales estimated recipe cost with servings', () => {
     expect(estimatedRecipeCost(recipe)).toBe(5);
     expect(estimatedRecipeCost(recipe, 6)).toBe(15);
@@ -229,6 +254,59 @@ describe('inventory domain', () => {
         ],
       },
     ]);
+  });
+
+  it('uses saved purchase quantities for manually added ingredients', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-manual',
+            date: '2026-08-24',
+            itemType: 'ingredient',
+            itemId: 'flour',
+            purchaseQuantity: 2,
+            purchaseUnit: 'bags',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [],
+        [ingredient('flour', false)]
+      )
+    ).toEqual([
+      {
+        ingredientId: 'flour',
+        name: 'flour',
+        quantity: 2,
+        unit: 'bags',
+        neededBy: [
+          {
+            mealPlanEntryId: 'meal-manual',
+            recipeId: null,
+            recipeTitle: 'Shopping list',
+            date: '2026-08-24',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves a manually added ingredient quantity unspecified by default', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-manual',
+            date: '2026-08-24',
+            itemType: 'ingredient',
+            itemId: 'flour',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [],
+        [ingredient('flour', false)]
+      )[0]
+    ).toMatchObject({ quantity: null, unit: null });
   });
 
   it('ranks partial recipe matches by available required ingredients', () => {

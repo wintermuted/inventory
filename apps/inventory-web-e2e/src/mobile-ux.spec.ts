@@ -12,18 +12,75 @@ async function navigateViaMenu(
   page: import('@playwright/test').Page,
   name: string | RegExp
 ) {
+  const accessibleName =
+    typeof name === 'string' ? new RegExp(`^${name}\\b`) : name;
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page
     .getByRole('navigation', { name: 'Menu' })
-    .getByRole('link', { name })
+    .getByRole('link', { name: accessibleName })
     .click();
 }
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
+});
+
+test('opens global search from the top bar', async ({ page }) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+
+  const searchButton = page.getByRole('link', { name: 'Search inventory' });
+  await expect(searchButton).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'What can I cook?' })
+    page.getByRole('search', { name: 'Global search' })
+  ).toBeHidden();
+  await searchButton.click();
+
+  await expect(
+    page.getByRole('heading', { name: 'Search', exact: true })
   ).toBeVisible();
+  const search = page.getByRole('search').getByLabel('Search inventory');
+  await expect(search).toBeFocused();
+  await search.fill('Bter Fried Egs');
+  const searchForm = page.getByRole('search', { name: 'Inventory search' });
+  const suggestions = searchForm.getByRole('listbox', {
+    name: 'Search suggestions',
+  });
+  const suggestion = suggestions.getByRole('option', {
+    name: /Butter-Fried Eggs/,
+  });
+  await expect(suggestion).toBeVisible();
+  expect((await suggestion.locator('mark').allTextContents()).join('')).toBe(
+    'BterFriedEgs'
+  );
+  await expect(suggestion.locator('.lucide-chef-hat')).toBeVisible();
+  const [searchFormBox, suggestionsBox] = await Promise.all([
+    boundingBoxOf(searchForm),
+    boundingBoxOf(suggestions),
+  ]);
+  expect(suggestionsBox.y).toBeGreaterThanOrEqual(
+    searchFormBox.y + searchFormBox.height
+  );
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=Bter%20Fried%20Egs$/);
+  await expect(
+    page.getByRole('link', { name: /Butter-Fried Eggs/ })
+  ).toBeVisible();
+});
+
+test('lists the cooking wikis beneath their mobile navigation sections', async ({
+  page,
+}) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const menu = page.getByRole('navigation', { name: 'Menu' });
+
+  await expect(
+    menu.getByRole('link', { name: 'Cooking wiki', exact: true })
+  ).toHaveAttribute('href', '/cooking-actions');
+  await expect(
+    menu.getByRole('link', { name: 'Cooking tools wiki', exact: true })
+  ).toHaveAttribute('href', '/cooking-tools');
 });
 
 test.describe('mobile dialogs', () => {
@@ -76,6 +133,184 @@ test.describe('mobile dialogs', () => {
 });
 
 test.describe('mobile recipe sections', () => {
+  test('links instruction terms to inventory details and the cooking wiki', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.goto('/recipes/recipe-starter-garlic-butter-rice');
+    await expect(
+      page.getByRole('heading', { name: 'Garlic Butter Rice', exact: true })
+    ).toBeVisible();
+
+    const instructions = page
+      .getByRole('heading', { name: 'Instructions' })
+      .locator('xpath=ancestor::section[1]');
+    await expect(
+      instructions.getByRole('link', { name: 'butter' }).first()
+    ).toHaveAttribute('href', /^\/ingredients\/ingredient-/);
+    await expect(
+      instructions.getByRole('link', { name: 'saucepan' })
+    ).toHaveAttribute('href', /^\/cooking-tools#tool-tool-/);
+    await expect(
+      instructions.getByRole('link', { name: 'minced' })
+    ).toHaveAttribute('href', '/cooking-actions#mince');
+
+    await instructions.getByRole('link', { name: 'saucepan' }).click();
+    await expect(page).toHaveURL(/\/cooking-tools#tool-tool-/);
+    const saucepanDefinition = page.getByRole('heading', {
+      name: 'Saucepan',
+      level: 3,
+    });
+    await expect(saucepanDefinition).toBeInViewport();
+    await expect(saucepanDefinition).toBeFocused();
+
+    await page.goBack();
+    await expect(
+      page.getByRole('heading', { name: 'Garlic Butter Rice', exact: true })
+    ).toBeVisible();
+    const restoredInstructions = page
+      .getByRole('heading', { name: 'Instructions' })
+      .locator('xpath=ancestor::section[1]');
+    await restoredInstructions.getByRole('link', { name: 'minced' }).click();
+    await expect(page).toHaveURL(/\/cooking-actions#mince$/);
+    await expect(
+      page.getByRole('heading', { name: 'Cooking action wiki', exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText('Cooking action index', { exact: true })
+    ).toBeVisible();
+    const minceDefinition = page.locator('#mince');
+    await expect(
+      minceDefinition.locator('xpath=ancestor::section[1]')
+    ).toContainText('Cut an ingredient into very fine pieces');
+    await expect(minceDefinition).toBeInViewport();
+    await expect(minceDefinition).toBeFocused();
+  });
+
+  test('scrolls recipes and ingredients outside user collections horizontally', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Discovery');
+
+    const scroller = page.getByRole('region', {
+      name: 'Recipes outside your library',
+    });
+    await expect(scroller).toBeVisible();
+    await expect(
+      scroller.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(1);
+    await expect(
+      scroller.getByRole('heading', { name: 'Chicken Fajitas' })
+    ).toHaveCount(0);
+    const recipePreview = scroller.getByRole('img', {
+      name: 'Butter-Fried Eggs preview',
+    });
+    await expect(recipePreview).toBeVisible();
+
+    const ingredientScroller = page.getByRole('region', {
+      name: 'Ingredients outside your kitchen',
+    });
+    await expect(ingredientScroller).toBeVisible();
+    await expect(
+      ingredientScroller.getByRole('heading', { name: 'Beef broth' })
+    ).toHaveCount(1);
+    const ingredientPreview = ingredientScroller.getByRole('img', {
+      name: 'Beef broth preview',
+    });
+    await expect(ingredientPreview).toBeVisible();
+    for (const preview of [recipePreview, ingredientPreview]) {
+      await expect
+        .poll(() =>
+          preview.evaluate(
+            (image: HTMLImageElement) => image.complete && image.naturalWidth
+          )
+        )
+        .toBeGreaterThan(0);
+    }
+
+    for (const horizontalScroller of [scroller, ingredientScroller]) {
+      const initialLayout = await horizontalScroller.evaluate((element) => ({
+        clientWidth: element.clientWidth,
+        overflowX: getComputedStyle(element).overflowX,
+        scrollbarWidth: getComputedStyle(element).scrollbarWidth,
+        scrollWidth: element.scrollWidth,
+      }));
+      expect(initialLayout.overflowX).toBe('auto');
+      expect(initialLayout.scrollbarWidth).toBe('none');
+      expect(initialLayout.scrollWidth).toBeGreaterThan(
+        initialLayout.clientWidth
+      );
+
+      await horizontalScroller.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      await expect
+        .poll(() =>
+          horizontalScroller.evaluate((element) => element.scrollLeft)
+        )
+        .toBeGreaterThan(0);
+    }
+  });
+
+  test('adds individual discovery items and confirms persisted changes', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Discovery');
+
+    const recipeScroller = page.getByRole('region', {
+      name: 'Recipes outside your library',
+    });
+    const recipeCard = recipeScroller
+      .getByRole('heading', { name: 'Butter-Fried Eggs' })
+      .locator('xpath=ancestor::article[1]');
+    await recipeCard.getByRole('button', { name: 'Add' }).click();
+
+    await expect(
+      page.getByRole('status', {
+        name: /Butter-Fried Eggs was added to your recipes/,
+      })
+    ).toBeVisible();
+    await expect(
+      recipeScroller.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(0);
+    await expect(
+      recipeScroller.getByRole('heading', { name: 'Pantry Pancakes' })
+    ).toHaveCount(1);
+
+    const ingredientScroller = page.getByRole('region', {
+      name: 'Ingredients outside your kitchen',
+    });
+    const ingredientCard = ingredientScroller
+      .getByRole('heading', { name: 'Beef broth' })
+      .locator('xpath=ancestor::article[1]');
+    await ingredientCard.getByRole('button', { name: 'Add' }).click();
+
+    await expect(
+      page.getByRole('status', {
+        name: /Beef broth was added to your kitchen/,
+      })
+    ).toBeVisible();
+    await expect(
+      ingredientScroller.getByRole('heading', { name: 'Beef broth' })
+    ).toHaveCount(0);
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Discovery', exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Pantry Pancakes' })
+    ).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Beef broth' })).toHaveCount(
+      0
+    );
+  });
+
   test('expands filters only when they are needed', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await navigateViaMenu(page, 'My Recipes');
@@ -161,6 +396,88 @@ test.describe('mobile recipe sections', () => {
   });
 });
 
+test.describe('mobile ingredient details', () => {
+  test('aligns header actions and inventory detail rows', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Ingredients');
+    await page.getByRole('link', { name: 'Butter', exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: 'Back to ingredients' })
+    ).toHaveCount(0);
+
+    const updateQuantity = page.getByRole('button', {
+      name: 'Update quantity',
+    });
+    const addToShoppingList = page.getByRole('button', {
+      name: 'Add to shopping list',
+    });
+    const edit = page.getByRole('link', { name: 'Edit' });
+    const actionBoxes = await Promise.all([
+      updateQuantity.boundingBox(),
+      addToShoppingList.boundingBox(),
+      edit.boundingBox(),
+    ]);
+
+    for (const actionBox of actionBoxes) {
+      expect(actionBox?.width).toBe(44);
+      expect(actionBox?.height).toBe(44);
+      expect(actionBox?.y).toBe(actionBoxes[0]?.y);
+    }
+    await expect(updateQuantity.getByText('Update quantity')).toBeHidden();
+    await expect(
+      addToShoppingList.getByText('Add to shopping list')
+    ).toBeHidden();
+    await expect(edit.getByText('Edit')).toBeHidden();
+
+    const details = page
+      .getByRole('heading', { name: 'Inventory details' })
+      .locator('..');
+    const [statusLabel, statusValue, categoryLabel] = await Promise.all([
+      details.getByText('Status', { exact: true }).boundingBox(),
+      details.getByText('Not available', { exact: true }).boundingBox(),
+      details.getByText('Category', { exact: true }).boundingBox(),
+    ]);
+    expect(statusValue?.x).toBeGreaterThan(statusLabel?.x ?? 0);
+    expect((categoryLabel?.y ?? 0) - (statusLabel?.y ?? 0)).toBeGreaterThan(24);
+
+    await updateQuantity.click();
+    const quantityDialog = page.getByRole('dialog', {
+      name: 'Update Butter quantity',
+    });
+    const [dialogBox, headingBox, quantityTypeBox] = await Promise.all([
+      boundingBoxOf(quantityDialog),
+      boundingBoxOf(
+        quantityDialog.getByRole('heading', {
+          name: 'Update Butter quantity',
+        })
+      ),
+      boundingBoxOf(
+        quantityDialog.getByRole('group', { name: 'Quantity type' })
+      ),
+    ]);
+    expect(headingBox.x - dialogBox.x).toBeGreaterThanOrEqual(16);
+    expect(headingBox.y - dialogBox.y).toBeGreaterThanOrEqual(16);
+    expect(quantityTypeBox.x - dialogBox.x).toBeGreaterThanOrEqual(16);
+    expect(
+      dialogBox.x +
+        dialogBox.width -
+        (quantityTypeBox.x + quantityTypeBox.width)
+    ).toBeGreaterThanOrEqual(16);
+    await quantityDialog.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const saveButtonBox = await boundingBoxOf(
+      quantityDialog.getByRole('button', { name: 'Save quantity' })
+    );
+    expect(
+      dialogBox.x + dialogBox.width - (saveButtonBox.x + saveButtonBox.width)
+    ).toBeGreaterThanOrEqual(16);
+    expect(
+      dialogBox.y + dialogBox.height - (saveButtonBox.y + saveButtonBox.height)
+    ).toBeGreaterThanOrEqual(16);
+  });
+});
+
 test.describe('mobile inventory filters', () => {
   for (const destination of [
     { navigation: 'Leftovers', search: 'Search leftovers' },
@@ -216,6 +533,22 @@ test.describe('mobile inventory filters', () => {
       name: 'Filters',
       exact: true,
     });
+    await filters.click();
+    const filterPanel = page.getByRole('complementary', {
+      name: 'Filter controls',
+    });
+    await expect(filterPanel.getByLabel('Sort by')).toBeVisible();
+    await filterPanel.getByLabel('Sort direction').selectOption('descending');
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
+    await expect(
+      page.getByRole('article').first().getByRole('link', {
+        name: 'Sugar',
+        exact: true,
+      })
+    ).toBeVisible();
+    await filters.click();
+    await filterPanel.getByLabel('Sort direction').selectOption('ascending');
+    await filterPanel.getByRole('button', { name: 'Close filters' }).click();
 
     const expectColumns = async (columns: 1 | 2) => {
       const butter = await boundingBoxOf(butterCard);
@@ -234,10 +567,6 @@ test.describe('mobile inventory filters', () => {
     const butterImage = butterCard.getByRole('img', {
       name: 'Butter preview',
     });
-    const outOfStock = butterCard.getByText('Out of stock', {
-      exact: true,
-    });
-    await expect(outOfStock).toBeVisible();
     await expect(butterImage).toHaveCSS('filter', 'grayscale(1)');
     await expect(
       butterCard.getByRole('checkbox', { name: 'Butter', exact: true })
@@ -247,10 +576,10 @@ test.describe('mobile inventory filters', () => {
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
     ).toBeHidden();
     const quantityButton = butterCard.getByRole('button', {
-      name: 'Set Butter quantity, currently unknown',
+      name: 'Set Butter quantity, currently out of stock',
     });
     await expect(quantityButton).toBeVisible();
-    await expect(quantityButton).toHaveText('?');
+    await expect(quantityButton).not.toHaveText('Out of stock');
     const quantityButtonBox = await boundingBoxOf(quantityButton);
     expect(quantityButtonBox.width).toBe(44);
     expect(quantityButtonBox.height).toBe(44);
@@ -261,9 +590,7 @@ test.describe('mobile inventory filters', () => {
     await expect(
       quantityDialog.getByText('Track the total amount and how much remains.')
     ).toHaveCount(0);
-    await quantityDialog
-      .getByRole('radio', { name: 'Imperial' })
-      .check();
+    await quantityDialog.getByRole('radio', { name: 'Imperial' }).check();
     await quantityDialog
       .getByRole('combobox', { name: 'Unit', exact: true })
       .selectOption('lb');
@@ -271,9 +598,7 @@ test.describe('mobile inventory filters', () => {
     await expect(
       quantityDialog.getByRole('radio', { name: 'Amount' })
     ).toBeChecked();
-    await quantityDialog
-      .getByRole('radio', { name: 'Percentage' })
-      .check();
+    await quantityDialog.getByRole('radio', { name: 'Percentage' }).check();
     const percentageSlider = quantityDialog.getByRole('slider', {
       name: 'Percentage remaining',
     });
@@ -289,6 +614,7 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
+    await expect(butterImage).toHaveCSS('filter', 'none');
     const gridImage = await boundingBoxOf(butterImage);
     const gridName = await boundingBoxOf(
       butterCard.getByRole('link', { name: 'Butter', exact: true })
@@ -308,16 +634,32 @@ test.describe('mobile inventory filters', () => {
     const butterAvailability = butterCard.getByRole('checkbox', {
       name: 'Butter',
       exact: true,
+      includeHidden: true,
     });
-    await expect(butterAvailability).toBeVisible();
-    await expect(butterAvailability).not.toBeChecked();
-    await butterAvailability.check();
+    await expect(butterAvailability).toBeHidden();
     await expect(butterAvailability).toBeChecked();
-    await expect(butterCard.getByText('Dairy', { exact: true })).toBeVisible();
+    const listCategory = butterCard.getByText('Dairy', { exact: true });
+    await expect(listCategory).toBeVisible();
     await expect(
       butterCard.getByRole('button', { name: 'Edit image for Butter' })
-    ).toBeVisible();
+    ).toBeHidden();
     await expect(quantityButton).toBeHidden();
+    const listImage = await boundingBoxOf(butterImage);
+    const listName = await boundingBoxOf(
+      butterCard.getByRole('link', { name: 'Butter', exact: true })
+    );
+    const listCategoryBox = await boundingBoxOf(listCategory);
+    expect(listImage.width).toBe(56);
+    expect(listImage.height).toBe(56);
+    expect(listName.x).toBeGreaterThan(listImage.x + listImage.width);
+    expect(listCategoryBox.x).toBe(listName.x);
+    expect(listCategoryBox.y).toBeGreaterThan(listName.y);
+    await expect(
+      butterCard.getByText('Location:', { exact: true })
+    ).toBeHidden();
+    await expect(
+      butterCard.getByText('0.5 of 2 lb remaining', { exact: true })
+    ).toBeHidden();
 
     await filters.click();
     await options.getByRole('button', { name: 'Grid view' }).click();
@@ -328,13 +670,15 @@ test.describe('mobile inventory filters', () => {
         name: 'Set Butter quantity, currently 0.5 lb',
       })
     ).toHaveText('0.5 lb');
-    await expect(outOfStock).toHaveCount(0);
+    await expect(butterCard.getByText('Out of stock')).toHaveCount(0);
     await expect(butterImage).toHaveCSS('filter', 'none');
   });
 });
 
 test.describe('mobile page chrome', () => {
-  test('shows page add actions as accessible icon buttons', async ({ page }) => {
+  test('shows page add actions as accessible icon buttons', async ({
+    page,
+  }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
 
     const destinations = [
@@ -378,7 +722,8 @@ test.describe('mobile page chrome', () => {
       { navigation: 'Tools', heading: 'Cooking tools' },
       { navigation: 'Locations', heading: 'Locations' },
       { navigation: 'Settings', heading: 'Settings' },
-      { navigation: 'Discover', heading: 'What can I cook?' },
+      { navigation: 'Home', heading: "Let's eat!" },
+      { navigation: 'Discovery', heading: 'Discovery' },
     ];
 
     for (const destination of destinations) {
@@ -398,9 +743,9 @@ test.describe('mobile page chrome', () => {
           alignItems: getComputedStyle(element).alignItems,
           fontSize: title ? getComputedStyle(title).fontSize : null,
           iconSize: element.querySelector('svg')?.getBoundingClientRect().width,
-          supportingCopyHidden: Array.from(
-            element.querySelectorAll('p')
-          ).every((paragraph) => getComputedStyle(paragraph).display === 'none'),
+          supportingCopyHidden: Array.from(element.querySelectorAll('p')).every(
+            (paragraph) => getComputedStyle(paragraph).display === 'none'
+          ),
           left: box.left,
           right: box.right,
         };
@@ -494,7 +839,8 @@ test.describe('mobile primary navigation', () => {
 
     const viewportWidth = page.viewportSize()?.width ?? 0;
     for (const label of [
-      'Discover',
+      'Home',
+      'Discovery',
       'Leftovers',
       'Recipes',
       'Meal plan',
@@ -504,7 +850,7 @@ test.describe('mobile primary navigation', () => {
       'Settings',
     ]) {
       const link = menu.getByRole('link', {
-        name: label === 'Recipes' ? /^Recipes\b/ : new RegExp(label),
+        name: new RegExp(`^${label}\\b`),
       });
       await expect(link).toBeVisible();
       const box = await boundingBoxOf(link);

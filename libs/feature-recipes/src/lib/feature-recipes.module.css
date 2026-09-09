@@ -82,6 +82,93 @@
   color: var(--wm-color-accent);
 }
 
+.discoverSection {
+  margin-top: 1.5rem;
+}
+
+.discoverSectionHeading,
+.discoverSection > h2 {
+  margin: 0 0 0.75rem;
+}
+
+.discoverSectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.discoverSectionHeading svg {
+  flex: 0 0 auto;
+  color: var(--wm-color-accent);
+}
+
+.discoveryScroller {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 20rem);
+  gap: 1rem;
+  padding: 0.125rem 0.125rem 1rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+}
+
+.discoveryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.discoveryCard:hover {
+  border-color: var(--wm-color-accent);
+}
+
+.discoveryCardLink {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.discoveryCard > button {
+  width: 100%;
+}
+
+.discoveryImage {
+  width: 100%;
+  height: 10rem;
+}
+
+.discoveryCard h3,
+.discoveryCard p {
+  margin: 0;
+}
+
+.discoveryCard p {
+  margin-top: 0.25rem;
+  color: var(--wm-color-text-muted);
+}
+
+.discoveryError {
+  color: var(--wm-color-danger);
+}
+
+@media (max-width: 44rem) {
+  .discoveryScroller {
+    grid-auto-columns: minmax(14rem, 82vw);
+    scrollbar-width: none;
+  }
+
+  .discoveryScroller::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .sectionHeading,
 .editorHeading,
 .recipeList article {
@@ -292,6 +379,175 @@
   gap: 0.75rem;
   margin-bottom: 0;
   padding-left: 1.25rem;
+}
+
+.recipeDetail ol a {
+  font-weight: 700;
+}
+
+.cookingActionsIntro {
+  max-width: 44rem;
+  margin: -1rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingActionsLayout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+  margin-top: 0.5rem;
+}
+
+.cookingActionsIndex {
+  padding-right: 1.5rem;
+  border-right: 1px solid var(--wm-color-border);
+}
+
+.cookingActionsIndexDetails > summary {
+  display: none;
+}
+
+.cookingActionsIndex h2,
+.cookingActionsIndex h3,
+.cookingActionsIndex ul {
+  margin: 0;
+}
+
+.cookingActionsIndex h2 {
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cookingActionsIndex section + section {
+  margin-top: 1rem;
+}
+
+.cookingActionsIndex h3 {
+  font-size: 0.9rem;
+}
+
+.cookingActionsIndex ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  padding: 0 0 0 0.75rem;
+  list-style: none;
+}
+
+.cookingActionsIndex a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cookingActionsIndex li a {
+  color: var(--wm-color-text-muted);
+  font-size: 0.85rem;
+}
+
+.cookingActionsIndex a:hover,
+.cookingActionsIndex a:focus-visible {
+  color: var(--wm-color-accent);
+}
+
+.cookingActionsList {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.cookingActionSection {
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+
+.cookingActionSection > h2 {
+  margin: 0;
+  padding-bottom: 0.65rem;
+  border-bottom: 2px solid var(--wm-color-border);
+}
+
+.cookingActionSectionDescription {
+  margin: 0.65rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingActionFigure {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.65rem 0 1.5rem;
+}
+
+.cookingActionFigure img {
+  width: 100%;
+  max-height: 22rem;
+  border-radius: var(--wm-radius-lg);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.cookingActionFigure figcaption {
+  color: var(--wm-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.cookingActionFigure a {
+  color: inherit;
+}
+
+.cookingActionItems {
+  margin: 0;
+}
+
+.cookingAction {
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--wm-color-border);
+}
+
+.cookingAction h3,
+.cookingAction p {
+  margin: 0;
+}
+
+.cookingAction h3 {
+  width: fit-content;
+  scroll-margin-top: 1rem;
+}
+
+.cookingAction p {
+  margin-top: 0.35rem;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingAction h3:target,
+.cookingActionSection:target {
+  background: var(--wm-color-accent-soft);
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 52rem) {
+  .cookingActionsLayout {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .cookingActionsIndex {
+    padding: 0 0 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--wm-color-border);
+  }
+
+  .cookingActionsIndexDetails > summary {
+    display: list-item;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .cookingActionsIndexDetails > nav {
+    padding-top: 1rem;
+  }
 }
 
 .editor {
@@ -1985,6 +2241,151 @@
   flex: 0 0 auto;
 }
 
+.shoppingQuantityButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+  color: inherit;
+  background: var(--wm-color-surface);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.shoppingQuantityMissing {
+  color: var(--wm-color-danger, #c63c4a);
+}
+
+.shoppingQuantityButton.shoppingQuantityMissing {
+  border-color: currentColor;
+}
+
+.shoppingQuantityModal {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: min(90dvh, calc(100% - 2rem));
+  padding: 0;
+  overflow: hidden;
+  color: var(--wm-color-text);
+  background: var(--wm-color-surface);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-lg);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 30%);
+}
+
+.shoppingQuantityModal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.shoppingQuantityModal::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.shoppingQuantityModal form {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-height: 0;
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.shoppingQuantityModal h2 {
+  margin: 0;
+}
+
+.shoppingQuantityModal label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.shoppingQuantityModal select {
+  width: 100%;
+}
+
+.shoppingQuantityFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 0.75rem;
+}
+
+.shoppingQuantitySystem {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shoppingQuantitySystem legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.shoppingQuantitySystemOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--wm-color-surface-muted);
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-md);
+}
+
+.shoppingQuantitySystemOption {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.shoppingQuantitySystemOption input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.shoppingQuantitySystemOption span {
+  display: grid;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--wm-radius-md) - 0.2rem);
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.shoppingQuantitySystemOption input:checked + span {
+  color: var(--wm-color-accent);
+  background: var(--wm-color-accent-soft);
+  border-color: var(--wm-color-accent-border);
+}
+
+.shoppingQuantitySystemOption input:focus-visible + span {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
+.shoppingQuantityActions {
+  position: sticky;
+  bottom: -1.25rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--wm-color-surface-solid);
+  border-top: 1px solid var(--wm-color-border);
+}
+
 .shoppingNeededBy a {
   display: block;
   min-width: 0;
@@ -2015,9 +2416,70 @@
   border-radius: var(--wm-radius-sm);
 }
 
+.shoppingSuggestions {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.shoppingSuggestions h2,
+.shoppingSuggestions p {
+  margin: 0;
+}
+
+.shoppingSuggestions > div,
+.shoppingSuggestions li > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.shoppingSuggestions > div p,
+.shoppingSuggestions li span {
+  color: var(--wm-color-text-muted);
+}
+
+.shoppingSuggestions ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shoppingSuggestions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--wm-color-border);
+}
+
+.shoppingSuggestions li a {
+  color: inherit;
+  font-weight: 800;
+}
+
+.shoppingSuggestions li span {
+  font-size: 0.8rem;
+}
+
+.shoppingSuggestions li button {
+  flex: 0 0 auto;
+}
+
 @media (max-width: 900px) {
   .bookRecipeLayout {
     grid-template-columns: 1fr;
+  }
+
+  .shoppingQuantityFields {
+    grid-template-columns: 1fr;
+  }
+
+  .shoppingQuantityActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
   }
 
   .bookRecipeSidebar {

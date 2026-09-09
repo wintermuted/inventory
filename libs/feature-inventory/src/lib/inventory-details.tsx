@@ -9,6 +9,7 @@ import {
   LeftoverStorage,
   MeasurementSystem,
   ToolUpdateDraft,
+  ingredientIsInStock,
   normalizeName,
 } from '@inventory/domain';
 import { Breadcrumbs, PageHeader, PreviewImage } from '@inventory/ui';
@@ -291,43 +292,59 @@ export function IngredientDetailPage({
           <div className={styles.headerActions}>
             {!ingredient.inKitchen ? (
               <button
-                className="btn btn-sm btn-primary-neutral"
+                aria-label={
+                  addingToKitchen ? 'Adding to kitchen' : 'Add to kitchen'
+                }
+                className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
                 disabled={addingToKitchen}
                 type="button"
                 onClick={() => void addToKitchen()}
               >
                 <Plus aria-hidden="true" size={16} />
-                {addingToKitchen ? 'Adding...' : 'Add to kitchen'}
+                <span className="wm-mobile-action-label">
+                  {addingToKitchen ? 'Adding...' : 'Add to kitchen'}
+                </span>
               </button>
             ) : (
               <button
-                className="btn btn-sm btn-primary-neutral"
+                aria-label="Update quantity"
+                className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
                 type="button"
                 onClick={openQuantityDialog}
               >
                 <Scale aria-hidden="true" size={16} />
-                Update quantity
+                <span className="wm-mobile-action-label">Update quantity</span>
               </button>
             )}
             <button
-              className="btn btn-sm btn-secondary-neutral"
+              aria-label={
+                addingToShoppingList
+                  ? 'Adding to shopping list'
+                  : addedToShoppingList
+                  ? 'Added to shopping list'
+                  : 'Add to shopping list'
+              }
+              className="btn btn-sm btn-secondary-neutral wm-mobile-icon-action"
               disabled={addingToShoppingList || addedToShoppingList}
               type="button"
               onClick={() => void addToShoppingList()}
             >
               <ShoppingCart aria-hidden="true" size={16} />
-              {addingToShoppingList
-                ? 'Adding...'
-                : addedToShoppingList
-                ? 'Added to shopping list'
-                : 'Add to shopping list'}
+              <span className="wm-mobile-action-label">
+                {addingToShoppingList
+                  ? 'Adding...'
+                  : addedToShoppingList
+                  ? 'Added to shopping list'
+                  : 'Add to shopping list'}
+              </span>
             </button>
             <Link
-              className="btn btn-sm btn-secondary-neutral"
+              aria-label="Edit"
+              className="btn btn-sm btn-secondary-neutral wm-mobile-icon-action"
               to={`/ingredients/${encodeURIComponent(ingredient.id)}/edit`}
             >
               <Pencil aria-hidden="true" size={16} />
-              Edit
+              <span className="wm-mobile-action-label">Edit</span>
             </Link>
           </div>
         }
@@ -345,10 +362,10 @@ export function IngredientDetailPage({
         />
         <section className="wm-card">
           <h2>Inventory details</h2>
-          <dl className={styles.details}>
+          <dl className={`${styles.details} ${styles.ingredientDetails}`}>
             <div>
               <dt>Status</dt>
-              <dd>{ingredient.present ? 'Available' : 'Not available'}</dd>
+              <dd>{ingredientIsInStock(ingredient) ? 'Available' : 'Not available'}</dd>
             </div>
             <div>
               <dt>Category</dt>
@@ -401,9 +418,6 @@ export function IngredientDetailPage({
           </dl>
         </section>
       </div>
-      <Link className="btn btn-sm btn-secondary-neutral" to="/ingredients">
-        Back to ingredients
-      </Link>
       <dialog
         aria-labelledby="ingredient-quantity-dialog-title"
         className={styles.actionDialog}

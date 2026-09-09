@@ -6,6 +6,10 @@ export type LeftoverId = string;
 export type LocationId = string;
 export type MealPlanEntryId = string;
 export type MeasurementSystem = 'metric' | 'imperial';
+export const measurementUnits: Record<MeasurementSystem, string[]> = {
+  metric: ['g', 'kg', 'mL', 'L'],
+  imperial: ['oz', 'lb', 'fl oz', 'cup'],
+};
 export type LeftoverStorage = 'fridge' | 'freezer';
 
 export interface Ingredient {
@@ -79,6 +83,7 @@ export interface Recipe {
   cookTimeMinutes: number;
   estimatedCostPerServing: number;
   favorite: boolean;
+  inCollection?: boolean;
   bookIds: RecipeBookId[];
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
@@ -181,7 +186,12 @@ export type MealPlanEntry = {
       mealTime: MealTime;
       portionQuantity: number;
     }
-  | { itemType: 'ingredient'; itemId: IngredientId }
+  | {
+      itemType: 'ingredient';
+      itemId: IngredientId;
+      purchaseQuantity?: number | null;
+      purchaseUnit?: string | null;
+    }
 );
 
 export type MealPlanCandidate = {
@@ -279,9 +289,7 @@ export interface TagSummary {
   count: number;
 }
 
-export function summarizeTags(
-  items: Array<{ tags: string[] }>
-): TagSummary[] {
+export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
   const counts = new Map<string, number>();
   for (const item of items) {
     for (const tag of new Set(item.tags.map(normalizeName).filter(Boolean))) {
@@ -352,7 +360,9 @@ export function buildMealPlanShoppingList(
       if (!ingredient) {
         continue;
       }
-      const key = `${ingredient.id}:`;
+      const quantity = entry.purchaseQuantity ?? null;
+      const unit = entry.purchaseUnit?.trim() || null;
+      const key = `${ingredient.id}:${unit ?? ''}`;
       const existing = shoppingItems.get(key);
       const neededBy = {
         mealPlanEntryId: entry.id,
@@ -363,8 +373,13 @@ export function buildMealPlanShoppingList(
       shoppingItems.set(key, {
         ingredientId: ingredient.id,
         name: ingredient.name,
-        quantity: null,
-        unit: null,
+        quantity:
+          existing === undefined
+            ? quantity
+            : existing.quantity !== null && quantity !== null
+            ? existing.quantity + quantity
+            : null,
+        unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
       continue;
@@ -381,7 +396,7 @@ export function buildMealPlanShoppingList(
     );
     for (const ingredientId of recipe.requiredIngredientIds) {
       const ingredient = ingredientLookup.get(ingredientId);
-      if (ingredient?.present) {
+      if (ingredient && ingredientIsInStock(ingredient)) {
         continue;
       }
       const amount = quantityLookup.get(ingredientId);
@@ -422,6 +437,16 @@ export function normalizeName(value: string): string {
 
 export type IngredientQuantityStatus = 'known' | 'low' | 'unknown';
 
+export function ingredientIsInStock(
+  ingredient: Pick<Ingredient, 'present' | 'quantity' | 'remainingQuantity'>
+): boolean {
+  if (ingredient.quantity !== null && ingredient.remainingQuantity !== null) {
+    return ingredient.remainingQuantity > 0;
+  }
+
+  return ingredient.present;
+}
+
 export function ingredientQuantityStatus(
   ingredient: Pick<Ingredient, 'quantity' | 'remainingQuantity'>
 ): IngredientQuantityStatus {
@@ -459,7 +484,7 @@ export function evaluateRecipe(
   tools: CookingTool[]
 ): RecipeMatch {
   const presentIngredients = new Set(
-    ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
+    ingredients.filter(ingredientIsInStock).map(({ id }) => id)
   );
   const ownedTools = new Set(
     tools.filter((tool) => tool.owned).map(({ id }) => id)
@@ -484,7 +509,7 @@ export function rankPartiallyMatchedRecipes(
   ingredients: Ingredient[]
 ): PartialRecipeMatch[] {
   const presentIngredientIds = new Set(
-    ingredients.filter((ingredient) => ingredient.present).map(({ id }) => id)
+    ingredients.filter(ingredientIsInStock).map(({ id }) => id)
   );
 
   return recipes
@@ -644,9 +669,7 @@ export function validateRecipeBookDraft(
       errors.push('Recipe book cover image URL must be a valid URL.');
     }
   }
-  const chapterTitles = draft.chapters.map(({ title }) =>
-    normalizeName(title)
-  );
+  const chapterTitles = draft.chapters.map(({ title }) => normalizeName(title));
   if (chapterTitles.some((title) => !title)) {
     errors.push('Every chapter must have a title.');
   }

@@ -6,6 +6,8 @@ import { openDB } from 'idb';
 import {
   acknowledgeSyncMutations,
   addIngredient,
+  addMealPlanEntry,
+  addRecipeToCollection,
   applyRemoteRecords,
   confirmGuestInventoryImport,
   deleteLocation,
@@ -13,7 +15,10 @@ import {
   getSyncMetadata,
   loadInventory,
   readSyncOutbox,
+  resetInventory,
   setIngredientPresent,
+  setIngredientQuantity,
+  setShoppingListItemQuantity,
   setSyncImportState,
   useAccountInventoryPartition,
   useGuestInventoryPartition,
@@ -75,6 +80,49 @@ async function createVersionEightGuestDatabase(): Promise<void> {
     },
   });
   await database.put('ingredients', migratedIngredient);
+  await database.put('recipeBooks', {
+    id: 'recipe-book-existing',
+    title: 'Existing recipes',
+    normalizedTitle: 'existing recipes',
+    description: '',
+    coverImageUrl: null,
+    category: 'Personal',
+    tags: [],
+    chapters: [],
+    publication: null,
+    source: 'custom',
+    inCollection: true,
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  });
+  await database.put('recipes', {
+    id: 'recipe-existing',
+    title: 'Existing recipe',
+    category: 'Dinner',
+    description: '',
+    imageUrl: null,
+    instructions: ['Cook'],
+    servings: 2,
+    prepTimeMinutes: 10,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 3,
+    favorite: false,
+    bookIds: ['recipe-book-existing'],
+    requiredIngredientIds: [],
+    optionalIngredientIds: [],
+    ingredientQuantities: [],
+    requiredToolIds: [],
+    tags: [],
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  });
+  await database.put('mealPlanEntries', {
+    id: 'meal-plan-legacy',
+    date: '2026-08-26',
+    itemType: 'ingredient',
+    itemId: migratedIngredient.id,
+    createdAt: '2026-08-26T00:00:00.000Z',
+  });
   await database.put('metadata', {
     key: 'starter-catalog-version',
     value: '34',
@@ -100,11 +148,139 @@ describe('data access contract', () => {
     const database = await openDB('wintermuted-inventory');
 
     expect(snapshot.ingredients).toContainEqual(migratedIngredient);
-    expect(database.version).toBe(9);
+    expect(database.version).toBe(11);
+    expect(
+      snapshot.recipes.find((recipe) => recipe.id === 'recipe-existing')
+        ?.inCollection
+    ).toBe(true);
+    expect(snapshot.mealPlanEntries).toContainEqual({
+      id: 'meal-plan-legacy',
+      date: '2026-08-26',
+      itemType: 'ingredient',
+      itemId: migratedIngredient.id,
+      purchaseQuantity: null,
+      purchaseUnit: null,
+      createdAt: '2026-08-26T00:00:00.000Z',
+    });
     expect([...database.objectStoreNames]).toEqual(
       expect.arrayContaining(['syncOutbox', 'syncMetadata', 'syncTombstones'])
     );
     database.close();
+  });
+
+  it('provides preview images for every starter item shown in discovery', async () => {
+    await resetInventory();
+    const snapshot = await loadInventory();
+    const collectedBookIds = new Set(
+      snapshot.recipeBooks
+        .filter((book) => book.inCollection)
+        .map((book) => book.id)
+    );
+    const availableBookIds = new Set(
+      snapshot.recipeBooks
+        .filter((book) => book.source === 'library' && !book.inCollection)
+        .map((book) => book.id)
+    );
+    const discoveryRecipes = snapshot.recipes.filter(
+      (recipe) =>
+        recipe.bookIds.some((bookId) => availableBookIds.has(bookId)) &&
+        !(
+          recipe.inCollection ??
+          recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+        )
+    );
+    const discoveryIngredients = snapshot.ingredients.filter(
+      (ingredient) => !ingredient.inKitchen
+    );
+
+    expect(discoveryRecipes.length).toBeGreaterThan(0);
+    expect(discoveryIngredients.length).toBeGreaterThan(0);
+    expect(
+      discoveryRecipes
+        .filter((recipe) => !recipe.imageUrl)
+        .map((recipe) => recipe.title)
+    ).toEqual([]);
+    expect(
+      discoveryIngredients
+        .filter((ingredient) => !ingredient.imageUrl)
+        .map((ingredient) => ingredient.name)
+    ).toEqual([]);
+  });
+
+  it('adds one discovered recipe without collecting its cookbook siblings', async () => {
+    await resetInventory();
+    const before = await loadInventory();
+    const discoveredRecipes = before.recipes.filter(
+      (recipe) => recipe.inCollection === false
+    );
+    const recipe = discoveredRecipes.find((candidate) =>
+      discoveredRecipes.some(
+        (other) =>
+          other.id !== candidate.id &&
+          other.bookIds.some((bookId) => candidate.bookIds.includes(bookId))
+      )
+    );
+    const sibling = recipe
+      ? discoveredRecipes.find(
+          (candidate) =>
+            candidate.id !== recipe.id &&
+            candidate.bookIds.some((bookId) => recipe.bookIds.includes(bookId))
+        )
+      : undefined;
+
+    if (!recipe || !sibling) {
+      throw new Error('Expected two discovery recipes from the same cookbook.');
+    }
+    await addRecipeToCollection(recipe.id);
+
+    const after = await loadInventory();
+    expect(
+      after.recipes.find((candidate) => candidate.id === recipe.id)
+        ?.inCollection
+    ).toBe(true);
+    expect(
+      after.recipes.find((candidate) => candidate.id === sibling.id)
+        ?.inCollection
+    ).toBe(false);
+  });
+
+  it('persists purchase quantities for shopping list ingredients', async () => {
+    await resetInventory();
+    await addIngredient(
+      'Purchase quantity test ingredient',
+      'Dairy',
+      'Fridge',
+      null,
+      [],
+      'metric',
+      'units',
+      12,
+      0,
+      null
+    );
+    const ingredientId = (await loadInventory()).ingredients.find(
+      ({ name }) => name === 'Purchase quantity test ingredient'
+    )?.id;
+    if (!ingredientId) {
+      throw new Error('Expected the test ingredient to be created.');
+    }
+
+    await addMealPlanEntry('2026-08-26', 'ingredient', ingredientId);
+    const entry = (await loadInventory()).mealPlanEntries.find(
+      ({ itemType }) => itemType === 'ingredient'
+    );
+    if (!entry) {
+      throw new Error('Expected the shopping list entry to be created.');
+    }
+
+    await setShoppingListItemQuantity(entry.id, 2, 'cartons');
+
+    expect(
+      (await loadInventory()).mealPlanEntries.find(({ id }) => id === entry.id)
+    ).toMatchObject({
+      purchaseQuantity: 2,
+      purchaseUnit: 'cartons',
+    });
   });
 
   it('keeps guest and account records in separate local partitions', async () => {
@@ -240,6 +416,38 @@ describe('data access contract', () => {
     expect((await loadInventory()).ingredients[0].present).toBe(true);
     expect(await readSyncOutbox()).toHaveLength(2);
     database.close();
+  });
+
+  it('keeps availability synchronized with tracked quantity', async () => {
+    await useUniqueAccount();
+    await addIngredient(
+      'Eggs',
+      'Dairy',
+      'Fridge',
+      null,
+      [],
+      'metric',
+      'units',
+      12,
+      0,
+      null
+    );
+    let [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(false);
+
+    await setIngredientQuantity(ingredient.id, 'metric', 'units', 12, 6);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(true);
+
+    await setIngredientPresent(ingredient.id, false);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(false);
+    expect(ingredient.remainingQuantity).toBe(0);
+
+    await setIngredientPresent(ingredient.id, true);
+    [ingredient] = (await loadInventory()).ingredients;
+    expect(ingredient.present).toBe(true);
+    expect(ingredient.remainingQuantity).toBe(12);
   });
 
   it('retains delete tombstones until the matching mutation is acknowledged', async () => {

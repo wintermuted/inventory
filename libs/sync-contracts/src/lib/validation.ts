@@ -172,6 +172,7 @@ function isRecipe(value: unknown): value is Recipe {
     isNonNegativeNumber(value['cookTimeMinutes']) &&
     isNonNegativeNumber(value['estimatedCostPerServing']) &&
     isBoolean(value['favorite']) &&
+    (value['inCollection'] === undefined || isBoolean(value['inCollection'])) &&
     isArrayOf(value['bookIds'], isNonEmptyString) &&
     isArrayOf(value['requiredIngredientIds'], isNonEmptyString) &&
     isArrayOf(value['optionalIngredientIds'], isNonEmptyString) &&
@@ -251,7 +252,15 @@ function isMealPlanEntry(value: unknown): value is MealPlanEntry {
   }
 
   if (value['itemType'] === 'ingredient') {
-    return true;
+    const purchaseQuantity = value['purchaseQuantity'];
+    const purchaseUnit = value['purchaseUnit'];
+    return (
+      (purchaseQuantity === undefined && purchaseUnit === undefined) ||
+      (purchaseQuantity === null && purchaseUnit === null) ||
+      (isPositiveNumber(purchaseQuantity) &&
+        isNonEmptyString(purchaseUnit) &&
+        purchaseUnit.trim().length > 0)
+    );
   }
 
   if (!isOneOf(value['mealTime'], ['breakfast', 'lunch', 'dinner'] as const)) {
