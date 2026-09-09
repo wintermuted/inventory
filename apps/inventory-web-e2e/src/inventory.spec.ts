@@ -231,6 +231,7 @@ test('adds out-of-stock ingredient suggestions to the shopping list', async ({
     .getByRole('combobox', { name: 'Unit' })
     .selectOption('lb');
   await quantityDialog.getByRole('button', { name: 'Save quantity' }).click();
+  await expect(quantityDialog).toBeHidden();
   await expect(quantityButton).toContainText('2 lb');
 
   await page.reload();

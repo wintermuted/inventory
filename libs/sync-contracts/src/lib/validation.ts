@@ -257,7 +257,9 @@ function isMealPlanEntry(value: unknown): value is MealPlanEntry {
     return (
       (purchaseQuantity === undefined && purchaseUnit === undefined) ||
       (purchaseQuantity === null && purchaseUnit === null) ||
-      (isPositiveNumber(purchaseQuantity) && isNonEmptyString(purchaseUnit))
+      (isPositiveNumber(purchaseQuantity) &&
+        isNonEmptyString(purchaseUnit) &&
+        purchaseUnit.trim().length > 0)
     );
   }
 

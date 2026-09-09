@@ -623,6 +623,10 @@ describe('ShoppingListPage', () => {
     quantityDialog.showModal = vi.fn(() =>
       quantityDialog.setAttribute('open', '')
     );
+    quantityDialog.close = vi.fn(() => {
+      quantityDialog.removeAttribute('open');
+      quantityDialog.dispatchEvent(new Event('close'));
+    });
 
     fireEvent.click(
       screen.getByRole('button', {
@@ -644,6 +648,8 @@ describe('ShoppingListPage', () => {
     await waitFor(() =>
       expect(onSetIngredientQuantity).toHaveBeenCalledWith('meal-eggs', 2, 'lb')
     );
+    expect(quantityDialog.close).toHaveBeenCalledOnce();
+    expect(quantityDialog.hasAttribute('open')).toBe(false);
   });
 });
 
