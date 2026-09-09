@@ -301,6 +301,14 @@ describe('IngredientInventory', () => {
       screen.getByLabelText('Group by').querySelector('option:checked')
         ?.textContent
     ).toBe('Group by: None');
+    expect(
+      screen.getByLabelText('Sort by').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Sort by: Name');
+    expect(
+      screen.getByLabelText('Sort direction').querySelector('option:checked')
+        ?.textContent
+    ).toBe('Ascending');
     fireEvent.click(
       within(filterPanel).getByRole('button', { name: 'Close filters' })
     );
@@ -378,7 +386,12 @@ describe('IngredientInventory', () => {
     if (!eggsCard) {
       throw new Error('Expected Eggs to render in an ingredient card.');
     }
-    expect(within(eggsCard).getByText('Out of stock')).toBeTruthy();
+    expect(
+      within(eggsCard).getByRole('button', {
+        name: 'Set Eggs quantity, currently out of stock',
+      })
+    ).toBeTruthy();
+    expect(within(eggsCard).queryByText('Out of stock')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
     expect(screen.getByText('1 of 2 in stock')).toBeTruthy();
     expect(

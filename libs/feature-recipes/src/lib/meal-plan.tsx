@@ -5,9 +5,12 @@ import {
   MealPlanCandidate,
   MealPlanEntry,
   MealTime,
+  MeasurementSystem,
   Recipe,
   buildMealPlanShoppingList,
   evaluateRecipe,
+  ingredientIsInStock,
+  measurementUnits,
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
@@ -175,7 +178,31 @@ function shoppingQuantity(
   quantity: number | null,
   unit: string | null
 ): string {
-  return quantity === null ? 'Needed' : `${quantity} ${unit}`;
+  return quantity === null ? 'Quantity needed' : `${quantity} ${unit}`;
+}
+
+type PurchaseQuantitySystem = MeasurementSystem | 'count';
+const purchaseQuantitySystems: PurchaseQuantitySystem[] = [
+  'metric',
+  'imperial',
+  'count',
+];
+const countUnit = 'units';
+
+function quantitySystemForUnit(
+  unit: string | null | undefined,
+  fallback: MeasurementSystem
+): PurchaseQuantitySystem {
+  if (unit === countUnit) {
+    return 'count';
+  }
+  if (unit && measurementUnits.imperial.includes(unit)) {
+    return 'imperial';
+  }
+  if (unit && measurementUnits.metric.includes(unit)) {
+    return 'metric';
+  }
+  return fallback;
 }
 
 function errorMessage(caught: unknown): string {
@@ -250,7 +277,7 @@ function defrostTiming(
       .filter(
         (ingredient): ingredient is Ingredient =>
           ingredient !== undefined &&
-          ingredient.present &&
+          ingredientIsInStock(ingredient) &&
           normalizeName(ingredient.location) === 'freezer'
       ) ?? [];
   const knownDefrostTimes = frozenIngredients
@@ -626,6 +653,10 @@ interface ShoppingListContentsProps {
   labelledBy?: string;
   panelId?: string;
   showHeading?: boolean;
+  onEditIngredientQuantity?: (
+    entry: Extract<MealPlanEntry, { itemType: 'ingredient' }>,
+    ingredientName: string
+  ) => void;
 }
 
 function ShoppingListContents({
@@ -635,6 +666,7 @@ function ShoppingListContents({
   labelledBy,
   panelId,
   showHeading = true,
+  onEditIngredientQuantity,
 }: ShoppingListContentsProps) {
   const shoppingList = useMemo(
     () => buildMealPlanShoppingList(entries, recipes, ingredients),
@@ -739,7 +771,37 @@ function ShoppingListContents({
                   >
                     {item.name}
                   </Link>
-                  <strong>Needed</strong>
+                  {onEditIngredientQuantity ? (
+                    <button
+                      aria-label={`Set purchase quantity for ${item.name}`}
+                      className={`${styles.shoppingQuantityButton} ${
+                        item.quantity === null
+                          ? styles.shoppingQuantityMissing
+                          : ''
+                      }`}
+                      type="button"
+                      onClick={() =>
+                        onEditIngredientQuantity(entry, item.name)
+                      }
+                    >
+                      {item.quantity === null ? (
+                        <AlertCircle aria-hidden="true" size={16} />
+                      ) : (
+                        <Pencil aria-hidden="true" size={15} />
+                      )}
+                      {shoppingQuantity(item.quantity, item.unit)}
+                    </button>
+                  ) : (
+                    <strong
+                      className={
+                        item.quantity === null
+                          ? styles.shoppingQuantityMissing
+                          : undefined
+                      }
+                    >
+                      {shoppingQuantity(item.quantity, item.unit)}
+                    </strong>
+                  )}
                 </li>
               </ul>
             </section>
@@ -792,18 +854,120 @@ interface ShoppingListPageProps {
   entries: MealPlanEntry[];
   ingredients: Ingredient[];
   recipes: Recipe[];
+  onAddSuggestedIngredient: (ingredientId: string) => Promise<void>;
+  onSetIngredientQuantity: (
+    entryId: string,
+    quantity: number | null,
+    unit: string | null
+  ) => Promise<void>;
 }
 
 export function ShoppingListPage({
   entries,
   ingredients,
   recipes,
+  onAddSuggestedIngredient,
+  onSetIngredientQuantity,
 }: ShoppingListPageProps) {
+  const quantityDialog = useRef<HTMLDialogElement>(null);
   const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
+  const [addingIngredientId, setAddingIngredientId] = useState<string>();
+  const [suggestionError, setSuggestionError] = useState('');
+  const [quantityTarget, setQuantityTarget] = useState<{
+    entry: Extract<MealPlanEntry, { itemType: 'ingredient' }>;
+    ingredientName: string;
+  } | null>(null);
+  const [purchaseQuantity, setPurchaseQuantity] = useState('');
+  const [purchaseQuantitySystem, setPurchaseQuantitySystem] =
+    useState<PurchaseQuantitySystem>('metric');
+  const [purchaseUnit, setPurchaseUnit] = useState('');
+  const [quantityError, setQuantityError] = useState('');
+  const [savingQuantity, setSavingQuantity] = useState(false);
   const visibleEntries = useMemo(
     () => entries.filter((entry) => dateKeys.has(entry.date)),
     [dateKeys, entries]
   );
+  const shoppingList = useMemo(
+    () => buildMealPlanShoppingList(visibleEntries, recipes, ingredients),
+    [ingredients, recipes, visibleEntries]
+  );
+  const suggestedIngredients = useMemo(() => {
+    const listedIngredientIds = new Set(
+      shoppingList.map(({ ingredientId }) => ingredientId)
+    );
+    return ingredients
+      .filter(
+        (ingredient) =>
+          ingredient.inKitchen &&
+          !ingredientIsInStock(ingredient) &&
+          !listedIngredientIds.has(ingredient.id)
+      )
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }, [ingredients, shoppingList]);
+
+  async function addSuggestedIngredient(ingredientId: string) {
+    setAddingIngredientId(ingredientId);
+    setSuggestionError('');
+    try {
+      await onAddSuggestedIngredient(ingredientId);
+    } catch (caught) {
+      setSuggestionError(errorMessage(caught));
+    } finally {
+      setAddingIngredientId(undefined);
+    }
+  }
+
+  function editIngredientQuantity(
+    entry: Extract<MealPlanEntry, { itemType: 'ingredient' }>,
+    ingredientName: string
+  ) {
+    const ingredient = ingredients.find(({ id }) => id === entry.itemId);
+    const quantitySystem = quantitySystemForUnit(
+      entry.purchaseUnit ?? ingredient?.quantityUnit,
+      ingredient?.measurementSystem ?? 'metric'
+    );
+    setQuantityTarget({ entry, ingredientName });
+    setPurchaseQuantity(
+      entry.purchaseQuantity === null || entry.purchaseQuantity === undefined
+        ? ''
+        : String(entry.purchaseQuantity)
+    );
+    setPurchaseQuantitySystem(quantitySystem);
+    setPurchaseUnit(
+      entry.purchaseUnit ??
+        (quantitySystem === 'count'
+          ? countUnit
+          : measurementUnits[quantitySystem][0])
+    );
+    setQuantityError('');
+    quantityDialog.current?.showModal();
+  }
+
+  function changePurchaseQuantitySystem(system: PurchaseQuantitySystem) {
+    setPurchaseQuantitySystem(system);
+    setPurchaseUnit(
+      system === 'count' ? countUnit : measurementUnits[system][0]
+    );
+  }
+
+  async function saveIngredientQuantity(
+    quantity: number | null,
+    unit: string | null
+  ) {
+    if (!quantityTarget) {
+      return;
+    }
+    setSavingQuantity(true);
+    setQuantityError('');
+    try {
+      await onSetIngredientQuantity(quantityTarget.entry.id, quantity, unit);
+      quantityDialog.current?.close();
+    } catch (caught) {
+      setQuantityError(errorMessage(caught));
+    } finally {
+      setSavingQuantity(false);
+    }
+  }
 
   return (
     <>
@@ -827,8 +991,173 @@ export function ShoppingListPage({
           ingredients={ingredients}
           recipes={recipes}
           showHeading={false}
+          onEditIngredientQuantity={editIngredientQuantity}
         />
       </section>
+      {suggestedIngredients.length ? (
+        <section
+          aria-labelledby="shopping-suggestions-title"
+          className={`wm-card ${styles.shoppingSuggestions}`}
+        >
+          <div>
+            <h2 id="shopping-suggestions-title">Out-of-stock suggestions</h2>
+            <p>Add other ingredients from your library that need restocking.</p>
+          </div>
+          <ul>
+            {suggestedIngredients.map((ingredient) => (
+              <li key={ingredient.id}>
+                <div>
+                  <Link
+                    to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+                  >
+                    {ingredient.name}
+                  </Link>
+                  <span>{ingredient.category}</span>
+                </div>
+                <button
+                  aria-label={`Add ${ingredient.name} to shopping list`}
+                  className="btn btn-sm btn-secondary-neutral"
+                  disabled={addingIngredientId !== undefined}
+                  type="button"
+                  onClick={() => void addSuggestedIngredient(ingredient.id)}
+                >
+                  <Plus aria-hidden="true" size={16} />
+                  <span className="wm-mobile-action-label">
+                    {addingIngredientId === ingredient.id ? 'Adding…' : 'Add'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {suggestionError ? (
+            <p className={styles.error} role="alert">
+              {suggestionError}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+      <dialog
+        aria-labelledby="shopping-quantity-title"
+        className={styles.shoppingQuantityModal}
+        ref={quantityDialog}
+        onClose={() => {
+          setQuantityTarget(null);
+          setQuantityError('');
+        }}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const quantity = Number(purchaseQuantity);
+            if (!Number.isFinite(quantity) || quantity <= 0) {
+              setQuantityError('Enter a quantity greater than zero.');
+              return;
+            }
+            if (!purchaseUnit.trim()) {
+              setQuantityError('Enter a unit.');
+              return;
+            }
+            void saveIngredientQuantity(quantity, purchaseUnit);
+          }}
+        >
+          <div>
+            <h2 id="shopping-quantity-title">
+              How much {quantityTarget?.ingredientName ?? 'ingredient'}?
+            </h2>
+          </div>
+          <div className={styles.shoppingQuantityFields}>
+            <fieldset className={styles.shoppingQuantitySystem}>
+              <legend>Quantity type</legend>
+              <div className={styles.shoppingQuantitySystemOptions}>
+                {purchaseQuantitySystems.map((system) => (
+                  <label
+                    className={styles.shoppingQuantitySystemOption}
+                    key={system}
+                  >
+                    <input
+                      checked={purchaseQuantitySystem === system}
+                      name="shopping-quantity-system"
+                      type="radio"
+                      value={system}
+                      onChange={() => changePurchaseQuantitySystem(system)}
+                    />
+                    <span>
+                      {system === 'metric'
+                        ? 'Metric'
+                        : system === 'imperial'
+                          ? 'Imperial'
+                          : 'Count'}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {purchaseQuantitySystem === 'count' ? null : (
+              <label>
+                Unit
+                <select
+                  value={purchaseUnit}
+                  onChange={(event) =>
+                    setPurchaseUnit(event.currentTarget.value)
+                  }
+                >
+                  {measurementUnits[purchaseQuantitySystem].map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Quantity
+              <input
+                autoFocus
+                min="0.01"
+                required
+                step="any"
+                type="number"
+                value={purchaseQuantity}
+                onChange={(event) =>
+                  setPurchaseQuantity(event.currentTarget.value)
+                }
+              />
+            </label>
+          </div>
+          {quantityError ? (
+            <p className={styles.error} role="alert">
+              {quantityError}
+            </p>
+          ) : null}
+          <div className={styles.shoppingQuantityActions}>
+            <button
+              className="btn btn-sm btn-secondary-neutral"
+              disabled={savingQuantity}
+              type="button"
+              onClick={() => quantityDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            {quantityTarget?.entry.purchaseQuantity != null ? (
+              <button
+                className="btn btn-sm btn-secondary-neutral"
+                disabled={savingQuantity}
+                type="button"
+                onClick={() => void saveIngredientQuantity(null, null)}
+              >
+                Clear quantity
+              </button>
+            ) : null}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingQuantity}
+              type="submit"
+            >
+              {savingQuantity ? 'Saving...' : 'Save quantity'}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </>
   );
 }

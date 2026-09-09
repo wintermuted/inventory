@@ -433,23 +433,6 @@
   filter: grayscale(1);
 }
 
-.outOfStockBadge {
-  position: absolute;
-  top: 0.65rem;
-  left: 0.65rem;
-  z-index: 1;
-  width: fit-content;
-  padding: 0.2rem 0.45rem;
-  color: #fff;
-  background: rgb(0 0 0 / 78%);
-  border: 1px solid rgb(255 255 255 / 30%);
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  line-height: 1.2;
-  backdrop-filter: blur(4px);
-}
-
 .itemCardContent {
   display: flex;
   align-items: center;
@@ -683,11 +666,33 @@
   }
 
   .catalogList .itemCard {
-    grid-template-columns: 1fr;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-items: center;
   }
 
   .catalogList .catalogImage {
-    width: 100%;
-    height: 10rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0;
+    border-radius: 50%;
+  }
+
+  .catalogList .catalogImage span,
+  .catalogList .item input,
+  .catalogList .itemLocation,
+  .catalogList .itemQuantity,
+  .catalogList .itemTags,
+  .catalogList .stockBadge,
+  .catalogList .imageEditButton {
+    display: none;
+  }
+
+  .catalogList .itemCardContent {
+    padding-right: 3rem;
+  }
+
+  .catalogList .catalogImage svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 }

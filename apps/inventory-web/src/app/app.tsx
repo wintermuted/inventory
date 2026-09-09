@@ -4,6 +4,7 @@ import {
   addMealPlanCandidate,
   addMealPlanEntry,
   addRecipeBookToCollection,
+  addRecipeToCollection,
   addTool,
   deleteMealPlanEntry,
   deleteMealPlanCandidate,
@@ -27,6 +28,7 @@ import {
   setIngredientPresent,
   setIngredientImage,
   setIngredientQuantity,
+  setShoppingListItemQuantity,
   setToolCapacity,
   setToolImage,
   setToolOwned,
@@ -58,7 +60,10 @@ import {
   ToolInventory,
 } from '@inventory/feature-inventory';
 import {
-  DiscoverPage,
+  CookingActionsPage,
+  CookingToolsWikiPage,
+  DiscoveryPage,
+  HomePage,
   MealPlanPage,
   RecipeBookChapterPage,
   RecipeDetailPage,
@@ -76,11 +81,13 @@ import {
   PageHeader,
   type ThemeFlavor,
 } from '@inventory/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useInstallApp, type InstallAppViewModel } from './install-app';
 import { InstallAction, InstallPage } from './install-page';
 import { SyncSettings } from './sync-settings';
+import { SearchPage } from './search-page';
+import { createSearchItems } from './search-items';
 
 type Theme = 'light' | 'dark';
 
@@ -122,6 +129,10 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
   const installApp = useInstallApp();
+  const searchItems = useMemo(
+    () => (snapshot ? createSearchItems(snapshot) : []),
+    [snapshot]
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -160,6 +171,7 @@ export function App() {
       theme={theme}
       flavor={flavor}
       leftoverCount={snapshot?.leftovers.length ?? 0}
+      searchItems={searchItems}
       readyRecipeCount={
         snapshot?.recipes.filter(
           (recipe) =>
@@ -179,7 +191,7 @@ export function App() {
           <Route
             path="/"
             element={
-              <DiscoverPage
+              <HomePage
                 ingredients={snapshot.ingredients}
                 leftovers={snapshot.leftovers}
                 mealPlanEntries={snapshot.mealPlanEntries}
@@ -187,6 +199,26 @@ export function App() {
                 recipes={snapshot.recipes}
               />
             }
+          />
+          <Route
+            path="/discovery"
+            element={
+              <DiscoveryPage
+                ingredients={snapshot.ingredients}
+                recipeBooks={snapshot.recipeBooks}
+                recipes={snapshot.recipes}
+                onAddIngredient={(id) =>
+                  mutate(() => addIngredientToKitchen(id))
+                }
+                onAddRecipe={(id) => mutate(() => addRecipeToCollection(id))}
+              />
+            }
+          />
+          <Route path="/search" element={<SearchPage items={searchItems} />} />
+          <Route path="/cooking-actions" element={<CookingActionsPage />} />
+          <Route
+            path="/cooking-tools"
+            element={<CookingToolsWikiPage tools={snapshot.tools} />}
           />
           <Route
             path="/kitchen"
@@ -517,6 +549,16 @@ export function App() {
                 entries={snapshot.mealPlanEntries}
                 ingredients={snapshot.ingredients}
                 recipes={snapshot.recipes}
+                onAddSuggestedIngredient={(id) =>
+                  mutate(() =>
+                    addMealPlanEntry(localDateKey(new Date()), 'ingredient', id)
+                  )
+                }
+                onSetIngredientQuantity={(entryId, quantity, unit) =>
+                  mutate(() =>
+                    setShoppingListItemQuantity(entryId, quantity, unit)
+                  )
+                }
               />
             }
           />

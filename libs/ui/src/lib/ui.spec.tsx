@@ -21,13 +21,19 @@ describe('AppShell', () => {
 
     const navigation = screen.getByLabelText('Primary navigation');
     expect(navigation.tagName).toBe('NAV');
-    expect(within(navigation).getByText('Discover')).toBeTruthy();
+    expect(within(navigation).getByText('Home')).toBeTruthy();
+    expect(within(navigation).getByText('Discovery')).toBeTruthy();
     expect(within(navigation).getByText('Meal plan')).toBeTruthy();
     expect(within(navigation).getByText('My Kitchen')).toBeTruthy();
     const recipesMenuToggle = within(navigation).getByRole('button', {
       name: 'Toggle Recipes menu',
     });
-    fireEvent.click(recipesMenuToggle);
+    const recipesGroup = recipesMenuToggle.parentElement;
+    if (!recipesGroup) {
+      throw new Error('Expected the Recipes menu toggle to have a group');
+    }
+    fireEvent.mouseEnter(recipesGroup);
+    expect(recipesMenuToggle.getAttribute('aria-expanded')).toBe('true');
     expect(
       within(navigation)
         .getByRole('link', { name: 'My Recipes' })
@@ -38,6 +44,11 @@ describe('AppShell', () => {
         .getByRole('link', { name: 'Cookbooks' })
         .getAttribute('href')
     ).toBe('/recipes/cookbooks');
+    fireEvent.mouseLeave(recipesGroup);
+    expect(recipesMenuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      within(navigation).queryByRole('link', { name: 'My Recipes' })
+    ).toBeNull();
     const mealPlanMenuToggle = within(navigation).getByRole('button', {
       name: 'Toggle Meal plan menu',
     });
@@ -72,19 +83,33 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
+      '/discovery',
       '/recipes',
       '/meal-plan',
       '/kitchen',
       '/leftovers',
       '/ingredients',
       '/tools',
+      '/cooking-tools',
       '/locations',
-      '/settings',
     ]);
-    expect(screen.getByRole('link', { name: 'Inventory home' })).toBeTruthy();
+    const settings = screen.getByRole('link', { name: 'Settings' });
+    expect(settings.getAttribute('href')).toBe('/settings');
+    expect(settings.textContent).toBe('');
+    expect(settings.querySelector('.lucide-settings')).toBeTruthy();
+    expect(navigation.contains(settings)).toBe(false);
+    expect(
+      screen.getByRole('link', { name: 'Inventory home' }).getAttribute('href')
+    ).toBe('/');
     expect(
       screen.getByRole('link', { name: 'Install app' }).getAttribute('href')
     ).toBe('/download');
+    expect(screen.getByRole('search', { name: 'Global search' })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Search inventory' })
+        .getAttribute('href')
+    ).toBe('/search');
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Use dark theme' }).closest('footer')
@@ -95,6 +120,33 @@ describe('AppShell', () => {
         .getByRole('button', { name: 'Neutral' })
         .getAttribute('aria-pressed')
     ).toBe('true');
+  });
+
+  it('submits a global search from the desktop top bar', () => {
+    render(
+      <MemoryRouter>
+        <AppShell
+          theme="light"
+          flavor="neutral"
+          leftoverCount={0}
+          readyRecipeCount={0}
+          onToggleTheme={() => undefined}
+          onFlavorChange={() => undefined}
+        >
+          Content
+        </AppShell>
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByRole('combobox', {
+      name: 'Global search',
+    });
+    fireEvent.change(searchInput, {
+      target: { value: 'fried eggs' },
+    });
+    fireEvent.submit(screen.getByRole('search', { name: 'Global search' }));
+
+    expect(searchInput.getAttribute('value')).toBe('fried eggs');
   });
 
   it('toggles the hamburger menu and lists every destination', () => {
@@ -126,15 +178,18 @@ describe('AppShell', () => {
       )
     ).toEqual([
       '/',
+      '/discovery',
       '/recipes',
       '/recipes/my-recipes',
       '/recipes/cookbooks',
+      '/cooking-actions',
       '/meal-plan',
       '/meal-plan/shopping-list',
       '/kitchen',
       '/leftovers',
       '/ingredients',
       '/tools',
+      '/cooking-tools',
       '/locations',
       '/settings',
     ]);

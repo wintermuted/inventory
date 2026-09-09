@@ -4,11 +4,13 @@ import {
   KitchenLocation,
   MeasurementSystem,
   Recipe,
+  ingredientIsInStock,
   ingredientQuantityStatus,
   normalizeName,
 } from '@inventory/domain';
 import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
+  CircleOff,
   Image as ImageIcon,
   LayoutGrid,
   List,
@@ -152,6 +154,8 @@ const capacityUnits: Record<MeasurementSystem, string[]> = {
 };
 const customCategoryValue = '__custom__';
 const customLocationValue = '__custom-location__';
+type CatalogSort = 'name' | 'category' | 'location' | 'status';
+type SortDirection = 'ascending' | 'descending';
 
 function groupTabId(
   noun: 'ingredient' | 'tool',
@@ -183,6 +187,9 @@ function CatalogPage({
 }: CatalogPageProps) {
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
+  const [sortBy, setSortBy] = useState<CatalogSort>('name');
+  const [sortDirection, setSortDirection] =
+    useState<SortDirection>('ascending');
   const [groupBy, setGroupBy] = useState<'none' | 'category' | 'location'>(
     'none'
   );
@@ -242,6 +249,25 @@ function CatalogPage({
         )
       : kitchenItems;
   }, [kitchenItems, query]);
+  const sortedItems = useMemo(() => {
+    const valueFor = (item: CatalogItem): string => {
+      if (sortBy === 'status') {
+        return String(Number(pendingSelections[item.id] ?? item.selected));
+      }
+      if (sortBy === 'location') {
+        return normalizeName(item.location ?? '');
+      }
+      return normalizeName(item[sortBy]);
+    };
+
+    return [...filteredItems].sort((left, right) => {
+      const comparison = valueFor(left).localeCompare(valueFor(right));
+      if (comparison !== 0) {
+        return sortDirection === 'ascending' ? comparison : -comparison;
+      }
+      return normalizeName(left.name).localeCompare(normalizeName(right.name));
+    });
+  }, [filteredItems, pendingSelections, sortBy, sortDirection]);
   const availableCatalogItems = items.filter(
     (item) =>
       item.inKitchen === false &&
@@ -288,7 +314,7 @@ function CatalogPage({
       if (groupBy !== 'none' && groupPresentation === 'sections') {
         return [
           ...new Set(
-            filteredItems.map((item) =>
+            sortedItems.map((item) =>
               groupBy === 'category'
                 ? item.category
                 : item.location || 'Unassigned'
@@ -298,7 +324,7 @@ function CatalogPage({
           .sort((left, right) => left.localeCompare(right))
           .map((groupLabel) => ({
             label: groupLabel,
-            items: filteredItems.filter(
+            items: sortedItems.filter(
               (item) =>
                 (groupBy === 'category'
                   ? item.category
@@ -314,7 +340,7 @@ function CatalogPage({
         return [
           {
             label: '',
-            items: filteredItems.filter(
+            items: sortedItems.filter(
               (item) =>
                 (groupBy === 'category'
                   ? item.category
@@ -323,9 +349,9 @@ function CatalogPage({
           },
         ];
       }
-      return [{ label: '', items: filteredItems }];
+      return [{ label: '', items: sortedItems }];
     },
-    [activeGroup, filteredItems, groupBy, groupPresentation]
+    [activeGroup, groupBy, groupPresentation, sortedItems]
   );
 
   function handleGroupTabKeyDown(
@@ -574,6 +600,43 @@ function CatalogPage({
             >
               <List aria-hidden="true" size={18} />
             </button>
+            <label
+              className={`${styles.groupSelect} ${styles.groupSelectButton}`}
+            >
+              <span className="sr-only">Sort by</span>
+              <select
+                aria-label="Sort by"
+                value={sortBy}
+                onChange={(event) =>
+                  setSortBy(event.currentTarget.value as CatalogSort)
+                }
+              >
+                <option value="name">Sort by: Name</option>
+                <option value="category">Sort by: Category</option>
+                <option value="location">Sort by: Location</option>
+                <option value="status">
+                  Sort by:{' '}
+                  {noun === 'ingredient' ? 'Stock status' : 'Ownership status'}
+                </option>
+              </select>
+            </label>
+            <label
+              className={`${styles.groupSelect} ${styles.groupSelectButton}`}
+            >
+              <span className="sr-only">Sort direction</span>
+              <select
+                aria-label="Sort direction"
+                value={sortDirection}
+                onChange={(event) =>
+                  setSortDirection(
+                    event.currentTarget.value as SortDirection
+                  )
+                }
+              >
+                <option value="ascending">Ascending</option>
+                <option value="descending">Descending</option>
+              </select>
+            </label>
             <label
               className={`${styles.groupSelect} ${styles.groupSelectButton}`}
             >
@@ -1117,19 +1180,22 @@ function CatalogPage({
                     imageUrl={item.imageUrl ?? null}
                     name={item.name}
                   />
-                  {outOfStock ? (
-                    <span className={styles.outOfStockBadge}>Out of stock</span>
-                  ) : null}
                   {noun === 'ingredient' && onEditQuantity ? (
                     <button
                       aria-label={`Set ${item.name} quantity, currently ${
-                        remainingQuantity ?? 'unknown'
+                        outOfStock
+                          ? 'out of stock'
+                          : remainingQuantity ?? 'unknown'
                       }`}
                       className={styles.mobileQuantityBadge}
                       type="button"
                       onClick={() => onEditQuantity(item)}
                     >
-                      {remainingQuantity ?? '?'}
+                      {outOfStock ? (
+                        <CircleOff aria-hidden="true" size={18} />
+                      ) : (
+                        remainingQuantity ?? '?'
+                      )}
                     </button>
                   ) : null}
                   <div className={styles.itemCardContent}>
@@ -1216,7 +1282,7 @@ function CatalogPage({
                     <div className={styles.itemCardActions}>
                       <button
                         aria-label={`Edit image for ${item.name}`}
-                        className="btn btn-sm btn-secondary-neutral"
+                        className={`${styles.imageEditButton} btn btn-sm btn-secondary-neutral`}
                         type="button"
                         onClick={() => openImageEditor(item)}
                       >
@@ -1400,7 +1466,7 @@ export function IngredientInventory({
         locationOptions={locations.map((location) => location.name)}
         items={ingredients.map((ingredient) => ({
           ...ingredient,
-          selected: ingredient.present,
+          selected: ingredientIsInStock(ingredient),
         }))}
         onAdd={onAdd}
         onAddExisting={onAddFromCatalog}

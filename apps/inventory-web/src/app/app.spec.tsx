@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
 
@@ -104,6 +104,7 @@ vi.mock('@inventory/data-access', () => ({
   resetLeftoverMealPlanAllocations: vi.fn(),
   scheduleMealPlanCandidate: vi.fn(),
   addRecipeBookToCollection: vi.fn(),
+  addRecipeToCollection: vi.fn(),
   addTool: vi.fn(),
   deleteMealPlanEntry: vi.fn(),
   deleteRecipe: vi.fn(),
@@ -137,19 +138,63 @@ describe('App', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('renders the discovery experience', async () => {
+  it('renders the home experience', async () => {
     render(
       <BrowserRouter>
         <App />
       </BrowserRouter>
     );
 
-    expect(await screen.findByText('What can I cook?')).toBeTruthy();
+    expect(await screen.findByText("Let's eat!")).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Toggle My Kitchen menu' })
     );
     expect(screen.getByLabelText('1 leftover').textContent).toBe('1');
     expect(screen.getByLabelText('1 ready recipe').textContent).toBe('1');
+  });
+
+  it('renders the discovery page', async () => {
+    window.history.pushState({}, '', '/discovery');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Discovery' })
+    ).toBeTruthy();
+  });
+
+  it('searches inventory records from the global search route', async () => {
+    window.history.pushState({}, '', '/search?q=rdy');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Search' })
+    ).toBeTruthy();
+    expect(screen.getByText('2 results for')).toBeTruthy();
+    const results = screen.getByRole('region', { name: 'Search results' });
+    expect(
+      within(results).getByRole('link', { name: /Ready ingredient/ })
+    ).toBeTruthy();
+    expect(
+      within(results).getByRole('link', { name: /Ready recipe/ })
+    ).toBeTruthy();
+    expect(
+      within(results)
+        .getByRole('link', { name: /Ready recipe/ })
+        .querySelector('.lucide-chef-hat')
+    ).toBeTruthy();
+    expect(
+      Array.from(results.querySelectorAll('mark'))
+        .map((mark) => mark.textContent)
+        .join('')
+    ).toBe('RdyRdy');
   });
 
   it('renders install guidance from the footer and download route', async () => {
