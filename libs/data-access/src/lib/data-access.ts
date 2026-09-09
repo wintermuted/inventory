@@ -121,7 +121,7 @@ interface InventoryDatabase extends DBSchema {
 }
 
 const DATABASE_NAME = 'wintermuted-inventory';
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
 const STARTER_CATALOG_VERSION = 37;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 let activePartition: InventoryPartition = { kind: 'guest' };
@@ -214,37 +214,27 @@ const starterIngredients: Array<
   {
     name: 'Bell pepper',
     category: 'Produce',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1724849347630-a7d35a7fb08a'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1724849347630-a7d35a7fb08a'),
   },
   {
     name: 'Beef broth',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1723676421151-6581c33afc55'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1723676421151-6581c33afc55'),
   },
   {
     name: 'Beef chuck',
     category: 'Protein',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1726138640100-37e644d59628'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1726138640100-37e644d59628'),
   },
   {
     name: 'Black beans',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1671130295242-582789bd9861'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1671130295242-582789bd9861'),
   },
   {
     name: 'Carrots',
     category: 'Produce',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1724849305142-498abc1f7b89'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1724849305142-498abc1f7b89'),
   },
   {
     name: 'Chicken breast',
@@ -254,44 +244,32 @@ const starterIngredients: Array<
   {
     name: 'Cilantro',
     category: 'Produce',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1674666544747-c6b7a4f07ef3'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1674666544747-c6b7a4f07ef3'),
   },
   {
     name: 'Corn tortillas',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1678051141689-1f7a7861b3b4'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1678051141689-1f7a7861b3b4'),
   },
   {
     name: 'Dried chiles',
     category: 'Spices',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1675864033932-058885f9bfc2'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1675864033932-058885f9bfc2'),
   },
   {
     name: 'Frozen peas',
     category: 'Frozen',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1663844169236-ff32474d1dc8'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1663844169236-ff32474d1dc8'),
   },
   {
     name: 'Lime',
     category: 'Produce',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1675237625086-995637f2b112'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1675237625086-995637f2b112'),
   },
   {
     name: 'Peanuts',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1726072356924-e29e8999df09'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1726072356924-e29e8999df09'),
   },
   {
     name: 'Pork shoulder',
@@ -301,30 +279,22 @@ const starterIngredients: Array<
   {
     name: 'Rice vinegar',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1705404738215-3428300767a2'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1705404738215-3428300767a2'),
   },
   {
     name: 'Sesame oil',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1706800175527-cfb4ef0a8685'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1706800175527-cfb4ef0a8685'),
   },
   {
     name: 'Soy sauce',
     category: 'Pantry',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1723874570807-570c56b41e4e'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1723874570807-570c56b41e4e'),
   },
   {
     name: 'Yeast',
     category: 'Baking',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1671377660174-e43996bfdf03'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1671377660174-e43996bfdf03'),
   },
   {
     name: 'Olive oil',
@@ -477,9 +447,7 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Garlic Butter Rice',
     category: 'Side dish',
     description: 'Savory rice cooked with garlic and finished with butter.',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1675814316651-3ce3c6409922'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1675814316651-3ce3c6409922'),
     instructions: [
       'Melt half the butter in a saucepan over medium heat.',
       'Cook the minced garlic until fragrant, about 30 seconds.',
@@ -508,9 +476,7 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Butter-Fried Eggs',
     category: 'Breakfast',
     description: 'Simple fried eggs with crisp edges and buttery flavor.',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1676106621595-74d78ff8b184'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1676106621595-74d78ff8b184'),
     instructions: [
       'Melt the butter in a frying pan over medium heat.',
       'Crack in the eggs and cook until the whites are set.',
@@ -536,9 +502,7 @@ const starterRecipes: StarterRecipe[] = [
     title: 'Easy Butter Cookies',
     category: 'Dessert',
     description: 'Tender pantry cookies made from butter, flour, and sugar.',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1677661619416-1b07fe8348a5'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1677661619416-1b07fe8348a5'),
     instructions: [
       'Heat the oven to 350°F.',
       'Cream the butter and sugar in a mixing bowl.',
@@ -566,9 +530,7 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Brunch',
     description:
       'Simple pancakes that exercise both ingredient and tool readiness.',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1663854478296-dd00b6257021'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1663854478296-dd00b6257021'),
     instructions: [
       'Whisk the flour, eggs, sugar, salt, and water in a mixing bowl.',
       'Heat a frying pan over medium heat.',
@@ -651,9 +613,7 @@ const starterRecipes: StarterRecipe[] = [
     category: 'Brunch',
     description:
       'A readiness test recipe with a newly seeded ingredient and tool.',
-    imageUrl: unsplashPreviewImage(
-      'premium_photo-1672846027109-e2c91500afef'
-    ),
+    imageUrl: unsplashPreviewImage('premium_photo-1672846027109-e2c91500afef'),
     instructions: [
       'Whisk the flour, milk, eggs, sugar, and salt in a mixing bowl.',
       'Cook portions in a frying pan until golden on both sides.',
@@ -1253,6 +1213,12 @@ function starterBookIdsForRecipe(recipeId: string): string[] {
     .map((book) => book.id);
 }
 
+function starterRecipeIsInCollection(recipeId: string): boolean {
+  return starterRecipeBooks.some(
+    (book) => book.inCollection && book.recipeIds.includes(recipeId)
+  );
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -1415,6 +1381,27 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
                 ...entry,
                 purchaseQuantity: entry.purchaseQuantity ?? null,
                 purchaseUnit: entry.purchaseUnit ?? null,
+              });
+            }
+            cursor = await cursor.continue();
+          }
+        }
+        if (oldVersion >= 5 && oldVersion < 11) {
+          const collectedBookIds = new Set(
+            (await transaction.objectStore('recipeBooks').getAll())
+              .filter((book) => book.inCollection)
+              .map((book) => book.id)
+          );
+          const recipes = transaction.objectStore('recipes');
+          let cursor = await recipes.openCursor();
+          while (cursor) {
+            const recipe = cursor.value;
+            if (recipe.inCollection === undefined) {
+              await cursor.update({
+                ...recipe,
+                inCollection:
+                  recipe.bookIds.length === 0 ||
+                  recipe.bookIds.some((bookId) => collectedBookIds.has(bookId)),
               });
             }
             cursor = await cursor.continue();
@@ -2353,6 +2340,7 @@ async function seedStarterCatalog(
       cookTimeMinutes: recipe.cookTimeMinutes,
       estimatedCostPerServing: recipe.estimatedCostPerServing,
       favorite: false,
+      inCollection: starterRecipeIsInCollection(recipe.id),
       bookIds: starterBookIdsForRecipe(recipe.id),
       requiredIngredientIds: resolveIds(
         recipe.requiredIngredients,
@@ -3471,6 +3459,7 @@ export async function saveRecipe(
     cookTimeMinutes: draft.cookTimeMinutes,
     estimatedCostPerServing: draft.estimatedCostPerServing,
     favorite: existing?.favorite ?? false,
+    inCollection: existing?.inCollection ?? true,
     bookIds: [...new Set(draft.bookIds)],
     requiredIngredientIds: [...new Set(draft.requiredIngredientIds)],
     optionalIngredientIds: [...new Set(draft.optionalIngredientIds)],
@@ -3679,6 +3668,27 @@ export async function addRecipeBookToCollection(id: string): Promise<void> {
       entityId: id,
       operation: 'put',
       payload: updatedBook,
+    },
+  ]);
+}
+
+export async function addRecipeToCollection(id: string): Promise<void> {
+  const database = await getDatabase();
+  const recipe = await database.get('recipes', id);
+  if (!recipe) {
+    throw new Error('Recipe not found.');
+  }
+  const updatedRecipe: Recipe = {
+    ...recipe,
+    inCollection: true,
+    updatedAt: now(),
+  };
+  await commitLocalMutations(database, [
+    {
+      entityType: 'recipe',
+      entityId: id,
+      operation: 'put',
+      payload: updatedRecipe,
     },
   ]);
 }

@@ -7,6 +7,7 @@ import {
   acknowledgeSyncMutations,
   addIngredient,
   addMealPlanEntry,
+  addRecipeToCollection,
   applyRemoteRecords,
   confirmGuestInventoryImport,
   deleteLocation,
@@ -79,6 +80,42 @@ async function createVersionEightGuestDatabase(): Promise<void> {
     },
   });
   await database.put('ingredients', migratedIngredient);
+  await database.put('recipeBooks', {
+    id: 'recipe-book-existing',
+    title: 'Existing recipes',
+    normalizedTitle: 'existing recipes',
+    description: '',
+    coverImageUrl: null,
+    category: 'Personal',
+    tags: [],
+    chapters: [],
+    publication: null,
+    source: 'custom',
+    inCollection: true,
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  });
+  await database.put('recipes', {
+    id: 'recipe-existing',
+    title: 'Existing recipe',
+    category: 'Dinner',
+    description: '',
+    imageUrl: null,
+    instructions: ['Cook'],
+    servings: 2,
+    prepTimeMinutes: 10,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 3,
+    favorite: false,
+    bookIds: ['recipe-book-existing'],
+    requiredIngredientIds: [],
+    optionalIngredientIds: [],
+    ingredientQuantities: [],
+    requiredToolIds: [],
+    tags: [],
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  });
   await database.put('mealPlanEntries', {
     id: 'meal-plan-legacy',
     date: '2026-08-26',
@@ -111,7 +148,11 @@ describe('data access contract', () => {
     const database = await openDB('wintermuted-inventory');
 
     expect(snapshot.ingredients).toContainEqual(migratedIngredient);
-    expect(database.version).toBe(10);
+    expect(database.version).toBe(11);
+    expect(
+      snapshot.recipes.find((recipe) => recipe.id === 'recipe-existing')
+        ?.inCollection
+    ).toBe(true);
     expect(snapshot.mealPlanEntries).toContainEqual({
       id: 'meal-plan-legacy',
       date: '2026-08-26',
@@ -143,7 +184,10 @@ describe('data access contract', () => {
     const discoveryRecipes = snapshot.recipes.filter(
       (recipe) =>
         recipe.bookIds.some((bookId) => availableBookIds.has(bookId)) &&
-        !recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+        !(
+          recipe.inCollection ??
+          recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+        )
     );
     const discoveryIngredients = snapshot.ingredients.filter(
       (ingredient) => !ingredient.inKitchen
@@ -161,6 +205,43 @@ describe('data access contract', () => {
         .filter((ingredient) => !ingredient.imageUrl)
         .map((ingredient) => ingredient.name)
     ).toEqual([]);
+  });
+
+  it('adds one discovered recipe without collecting its cookbook siblings', async () => {
+    await resetInventory();
+    const before = await loadInventory();
+    const discoveredRecipes = before.recipes.filter(
+      (recipe) => recipe.inCollection === false
+    );
+    const recipe = discoveredRecipes.find((candidate) =>
+      discoveredRecipes.some(
+        (other) =>
+          other.id !== candidate.id &&
+          other.bookIds.some((bookId) => candidate.bookIds.includes(bookId))
+      )
+    );
+    const sibling = recipe
+      ? discoveredRecipes.find(
+          (candidate) =>
+            candidate.id !== recipe.id &&
+            candidate.bookIds.some((bookId) => recipe.bookIds.includes(bookId))
+        )
+      : undefined;
+
+    if (!recipe || !sibling) {
+      throw new Error('Expected two discovery recipes from the same cookbook.');
+    }
+    await addRecipeToCollection(recipe.id);
+
+    const after = await loadInventory();
+    expect(
+      after.recipes.find((candidate) => candidate.id === recipe.id)
+        ?.inCollection
+    ).toBe(true);
+    expect(
+      after.recipes.find((candidate) => candidate.id === sibling.id)
+        ?.inCollection
+    ).toBe(false);
   });
 
   it('persists purchase quantities for shopping list ingredients', async () => {
@@ -195,9 +276,7 @@ describe('data access contract', () => {
     await setShoppingListItemQuantity(entry.id, 2, 'cartons');
 
     expect(
-      (await loadInventory()).mealPlanEntries.find(
-        ({ id }) => id === entry.id
-      )
+      (await loadInventory()).mealPlanEntries.find(({ id }) => id === entry.id)
     ).toMatchObject({
       purchaseQuantity: 2,
       purchaseUnit: 'cartons',

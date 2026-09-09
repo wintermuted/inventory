@@ -12,10 +12,12 @@ async function navigateViaMenu(
   page: import('@playwright/test').Page,
   name: string | RegExp
 ) {
+  const accessibleName =
+    typeof name === 'string' ? new RegExp(`^${name}\\b`) : name;
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page
     .getByRole('navigation', { name: 'Menu' })
-    .getByRole('link', { name })
+    .getByRole('link', { name: accessibleName })
     .click();
 }
 
@@ -64,6 +66,21 @@ test('opens global search from the top bar', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: /Butter-Fried Eggs/ })
   ).toBeVisible();
+});
+
+test('lists the cooking wikis beneath their mobile navigation sections', async ({
+  page,
+}) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const menu = page.getByRole('navigation', { name: 'Menu' });
+
+  await expect(
+    menu.getByRole('link', { name: 'Cooking wiki', exact: true })
+  ).toHaveAttribute('href', '/cooking-actions');
+  await expect(
+    menu.getByRole('link', { name: 'Cooking tools wiki', exact: true })
+  ).toHaveAttribute('href', '/cooking-tools');
 });
 
 test.describe('mobile dialogs', () => {
@@ -116,6 +133,60 @@ test.describe('mobile dialogs', () => {
 });
 
 test.describe('mobile recipe sections', () => {
+  test('links instruction terms to inventory details and the cooking wiki', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.goto('/recipes/recipe-starter-garlic-butter-rice');
+    await expect(
+      page.getByRole('heading', { name: 'Garlic Butter Rice', exact: true })
+    ).toBeVisible();
+
+    const instructions = page
+      .getByRole('heading', { name: 'Instructions' })
+      .locator('xpath=ancestor::section[1]');
+    await expect(
+      instructions.getByRole('link', { name: 'butter' }).first()
+    ).toHaveAttribute('href', /^\/ingredients\/ingredient-/);
+    await expect(
+      instructions.getByRole('link', { name: 'saucepan' })
+    ).toHaveAttribute('href', /^\/cooking-tools#tool-tool-/);
+    await expect(
+      instructions.getByRole('link', { name: 'minced' })
+    ).toHaveAttribute('href', '/cooking-actions#mince');
+
+    await instructions.getByRole('link', { name: 'saucepan' }).click();
+    await expect(page).toHaveURL(/\/cooking-tools#tool-tool-/);
+    const saucepanDefinition = page.getByRole('heading', {
+      name: 'Saucepan',
+      level: 3,
+    });
+    await expect(saucepanDefinition).toBeInViewport();
+    await expect(saucepanDefinition).toBeFocused();
+
+    await page.goBack();
+    await expect(
+      page.getByRole('heading', { name: 'Garlic Butter Rice', exact: true })
+    ).toBeVisible();
+    const restoredInstructions = page
+      .getByRole('heading', { name: 'Instructions' })
+      .locator('xpath=ancestor::section[1]');
+    await restoredInstructions.getByRole('link', { name: 'minced' }).click();
+    await expect(page).toHaveURL(/\/cooking-actions#mince$/);
+    await expect(
+      page.getByRole('heading', { name: 'Cooking action wiki', exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText('Cooking action index', { exact: true })
+    ).toBeVisible();
+    const minceDefinition = page.locator('#mince');
+    await expect(
+      minceDefinition.locator('xpath=ancestor::section[1]')
+    ).toContainText('Cut an ingredient into very fine pieces');
+    await expect(minceDefinition).toBeInViewport();
+    await expect(minceDefinition).toBeFocused();
+  });
+
   test('scrolls recipes and ingredients outside user collections horizontally', async ({
     page,
   }) => {
@@ -180,6 +251,64 @@ test.describe('mobile recipe sections', () => {
         )
         .toBeGreaterThan(0);
     }
+  });
+
+  test('adds individual discovery items and confirms persisted changes', async ({
+    page,
+  }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await navigateViaMenu(page, 'Discovery');
+
+    const recipeScroller = page.getByRole('region', {
+      name: 'Recipes outside your library',
+    });
+    const recipeCard = recipeScroller
+      .getByRole('heading', { name: 'Butter-Fried Eggs' })
+      .locator('xpath=ancestor::article[1]');
+    await recipeCard.getByRole('button', { name: 'Add' }).click();
+
+    await expect(
+      page.getByRole('status', {
+        name: /Butter-Fried Eggs was added to your recipes/,
+      })
+    ).toBeVisible();
+    await expect(
+      recipeScroller.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(0);
+    await expect(
+      recipeScroller.getByRole('heading', { name: 'Pantry Pancakes' })
+    ).toHaveCount(1);
+
+    const ingredientScroller = page.getByRole('region', {
+      name: 'Ingredients outside your kitchen',
+    });
+    const ingredientCard = ingredientScroller
+      .getByRole('heading', { name: 'Beef broth' })
+      .locator('xpath=ancestor::article[1]');
+    await ingredientCard.getByRole('button', { name: 'Add' }).click();
+
+    await expect(
+      page.getByRole('status', {
+        name: /Beef broth was added to your kitchen/,
+      })
+    ).toBeVisible();
+    await expect(
+      ingredientScroller.getByRole('heading', { name: 'Beef broth' })
+    ).toHaveCount(0);
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Discovery', exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Butter-Fried Eggs' })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Pantry Pancakes' })
+    ).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Beef broth' })).toHaveCount(
+      0
+    );
   });
 
   test('expands filters only when they are needed', async ({ page }) => {
@@ -721,7 +850,7 @@ test.describe('mobile primary navigation', () => {
       'Settings',
     ]) {
       const link = menu.getByRole('link', {
-        name: label === 'Recipes' ? /^Recipes\b/ : new RegExp(label),
+        name: new RegExp(`^${label}\\b`),
       });
       await expect(link).toBeVisible();
       const box = await boundingBoxOf(link);

@@ -54,12 +54,13 @@ import {
 import {
   FormEvent,
   KeyboardEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import { currentMealPlanDateKeys } from './meal-plan';
 
@@ -471,11 +472,824 @@ interface RecipeDetailPageProps {
   onToggleFavorite?: (id: string, favorite: boolean) => Promise<void>;
 }
 
+interface CookingAction {
+  id: string;
+  title: string;
+  aliases: string[];
+  description: string;
+}
+
+const cookingActions: CookingAction[] = [
+  {
+    id: 'bake',
+    title: 'Bake',
+    aliases: ['bake', 'bakes', 'baked', 'baking'],
+    description:
+      'Cook food with dry, enclosed heat in an oven. Preheat the oven before timing begins.',
+  },
+  {
+    id: 'boil',
+    title: 'Boil',
+    aliases: ['boil', 'boils', 'boiled', 'boiling'],
+    description:
+      'Heat a liquid until large bubbles continuously rise and break at the surface.',
+  },
+  {
+    id: 'braise',
+    title: 'Braise',
+    aliases: ['braise', 'braises', 'braised', 'braising'],
+    description:
+      'Brown food first, then cook it slowly in a covered pot with a small amount of liquid.',
+  },
+  {
+    id: 'brown',
+    title: 'Brown',
+    aliases: ['brown', 'browns', 'browned', 'browning'],
+    description:
+      'Cook the surface until it develops a deeper color and richer flavor without burning.',
+  },
+  {
+    id: 'chop',
+    title: 'Chop',
+    aliases: ['chop', 'chops', 'chopped', 'chopping'],
+    description:
+      'Cut an ingredient into pieces of roughly the requested size; uniformity matters more than exact shape.',
+  },
+  {
+    id: 'coat',
+    title: 'Coat',
+    aliases: ['coat', 'coats', 'coated', 'coating'],
+    description:
+      'Cover the surface of an ingredient evenly with oil, seasoning, sauce, or another mixture.',
+  },
+  {
+    id: 'cook',
+    title: 'Cook',
+    aliases: ['cook', 'cooks', 'cooked', 'cooking'],
+    description:
+      'Apply heat until the food reaches the texture, temperature, or doneness described by the recipe.',
+  },
+  {
+    id: 'cover',
+    title: 'Cover',
+    aliases: ['cover', 'covers', 'covered', 'covering'],
+    description:
+      'Place a lid over the cookware to retain heat and moisture while food cooks.',
+  },
+  {
+    id: 'crack',
+    title: 'Crack',
+    aliases: ['crack', 'cracks', 'cracked', 'cracking'],
+    description:
+      'Break an eggshell cleanly and open it without dropping shell fragments into the food.',
+  },
+  {
+    id: 'cream',
+    title: 'Cream',
+    aliases: ['cream', 'creams', 'creamed', 'creaming'],
+    description:
+      'Beat softened fat and sugar together until the mixture becomes pale, smooth, and airy.',
+  },
+  {
+    id: 'cut',
+    title: 'Cut',
+    aliases: ['cut', 'cuts', 'cutting'],
+    description:
+      'Divide an ingredient with a knife using the size and shape requested by the recipe.',
+  },
+  {
+    id: 'dice',
+    title: 'Dice',
+    aliases: ['dice', 'dices', 'diced', 'dicing'],
+    description:
+      'Cut an ingredient into small, evenly sized cubes so the pieces cook at a similar rate.',
+  },
+  {
+    id: 'drain',
+    title: 'Drain',
+    aliases: ['drain', 'drains', 'drained', 'draining'],
+    description:
+      'Remove unwanted liquid from food using a colander, sieve, or carefully tilted pan.',
+  },
+  {
+    id: 'flip',
+    title: 'Flip',
+    aliases: ['flip', 'flips', 'flipped', 'flipping'],
+    description:
+      'Turn food over so its other side contacts the cooking surface and cooks evenly.',
+  },
+  {
+    id: 'fluff',
+    title: 'Fluff',
+    aliases: ['fluff', 'fluffs', 'fluffed', 'fluffing'],
+    description:
+      'Gently separate cooked grains with a fork so steam escapes without crushing them.',
+  },
+  {
+    id: 'fold',
+    title: 'Fold',
+    aliases: ['fold', 'folds', 'folded', 'folding'],
+    description:
+      'Combine a light mixture with a heavier one using broad, gentle turns that preserve trapped air.',
+  },
+  {
+    id: 'fry',
+    title: 'Fry',
+    aliases: ['fry', 'fries', 'fried', 'frying'],
+    description:
+      'Cook food in hot fat or oil until the surface browns and the center reaches the desired doneness.',
+  },
+  {
+    id: 'heat',
+    title: 'Heat',
+    aliases: ['heat', 'heats', 'heated', 'heating'],
+    description:
+      'Raise the temperature of food or cookware to the level specified before continuing.',
+  },
+  {
+    id: 'knead',
+    title: 'Knead',
+    aliases: ['knead', 'kneads', 'kneaded', 'kneading'],
+    description:
+      'Work dough by pressing, stretching, and folding it until it becomes smooth and elastic.',
+  },
+  {
+    id: 'melt',
+    title: 'Melt',
+    aliases: ['melt', 'melts', 'melted', 'melting'],
+    description:
+      'Warm a solid fat or ingredient gently until it becomes liquid without browning or burning.',
+  },
+  {
+    id: 'mince',
+    title: 'Mince',
+    aliases: ['mince', 'minces', 'minced', 'mincing'],
+    description:
+      'Cut an ingredient into very fine pieces so its flavor disperses throughout the dish.',
+  },
+  {
+    id: 'mix',
+    title: 'Mix',
+    aliases: ['mix', 'mixes', 'mixed', 'mixing'],
+    description:
+      'Combine ingredients until they are distributed as evenly as the recipe requires.',
+  },
+  {
+    id: 'preheat',
+    title: 'Preheat',
+    aliases: ['preheat', 'preheats', 'preheated', 'preheating'],
+    description:
+      'Bring an oven or piece of cookware to the requested temperature before adding food.',
+  },
+  {
+    id: 'reduce',
+    title: 'Reduce',
+    aliases: ['reduce', 'reduces', 'reduced', 'reducing'],
+    description:
+      'Simmer a liquid so water evaporates and the flavor and consistency become more concentrated.',
+  },
+  {
+    id: 'rest',
+    title: 'Rest',
+    aliases: ['rest', 'rests', 'rested', 'resting'],
+    description:
+      'Leave food or dough undisturbed for the specified time so moisture, heat, or structure can settle.',
+  },
+  {
+    id: 'rise',
+    title: 'Rise',
+    aliases: ['rise', 'rises', 'rose', 'risen', 'rising'],
+    description:
+      'Let yeast dough expand in a warm, draft-free place until it reaches the requested size.',
+  },
+  {
+    id: 'roast',
+    title: 'Roast',
+    aliases: ['roast', 'roasts', 'roasted', 'roasting'],
+    description:
+      'Cook uncovered with dry oven heat, usually at a higher temperature to encourage browning.',
+  },
+  {
+    id: 'scramble',
+    title: 'Scramble',
+    aliases: ['scramble', 'scrambles', 'scrambled', 'scrambling'],
+    description:
+      'Cook beaten eggs while stirring and folding them into soft curds.',
+  },
+  {
+    id: 'season',
+    title: 'Season',
+    aliases: ['season', 'seasons', 'seasoned', 'seasoning'],
+    description:
+      'Add salt, pepper, herbs, or spices gradually, tasting when it is safe to do so.',
+  },
+  {
+    id: 'sear',
+    title: 'Sear',
+    aliases: ['sear', 'sears', 'seared', 'searing'],
+    description:
+      'Brown the surface quickly in a very hot pan before continuing with another cooking method.',
+  },
+  {
+    id: 'simmer',
+    title: 'Simmer',
+    aliases: ['simmer', 'simmers', 'simmered', 'simmering'],
+    description:
+      'Keep liquid just below a boil, with small bubbles rising gently rather than rolling vigorously.',
+  },
+  {
+    id: 'shape',
+    title: 'Shape',
+    aliases: ['shape', 'shapes', 'shaped', 'shaping'],
+    description:
+      'Form food or dough into the size and outline requested while handling it as gently as practical.',
+  },
+  {
+    id: 'shred',
+    title: 'Shred',
+    aliases: ['shred', 'shreds', 'shredded', 'shredding'],
+    description:
+      'Pull or cut cooked food into narrow strands using forks, fingers, or a grater as appropriate.',
+  },
+  {
+    id: 'slice',
+    title: 'Slice',
+    aliases: ['slice', 'slices', 'sliced', 'slicing'],
+    description:
+      'Cut an ingredient into broad, flat pieces of a consistent thickness.',
+  },
+  {
+    id: 'stir',
+    title: 'Stir',
+    aliases: ['stir', 'stirs', 'stirred', 'stirring'],
+    description:
+      'Move a spoon or utensil through a mixture to combine it and distribute heat evenly.',
+  },
+  {
+    id: 'stir-fry',
+    title: 'Stir-fry',
+    aliases: ['stir-fry', 'stir-fries', 'stir-fried', 'stir-frying'],
+    description:
+      'Cook small pieces quickly over high heat while continuously moving them through a lightly oiled pan or wok.',
+  },
+  {
+    id: 'toss',
+    title: 'Toss',
+    aliases: ['toss', 'tosses', 'tossed', 'tossing'],
+    description:
+      'Lift and turn ingredients together gently so a sauce or seasoning coats them evenly.',
+  },
+  {
+    id: 'warm',
+    title: 'Warm',
+    aliases: ['warm', 'warms', 'warmed', 'warming'],
+    description:
+      'Heat food gently until it is pleasantly hot without substantially cooking or browning it.',
+  },
+  {
+    id: 'whisk',
+    title: 'Whisk',
+    aliases: ['whisk', 'whisks', 'whisked', 'whisking'],
+    description:
+      'Beat ingredients rapidly to combine them, smooth lumps, or incorporate air.',
+  },
+];
+
+const cookingActionSections = [
+  {
+    id: 'preparation',
+    title: 'Preparation',
+    description:
+      'Knife work and ingredient preparation before heat or mixing begins.',
+    image: {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Chopping%20vegetables%20Our%20Community%20Place%20Harrisonburg%20VA%20April%202008.jpg?width=960',
+      alt: 'A cook chopping fresh vegetables on a cutting board.',
+      creator: 'Artaxerxes',
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Chopping_vegetables_Our_Community_Place_Harrisonburg_VA_April_2008.jpg',
+      license: 'CC BY-SA 3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0',
+    },
+    actionIds: [
+      'chop',
+      'coat',
+      'crack',
+      'cut',
+      'dice',
+      'drain',
+      'mince',
+      'shape',
+      'shred',
+      'slice',
+    ],
+  },
+  {
+    id: 'mixing-and-dough',
+    title: 'Mixing & dough',
+    description:
+      'Ways to combine ingredients and build batters, mixtures, and doughs.',
+    image: {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Kids%20Cooking%20%28Team%20Nutrition%29%20%2820210820-FNS-UNC-0026%29.jpg?width=960',
+      alt: 'A close-up view of eggs being whisked in a mixing bowl.',
+      creator: 'USDAgov',
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Kids_Cooking_(Team_Nutrition)_(20210820-FNS-UNC-0026).jpg',
+      license: 'Public domain',
+      licenseUrl: 'https://commons.wikimedia.org/wiki/Commons:Public_domain',
+    },
+    actionIds: [
+      'cream',
+      'fold',
+      'knead',
+      'mix',
+      'rest',
+      'rise',
+      'stir',
+      'toss',
+      'whisk',
+    ],
+  },
+  {
+    id: 'stovetop-cooking',
+    title: 'Stovetop cooking',
+    description:
+      'Techniques that cook food directly on the hob, usually in a pan or pot.',
+    image: {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cooking%20with%20a%20wok%20on%20an%20outdoor%20stove%205.jpg?width=960',
+      alt: 'Tomato and eggs cooking in a wok over an outdoor stove.',
+      creator: 'Mx. Granger',
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Cooking_with_a_wok_on_an_outdoor_stove_5.jpg',
+      license: 'CC0 1.0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0',
+    },
+    actionIds: [
+      'boil',
+      'braise',
+      'brown',
+      'cook',
+      'cover',
+      'flip',
+      'fry',
+      'heat',
+      'melt',
+      'reduce',
+      'scramble',
+      'sear',
+      'simmer',
+      'stir-fry',
+      'warm',
+    ],
+  },
+  {
+    id: 'oven-cooking',
+    title: 'Oven cooking',
+    description:
+      'Methods and setup steps for cooking with enclosed, indirect heat.',
+    image: {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/A%20man%20baking%20bread%2001.jpg?width=960',
+      alt: 'A baker placing shaped bread into an oven.',
+      creator: 'Creative Gurus',
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:A_man_baking_bread_01.jpg',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    },
+    actionIds: ['bake', 'preheat', 'roast'],
+  },
+  {
+    id: 'finishing',
+    title: 'Finishing',
+    description:
+      'Final handling, seasoning, and resting steps that complete a dish.',
+    image: {
+      src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Man%20seasoning%20fried%20seafood.jpg?width=960',
+      alt: 'A cook seasoning freshly fried seafood.',
+      creator: 'Ladislau Karèn Voutcaris',
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Man_seasoning_fried_seafood.jpg',
+      license: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    },
+    actionIds: ['fluff', 'season'],
+  },
+] as const;
+
+const cookingToolDescriptions: Record<string, string> = {
+  "chef's knife":
+    'A versatile, broad-bladed knife for chopping, slicing, dicing, and mincing.',
+  'cutting board':
+    'A stable work surface that protects counters and knife edges while preparing ingredients.',
+  'dutch oven':
+    'A heavy, lidded pot that retains heat well for braising, stewing, baking, and slow cooking.',
+  'food storage container':
+    'A sealable container for safely storing prepared ingredients, leftovers, and make-ahead meals.',
+  'frying pan':
+    'A shallow, wide pan for frying, searing, browning, and reducing liquids.',
+  'mixing bowl':
+    'A deep bowl with room to combine, whisk, fold, or toss ingredients without spilling.',
+  oven: 'An enclosed appliance that cooks food with controlled, indirect heat for baking and roasting.',
+  saucepan:
+    'A deep, handled pan for boiling, simmering, reheating, and making sauces.',
+  'slow cooker':
+    'A countertop appliance that cooks food gently over several hours with minimal attention.',
+  spatula:
+    'A flat utensil for lifting, turning, folding, scraping, and spreading food.',
+  whisk:
+    'A looped-wire utensil for beating air into ingredients and combining liquids smoothly.',
+  wok: 'A deep, rounded pan that concentrates heat for fast stir-frying, tossing, steaming, and frying.',
+};
+
+const cookingToolSectionOrder = [
+  'Preparation',
+  'Cookware',
+  'Appliances',
+  'Utensils',
+  'Containers',
+] as const;
+
+function cookingToolDescription(tool: CookingTool): string {
+  const curatedDescription = cookingToolDescriptions[normalizeName(tool.name)];
+  if (curatedDescription) {
+    return curatedDescription;
+  }
+  if (tool.notes.trim()) {
+    return tool.notes;
+  }
+  return `A ${tool.category.toLocaleLowerCase()} tool in your cooking inventory.`;
+}
+
+function cookingToolAnchor(toolId: string): string {
+  return `tool-${toolId}`;
+}
+
+function cookingActionForId(id: string): CookingAction {
+  const action = cookingActions.find((candidate) => candidate.id === id);
+  if (!action) {
+    throw new Error(`Unknown cooking action: ${id}`);
+  }
+  return action;
+}
+
+function escapeRegularExpression(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function instructionWithLinks(
+  instruction: string,
+  recipe: Recipe,
+  ingredients: Ingredient[],
+  tools: CookingTool[]
+): ReactNode[] {
+  const targets = new Map<
+    string,
+    { action?: string; ingredient?: string; tool?: string }
+  >();
+  const ingredientIds = new Set([
+    ...recipe.requiredIngredientIds,
+    ...recipe.optionalIngredientIds,
+  ]);
+  const toolIds = new Set(recipe.requiredToolIds);
+
+  for (const ingredient of ingredients.filter(({ id }) =>
+    ingredientIds.has(id)
+  )) {
+    const phrase = ingredient.name.toLocaleLowerCase();
+    targets.set(phrase, {
+      ...targets.get(phrase),
+      ingredient: `/ingredients/${encodeURIComponent(ingredient.id)}`,
+    });
+  }
+  for (const tool of tools.filter(({ id }) => toolIds.has(id))) {
+    const phrase = tool.name.toLocaleLowerCase();
+    targets.set(phrase, {
+      ...targets.get(phrase),
+      tool: `/cooking-tools#${cookingToolAnchor(tool.id)}`,
+    });
+  }
+  for (const action of cookingActions) {
+    for (const alias of action.aliases) {
+      const normalizedAlias = alias.toLocaleLowerCase();
+      targets.set(normalizedAlias, {
+        ...targets.get(normalizedAlias),
+        action: `/cooking-actions#${action.id}`,
+      });
+    }
+  }
+
+  const phrases = [...targets.keys()].sort((left, right) => {
+    return right.length - left.length;
+  });
+  if (phrases.length === 0) {
+    return [instruction];
+  }
+  const pattern = new RegExp(
+    `\\b(${phrases.map(escapeRegularExpression).join('|')})\\b`,
+    'gi'
+  );
+
+  const parts: ReactNode[] = [];
+  let previousIndex = 0;
+  let match = pattern.exec(instruction);
+  while (match) {
+    if (match.index > previousIndex) {
+      parts.push(instruction.slice(previousIndex, match.index));
+    }
+    const text = match[0];
+    const candidates = targets.get(text.toLocaleLowerCase());
+    const toolContext = /\b(?:a|an|the|use|using|with)\s+$/i.test(
+      instruction.slice(0, match.index)
+    );
+    const target =
+      candidates?.ingredient ??
+      (toolContext ? candidates?.tool : candidates?.action) ??
+      candidates?.tool ??
+      candidates?.action;
+    parts.push(
+      target ? (
+        <Link key={`${text}-${match.index}`} to={target}>
+          {text}
+        </Link>
+      ) : (
+        text
+      )
+    );
+    previousIndex = pattern.lastIndex;
+    match = pattern.exec(instruction);
+  }
+  if (previousIndex < instruction.length) {
+    parts.push(instruction.slice(previousIndex));
+  }
+  return parts;
+}
+
+function useCookingWikiNavigation() {
+  const { hash } = useLocation();
+  const [indexOpen, setIndexOpen] = useState(
+    () =>
+      typeof window.matchMedia !== 'function' ||
+      !window.matchMedia('(max-width: 52rem)').matches
+  );
+
+  useEffect(() => {
+    if (!hash) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1));
+      target?.focus();
+      target?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mediaQuery = window.matchMedia('(max-width: 52rem)');
+    const updateIndex = () => setIndexOpen(!mediaQuery.matches);
+    mediaQuery.addEventListener('change', updateIndex);
+    return () => mediaQuery.removeEventListener('change', updateIndex);
+  }, []);
+
+  return { indexOpen, setIndexOpen };
+}
+
+export function CookingActionsPage() {
+  const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
+
+  return (
+    <>
+      <PageHeader
+        title="Cooking action wiki"
+        navigationPath="/cooking-actions"
+      />
+      <p className={styles.cookingActionsIntro}>
+        A quick reference for the techniques linked from recipe instructions.
+      </p>
+      <div className={styles.cookingActionsLayout}>
+        <aside className={styles.cookingActionsIndex}>
+          <details
+            className={styles.cookingActionsIndexDetails}
+            open={indexOpen}
+            onToggle={(event) => setIndexOpen(event.currentTarget.open)}
+          >
+            <summary>Cooking action index</summary>
+            <nav aria-label="Cooking action index">
+              <h2>On this page</h2>
+              {cookingActionSections.map((section) => (
+                <section key={section.id}>
+                  <h3>
+                    <Link to={`/cooking-actions#${section.id}`}>
+                      {section.title}
+                    </Link>
+                  </h3>
+                  <ul>
+                    {section.actionIds.map((actionId) => {
+                      const action = cookingActionForId(actionId);
+                      return (
+                        <li key={action.id}>
+                          <Link to={`/cooking-actions#${action.id}`}>
+                            {action.title}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </nav>
+          </details>
+        </aside>
+        <div className={styles.cookingActionsList}>
+          {cookingActionSections.map((section) => (
+            <section
+              aria-labelledby={`${section.id}-title`}
+              className={styles.cookingActionSection}
+              id={section.id}
+              key={section.id}
+              tabIndex={-1}
+            >
+              <h2 id={`${section.id}-title`}>{section.title}</h2>
+              <p className={styles.cookingActionSectionDescription}>
+                {section.description}
+              </p>
+              <figure className={styles.cookingActionFigure}>
+                <img
+                  alt={section.image.alt}
+                  loading="lazy"
+                  src={section.image.src}
+                />
+                <figcaption>
+                  Photo by{' '}
+                  <a
+                    href={section.image.sourceUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {section.image.creator}
+                  </a>{' '}
+                  via Wikimedia Commons ·{' '}
+                  <a
+                    href={section.image.licenseUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {section.image.license}
+                  </a>
+                </figcaption>
+              </figure>
+              <div className={styles.cookingActionItems}>
+                {section.actionIds.map((actionId) => {
+                  const action = cookingActionForId(actionId);
+                  return (
+                    <section
+                      aria-labelledby={action.id}
+                      className={styles.cookingAction}
+                      key={action.id}
+                    >
+                      <h3 id={action.id} tabIndex={-1}>
+                        {action.title}
+                      </h3>
+                      <p>{action.description}</p>
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+interface CookingToolsWikiPageProps {
+  tools: CookingTool[];
+}
+
+export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
+  const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
+  const sections = useMemo(() => {
+    const byCategory = new Map<string, CookingTool[]>();
+    for (const tool of tools) {
+      const categoryTools = byCategory.get(tool.category) ?? [];
+      categoryTools.push(tool);
+      byCategory.set(tool.category, categoryTools);
+    }
+    const sectionRank = (title: string) => {
+      const index = cookingToolSectionOrder.findIndex(
+        (category) => category === title
+      );
+      return index === -1 ? cookingToolSectionOrder.length : index;
+    };
+
+    return [...byCategory.entries()]
+      .map(([title, categoryTools]) => ({
+        id: `tool-section-${normalizeName(title).replace(/\s+/g, '-')}`,
+        title,
+        tools: [...categoryTools].sort((left, right) =>
+          left.name.localeCompare(right.name)
+        ),
+      }))
+      .sort(
+        (left, right) =>
+          sectionRank(left.title) - sectionRank(right.title) ||
+          left.title.localeCompare(right.title)
+      );
+  }, [tools]);
+
+  return (
+    <>
+      <PageHeader title="Cooking tools wiki" navigationPath="/cooking-tools" />
+      <p className={styles.cookingActionsIntro}>
+        A quick reference for the equipment linked from recipe instructions.
+      </p>
+      <div className={styles.cookingActionsLayout}>
+        <aside className={styles.cookingActionsIndex}>
+          <details
+            className={styles.cookingActionsIndexDetails}
+            open={indexOpen}
+            onToggle={(event) => setIndexOpen(event.currentTarget.open)}
+          >
+            <summary>Cooking tools index</summary>
+            <nav aria-label="Cooking tools index">
+              <h2>On this page</h2>
+              {sections.map((section) => (
+                <section key={section.id}>
+                  <h3>
+                    <Link to={`/cooking-tools#${section.id}`}>
+                      {section.title}
+                    </Link>
+                  </h3>
+                  <ul>
+                    {section.tools.map((tool) => (
+                      <li key={tool.id}>
+                        <Link
+                          to={`/cooking-tools#${cookingToolAnchor(tool.id)}`}
+                        >
+                          {tool.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </nav>
+          </details>
+        </aside>
+        <div className={styles.cookingActionsList}>
+          {sections.map((section) => (
+            <section
+              aria-labelledby={`${section.id}-title`}
+              className={styles.cookingActionSection}
+              id={section.id}
+              key={section.id}
+              tabIndex={-1}
+            >
+              <h2 id={`${section.id}-title`}>{section.title}</h2>
+              <div className={styles.cookingActionItems}>
+                {section.tools.map((tool) => (
+                  <section
+                    aria-labelledby={cookingToolAnchor(tool.id)}
+                    className={styles.cookingAction}
+                    key={tool.id}
+                  >
+                    <h3 id={cookingToolAnchor(tool.id)} tabIndex={-1}>
+                      {tool.name}
+                    </h3>
+                    <p>{cookingToolDescription(tool)}</p>
+                  </section>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+interface DiscoveryPageProps
+  extends Pick<RecipesPageProps, 'ingredients' | 'recipes' | 'recipeBooks'> {
+  onAddIngredient: (id: string) => Promise<void>;
+  onAddRecipe: (id: string) => Promise<void>;
+}
+
 export function DiscoveryPage({
   ingredients,
   recipes,
   recipeBooks,
-}: Pick<RecipesPageProps, 'ingredients' | 'recipes' | 'recipeBooks'>) {
+  onAddIngredient,
+  onAddRecipe,
+}: DiscoveryPageProps) {
+  const [addingIngredientId, setAddingIngredientId] = useState<string>();
+  const [addingRecipeId, setAddingRecipeId] = useState<string>();
+  const [hiddenIngredientIds, setHiddenIngredientIds] = useState<string[]>([]);
+  const [hiddenRecipeIds, setHiddenRecipeIds] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const discoveryRecipes = useMemo(() => {
     const collectedBookIds = new Set(
       recipeBooks.filter((book) => book.inCollection).map((book) => book.id)
@@ -489,17 +1303,64 @@ export function DiscoveryPage({
     return recipes.filter(
       (recipe) =>
         recipe.bookIds.some((bookId) => availableBookIds.has(bookId)) &&
-        !recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+        !(
+          recipe.inCollection ??
+          recipe.bookIds.some((bookId) => collectedBookIds.has(bookId))
+        ) &&
+        !hiddenRecipeIds.includes(recipe.id)
     );
-  }, [recipeBooks, recipes]);
+  }, [hiddenRecipeIds, recipeBooks, recipes]);
   const discoveryIngredients = useMemo(
-    () => ingredients.filter((ingredient) => !ingredient.inKitchen),
-    [ingredients]
+    () =>
+      ingredients.filter(
+        (ingredient) =>
+          !ingredient.inKitchen && !hiddenIngredientIds.includes(ingredient.id)
+      ),
+    [hiddenIngredientIds, ingredients]
   );
+
+  async function addRecipe(recipe: Recipe): Promise<void> {
+    setAddingRecipeId(recipe.id);
+    setError('');
+    try {
+      await onAddRecipe(recipe.id);
+      setHiddenRecipeIds((current) => [...current, recipe.id]);
+      setSuccessMessage(`${recipe.title} was added to your recipes.`);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Unable to add the recipe.'
+      );
+    } finally {
+      setAddingRecipeId(undefined);
+    }
+  }
+
+  async function addIngredient(ingredient: Ingredient): Promise<void> {
+    setAddingIngredientId(ingredient.id);
+    setError('');
+    try {
+      await onAddIngredient(ingredient.id);
+      setHiddenIngredientIds((current) => [...current, ingredient.id]);
+      setSuccessMessage(`${ingredient.name} was added to your kitchen.`);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to add the ingredient.'
+      );
+    } finally {
+      setAddingIngredientId(undefined);
+    }
+  }
 
   return (
     <>
       <PageHeader title="Discovery" navigationPath="/discovery" />
+      {error ? (
+        <p className={styles.discoveryError} role="alert">
+          {error}
+        </p>
+      ) : null}
       <section
         aria-labelledby="discovery-recipes-title"
         className={styles.discoverSection}
@@ -518,22 +1379,35 @@ export function DiscoveryPage({
             role="region"
           >
             {discoveryRecipes.map((recipe) => (
-              <Link
+              <article
                 className={`${styles.discoveryCard} wm-card`}
                 key={recipe.id}
-                to={`/recipes/${encodeURIComponent(recipe.id)}`}
               >
-                <RecipePreviewImage
-                  className={styles.discoveryImage}
-                  recipe={recipe}
-                />
-                <div>
-                  <h3>{recipe.title}</h3>
-                  <p>
-                    {recipe.category} · {recipeTotalTimeMinutes(recipe)} min
-                  </p>
-                </div>
-              </Link>
+                <Link
+                  className={styles.discoveryCardLink}
+                  to={`/recipes/${encodeURIComponent(recipe.id)}`}
+                >
+                  <RecipePreviewImage
+                    className={styles.discoveryImage}
+                    recipe={recipe}
+                  />
+                  <div>
+                    <h3>{recipe.title}</h3>
+                    <p>
+                      {recipe.category} · {recipeTotalTimeMinutes(recipe)} min
+                    </p>
+                  </div>
+                </Link>
+                <button
+                  className="btn btn-sm btn-primary-neutral"
+                  disabled={addingRecipeId === recipe.id}
+                  type="button"
+                  onClick={() => void addRecipe(recipe)}
+                >
+                  <Plus aria-hidden="true" size={16} />
+                  {addingRecipeId === recipe.id ? 'Adding...' : 'Add'}
+                </button>
+              </article>
             ))}
           </div>
         ) : (
@@ -561,23 +1435,36 @@ export function DiscoveryPage({
             role="region"
           >
             {discoveryIngredients.map((ingredient) => (
-              <Link
+              <article
                 className={`${styles.discoveryCard} wm-card`}
                 key={ingredient.id}
-                to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
               >
-                <PreviewImage
-                  className={styles.discoveryImage}
-                  imageUrl={ingredient.imageUrl}
-                  name={ingredient.name}
-                />
-                <div>
-                  <h3>{ingredient.name}</h3>
-                  <p>
-                    {ingredient.category} · {ingredient.location}
-                  </p>
-                </div>
-              </Link>
+                <Link
+                  className={styles.discoveryCardLink}
+                  to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+                >
+                  <PreviewImage
+                    className={styles.discoveryImage}
+                    imageUrl={ingredient.imageUrl}
+                    name={ingredient.name}
+                  />
+                  <div>
+                    <h3>{ingredient.name}</h3>
+                    <p>
+                      {ingredient.category} · {ingredient.location}
+                    </p>
+                  </div>
+                </Link>
+                <button
+                  className="btn btn-sm btn-primary-neutral"
+                  disabled={addingIngredientId === ingredient.id}
+                  type="button"
+                  onClick={() => void addIngredient(ingredient)}
+                >
+                  <Plus aria-hidden="true" size={16} />
+                  {addingIngredientId === ingredient.id ? 'Adding...' : 'Add'}
+                </button>
+              </article>
             ))}
           </div>
         ) : (
@@ -587,6 +1474,24 @@ export function DiscoveryPage({
           </div>
         )}
       </section>
+      {successMessage ? (
+        <div
+          aria-label={successMessage}
+          aria-live="polite"
+          className="wm-toast wm-toast-success wm-toast-visible"
+          role="status"
+        >
+          {successMessage}
+          <button
+            aria-label="Dismiss notification"
+            className="wm-toast-dismiss"
+            type="button"
+            onClick={() => setSuccessMessage('')}
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -1053,7 +1958,12 @@ export function RecipeDetailPage({
               <ol>
                 {recipe.instructions.map((instruction, index) => (
                   <li key={`${recipe.id}-instruction-${index}`}>
-                    {instruction}
+                    {instructionWithLinks(
+                      instruction,
+                      recipe,
+                      ingredients,
+                      tools
+                    )}
                   </li>
                 ))}
               </ol>
@@ -1084,9 +1994,7 @@ export function RecipesDashboard({
   const favoriteRecipeCount = recipes.filter(
     (recipe) => recipe.favorite
   ).length;
-  const cookbookCount = recipeBooks.filter(
-    (book) => book.inCollection
-  ).length;
+  const cookbookCount = recipeBooks.filter((book) => book.inCollection).length;
   const libraryBookCount = recipeBooks.filter(
     (book) => book.source === 'library' && !book.inCollection
   ).length;
@@ -1094,11 +2002,11 @@ export function RecipesDashboard({
   return (
     <>
       <PageHeader title="Recipes" navigationPath="/recipes" />
-      <section
-        aria-label="Recipes overview"
-        className={styles.recipeDashboard}
-      >
-        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/my-recipes">
+      <section aria-label="Recipes overview" className={styles.recipeDashboard}>
+        <Link
+          className={`wm-card ${styles.recipeDashboardCard}`}
+          to="/recipes/my-recipes"
+        >
           <div className={styles.recipeDashboardCardTitle}>
             <BookOpen aria-hidden="true" size={24} />
             <h2>My Recipes</h2>
@@ -1110,7 +2018,10 @@ export function RecipesDashboard({
             <span>{favoriteRecipeCount} favorites</span>
           </div>
         </Link>
-        <Link className={`wm-card ${styles.recipeDashboardCard}`} to="/recipes/cookbooks">
+        <Link
+          className={`wm-card ${styles.recipeDashboardCard}`}
+          to="/recipes/cookbooks"
+        >
           <div className={styles.recipeDashboardCardTitle}>
             <Library aria-hidden="true" size={24} />
             <h2>Cookbooks</h2>

@@ -172,6 +172,7 @@ function isRecipe(value: unknown): value is Recipe {
     isNonNegativeNumber(value['cookTimeMinutes']) &&
     isNonNegativeNumber(value['estimatedCostPerServing']) &&
     isBoolean(value['favorite']) &&
+    (value['inCollection'] === undefined || isBoolean(value['inCollection'])) &&
     isArrayOf(value['bookIds'], isNonEmptyString) &&
     isArrayOf(value['requiredIngredientIds'], isNonEmptyString) &&
     isArrayOf(value['optionalIngredientIds'], isNonEmptyString) &&

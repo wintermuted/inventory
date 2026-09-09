@@ -65,6 +65,7 @@ const payloads = {
     cookTimeMinutes: 20,
     estimatedCostPerServing: 3,
     favorite: false,
+    inCollection: true,
     bookIds: ['book-home'],
     requiredIngredientIds: ['ingredient-tomato'],
     optionalIngredientIds: [],

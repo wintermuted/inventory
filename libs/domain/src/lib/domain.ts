@@ -83,6 +83,7 @@ export interface Recipe {
   cookTimeMinutes: number;
   estimatedCostPerServing: number;
   favorite: boolean;
+  inCollection?: boolean;
   bookIds: RecipeBookId[];
   requiredIngredientIds: IngredientId[];
   optionalIngredientIds: IngredientId[];
@@ -288,9 +289,7 @@ export interface TagSummary {
   count: number;
 }
 
-export function summarizeTags(
-  items: Array<{ tags: string[] }>
-): TagSummary[] {
+export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
   const counts = new Map<string, number>();
   for (const item of items) {
     for (const tag of new Set(item.tags.map(normalizeName).filter(Boolean))) {
@@ -378,8 +377,8 @@ export function buildMealPlanShoppingList(
           existing === undefined
             ? quantity
             : existing.quantity !== null && quantity !== null
-              ? existing.quantity + quantity
-              : null,
+            ? existing.quantity + quantity
+            : null,
         unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
@@ -670,9 +669,7 @@ export function validateRecipeBookDraft(
       errors.push('Recipe book cover image URL must be a valid URL.');
     }
   }
-  const chapterTitles = draft.chapters.map(({ title }) =>
-    normalizeName(title)
-  );
+  const chapterTitles = draft.chapters.map(({ title }) => normalizeName(title));
   if (chapterTitles.some((title) => !title)) {
     errors.push('Every chapter must have a title.');
   }
