@@ -5,10 +5,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { Ingredient, Recipe, RecipeBook } from '@inventory/domain';
+import type {
+  CookingTool,
+  Ingredient,
+  Recipe,
+  RecipeBook,
+} from '@inventory/domain';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import {
+  CookingActionsPage,
+  CookingToolsWikiPage,
   DiscoveryPage,
   HomePage,
   RecipeDetailPage,
@@ -75,9 +82,7 @@ describe('HomePage', () => {
     );
 
     expect(screen.queryByText('Ready when you are')).toBeNull();
-    expect(
-      screen.queryByText(/Recipes appear ready only when/)
-    ).toBeNull();
+    expect(screen.queryByText(/Recipes appear ready only when/)).toBeNull();
     expect(
       screen.getByRole('heading', { level: 1, name: "Let's eat!" })
     ).toBeTruthy();
@@ -118,9 +123,7 @@ describe('HomePage', () => {
         .map((link) => link.textContent)
     ).toEqual(['0meals planned this week', '0shopping list items']);
     expect(mealPlanSection.contains(shoppingCard)).toBe(true);
-    expect(shoppingCard.getAttribute('href')).toBe(
-      '/meal-plan/shopping-list'
-    );
+    expect(shoppingCard.getAttribute('href')).toBe('/meal-plan/shopping-list');
     expect(shoppingCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-shopping-cart'
     );
@@ -277,11 +280,7 @@ describe('HomePage', () => {
 });
 
 describe('DiscoveryPage', () => {
-  const recipe = (
-    id: string,
-    title: string,
-    bookIds: string[]
-  ): Recipe => ({
+  const recipe = (id: string, title: string, bookIds: string[]): Recipe => ({
     id,
     title,
     category: 'Dinner',
@@ -362,6 +361,8 @@ describe('DiscoveryPage', () => {
             ]),
             recipe('standalone-recipe', 'Standalone recipe', []),
           ]}
+          onAddIngredient={async () => undefined}
+          onAddRecipe={async () => undefined}
         />
       </MemoryRouter>
     );
@@ -391,6 +392,89 @@ describe('DiscoveryPage', () => {
         .getAttribute('href')
     ).toBe('/ingredients/ingredient-saffron');
     expect(screen.queryByText('Salt')).toBeNull();
+  });
+
+  it('adds individual discovery cards and confirms each addition', async () => {
+    const onAddIngredient = vi.fn().mockResolvedValue(undefined);
+    const onAddRecipe = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <DiscoveryPage
+          ingredients={[ingredient('ingredient-saffron', 'Saffron', false)]}
+          recipeBooks={[recipeBook('available-book', false)]}
+          recipes={[
+            {
+              ...recipe('available-recipe', 'Available recipe', [
+                'available-book',
+              ]),
+              inCollection: false,
+            },
+          ]}
+          onAddIngredient={onAddIngredient}
+          onAddRecipe={onAddRecipe}
+        />
+      </MemoryRouter>
+    );
+
+    const recipeCard = screen
+      .getByRole('heading', { name: 'Available recipe' })
+      .closest('article');
+    fireEvent.click(
+      within(recipeCard as HTMLElement).getByRole('button', { name: 'Add' })
+    );
+
+    await waitFor(() =>
+      expect(onAddRecipe).toHaveBeenCalledWith('available-recipe')
+    );
+    expect(screen.queryByText('Available recipe')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Available recipe was added to your recipes.'
+    );
+
+    const ingredientCard = screen
+      .getByRole('heading', { name: 'Saffron' })
+      .closest('article');
+    fireEvent.click(
+      within(ingredientCard as HTMLElement).getByRole('button', { name: 'Add' })
+    );
+
+    await waitFor(() =>
+      expect(onAddIngredient).toHaveBeenCalledWith('ingredient-saffron')
+    );
+    expect(screen.queryByText('Saffron')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Saffron was added to your kitchen.'
+    );
+  });
+
+  it('keeps a discovery card visible when adding it fails', async () => {
+    render(
+      <MemoryRouter>
+        <DiscoveryPage
+          ingredients={[]}
+          recipeBooks={[recipeBook('available-book', false)]}
+          recipes={[
+            recipe('available-recipe', 'Available recipe', ['available-book']),
+          ]}
+          onAddIngredient={async () => undefined}
+          onAddRecipe={vi
+            .fn()
+            .mockRejectedValue(new Error('Recipe save failed.'))}
+        />
+      </MemoryRouter>
+    );
+
+    const recipeCard = screen
+      .getByRole('heading', { name: 'Available recipe' })
+      .closest('article');
+    fireEvent.click(
+      within(recipeCard as HTMLElement).getByRole('button', { name: 'Add' })
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Recipe save failed.'
+    );
+    expect(screen.getByText('Available recipe')).toBeTruthy();
   });
 });
 
@@ -549,20 +633,16 @@ describe('ShoppingListPage', () => {
       target: { value: '2' },
     });
     fireEvent.click(screen.getByRole('radio', { name: 'Imperial' }));
-    expect(
-      (screen.getByLabelText('Unit') as HTMLSelectElement).value
-    ).toBe('oz');
+    expect((screen.getByLabelText('Unit') as HTMLSelectElement).value).toBe(
+      'oz'
+    );
     fireEvent.change(screen.getByLabelText('Unit'), {
       target: { value: 'lb' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
 
     await waitFor(() =>
-      expect(onSetIngredientQuantity).toHaveBeenCalledWith(
-        'meal-eggs',
-        2,
-        'lb'
-      )
+      expect(onSetIngredientQuantity).toHaveBeenCalledWith('meal-eggs', 2, 'lb')
     );
   });
 });
@@ -617,11 +697,7 @@ describe('RecipesPage', () => {
       within(screen.getByRole('tablist', { name: 'Recipe sections' }))
         .getAllByRole('tab')
         .map((tab) => tab.textContent)
-    ).toEqual([
-      'Ready to cook0',
-      'All recipes0',
-      'Favorites0',
-    ]);
+    ).toEqual(['Ready to cook0', 'All recipes0', 'Favorites0']);
     expect(
       screen
         .getByRole('tab', { name: 'All recipes' })
@@ -650,33 +726,33 @@ describe('RecipesPage', () => {
 
   it('shows cookbook collection and library views on the Cookbooks page', () => {
     render(
-        <MemoryRouter>
-          <RecipesPage
-            recipes={[]}
-            recipeBooks={[]}
-            ingredients={[]}
-            tools={[]}
-            mode="cookbooks"
-            onDelete={async () => undefined}
-            onAddLibraryBook={async () => undefined}
-            onCreateBook={async () => undefined}
-          />
-        </MemoryRouter>
+      <MemoryRouter>
+        <RecipesPage
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+          mode="cookbooks"
+          onDelete={async () => undefined}
+          onAddLibraryBook={async () => undefined}
+          onCreateBook={async () => undefined}
+        />
+      </MemoryRouter>
     );
 
     expect(
-        screen.getByRole('heading', { name: 'Cookbooks', level: 1 })
+      screen.getByRole('heading', { name: 'Cookbooks', level: 1 })
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'New recipe' })).toBeNull();
     expect(
-        within(screen.getByRole('tablist', { name: 'Recipe sections' }))
-          .getAllByRole('tab')
-          .map((tab) => tab.textContent)
+      within(screen.getByRole('tablist', { name: 'Recipe sections' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent)
     ).toEqual(['Cookbooks0', 'Cookbook library0']);
     expect(
-        screen.getByRole('tab', { name: 'Cookbooks' }).getAttribute(
-          'aria-selected'
-        )
+      screen
+        .getByRole('tab', { name: 'Cookbooks' })
+        .getAttribute('aria-selected')
     ).toBe('true');
   });
 
@@ -1085,7 +1161,9 @@ describe('RecipesPage', () => {
               category: 'Baking',
               description: '',
               imageUrl: null,
-              instructions: ['Bake'],
+              instructions: [
+                'Whisk the Flour in a Mixing bowl, then use a Whisk and bake until golden.',
+              ],
               servings: 4,
               prepTimeMinutes: 15,
               cookTimeMinutes: 30,
@@ -1102,7 +1180,7 @@ describe('RecipesPage', () => {
                   estimatedCost: 4,
                 },
               ],
-              requiredToolIds: [],
+              requiredToolIds: ['mixing-bowl', 'whisk'],
               tags: [],
               createdAt: '2026-01-01T00:00:00.000Z',
               updatedAt: '2026-01-01T00:00:00.000Z',
@@ -1128,7 +1206,38 @@ describe('RecipesPage', () => {
                 updatedAt: '2026-01-01T00:00:00.000Z',
               },
             ]}
-            tools={[]}
+            tools={[
+              {
+                id: 'mixing-bowl',
+                name: 'Mixing bowl',
+                normalizedName: 'mixing bowl',
+                category: 'Utensils',
+                location: 'Cupboard',
+                imageUrl: null,
+                capacityMeasurementSystem: null,
+                capacityUnit: null,
+                capacity: null,
+                notes: '',
+                owned: true,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+              {
+                id: 'whisk',
+                name: 'Whisk',
+                normalizedName: 'whisk',
+                category: 'Utensils',
+                location: 'Cupboard',
+                imageUrl: null,
+                capacityMeasurementSystem: null,
+                capacityUnit: null,
+                capacity: null,
+                notes: '',
+                owned: true,
+                source: 'custom',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
             onToggleFavorite={onToggleFavorite}
           />
         </MemoryRouter>
@@ -1153,8 +1262,136 @@ describe('RecipesPage', () => {
           .getByRole('link', { name: 'Add to meal plan' })
           .getAttribute('href')
       ).toBe('/meal-plan?recipe=recipe-1');
+      const instructions = screen
+        .getByRole('heading', { name: 'Instructions' })
+        .closest('section');
+      expect(
+        within(instructions as HTMLElement)
+          .getAllByRole('link', { name: 'Whisk' })
+          .map((link) => link.getAttribute('href'))
+      ).toEqual(['/cooking-actions#whisk', '/cooking-tools#tool-whisk']);
+      expect(
+        within(instructions as HTMLElement)
+          .getByRole('link', { name: 'Flour' })
+          .getAttribute('href')
+      ).toBe('/ingredients/flour');
+      expect(
+        within(instructions as HTMLElement)
+          .getByRole('link', { name: 'Mixing bowl' })
+          .getAttribute('href')
+      ).toBe('/cooking-tools#tool-mixing-bowl');
+      expect(
+        within(instructions as HTMLElement)
+          .getByRole('link', { name: 'bake' })
+          .getAttribute('href')
+      ).toBe('/cooking-actions#bake');
       fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
       expect(onToggleFavorite).toHaveBeenCalledWith('recipe-1', true);
     });
+  });
+});
+
+describe('CookingActionsPage', () => {
+  it('lists anchored cooking action definitions', () => {
+    render(
+      <MemoryRouter>
+        <CookingActionsPage />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Cooking action wiki', level: 1 })
+    ).toBeTruthy();
+    const index = screen.getByRole('navigation', {
+      name: 'Cooking action index',
+    });
+    expect(
+      within(index)
+        .getByRole('heading', { name: 'Preparation', level: 3 })
+        .closest('section')?.textContent
+    ).toContain('Chop');
+    expect(
+      within(index).getByRole('link', { name: 'Bake' }).getAttribute('href')
+    ).toBe('/cooking-actions#bake');
+    expect(screen.getByRole('heading', { name: 'Bake', level: 3 }).id).toBe(
+      'bake'
+    );
+    expect(
+      screen.getByText(
+        'Methods and setup steps for cooking with enclosed, indirect heat.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('heading', { name: 'Oven cooking', level: 2 })
+        .closest('section')
+        ?.contains(document.getElementById('bake'))
+    ).toBe(true);
+    expect(
+      screen.getByText(/Preheat the oven before timing begins/)
+    ).toBeTruthy();
+    expect(screen.getAllByRole('img')).toHaveLength(5);
+    expect(
+      screen.getByRole('link', { name: 'CC BY-SA 3.0' }).getAttribute('href')
+    ).toBe('https://creativecommons.org/licenses/by-sa/3.0');
+  });
+});
+
+describe('CookingToolsWikiPage', () => {
+  const tools: CookingTool[] = [
+    {
+      id: 'tool-chefs-knife',
+      name: "Chef's knife",
+      normalizedName: "chef's knife",
+      category: 'Preparation',
+      location: 'Cabinet',
+      imageUrl: null,
+      capacityMeasurementSystem: null,
+      capacityUnit: null,
+      capacity: null,
+      notes: '',
+      owned: true,
+      source: 'starter',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'tool-saucepan',
+      name: 'Saucepan',
+      normalizedName: 'saucepan',
+      category: 'Cookware',
+      location: 'Cabinet',
+      imageUrl: null,
+      capacityMeasurementSystem: null,
+      capacityUnit: null,
+      capacity: null,
+      notes: '',
+      owned: true,
+      source: 'starter',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ];
+
+  it('groups tools in an index and anchors definitions by stable ID', () => {
+    render(
+      <MemoryRouter>
+        <CookingToolsWikiPage tools={tools} />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Cooking tools wiki', level: 1 })
+    ).toBeTruthy();
+    const index = screen.getByRole('navigation', {
+      name: 'Cooking tools index',
+    });
+    expect(
+      within(index).getByRole('link', { name: 'Saucepan' }).getAttribute('href')
+    ).toBe('/cooking-tools#tool-tool-saucepan');
+    expect(screen.getByRole('heading', { name: 'Saucepan', level: 3 }).id).toBe(
+      'tool-tool-saucepan'
+    );
+    expect(
+      screen.getByText(/deep, handled pan for boiling, simmering/i)
+    ).toBeTruthy();
   });
 });

@@ -30,6 +30,12 @@ async function navigateToKitchenPage(
   page: Page,
   destination: 'Ingredients' | 'Leftovers' | 'Locations' | 'Tools'
 ) {
+  const destinationPath = {
+    Ingredients: '/ingredients',
+    Leftovers: '/leftovers',
+    Locations: '/locations',
+    Tools: '/tools',
+  }[destination];
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
@@ -39,7 +45,7 @@ async function navigateToKitchenPage(
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.click();
   }
-  await navigation.getByRole('link', { name: destination }).click();
+  await navigation.locator(`a[href="${destinationPath}"]`).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -286,14 +292,15 @@ test('shows live leftover and ready recipe counts in navigation', async ({
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   ).toEqual([
     '/',
+    '/discovery',
     '/recipes',
     '/meal-plan',
     '/kitchen',
     '/leftovers',
     '/ingredients',
     '/tools',
+    '/cooking-tools',
     '/locations',
-    '/settings',
   ]);
   await expect(leftoversLink.getByLabel('3 leftovers')).toHaveText('3');
 
@@ -410,7 +417,7 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   const desktopRecipesPages = navigation.getByRole('group', {
     name: 'Recipes pages',
   });
-  await expect(desktopRecipesPages.getByRole('link')).toHaveCount(2);
+  await expect(desktopRecipesPages.getByRole('link')).toHaveCount(3);
   const parentLabelBox = await recipesParentLink
     .locator('span')
     .first()
@@ -437,6 +444,12 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(
     desktopRecipesPages.getByRole('link', { name: 'Cookbooks' })
   ).toHaveAttribute('href', '/recipes/cookbooks');
+  await expect(
+    desktopRecipesPages.getByRole('link', {
+      name: 'Cooking wiki',
+      exact: true,
+    })
+  ).toHaveAttribute('href', '/cooking-actions');
   const mealPlanMenuToggle = navigation.getByRole('button', {
     name: 'Toggle Meal plan menu',
   });
@@ -456,10 +469,16 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   const desktopKitchenPages = navigation.getByRole('group', {
     name: 'My Kitchen pages',
   });
-  await expect(desktopKitchenPages.getByRole('link')).toHaveCount(4);
+  await expect(desktopKitchenPages.getByRole('link')).toHaveCount(5);
   await expect(
     desktopKitchenPages.getByRole('link', { name: 'Locations' })
   ).toHaveAttribute('href', '/locations');
+  await expect(
+    desktopKitchenPages.getByRole('link', {
+      name: 'Cooking tools wiki',
+      exact: true,
+    })
+  ).toHaveAttribute('href', '/cooking-tools');
   const desktopViewport = page.viewportSize();
   const desktopFooterBox = await footer.boundingBox();
   expect(desktopViewport).not.toBeNull();
@@ -685,10 +704,7 @@ test('previews and confirms guest inventory import from settings', async ({
     await route.fulfill({ status: 404, headers, body: '{}' });
   });
 
-  await page
-    .getByLabel('Primary navigation')
-    .getByRole('link', { name: 'Settings' })
-    .click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByLabel('API base URL').fill('https://inventory-api.test');
   await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
@@ -749,6 +765,7 @@ test('includes baseline recipes by default', async ({ page }) => {
     page.getByRole('heading', { name: 'Mexican Chicken Fajitas' })
   ).toBeVisible();
   const tabs = page.getByRole('tablist', { name: 'Recipe sections' });
+
   await expect(tabs.getByRole('tab', { name: 'Ready to cook' })).toContainText(
     /\d+/
   );
@@ -781,6 +798,133 @@ test('includes baseline recipes by default', async ({ page }) => {
   await expect(
     page.getByRole('img', { name: 'Mexican Favorites cover preview' })
   ).toBeVisible();
+});
+
+test('organizes cooking actions into a grouped list with a sidebar index', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Toggle Recipes menu' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Cooking wiki', exact: true })
+  ).toHaveAttribute('href', '/cooking-actions');
+  await page.getByRole('link', { name: 'Cooking wiki', exact: true }).click();
+  const pageHeading = page.getByRole('heading', {
+    name: 'Cooking action wiki',
+    exact: true,
+  });
+  await expect(pageHeading).toBeVisible();
+  const caption = page.getByText(
+    'A quick reference for the techniques linked from recipe instructions.'
+  );
+
+  const index = page.getByRole('navigation', {
+    name: 'Cooking action index',
+  });
+  await expect(index).toBeVisible();
+  const indexSidebar = index.locator('xpath=ancestor::aside[1]');
+  await expect(indexSidebar).toHaveCSS('position', 'static');
+  await expect(indexSidebar).toHaveCSS('overflow-y', 'visible');
+  await expect(
+    index.getByRole('heading', { name: 'Preparation', level: 3 })
+  ).toBeVisible();
+  await expect(index.getByRole('link', { name: 'Mince' })).toHaveAttribute(
+    'href',
+    '/cooking-actions#mince'
+  );
+
+  const ovenSection = page
+    .getByRole('heading', { name: 'Oven cooking', level: 2 })
+    .locator('xpath=ancestor::section[1]');
+  const ovenDescription = ovenSection.getByText(
+    'Methods and setup steps for cooking with enclosed, indirect heat.'
+  );
+  const ovenImage = ovenSection.getByRole('img');
+  await expect(
+    ovenSection.locator('#bake').locator('xpath=ancestor::section[1]')
+  ).toContainText('Cook food with dry, enclosed heat');
+  await expect(ovenSection.locator('.wm-card')).toHaveCount(0);
+  const sectionImages = page.locator('main figure img');
+  await expect(sectionImages).toHaveCount(5);
+  for (const sectionImage of await sectionImages.all()) {
+    await sectionImage.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        sectionImage.evaluate(
+          (image) =>
+            (image as HTMLImageElement).complete &&
+            (image as HTMLImageElement).naturalWidth > 0
+        )
+      )
+      .toBe(true);
+  }
+  await expect(
+    page.getByRole('link', { name: 'CC BY-SA 3.0' })
+  ).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/3.0');
+  const [ovenHeadingBox, ovenDescriptionBox, ovenImageBox] = await Promise.all([
+    ovenSection
+      .getByRole('heading', { name: 'Oven cooking', level: 2 })
+      .boundingBox(),
+    ovenDescription.boundingBox(),
+    ovenImage.boundingBox(),
+  ]);
+  expect(ovenHeadingBox).not.toBeNull();
+  expect(ovenDescriptionBox).not.toBeNull();
+  expect(ovenImageBox).not.toBeNull();
+  expect(ovenDescriptionBox?.y ?? 0).toBeGreaterThan(ovenHeadingBox?.y ?? 0);
+  expect(ovenImageBox?.y ?? 0).toBeGreaterThan(ovenDescriptionBox?.y ?? 0);
+
+  const [headingBox, captionBox, indexBox, sectionBox] = await Promise.all([
+    pageHeading.boundingBox(),
+    caption.boundingBox(),
+    index.boundingBox(),
+    ovenSection.boundingBox(),
+  ]);
+  expect(headingBox).not.toBeNull();
+  expect(captionBox).not.toBeNull();
+  expect(indexBox).not.toBeNull();
+  expect(sectionBox).not.toBeNull();
+  const captionTopGap =
+    (captionBox?.y ?? 0) - ((headingBox?.y ?? 0) + (headingBox?.height ?? 0));
+  const captionBottomGap =
+    (indexBox?.y ?? 0) - ((captionBox?.y ?? 0) + (captionBox?.height ?? 0));
+  expect(Math.abs(captionTopGap - captionBottomGap)).toBeLessThan(2);
+  expect((indexBox?.x ?? 0) + (indexBox?.width ?? 0)).toBeLessThan(
+    sectionBox?.x ?? 0
+  );
+});
+
+test('organizes cooking tools into a linked reference wiki', async ({
+  page,
+}) => {
+  await page.goto('/cooking-tools');
+  await expect(
+    page.getByRole('heading', { name: 'Cooking tools wiki', exact: true })
+  ).toBeVisible();
+  const index = page.getByRole('navigation', {
+    name: 'Cooking tools index',
+  });
+  await expect(
+    index.getByRole('heading', { name: 'Cookware', level: 3 })
+  ).toBeVisible();
+  const saucepanIndexLink = index.getByRole('link', {
+    name: 'Saucepan',
+    exact: true,
+  });
+  await expect(saucepanIndexLink).toHaveAttribute(
+    'href',
+    /^\/cooking-tools#tool-tool-/
+  );
+  await saucepanIndexLink.click();
+  const saucepanHeading = page.getByRole('heading', {
+    name: 'Saucepan',
+    level: 3,
+  });
+  await expect(saucepanHeading).toBeFocused();
+  await expect(
+    saucepanHeading.locator('xpath=ancestor::section[1]')
+  ).toContainText('A deep, handled pan for boiling');
+  await expect(page.locator('.wm-card')).toHaveCount(0);
 });
 
 test('shows recipe ingredients and required tools as separate cards', async ({
@@ -930,13 +1074,14 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
   );
 });
 
-test('includes the leftovers count on discover', async ({ page }) => {
+test('omits the kitchen leftovers summary from discovery', async ({ page }) => {
+  await page.goto('/discovery');
   await expect(
-    page
-      .getByRole('region', { name: 'Inventory summary' })
-      .getByRole('link', { name: /\d+ leftovers stored/ })
-  ).toHaveAttribute('href', '/leftovers');
-  await expect(page.getByText('Garlic Butter Rice')).toHaveCount(0);
+    page.getByRole('heading', { name: 'Discovery', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /\d+ leftovers stored/ })
+  ).toHaveCount(0);
 });
 
 test('plans recipes and leftovers for the week and builds a shopping list', async ({

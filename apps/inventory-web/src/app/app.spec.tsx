@@ -104,6 +104,7 @@ vi.mock('@inventory/data-access', () => ({
   resetLeftoverMealPlanAllocations: vi.fn(),
   scheduleMealPlanCandidate: vi.fn(),
   addRecipeBookToCollection: vi.fn(),
+  addRecipeToCollection: vi.fn(),
   addTool: vi.fn(),
   deleteMealPlanEntry: vi.fn(),
   deleteRecipe: vi.fn(),

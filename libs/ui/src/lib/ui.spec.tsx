@@ -90,6 +90,7 @@ describe('AppShell', () => {
       '/leftovers',
       '/ingredients',
       '/tools',
+      '/cooking-tools',
       '/locations',
     ]);
     const settings = screen.getByRole('link', { name: 'Settings' });
@@ -181,12 +182,14 @@ describe('AppShell', () => {
       '/recipes',
       '/recipes/my-recipes',
       '/recipes/cookbooks',
+      '/cooking-actions',
       '/meal-plan',
       '/meal-plan/shopping-list',
       '/kitchen',
       '/leftovers',
       '/ingredients',
       '/tools',
+      '/cooking-tools',
       '/locations',
       '/settings',
     ]);

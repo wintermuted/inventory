@@ -114,18 +114,29 @@
 }
 
 .discoveryCard {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
-  color: inherit;
-  text-decoration: none;
   scroll-snap-align: start;
 }
 
 .discoveryCard:hover {
   border-color: var(--wm-color-accent);
+}
+
+.discoveryCardLink {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.discoveryCard > button {
+  width: 100%;
 }
 
 .discoveryImage {
@@ -141,6 +152,10 @@
 .discoveryCard p {
   margin-top: 0.25rem;
   color: var(--wm-color-text-muted);
+}
+
+.discoveryError {
+  color: var(--wm-color-danger);
 }
 
 @media (max-width: 44rem) {
@@ -364,6 +379,175 @@
   gap: 0.75rem;
   margin-bottom: 0;
   padding-left: 1.25rem;
+}
+
+.recipeDetail ol a {
+  font-weight: 700;
+}
+
+.cookingActionsIntro {
+  max-width: 44rem;
+  margin: -1rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingActionsLayout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+  margin-top: 0.5rem;
+}
+
+.cookingActionsIndex {
+  padding-right: 1.5rem;
+  border-right: 1px solid var(--wm-color-border);
+}
+
+.cookingActionsIndexDetails > summary {
+  display: none;
+}
+
+.cookingActionsIndex h2,
+.cookingActionsIndex h3,
+.cookingActionsIndex ul {
+  margin: 0;
+}
+
+.cookingActionsIndex h2 {
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cookingActionsIndex section + section {
+  margin-top: 1rem;
+}
+
+.cookingActionsIndex h3 {
+  font-size: 0.9rem;
+}
+
+.cookingActionsIndex ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  padding: 0 0 0 0.75rem;
+  list-style: none;
+}
+
+.cookingActionsIndex a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cookingActionsIndex li a {
+  color: var(--wm-color-text-muted);
+  font-size: 0.85rem;
+}
+
+.cookingActionsIndex a:hover,
+.cookingActionsIndex a:focus-visible {
+  color: var(--wm-color-accent);
+}
+
+.cookingActionsList {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.cookingActionSection {
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+
+.cookingActionSection > h2 {
+  margin: 0;
+  padding-bottom: 0.65rem;
+  border-bottom: 2px solid var(--wm-color-border);
+}
+
+.cookingActionSectionDescription {
+  margin: 0.65rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingActionFigure {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.65rem 0 1.5rem;
+}
+
+.cookingActionFigure img {
+  width: 100%;
+  max-height: 22rem;
+  border-radius: var(--wm-radius-lg);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.cookingActionFigure figcaption {
+  color: var(--wm-color-text-muted);
+  font-size: 0.8rem;
+}
+
+.cookingActionFigure a {
+  color: inherit;
+}
+
+.cookingActionItems {
+  margin: 0;
+}
+
+.cookingAction {
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--wm-color-border);
+}
+
+.cookingAction h3,
+.cookingAction p {
+  margin: 0;
+}
+
+.cookingAction h3 {
+  width: fit-content;
+  scroll-margin-top: 1rem;
+}
+
+.cookingAction p {
+  margin-top: 0.35rem;
+  color: var(--wm-color-text-muted);
+}
+
+.cookingAction h3:target,
+.cookingActionSection:target {
+  background: var(--wm-color-accent-soft);
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 52rem) {
+  .cookingActionsLayout {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .cookingActionsIndex {
+    padding: 0 0 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--wm-color-border);
+  }
+
+  .cookingActionsIndexDetails > summary {
+    display: list-item;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .cookingActionsIndexDetails > nav {
+    padding-top: 1rem;
+  }
 }
 
 .editor {

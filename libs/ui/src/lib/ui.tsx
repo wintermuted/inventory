@@ -56,12 +56,19 @@ const mealPlanNavigation = [
 const recipesNavigation = [
   { to: '/recipes/my-recipes', label: 'My Recipes', icon: ChefHat, end: true },
   { to: '/recipes/cookbooks', label: 'Cookbooks', icon: BookOpen, end: true },
+  { to: '/cooking-actions', label: 'Cooking wiki', icon: BookOpen, end: true },
 ] as const;
 
 const kitchenNavigation = [
   { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
   { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
   { to: '/tools', label: 'Tools', icon: Utensils, end: false },
+  {
+    to: '/cooking-tools',
+    label: 'Cooking tools wiki',
+    icon: BookOpen,
+    end: true,
+  },
   { to: '/locations', label: 'Locations', icon: MapPin, end: false },
 ] as const;
 

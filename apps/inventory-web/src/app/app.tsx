@@ -4,6 +4,7 @@ import {
   addMealPlanCandidate,
   addMealPlanEntry,
   addRecipeBookToCollection,
+  addRecipeToCollection,
   addTool,
   deleteMealPlanEntry,
   deleteMealPlanCandidate,
@@ -59,6 +60,8 @@ import {
   ToolInventory,
 } from '@inventory/feature-inventory';
 import {
+  CookingActionsPage,
+  CookingToolsWikiPage,
   DiscoveryPage,
   HomePage,
   MealPlanPage,
@@ -204,10 +207,19 @@ export function App() {
                 ingredients={snapshot.ingredients}
                 recipeBooks={snapshot.recipeBooks}
                 recipes={snapshot.recipes}
+                onAddIngredient={(id) =>
+                  mutate(() => addIngredientToKitchen(id))
+                }
+                onAddRecipe={(id) => mutate(() => addRecipeToCollection(id))}
               />
             }
           />
           <Route path="/search" element={<SearchPage items={searchItems} />} />
+          <Route path="/cooking-actions" element={<CookingActionsPage />} />
+          <Route
+            path="/cooking-tools"
+            element={<CookingToolsWikiPage tools={snapshot.tools} />}
+          />
           <Route
             path="/kitchen"
             element={
