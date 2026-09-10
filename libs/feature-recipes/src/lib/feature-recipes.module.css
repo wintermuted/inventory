@@ -32,7 +32,7 @@
   margin: 0;
 }
 
-.recipeDashboardCard strong {
+.recipeDashboardCard > strong {
   color: var(--wm-color-accent);
   font-size: 2rem;
 }
@@ -47,6 +47,16 @@
   gap: 0.5rem 1rem;
   margin-top: 0.75rem;
   color: var(--wm-color-text-muted);
+}
+
+.recipeDashboardMetric {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.recipeDashboardMetric strong {
+  color: var(--wm-color-accent);
+  font-size: 1.35rem;
 }
 
 .summaryCard {

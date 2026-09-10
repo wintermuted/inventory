@@ -254,6 +254,11 @@ test('uses Recipes as a dashboard for recipe and cookbook pages', async ({
   await expect(
     overview.getByRole('link', { name: /My Recipes/ })
   ).toHaveAttribute('href', '/recipes/my-recipes');
+  const myRecipesCard = overview.getByRole('link', { name: /My Recipes/ });
+  await expect(myRecipesCard).toContainText('18 total recipes');
+  await expect(myRecipesCard).toContainText(/\d+ready to cook/);
+  await expect(myRecipesCard).toContainText(/\d+with 70%\+ ingredients/);
+  await expect(myRecipesCard).toContainText('0favorites');
   await expect(
     overview.getByRole('link', { name: /Cookbooks/ })
   ).toHaveAttribute('href', '/recipes/cookbooks');
