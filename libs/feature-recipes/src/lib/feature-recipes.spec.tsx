@@ -737,8 +737,15 @@ describe('RecipesPage', () => {
     const myRecipes = screen.getByRole('link', { name: /My Recipes/ });
     expect(myRecipes.textContent).toContain('3 total recipes');
     expect(myRecipes.textContent).toContain('1ready to cook');
-    expect(myRecipes.textContent).toContain('2with 70%+ ingredients');
+    expect(myRecipes.textContent).toContain('2almost ready');
     expect(myRecipes.textContent).toContain('1favorites');
+    expect(
+      within(myRecipes)
+        .getByRole('img', {
+          name: /Almost ready means at least 70%/,
+        })
+        .getAttribute('title')
+    ).toBe('At least 70% of required ingredients are in stock.');
   });
 
   it('shows the recipe list without the editor', () => {

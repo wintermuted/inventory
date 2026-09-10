@@ -36,6 +36,7 @@ import {
   CookingPot,
   Heart,
   House,
+  Info,
   LayoutGrid,
   Library,
   List,
@@ -2027,7 +2028,17 @@ export function RecipesDashboard({
             </span>
             <span className={styles.recipeDashboardMetric}>
               <strong>{ingredientMatchCount}</strong>
-              with 70%+ ingredients
+              <span className={styles.recipeDashboardMetricLabel}>
+                almost ready
+                <span
+                  aria-label="Almost ready means at least 70% of required ingredients are in stock."
+                  className={styles.recipeDashboardInfo}
+                  role="img"
+                  title="At least 70% of required ingredients are in stock."
+                >
+                  <Info aria-hidden="true" size={15} />
+                </span>
+              </span>
             </span>
             <span className={styles.recipeDashboardMetric}>
               <strong>{favoriteRecipeCount}</strong>
