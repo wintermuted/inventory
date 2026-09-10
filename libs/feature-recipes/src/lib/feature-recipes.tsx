@@ -377,10 +377,7 @@ export function HomePage({
           </span>
           <span>leftovers stored</span>
         </Link>
-        <Link
-          className={`${styles.summaryCard} wm-stat-card`}
-          to="/recipes/my-recipes"
-        >
+        <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
           <span className={styles.summaryValue}>
             <CheckCircle2 aria-hidden="true" size={22} />
             <strong>{readyRecipeCount}</strong>
