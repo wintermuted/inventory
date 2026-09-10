@@ -155,7 +155,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
   ]);
   await expect(
     cookingOverview.getByRole('link', { name: /\d+ ready to cook/ })
-  ).toHaveAttribute('href', '/recipes/my-recipes');
+  ).toHaveAttribute('href', '/recipes');
   await expect(
     cookingOverview.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveAttribute('href', '/leftovers');
@@ -178,7 +178,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
 
   await readyRecipes.click();
   await expect(
-    page.getByRole('heading', { name: 'My Recipes', exact: true })
+    page.getByRole('heading', { name: 'Recipes', exact: true, level: 1 })
   ).toBeVisible();
 
   await page.goto('/');

@@ -96,7 +96,7 @@ describe('HomePage', () => {
     ).toEqual(['0leftovers stored', '0ready to cook']);
     const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
     expect(cookingOverview.contains(readyCard)).toBe(true);
-    expect(readyCard.getAttribute('href')).toBe('/recipes/my-recipes');
+    expect(readyCard.getAttribute('href')).toBe('/recipes');
     expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-circle-check'
     );
