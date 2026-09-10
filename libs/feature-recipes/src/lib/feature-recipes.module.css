@@ -59,6 +59,18 @@
   font-size: 1.35rem;
 }
 
+.recipeDashboardMetricLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.recipeDashboardInfo {
+  display: inline-flex;
+  color: var(--wm-color-accent);
+  cursor: help;
+}
+
 .summaryCard {
   display: grid;
   gap: 0.35rem;
