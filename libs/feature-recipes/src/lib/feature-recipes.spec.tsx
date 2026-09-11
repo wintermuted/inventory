@@ -96,7 +96,7 @@ describe('HomePage', () => {
     ).toEqual(['0leftovers stored', '0ready to cook']);
     const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
     expect(cookingOverview.contains(readyCard)).toBe(true);
-    expect(readyCard.getAttribute('href')).toBe('/recipes/my-recipes');
+    expect(readyCard.getAttribute('href')).toBe('/recipes');
     expect(readyCard.querySelector('svg')?.getAttribute('class')).toContain(
       'lucide-circle-check'
     );
@@ -654,13 +654,72 @@ describe('ShoppingListPage', () => {
 });
 
 describe('RecipesPage', () => {
-  it('links to My Recipes and Cookbooks from the dashboard', () => {
+  it('summarizes My Recipes and links dashboard cards', () => {
+    const ingredient = (id: string, inStock: boolean): Ingredient => ({
+      id,
+      name: id,
+      normalizedName: id,
+      category: 'Pantry',
+      location: 'Cupboard',
+      imageUrl: null,
+      tags: [],
+      measurementSystem: 'metric',
+      quantityUnit: 'g',
+      quantity: inStock ? 1 : 0,
+      remainingQuantity: inStock ? 1 : 0,
+      defrostTimeMinutes: null,
+      notes: '',
+      inKitchen: true,
+      present: inStock,
+      source: 'custom',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const recipe = (
+      id: string,
+      requiredIngredientIds: string[],
+      favorite = false
+    ): Recipe => ({
+      id,
+      title: id,
+      category: 'Dinner',
+      description: '',
+      imageUrl: null,
+      instructions: ['Cook'],
+      servings: 2,
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 20,
+      estimatedCostPerServing: 3,
+      favorite,
+      bookIds: [],
+      requiredIngredientIds,
+      optionalIngredientIds: [],
+      ingredientQuantities: [],
+      requiredToolIds: [],
+      tags: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const ingredients = Array.from({ length: 12 }, (_, index) =>
+      ingredient(`ingredient-${index + 1}`, index < 7)
+    );
+
     render(
       <MemoryRouter>
         <RecipesDashboard
-          recipes={[]}
+          recipes={[
+            recipe('ready-recipe', ['ingredient-1', 'ingredient-2'], true),
+            recipe(
+              'seventy-percent-recipe',
+              ingredients.slice(0, 10).map(({ id }) => id)
+            ),
+            recipe('below-threshold-recipe', [
+              'ingredient-9',
+              'ingredient-10',
+              'ingredient-11',
+            ]),
+          ]}
           recipeBooks={[]}
-          ingredients={[]}
+          ingredients={ingredients}
           tools={[]}
         />
       </MemoryRouter>
@@ -675,6 +734,18 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('link', { name: /Cookbooks/ }).getAttribute('href')
     ).toBe('/recipes/cookbooks');
+    const myRecipes = screen.getByRole('link', { name: /My Recipes/ });
+    expect(myRecipes.textContent).toContain('3 total recipes');
+    expect(myRecipes.textContent).toContain('1ready to cook');
+    expect(myRecipes.textContent).toContain('2almost ready');
+    expect(myRecipes.textContent).toContain('1favorites');
+    expect(
+      within(myRecipes)
+        .getByRole('img', {
+          name: /Almost ready means at least 70%/,
+        })
+        .getAttribute('title')
+    ).toBe('At least 70% of required ingredients are in stock.');
   });
 
   it('shows the recipe list without the editor', () => {

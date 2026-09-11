@@ -30,7 +30,16 @@ test('opens global search from the top bar', async ({ page }) => {
   await page.setViewportSize(NARROW_VIEWPORT);
 
   const searchButton = page.getByRole('link', { name: 'Search inventory' });
+  const menuButton = page.getByRole('button', { name: 'Open menu' });
   await expect(searchButton).toBeVisible();
+  const [searchButtonBox, menuButtonBox] = await Promise.all([
+    boundingBoxOf(searchButton),
+    boundingBoxOf(menuButton),
+  ]);
+  expect(searchButtonBox.x).toBeLessThan(menuButtonBox.x);
+  expect(
+    menuButtonBox.x - (searchButtonBox.x + searchButtonBox.width)
+  ).toBeLessThanOrEqual(12);
   await expect(
     page.getByRole('search', { name: 'Global search' })
   ).toBeHidden();

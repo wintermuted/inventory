@@ -155,7 +155,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
   ]);
   await expect(
     cookingOverview.getByRole('link', { name: /\d+ ready to cook/ })
-  ).toHaveAttribute('href', '/recipes/my-recipes');
+  ).toHaveAttribute('href', '/recipes');
   await expect(
     cookingOverview.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveAttribute('href', '/leftovers');
@@ -178,7 +178,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
 
   await readyRecipes.click();
   await expect(
-    page.getByRole('heading', { name: 'My Recipes', exact: true })
+    page.getByRole('heading', { name: 'Recipes', exact: true, level: 1 })
   ).toBeVisible();
 
   await page.goto('/');
@@ -254,6 +254,19 @@ test('uses Recipes as a dashboard for recipe and cookbook pages', async ({
   await expect(
     overview.getByRole('link', { name: /My Recipes/ })
   ).toHaveAttribute('href', '/recipes/my-recipes');
+  const myRecipesCard = overview.getByRole('link', { name: /My Recipes/ });
+  await expect(myRecipesCard).toContainText('18 total recipes');
+  await expect(myRecipesCard).toContainText(/\d+ready to cook/);
+  await expect(myRecipesCard).toContainText(/\d+almost ready/);
+  await expect(myRecipesCard).toContainText('0favorites');
+  await expect(
+    myRecipesCard.getByRole('img', {
+      name: /Almost ready means at least 70%/,
+    })
+  ).toHaveAttribute(
+    'title',
+    'At least 70% of required ingredients are in stock.'
+  );
   await expect(
     overview.getByRole('link', { name: /Cookbooks/ })
   ).toHaveAttribute('href', '/recipes/cookbooks');

@@ -36,6 +36,7 @@ import {
   CookingPot,
   Heart,
   House,
+  Info,
   LayoutGrid,
   Library,
   List,
@@ -377,10 +378,7 @@ export function HomePage({
           </span>
           <span>leftovers stored</span>
         </Link>
-        <Link
-          className={`${styles.summaryCard} wm-stat-card`}
-          to="/recipes/my-recipes"
-        >
+        <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
           <span className={styles.summaryValue}>
             <CheckCircle2 aria-hidden="true" size={22} />
             <strong>{readyRecipeCount}</strong>
@@ -1988,9 +1986,18 @@ export function RecipesDashboard({
   RecipesPageProps,
   'recipes' | 'recipeBooks' | 'ingredients' | 'tools'
 >) {
-  const readyRecipeCount = recipes.filter(
-    (recipe) => evaluateRecipe(recipe, ingredients, tools).cookable
+  const recipeMatches = recipes.map((recipe) => ({
+    recipe,
+    match: evaluateRecipe(recipe, ingredients, tools),
+  }));
+  const readyRecipeCount = recipeMatches.filter(
+    ({ match }) => match.cookable
   ).length;
+  const ingredientMatchCount = recipeMatches.filter(({ recipe, match }) => {
+    const requiredCount = recipe.requiredIngredientIds.length;
+    const availableCount = requiredCount - match.missingIngredientIds.length;
+    return requiredCount > 0 && availableCount * 10 >= requiredCount * 7;
+  }).length;
   const favoriteRecipeCount = recipes.filter(
     (recipe) => recipe.favorite
   ).length;
@@ -2011,11 +2018,32 @@ export function RecipesDashboard({
             <BookOpen aria-hidden="true" size={24} />
             <h2>My Recipes</h2>
           </div>
-          <strong>{recipes.length}</strong>
-          <span>{recipes.length === 1 ? 'recipe' : 'recipes'}</span>
+          <span>
+            {recipes.length} total {recipes.length === 1 ? 'recipe' : 'recipes'}
+          </span>
           <div className={styles.recipeDashboardDetails}>
-            <span>{readyRecipeCount} ready to cook</span>
-            <span>{favoriteRecipeCount} favorites</span>
+            <span className={styles.recipeDashboardMetric}>
+              <strong>{readyRecipeCount}</strong>
+              ready to cook
+            </span>
+            <span className={styles.recipeDashboardMetric}>
+              <strong>{ingredientMatchCount}</strong>
+              <span className={styles.recipeDashboardMetricLabel}>
+                almost ready
+                <span
+                  aria-label="Almost ready means at least 70% of required ingredients are in stock."
+                  className={styles.recipeDashboardInfo}
+                  role="img"
+                  title="At least 70% of required ingredients are in stock."
+                >
+                  <Info aria-hidden="true" size={15} />
+                </span>
+              </span>
+            </span>
+            <span className={styles.recipeDashboardMetric}>
+              <strong>{favoriteRecipeCount}</strong>
+              favorites
+            </span>
           </div>
         </Link>
         <Link
