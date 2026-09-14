@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 
 async function openInventory(page: import('@playwright/test').Page) {
   await page.goto('./');
-  await expect(
-    page.getByRole('heading', { name: "Let's eat!" })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 }
 
 test('uses one captured browser prompt from the download page and Settings', async ({
@@ -69,6 +67,7 @@ test('shows iPhone and iPad Add to Home Screen guidance', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openInventory(page);
 
+  await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByRole('link', { name: 'Install app' }).click();
 
   await expect(
@@ -116,6 +115,7 @@ test('keeps the install link accessible at desktop and mobile widths', async ({
   await expect(installLink).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: 'Open menu' }).click();
   await expect(installLink).toBeVisible();
   await installLink.click();
   await expect(

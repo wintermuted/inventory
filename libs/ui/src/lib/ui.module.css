@@ -321,6 +321,10 @@
   box-shadow: 0 -0.35rem 1rem rgb(0 0 0 / 8%);
 }
 
+.mobileFooterNavigation {
+  display: none;
+}
+
 .footerInner {
   display: flex;
   align-items: center;
@@ -514,14 +518,74 @@
 
 @media (max-width: 760px) {
   .shell {
-    --footer-clearance: 1rem;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  /* A fixed footer consumed up to a third of small viewports and overlapped
-     page content, so let it flow after the main region instead. */
+  .header {
+    position: relative;
+    z-index: 40;
+    flex: 0 0 auto;
+  }
+
+  .main {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 1rem;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
   .footer {
     position: static;
+    z-index: 40;
+    flex: 0 0 auto;
     box-shadow: none;
+  }
+
+  .desktopFooterContent {
+    display: none;
+  }
+
+  .mobileFooterNavigation {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.35rem max(0.25rem, env(safe-area-inset-right))
+      calc(0.35rem + env(safe-area-inset-bottom))
+      max(0.25rem, env(safe-area-inset-left));
+  }
+
+  .mobileFooterLink {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0.2rem;
+    color: var(--wm-color-text-muted);
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+    border-radius: var(--wm-radius-sm);
+  }
+
+  .mobileFooterLink:hover,
+  .mobileFooterLink:focus-visible,
+  .mobileFooterLinkActive {
+    color: var(--wm-color-accent);
+    background: var(--wm-color-accent-soft);
+  }
+
+  .mobileFooterLink span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .headerInner {
@@ -657,31 +721,6 @@
     border: 1px solid var(--wm-color-border);
     border-radius: 0.5rem;
     cursor: pointer;
-  }
-
-  .footerInner {
-    align-items: center;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    min-height: 0;
-    padding-block: 0.5rem;
-  }
-
-  /* Keep the static footer compact so it never eats a quarter of the
-     viewport: the tagline and flavor labels are decorative on small screens. */
-  .footerInner p {
-    display: none;
-  }
-
-  .flavorButton span:not(.flavorSwatch) {
-    display: none;
-  }
-
-  .footerControls {
-    align-items: center;
-    justify-content: flex-start;
-    width: 100%;
   }
 }
 

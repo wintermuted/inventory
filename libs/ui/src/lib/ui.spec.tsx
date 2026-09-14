@@ -112,6 +112,20 @@ describe('AppShell', () => {
     ).toBe('/search');
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(
+      Array.from(
+        screen
+          .getByRole('navigation', { name: 'Quick navigation' })
+          .querySelectorAll('a'),
+        (link) => link.getAttribute('href')
+      )
+    ).toEqual([
+      '/',
+      '/recipes',
+      '/kitchen',
+      '/meal-plan',
+      '/meal-plan/shopping-list',
+    ]);
+    expect(
       screen.getByRole('button', { name: 'Use dark theme' }).closest('footer')
     ).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Theme flavor' })).toBeTruthy();
@@ -192,6 +206,7 @@ describe('AppShell', () => {
       '/cooking-tools',
       '/locations',
       '/settings',
+      '/download',
     ]);
     expect(toggle.getAttribute('aria-controls')).toBe(menu.getAttribute('id'));
 

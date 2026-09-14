@@ -4,6 +4,7 @@ import {
   ChefHat,
   ChevronDown,
   CookingPot,
+  Download,
   House,
   Menu,
   Moon,
@@ -72,6 +73,18 @@ const kitchenNavigation = [
   { to: '/locations', label: 'Locations', icon: MapPin, end: false },
 ] as const;
 
+const mobileFooterNavigation = [
+  { to: '/', label: 'Home', icon: ChefHat },
+  { to: '/recipes', label: 'Recipes', icon: BookOpen },
+  { to: '/kitchen', label: 'Kitchen', icon: House },
+  { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays },
+  {
+    to: '/meal-plan/shopping-list',
+    label: 'Shopping list',
+    icon: ShoppingCart,
+  },
+] as const;
+
 type NavigationItem =
   | (typeof navigation)[number]
   | (typeof recipesNavigation)[number]
@@ -120,6 +133,7 @@ export function AppShell({
   const [searchQuery, setSearchQuery] = useState(
     () => new URLSearchParams(search).get('q') ?? ''
   );
+  const mainRef = useRef<HTMLElement>(null);
 
   // React Router keeps the window scroll offset across route changes, which on
   // mobile drops you into the middle of the next page. Reset on forward
@@ -129,6 +143,10 @@ export function AppShell({
       return;
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+      mainRef.current.scrollLeft = 0;
+    }
   }, [pathname, navigationType]);
 
   const isFullWidthPage = pathname === '/meal-plan';
@@ -469,11 +487,16 @@ export function AppShell({
               <X aria-hidden="true" size={20} />
             </button>
             {navigation.map(renderMobileNavigationItem)}
+            <Link className={styles.menuLink} to="/download">
+              <Download aria-hidden="true" size={19} />
+              <span>Install app</span>
+            </Link>
           </nav>
         </>
       ) : null}
 
       <main
+        ref={mainRef}
         className={`${styles.main} ${
           isFullWidthPage ? styles.mainFullWidth : ''
         }`}
@@ -482,46 +505,69 @@ export function AppShell({
       </main>
 
       <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div className={styles.footerSummary}>
-            <p>
-              Cook with what you have. Your inventory stays in this browser.
-            </p>
-            <Link to="/download">Install app</Link>
-          </div>
-          <div className={styles.footerControls}>
-            <div
-              className={styles.flavorGroup}
-              role="group"
-              aria-label="Theme flavor"
+        <nav
+          aria-label="Quick navigation"
+          className={styles.mobileFooterNavigation}
+        >
+          {mobileFooterNavigation.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              aria-label={label}
+              className={({ isActive }) =>
+                `${styles.mobileFooterLink} ${
+                  isActive ? styles.mobileFooterLinkActive : ''
+                }`
+              }
+              end
+              key={to}
+              to={to}
             >
-              {themeFlavors.map(({ id, label, swatchClass }) => (
-                <button
-                  key={id}
-                  className={`docs-topbar-toggle ${styles.flavorButton} ${
-                    flavor === id ? styles.flavorButtonActive : ''
-                  }`}
-                  type="button"
-                  onClick={() => onFlavorChange(id)}
-                  aria-pressed={flavor === id}
-                >
-                  <span
-                    className={`${styles.flavorSwatch} ${swatchClass}`}
-                    aria-hidden="true"
-                  />
-                  <span>{label}</span>
-                </button>
-              ))}
+              <Icon aria-hidden="true" size={21} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className={styles.desktopFooterContent}>
+          <div className={styles.footerInner}>
+            <div className={styles.footerSummary}>
+              <p>
+                Cook with what you have. Your inventory stays in this browser.
+              </p>
+              <Link to="/download">Install app</Link>
             </div>
-            <button
-              className="docs-topbar-toggle"
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={`Use ${theme === 'light' ? 'dark' : 'light'} theme`}
-            >
-              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
-              <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
-            </button>
+            <div className={styles.footerControls}>
+              <div
+                className={styles.flavorGroup}
+                role="group"
+                aria-label="Theme flavor"
+              >
+                {themeFlavors.map(({ id, label, swatchClass }) => (
+                  <button
+                    key={id}
+                    className={`docs-topbar-toggle ${styles.flavorButton} ${
+                      flavor === id ? styles.flavorButtonActive : ''
+                    }`}
+                    type="button"
+                    onClick={() => onFlavorChange(id)}
+                    aria-pressed={flavor === id}
+                  >
+                    <span
+                      className={`${styles.flavorSwatch} ${swatchClass}`}
+                      aria-hidden="true"
+                    />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                className="docs-topbar-toggle"
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={`Use ${theme === 'light' ? 'dark' : 'light'} theme`}
+              >
+                {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+                <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </footer>

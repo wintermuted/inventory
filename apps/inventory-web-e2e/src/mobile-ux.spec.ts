@@ -77,6 +77,46 @@ test('opens global search from the top bar', async ({ page }) => {
   ).toBeVisible();
 });
 
+test('navigates from the persistent footer bar', async ({ page }) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+  const footer = page.getByRole('contentinfo');
+  const quickNavigation = footer.getByRole('navigation', {
+    name: 'Quick navigation',
+  });
+  const destinations = [
+    ['Home', '/'],
+    ['Recipes', '/recipes'],
+    ['Kitchen', '/kitchen'],
+    ['Meal plan', '/meal-plan'],
+    ['Shopping list', '/meal-plan/shopping-list'],
+  ] as const;
+
+  await expect(quickNavigation).toBeVisible();
+  await expect(quickNavigation.getByRole('link')).toHaveCount(5);
+  for (const [name, path] of destinations) {
+    await expect(
+      quickNavigation.getByRole('link', { name, exact: true })
+    ).toHaveAttribute('href', path);
+  }
+  await expect(
+    quickNavigation.getByRole('link', { name: 'Home', exact: true })
+  ).toHaveAttribute('aria-current', 'page');
+
+  await quickNavigation
+    .getByRole('link', { name: 'Shopping list', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Shopping list', level: 1 })
+  ).toBeVisible();
+  await expect(quickNavigation).toBeVisible();
+  await expect(
+    quickNavigation.getByRole('link', {
+      name: 'Shopping list',
+      exact: true,
+    })
+  ).toHaveAttribute('aria-current', 'page');
+});
+
 test('lists the cooking wikis beneath their mobile navigation sections', async ({
   page,
 }) => {
@@ -777,8 +817,11 @@ test.describe('mobile page chrome', () => {
     await expect(
       page.getByRole('heading', { name: 'My Recipes', level: 1 })
     ).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const scrolledOffset = await page.evaluate(() => window.scrollY);
+    const main = page.getByRole('main');
+    await main.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const scrolledOffset = await main.evaluate((element) => element.scrollTop);
     expect(
       scrolledOffset,
       'expected My Recipes to be tall enough to scroll'
@@ -788,44 +831,56 @@ test.describe('mobile page chrome', () => {
     await expect(
       page.getByRole('heading', { name: 'Ingredients', level: 1 })
     ).toBeVisible();
-    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+    expect(
+      await main.evaluate((element) => element.scrollTop)
+    ).toBeLessThanOrEqual(1);
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await main.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
     await navigateViaMenu(page, /Settings/);
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-    expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(1);
+    expect(
+      await main.evaluate((element) => element.scrollTop)
+    ).toBeLessThanOrEqual(1);
   });
 
-  test('footer never overlaps main content', async ({ page }) => {
+  test('keeps content scrolling between persistent navigation bars', async ({
+    page,
+  }) => {
     for (const size of [NARROW_VIEWPORT, { width: 375, height: 667 }]) {
       await page.setViewportSize(size);
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
-      const overlap = await page.evaluate(() => {
+      const layout = await page.evaluate(() => {
+        const header = document.querySelector('header');
         const main = document.querySelector('main');
         const footer = document.querySelector('footer');
-        if (!main || !footer) {
+        if (!header || !main || !footer) {
           return null;
         }
+        main.scrollTop = main.scrollHeight;
+        const headerBox = header.getBoundingClientRect();
         const mainBox = main.getBoundingClientRect();
         const footerBox = footer.getBoundingClientRect();
         return {
+          bodyScrollTop: window.scrollY,
+          headerBottom: headerBox.bottom,
+          mainTop: mainBox.top,
           mainBottom: mainBox.bottom,
           footerTop: footerBox.top,
           footerHeight: footerBox.height,
+          mainScrollTop: main.scrollTop,
+          mainScrollable: main.scrollHeight > main.clientHeight,
         };
       });
 
-      expect(overlap, 'expected main and footer to be present').not.toBeNull();
-      const { mainBottom, footerTop, footerHeight } = overlap!;
-      expect(
-        footerTop,
-        `footer overlapped main content at ${size.width}x${size.height}`
-      ).toBeGreaterThanOrEqual(mainBottom - 1);
-      expect(
-        footerHeight,
-        `footer consumed too much of the ${size.height}px viewport`
-      ).toBeLessThan(size.height * 0.25);
+      expect(layout, 'expected shell regions to be present').not.toBeNull();
+      expect(layout?.mainTop).toBeCloseTo(layout?.headerBottom ?? 0, 0);
+      expect(layout?.footerTop).toBeCloseTo(layout?.mainBottom ?? 0, 0);
+      expect(layout?.footerHeight).toBeLessThan(size.height * 0.15);
+      expect(layout?.bodyScrollTop).toBe(0);
+      expect(layout?.mainScrollable).toBe(true);
+      expect(layout?.mainScrollTop).toBeGreaterThan(0);
     }
   });
 });

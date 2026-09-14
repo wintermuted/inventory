@@ -506,8 +506,6 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   ).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 375, height: 667 });
-  // Mobile no longer pins the footer: it flows after the content so it cannot
-  // cover the last rows of the page (see .github/plans mobile UX review).
   const mobileFooterPosition = await footer.evaluate(
     (element) => getComputedStyle(element).position
   );
@@ -516,9 +514,12 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   expect(mobileFooterBox).not.toBeNull();
   const mobileMainBox = await page.getByRole('main').boundingBox();
   expect(mobileMainBox).not.toBeNull();
-  expect(mobileFooterBox?.y ?? 0).toBeGreaterThanOrEqual(
-    (mobileMainBox?.y ?? 0) + (mobileMainBox?.height ?? 0) - 1
+  expect(mobileFooterBox?.y ?? 0).toBeCloseTo(
+    (mobileMainBox?.y ?? 0) + (mobileMainBox?.height ?? 0)
   );
+  await expect(
+    footer.getByRole('navigation', { name: 'Quick navigation' })
+  ).toBeVisible();
   // Below 760px the inline bar collapses into the hamburger menu.
   const menuToggle = page.getByRole('button', { name: 'Open menu' });
   const menu = page.getByRole('navigation', { name: 'Menu' });
