@@ -81,6 +81,11 @@ before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 
 CI runs the validation targets for pull requests.
 
+The GitHub Copilot app installs locked npm dependencies when a session is
+created. Its **Run PWA** script starts the web app and opens the detected local
+URL in the integrated browser. Review and accept the repository configuration
+in the app before using these scripts.
+
 ## GitHub Pages
 
 Merges to `main` publish the application to GitHub Pages. Pull requests from
