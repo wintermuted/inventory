@@ -94,9 +94,9 @@ graph it requires; a missing graph is an error rather than a skipped check.
 
 Oxfmt handles formatting with the existing single quotes, 80-column width, and
 ES5 trailing commas. Pass paths to `npm run format -- <paths>` to avoid
-unrelated formatting changes. Prettier is temporarily retained only for the
-existing infrastructure workflow until its formatter-command change is
-approved; that workflow and its file selection are unchanged.
+unrelated formatting changes. The infrastructure workflow uses the same
+Oxfmt configuration to check its existing infrastructure/documentation file
+selection.
 
 The GitHub Copilot app installs locked npm dependencies when a session is
 created. Its **Run PWA** script starts the web app and opens the detected local

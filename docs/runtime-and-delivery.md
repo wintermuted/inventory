@@ -256,10 +256,10 @@ ES modules already enforce strict mode, and `no-with` covers the old
 
 Oxfmt 0.79 provides `format` and `format:check` with the previous single-quote,
 80-column, ES5-comma style and without package-property sorting. Migration does
-not reformat application sources. Prettier and its configuration are temporarily
-retained for the infrastructure workflow: replacing that check requires separate
-workflow-change approval, so its existing command and checked file list remain
-unchanged.
+not reformat application sources. The infrastructure workflow invokes the
+locked formatter through `npm run format:check`, retaining its existing
+checked file list, triggers, and build/deployment behavior. The direct Prettier
+dependency and configuration files have been removed.
 
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
