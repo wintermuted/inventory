@@ -45,7 +45,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 });
 
-test('uses global search from the desktop top bar', async ({ page }) => {
+test('uses global search from the desktop top bar and preserves browser history', async ({
+  page,
+}) => {
   const globalSearch = page.getByRole('search', { name: 'Global search' });
   await expect(globalSearch).toBeVisible();
   await expect(
@@ -121,6 +123,30 @@ test('uses global search from the desktop top bar', async ({ page }) => {
       .getByRole('link', { name: /Butter-Fried Eggs/ })
       .locator('.lucide-chef-hat')
   ).toBeVisible();
+
+  await recipeResults.getByRole('link', { name: /Butter-Fried Eggs/ }).click();
+  const recipeHeading = page.getByRole('heading', {
+    name: 'Butter-Fried Eggs',
+    exact: true,
+    level: 1,
+  });
+  await expect(recipeHeading).toBeVisible();
+  await expect(page).toHaveURL(/\/recipes\/[^/?]+$/);
+  const recipeUrl = page.url();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/search\?q=Butter$/);
+  await expect(input).toHaveValue('Butter');
+  await expect(
+    recipeResults.getByRole('link', { name: /Butter-Fried Eggs/ })
+  ).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(recipeUrl);
+  await expect(recipeHeading).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(recipeUrl);
+  await expect(recipeHeading).toBeVisible();
 });
 
 test('links the Home summary cards to their full views', async ({ page }) => {
