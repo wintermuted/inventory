@@ -259,7 +259,9 @@ Compiler configurations remove the deprecated, unused `baseUrl` options and
 explicitly include Node globals for Playwright. Existing strictness, ES2022
 targets, source roots, declaration output locations, and project references
 remain; no `ignoreDeprecations` escape hatch is used. TypeScript 6/7's
-side-effect-import checks and ESM interop defaults are retained.
+side-effect-import checks and ESM interop defaults are retained. Sync
+transactions share a literal store-name tuple to preserve IndexedDB's
+precise store types under native compiler inference.
 
 Vite 8 uses Rolldown and Oxc for bundling and JavaScript transforms, and
 Lightning CSS for CSS minification. React's plugin uses the native Oxc
