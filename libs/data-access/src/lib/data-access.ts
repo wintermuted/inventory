@@ -137,12 +137,14 @@ const synchronizedStoreNames = [
   'mealPlanCandidates',
 ] as const;
 
-type SynchronizedStoreName = (typeof synchronizedStoreNames)[number];
-type SyncTransactionStoreName =
-  | SynchronizedStoreName
-  | 'syncOutbox'
-  | 'syncMetadata'
-  | 'syncTombstones';
+const syncTransactionStoreNames = [
+  ...synchronizedStoreNames,
+  'syncOutbox',
+  'syncMetadata',
+  'syncTombstones',
+] as const;
+
+type SyncTransactionStoreName = (typeof syncTransactionStoreNames)[number];
 type SyncTransaction = IDBPTransaction<
   InventoryDatabase,
   ArrayLike<SyncTransactionStoreName>,
@@ -1494,7 +1496,7 @@ async function commitLocalMutations(
     return;
   }
   const transaction = database.transaction(
-    [...synchronizedStoreNames, 'syncOutbox', 'syncMetadata', 'syncTombstones'],
+    syncTransactionStoreNames,
     'readwrite'
   );
   try {
@@ -1832,7 +1834,7 @@ export async function applyRemoteRecords(
   }
   const database = await getDatabase();
   const transaction = database.transaction(
-    [...synchronizedStoreNames, 'syncOutbox', 'syncMetadata', 'syncTombstones'],
+    syncTransactionStoreNames,
     'readwrite'
   );
   const metadata = await transaction

@@ -19,6 +19,7 @@
       "scope:backend"
     ],
     "targets": {
+      "lint": {},
       "migrate-postgres": {
         "executor": "nx:run-commands",
         "options": {
@@ -38,6 +39,6 @@
   "dependencies": {
     "@inventory/domain": "*",
     "@inventory/sync-contracts": "*",
-    "pg": "^8.16.3"
+    "pg": "^8.23.1"
   }
 }

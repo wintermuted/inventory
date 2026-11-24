@@ -164,7 +164,7 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 | React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, settings, and installation routes.                   | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx`](../apps/inventory-web/src/app/app.tsx)                                          |
 | App shell            | Provides primary navigation, badges, layout, install discovery, footer, theme selection, and light/dark switching.                | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
 | IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.                      | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
-| Nx task graph        | Infers build, test, typecheck, lint, and Playwright targets through configured plugins and caches build/test targets.             | [`nx.json:19`](../nx.json#L19), [`nx.json:82`](../nx.json#L82)                                                                                       |
+| Nx task graph        | Infers build, test, and typecheck targets; declares Playwright and per-project Oxlint targets and caches lint/build/test work.    | [`nx.json`](../nx.json), [`E2E package`](../apps/inventory-web-e2e/package.json)                                                                     |
 
 ## Data flow
 
@@ -227,6 +227,101 @@ CI and the API container use Node.js 24.22.3. Local development requires
 Node.js 24, at least 24.15.0, as declared in the root package's engine range.
 Keep CI, Pages/preview, Azure web/infrastructure workflows, the API Docker
 stages, and the root Node types aligned when updating the runtime.
+
+Dependency updates use npm to regenerate `package-lock.json`, followed by
+`npm ci` to reproduce the locked install. A successful install is not a
+substitute for framework migration steps or CI validation. All direct Nx
+packages are aligned at 24.0.6. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
+and Vitest/UI/V8 coverage 5.1 form the coordinated bundling/test toolchain;
+the API and PostgreSQL migration commands use vite-node 6.0. TypeScript uses
+the dual-compiler setup below. React Router DOM 7.18 retains the existing
+declarative `BrowserRouter`/`Routes` APIs, imports, and Vite-base basename; no data-router
+or framework-mode migration is required. Routes have no splats, and the app
+does not create lazy components inside renders, so v7's relative-splat and
+transition changes require no application rewrites. Nx 24 discovers tests
+through the separate `@nx/vitest` plugin; Vite owns build/serve targets and
+`@nx/js/typescript` owns TypeScript checks. `affected.legacy` preserves whole-project affected
+selection rather than adopting Nx 24's new individual-task selection.
+SWC core/register/helpers remain aligned with their peer ranges. Do not
+disable provenance or TLS verification when updating dependencies.
+
+Following [Nx's dual-compiler guidance](https://nx.dev/docs/kb/typescript-7),
+`typescript` aliases `@typescript/typescript6` for the JavaScript compiler API
+used by Nx, SWC, and configuration tooling. `@typescript/native` aliases
+TypeScript 7 for the `tsc` executable; existing inferred Nx typecheck tasks
+therefore use the native compiler without changing their command names.
+`tsc6` remains available for TypeScript 6 compatibility diagnostics. Keep
+both aliases: installing TypeScript 7 alone removes the API those tools need.
+The shared lockfile is already a global Nx cache input, so either compiler's
+locked version invalidates cached tasks.
+
+Compiler configurations remove the deprecated, unused `baseUrl` options and
+explicitly include Node globals for Playwright. Existing strictness, ES2022
+targets, source roots, declaration output locations, and project references
+remain; no `ignoreDeprecations` escape hatch is used. TypeScript 6/7's
+side-effect-import checks and ESM interop defaults are retained. Sync
+transactions share a literal store-name tuple to preserve IndexedDB's
+precise store types under native compiler inference.
+
+Vite 8 uses Rolldown and Oxc for bundling and JavaScript transforms, and
+Lightning CSS for CSS minification. React's plugin uses the native Oxc
+transform without introducing a Babel/React-compiler plugin. The web build
+explicitly retains Vite 6's ES2020/Chrome 87/Edge 88/Firefox 78/Safari 14
+targets rather than silently raising the browser baseline. The removed
+`build.commonjsOptions` setting is a no-op in Vite 8; Rolldown now owns
+CommonJS interop. Unused direct Babel core/React-preset dependencies and the
+three obsolete `@nx/react/babel` configurations are removed. Nx's JavaScript
+tooling and Workbox still require Babel 7 transitively; its compatible core
+patch is updated without forcing Babel 8 into those consumers.
+
+Vite/Vitest configurations use `vitest/config` for typed test options and
+`import.meta.dirname` for ESM-safe roots. The root `vitest.config.ts` uses
+`test.projects` instead of the removed `vitest.workspace.ts` mechanism and
+only aggregates app/library configurations, avoiding self-discovery.
+Per-project settings explicitly preserve the previous `clearMocks: false`
+behavior and include all source files in V8 coverage, including uncovered
+ones. Existing test environments, file selections, report paths, PWA
+registration/update options, serve ports, and deployment base paths remain.
+
+DOM-based unit suites use jsdom 31, whose Node 24 engine minimum is 24.15.0.
+Its canvas backend is optional and is not installed directly by this workspace;
+browser layout and rendering coverage remains in Playwright.
+
+Oxlint 1.94 runs through explicit Nx lint targets with the shared
+`.oxlintrc.json` in their cache inputs. Native rules replace the previous
+TypeScript, import, React hooks, and accessibility presets. The local
+[`inventory/enforce-module-boundaries` plugin](../tools/oxlint-boundaries-plugin.cjs)
+uses Nx's cached project graph to enforce the existing eight tag constraints,
+project cycles, package-based cross-project imports, and relative imports
+within a project. Imports, exports, dynamic imports, and CommonJS imports are
+covered. Missing graph data fails rather than silently skipping enforcement.
+The plugin has no ESLint dependency.
+
+ESLint, TypeScript-ESLint, and the Nx/React/Playwright ESLint plugins are no
+longer installed. The 24 Playwright-specific lint rules and React's `no-typos`
+have no retained native equivalent and were retired, not silently mapped to
+unrelated Jest rules. Native React/hooks/accessibility rules, TypeScript
+checking, all browser scenarios, and Playwright's CI `forbidOnly` remain.
+This intentionally reduces lint-only coverage; browser tests do not replace
+those static checks. Deprecated presentation-only rules are left to formatting;
+ES modules already enforce strict mode, and `no-with` covers the old
+`WithStatement` restriction.
+
+The ESLint-dependent `@nx/react` and `@nx/playwright` wrappers are removed.
+Vite's client declarations cover the application's CSS-module and asset types.
+The explicit Nx `e2e` command depends on application builds and invokes
+Playwright directly; its configuration owns preview startup and retains the
+existing desktop/mobile projects, CI workers/retries, tracing, and report
+paths. Nx's generated per-file `e2e-ci` targets are no longer provided.
+The npm lockfile was freshly resolved to remove stale optional ESLint peers,
+retaining direct dependency versions while refreshing compatible transitives.
+
+Oxfmt 0.79 provides `format` and `format:check` with the previous single-quote,
+80-column, ES5-comma style and without package-property sorting. Migration does
+not reformat application sources. The infrastructure workflow invokes the
+locked formatter through `npm run format:check`, retaining its existing
+checked file list, triggers, and build/deployment behavior. The direct Prettier
+dependency and configuration files have been removed.
 
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 

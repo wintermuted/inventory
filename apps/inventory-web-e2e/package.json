@@ -3,6 +3,48 @@
   "version": "0.0.1",
   "private": true,
   "nx": {
+    "targets": {
+      "lint": {},
+      "e2e": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "default",
+          "^production",
+          "^{projectRoot}/tsconfig*.json",
+          {
+            "json": "{workspaceRoot}/tsconfig.json",
+            "fields": [
+              "compilerOptions",
+              "extends",
+              "files",
+              "include"
+            ]
+          },
+          {
+            "externalDependencies": [
+              "@playwright/test"
+            ]
+          },
+          {
+            "env": "CI"
+          },
+          {
+            "env": "BASE_URL"
+          }
+        ],
+        "outputs": [
+          "{projectRoot}/test-output/playwright"
+        ],
+        "dependsOn": [
+          "^build"
+        ],
+        "options": {
+          "command": "playwright test",
+          "cwd": "apps/inventory-web-e2e"
+        }
+      }
+    },
     "implicitDependencies": [
       "@inventory/inventory-web"
     ]
