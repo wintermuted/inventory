@@ -19,11 +19,17 @@ async function openNavigationMenu(page: Page, name: 'Recipes' | 'My Kitchen') {
 async function navigateToMyRecipes(page: Page) {
   const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'My Recipes' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'My Recipes', exact: true, level: 1 })
+  ).toBeVisible();
 }
 
 async function navigateToCookbooks(page: Page) {
   const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'Cookbooks' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cookbooks', exact: true, level: 1 })
+  ).toBeVisible();
 }
 
 async function navigateToKitchenPage(
@@ -38,6 +44,13 @@ async function navigateToKitchenPage(
   }[destination];
   const navigation = await openNavigationMenu(page, 'My Kitchen');
   await navigation.locator(`a[href="${destinationPath}"]`).click();
+  await expect(
+    page.getByRole('heading', {
+      name: destination === 'Tools' ? 'Cooking tools' : destination,
+      exact: true,
+      level: 1,
+    })
+  ).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -981,6 +994,8 @@ test('shows recipe ingredients and required tools as separate cards', async ({
   const detailsCard = page
     .getByRole('heading', { level: 2, name: 'Recipe details' })
     .locator('..');
+  await expect(detailsCard).toBeVisible();
+  await expect(preview).toBeVisible();
   const [previewBox, detailsBox] = await Promise.all([
     preview.boundingBox(),
     detailsCard.boundingBox(),
@@ -2587,6 +2602,9 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
     .getByRole('navigation', { name: 'Menu' })
     .getByRole('link', { name: 'Locations' })
     .click();
+  await expect(
+    page.getByRole('heading', { name: 'Locations', exact: true, level: 1 })
+  ).toBeVisible();
   const pantryCard = page.getByRole('article').filter({ hasText: 'Pantry' });
   await expect(pantryCard.getByText(longName, { exact: true })).toBeVisible();
   await expect(

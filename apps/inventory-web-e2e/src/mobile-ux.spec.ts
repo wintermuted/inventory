@@ -15,10 +15,9 @@ async function navigateViaMenu(
   const accessibleName =
     typeof name === 'string' ? new RegExp(`^${name}\\b`) : name;
   await page.getByRole('button', { name: 'Open menu' }).click();
-  await page
-    .getByRole('navigation', { name: 'Menu' })
-    .getByRole('link', { name: accessibleName })
-    .click();
+  const menu = page.getByRole('navigation', { name: 'Menu' });
+  await menu.getByRole('link', { name: accessibleName }).click();
+  await expect(menu).toBeHidden();
 }
 
 test.beforeEach(async ({ page }) => {
