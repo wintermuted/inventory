@@ -2856,6 +2856,11 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   const eggsDialog = page.getByRole('dialog', {
     name: 'Edit Eggs quantity',
   });
+  console.info(
+    'Quantity: active dialog headings',
+    await page.getByRole('dialog').getByRole('heading').allTextContents()
+  );
+  await expect(eggsDialog).toBeVisible();
   await test.step('Select Count units for Eggs', async () => {
     await eggsDialog.getByRole('radio', { name: 'Count' }).check();
   });
