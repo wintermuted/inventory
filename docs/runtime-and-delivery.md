@@ -230,11 +230,14 @@ stages, and the root Node types aligned when updating the runtime.
 
 Dependency updates use npm to regenerate `package-lock.json`, followed by
 `npm ci` to reproduce the locked install. A successful install is not a
-substitute for framework migration steps or CI validation. The compatible
-update batch retains Nx 21.4.1, TypeScript 5.8, Vite 6, Vitest 3, and Router 6;
-SWC core/register/helpers are aligned with their peer ranges. Major Nx and
-toolchain migrations remain separate until verified migration access works.
-Do not disable provenance or TLS verification to perform those migrations.
+substitute for framework migration steps or CI validation. All direct Nx
+packages are aligned at 24.0.6, while TypeScript 5.8, Vite 6, Vitest 3, and
+Router 6 remain unchanged. Nx 24 discovers tests through the separate
+`@nx/vitest` plugin; Vite owns build/serve targets and `@nx/js/typescript`
+owns TypeScript checks. `affected.legacy` preserves whole-project affected
+selection rather than adopting Nx 24's new individual-task selection.
+SWC core/register/helpers remain aligned with their peer ranges. Do not
+disable provenance or TLS verification when updating dependencies.
 
 DOM-based unit suites use jsdom 31, whose Node 24 engine minimum is 24.15.0.
 Its canvas backend is optional and is not installed directly by this workspace;
