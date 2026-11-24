@@ -1,4 +1,4 @@
-FROM node:22-alpine AS dependencies
+FROM node:24.22.3-alpine AS dependencies
 WORKDIR /workspace
 COPY package.json package-lock.json ./
 COPY apps apps
@@ -9,7 +9,7 @@ RUN npm ci
 FROM dependencies AS source
 RUN npx nx run @inventory/inventory-api:typecheck
 
-FROM node:22-alpine AS runtime
+FROM node:24.22.3-alpine AS runtime
 ENV INVENTORY_API_MODE=production
 ENV NODE_ENV=production
 WORKDIR /workspace
