@@ -96,8 +96,8 @@ Scoped instructions exist in `libs/domain/`, `libs/data-access/`, and
 
 - Keep TypeScript strict and follow the Oxlint and Oxfmt configuration.
 - Run lint through Nx so module boundaries have a cached project graph.
-  ESLint remains a compatibility dependency for JavaScript rules, not a lint
-  runner. Oxfmt handles formatting locally and in the infrastructure workflow.
+  The local boundary plugin uses Nx graph data without installing ESLint.
+  Oxfmt handles formatting locally and in the infrastructure workflow.
 - Use PascalCase for React components and domain interfaces, camelCase for
   functions and values, and stable prefixed IDs for persisted relationships.
 - Keep domain functions deterministic and framework-independent.
