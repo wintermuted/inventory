@@ -231,13 +231,32 @@ stages, and the root Node types aligned when updating the runtime.
 Dependency updates use npm to regenerate `package-lock.json`, followed by
 `npm ci` to reproduce the locked install. A successful install is not a
 substitute for framework migration steps or CI validation. All direct Nx
-packages are aligned at 24.0.6, while TypeScript 5.8, Vite 6, Vitest 3, and
-Router 6 remain unchanged. Nx 24 discovers tests through the separate
+packages are aligned at 24.0.6. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
+and Vitest/UI/V8 coverage 5.1 form the coordinated bundling/test toolchain;
+the API and PostgreSQL migration commands use vite-node 6.0. TypeScript 5.8
+and Router 6 remain unchanged. Nx 24 discovers tests through the separate
 `@nx/vitest` plugin; Vite owns build/serve targets and `@nx/js/typescript`
 owns TypeScript checks. `affected.legacy` preserves whole-project affected
 selection rather than adopting Nx 24's new individual-task selection.
 SWC core/register/helpers remain aligned with their peer ranges. Do not
 disable provenance or TLS verification when updating dependencies.
+
+Vite 8 uses Rolldown and Oxc for bundling and JavaScript transforms, and
+Lightning CSS for CSS minification. React's plugin uses the native Oxc
+transform without introducing a Babel/React-compiler plugin. The web build
+explicitly retains Vite 6's ES2020/Chrome 87/Edge 88/Firefox 78/Safari 14
+targets rather than silently raising the browser baseline. The removed
+`build.commonjsOptions` setting is a no-op in Vite 8; Rolldown now owns
+CommonJS interop.
+
+Vite/Vitest configurations use `vitest/config` for typed test options and
+`import.meta.dirname` for ESM-safe roots. The root `vitest.config.ts` uses
+`test.projects` instead of the removed `vitest.workspace.ts` mechanism and
+only aggregates app/library configurations, avoiding self-discovery.
+Per-project settings explicitly preserve the previous `clearMocks: false`
+behavior and include all source files in V8 coverage, including uncovered
+ones. Existing test environments, file selections, report paths, PWA
+registration/update options, serve ports, and deployment base paths remain.
 
 DOM-based unit suites use jsdom 31, whose Node 24 engine minimum is 24.15.0.
 Its canvas backend is optional and is not installed directly by this workspace;
