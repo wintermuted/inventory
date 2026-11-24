@@ -164,7 +164,7 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 | React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, settings, and installation routes.                   | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx`](../apps/inventory-web/src/app/app.tsx)                                          |
 | App shell            | Provides primary navigation, badges, layout, install discovery, footer, theme selection, and light/dark switching.                | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
 | IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.                      | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
-| Nx task graph        | Infers build, test, typecheck, and Playwright targets; declares per-project Oxlint targets and caches lint/build/test work.       | [`nx.json`](../nx.json)                                                                                                                              |
+| Nx task graph        | Infers build, test, and typecheck targets; declares Playwright and per-project Oxlint targets and caches lint/build/test work.    | [`nx.json`](../nx.json), [`E2E package`](../apps/inventory-web-e2e/package.json)                                                                     |
 
 ## Data flow
 
@@ -245,14 +245,32 @@ browser layout and rendering coverage remains in Playwright.
 
 Oxlint 1.94 runs through explicit Nx lint targets with the shared
 `.oxlintrc.json` in their cache inputs. Native rules replace the previous
-TypeScript, import, React hooks, and accessibility presets. JavaScript plugins
-retain Nx tag-boundary enforcement, Playwright checks, and React's
-`no-typos` rule. The Nx plugin adapter requires a cached project graph and
-fails if it is missing, preventing Nx's normal silent boundary-rule skip.
-ESLint 9 remains only as the compatibility plugins' peer runtime; it is not
-invoked as a linter. Deprecated presentation-only rules are left to formatting;
+TypeScript, import, React hooks, and accessibility presets. The local
+[`inventory/enforce-module-boundaries` plugin](../tools/oxlint-boundaries-plugin.cjs)
+uses Nx's cached project graph to enforce the existing eight tag constraints,
+project cycles, package-based cross-project imports, and relative imports
+within a project. Imports, exports, dynamic imports, and CommonJS imports are
+covered. Missing graph data fails rather than silently skipping enforcement.
+The plugin has no ESLint dependency.
+
+ESLint, TypeScript-ESLint, and the Nx/React/Playwright ESLint plugins are no
+longer installed. The 24 Playwright-specific lint rules and React's `no-typos`
+have no retained native equivalent and were retired, not silently mapped to
+unrelated Jest rules. Native React/hooks/accessibility rules, TypeScript
+checking, all browser scenarios, and Playwright's CI `forbidOnly` remain.
+This intentionally reduces lint-only coverage; browser tests do not replace
+those static checks. Deprecated presentation-only rules are left to formatting;
 ES modules already enforce strict mode, and `no-with` covers the old
 `WithStatement` restriction.
+
+The ESLint-dependent `@nx/react` and `@nx/playwright` wrappers are removed.
+Vite's client declarations cover the application's CSS-module and asset types.
+The explicit Nx `e2e` command depends on application builds and invokes
+Playwright directly; its configuration owns preview startup and retains the
+existing desktop/mobile projects, CI workers/retries, tracing, and report
+paths. Nx's generated per-file `e2e-ci` targets are no longer provided.
+The npm lockfile was freshly resolved to remove stale optional ESLint peers,
+retaining direct dependency versions while refreshing compatible transitives.
 
 Oxfmt 0.79 provides `format` and `format:check` with the previous single-quote,
 80-column, ES5-comma style and without package-property sorting. Migration does

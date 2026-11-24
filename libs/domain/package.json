@@ -38,7 +38,7 @@
             "externalDependencies": [
               "vitest",
               "oxlint",
-              "@nx/eslint-plugin"
+              "@nx/devkit"
             ]
           },
           {
@@ -49,7 +49,7 @@
             "transitive": true
           },
           "{workspaceRoot}/.oxlintrc.json",
-          "{workspaceRoot}/tools/oxlint-nx-plugin.cjs",
+          "{workspaceRoot}/tools/oxlint-boundaries-plugin.cjs",
           "{workspaceRoot}/nx.json",
           "{workspaceRoot}/libs/*/package.json"
         ]

@@ -24,7 +24,7 @@ describe('Oxlint module boundaries', () => {
           '--format=json',
           path,
         ],
-        { cwd: workspaceRoot, encoding: 'utf8' }
+        { cwd: workspaceRoot, encoding: 'utf8', timeout: 10_000 }
       );
       if (result.error) {
         throw result.error;
@@ -39,6 +39,15 @@ describe('Oxlint module boundaries', () => {
         "import '../src/index';\n"
       );
       expect(allowed.status, allowed.stdout + allowed.stderr).toBe(0);
+      const allowedUiImport = lint(
+        uiFixtureDirectory,
+        'allowed.ts',
+        "import type { Ingredient } from '@inventory/domain';\nexport type { Ingredient };\n"
+      );
+      expect(
+        allowedUiImport.status,
+        allowedUiImport.stdout + allowedUiImport.stderr
+      ).toBe(0);
 
       const forbidden = lint(
         fixtureDirectory,
@@ -48,7 +57,7 @@ describe('Oxlint module boundaries', () => {
       expect(forbidden.status, forbidden.stdout + forbidden.stderr).toBe(1);
       expect(JSON.parse(forbidden.stdout).diagnostics).toContainEqual(
         expect.objectContaining({
-          code: '@nx(enforce-module-boundaries)',
+          code: 'inventory(enforce-module-boundaries)',
           message: expect.stringContaining(
             'Circular dependency between "@inventory/domain" and "@inventory/data-access"'
           ),
@@ -66,12 +75,46 @@ describe('Oxlint module boundaries', () => {
       ).toBe(1);
       expect(JSON.parse(forbiddenUiImport.stdout).diagnostics).toContainEqual(
         expect.objectContaining({
-          code: '@nx(enforce-module-boundaries)',
+          code: 'inventory(enforce-module-boundaries)',
           message: expect.stringContaining(
             'A project tagged with "type:ui" can only depend on libs tagged with'
           ),
         })
       );
+      const relativeImport = lint(
+        uiFixtureDirectory,
+        'relative.ts',
+        "export * from '../../domain/src/index';\n"
+      );
+      expect(
+        relativeImport.status,
+        relativeImport.stdout + relativeImport.stderr
+      ).toBe(1);
+      expect(JSON.parse(relativeImport.stdout).diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'inventory(enforce-module-boundaries)',
+          message: 'Import other projects through their package names.',
+        })
+      );
+
+      for (const [name, source] of [
+        ['dynamic.ts', "void import('@inventory/data-access');\n"],
+        ['require.ts', "require('@inventory/data-access');\n"],
+        ['export.ts', "export * from '@inventory/data-access';\n"],
+        [
+          'import-equals.ts',
+          "import data = require('@inventory/data-access');\nexport { data };\n",
+        ],
+      ]) {
+        const result = lint(uiFixtureDirectory, name, source);
+        expect(result.status, result.stdout + result.stderr).toBe(1);
+        expect(JSON.parse(result.stdout).diagnostics).toContainEqual(
+          expect.objectContaining({
+            code: 'inventory(enforce-module-boundaries)',
+            message: expect.stringContaining('A project tagged with "type:ui"'),
+          })
+        );
+      }
     } finally {
       rmSync(fixtureDirectory, { recursive: true, force: true });
       rmSync(uiFixtureDirectory, { recursive: true, force: true });

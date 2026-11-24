@@ -87,10 +87,13 @@ before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 CI runs the validation targets for pull requests.
 
 Lint targets use Oxlint, including native TypeScript, React hooks, and
-accessibility rules. JavaScript compatibility plugins retain Nx module
-boundaries, Playwright rules, and React prop-name checks. Run lint through Nx
+accessibility rules. A local ESLint-free plugin enforces Nx project tags,
+import boundaries, and cycles. Run lint through Nx
 (`npm run lint` or `npx nx lint <project>`) so the boundary rule has the project
 graph it requires; a missing graph is an error rather than a skipped check.
+ESLint and its compatibility plugins are not installed. Playwright-specific
+lint rules and React's `no-typos` have been retired; the browser suites and
+CI's focused-test prohibition remain.
 
 Oxfmt handles formatting with the existing single quotes, 80-column width, and
 ES5 trailing commas. Pass paths to `npm run format -- <paths>` to avoid

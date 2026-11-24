@@ -40,16 +40,6 @@
       ]
     },
     {
-      "plugin": "@nx/react/router-plugin",
-      "options": {
-        "buildTargetName": "build",
-        "devTargetName": "dev",
-        "startTargetName": "start",
-        "watchDepsTargetName": "watch-deps",
-        "buildDepsTargetName": "build-deps"
-      }
-    },
-    {
       "plugin": "@nx/vite/plugin",
       "options": {
         "buildTargetName": "build",
@@ -65,12 +55,6 @@
       "plugin": "@nx/vitest",
       "options": {
         "testTargetName": "test"
-      }
-    },
-    {
-      "plugin": "@nx/playwright/plugin",
-      "options": {
-        "targetName": "e2e"
       }
     },
     {
@@ -97,7 +81,7 @@
         "default",
         "^default",
         "{workspaceRoot}/.oxlintrc.json",
-        "{workspaceRoot}/tools/oxlint-nx-plugin.cjs",
+        "{workspaceRoot}/tools/oxlint-boundaries-plugin.cjs",
         "{workspaceRoot}/nx.json"
       ],
       "options": {
@@ -110,24 +94,6 @@
     },
     "test": {
       "cache": true
-    }
-  },
-  "generators": {
-    "@nx/react": {
-      "application": {
-        "babel": true,
-        "style": "css",
-        "linter": "none",
-        "bundler": "vite"
-      },
-      "component": {
-        "style": "css"
-      },
-      "library": {
-        "style": "css",
-        "linter": "none",
-        "unitTestRunner": "vitest"
-      }
     }
   }
 }

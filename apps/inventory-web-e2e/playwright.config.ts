@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 
 // For CI, you may want to set BASE_URL to the deployed application.
@@ -16,7 +15,32 @@ const useExistingBaseUrl = Boolean(process.env['BASE_URL']);
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  ...nxE2EPreset(__filename, { testDir: './src' }),
+  testDir: './src',
+  outputDir: './test-output/playwright/output',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env['CI']),
+  retries: process.env['CI'] ? 2 : 0,
+  workers: process.env['CI'] ? 1 : undefined,
+  reporter: process.env['CI']
+    ? [
+        [
+          'html',
+          {
+            outputFolder: './test-output/playwright/report',
+            open: 'on-failure',
+          },
+        ],
+        ['blob', { outputDir: './test-output/playwright/blob-report' }],
+      ]
+    : [
+        [
+          'html',
+          {
+            outputFolder: './test-output/playwright/report',
+            open: 'on-failure',
+          },
+        ],
+      ],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
