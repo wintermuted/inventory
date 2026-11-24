@@ -223,6 +223,11 @@ flowchart TD
     class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch architecture
 ```
 
+CI and the API container use Node.js 24.22.3. Local development requires
+Node.js 24, at least 24.15.0, as declared in the root package's engine range.
+Keep CI, Pages/preview, Azure web/infrastructure workflows, the API Docker
+stages, and the root Node types aligned when updating the runtime.
+
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
 Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and publish into the `gh-pages` branch only for branches in the same repository ([preview-pages.yml:17](../.github/workflows/preview-pages.yml#L17), [preview-pages.yml:30](../.github/workflows/preview-pages.yml#L30)).

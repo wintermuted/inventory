@@ -35,6 +35,9 @@ removed by clearing its site data.
 
 This repository is an npm-based Nx TypeScript monorepo.
 
+Use Node.js 24 (at least 24.15.0). CI and the API container use 24.22.3;
+install the locked dependencies with `npm ci` under a supported Node version.
+
 See the [architecture documentation](docs/README.md) for the system boundaries,
 domain and persistence model, runtime flows, and delivery pipeline.
 
