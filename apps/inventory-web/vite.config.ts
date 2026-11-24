@@ -1,5 +1,4 @@
-/// <reference types='vitest' />
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -11,7 +10,7 @@ export default defineConfig(() => {
       : `/${configuredBase.replace(/^\/|\/$/g, '')}/`;
 
   return {
-    root: __dirname,
+    root: import.meta.dirname,
     base,
     cacheDir: '../../node_modules/.vite/apps/inventory-web',
     server: {
@@ -139,21 +138,22 @@ export default defineConfig(() => {
     //  plugins: [ nxViteTsPaths() ],
     // },
     build: {
+      // Preserve Vite 6's browser support instead of adopting Vite 8's baseline.
+      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       outDir: './dist',
       emptyOutDir: true,
       reportCompressedSize: true,
-      commonjsOptions: {
-        transformMixedEsModules: true,
-      },
     },
     test: {
       name: '@inventory/inventory-web',
       watch: false,
       globals: true,
+      clearMocks: false,
       environment: 'jsdom',
       include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
       reporters: ['default'],
       coverage: {
+        include: ['src/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
         reportsDirectory: './test-output/vitest/coverage',
         provider: 'v8' as const,
       },
