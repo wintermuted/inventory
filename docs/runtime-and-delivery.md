@@ -233,9 +233,9 @@ Dependency updates use npm to regenerate `package-lock.json`, followed by
 substitute for framework migration steps or CI validation. All direct Nx
 packages are aligned at 24.0.6. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
 and Vitest/UI/V8 coverage 5.1 form the coordinated bundling/test toolchain;
-the API and PostgreSQL migration commands use vite-node 6.0. TypeScript 5.8
-remains unchanged. React Router DOM 7.18 retains the existing declarative
-`BrowserRouter`/`Routes` APIs, imports, and Vite-base basename; no data-router
+the API and PostgreSQL migration commands use vite-node 6.0. TypeScript uses
+the dual-compiler setup below. React Router DOM 7.18 retains the existing
+declarative `BrowserRouter`/`Routes` APIs, imports, and Vite-base basename; no data-router
 or framework-mode migration is required. Routes have no splats, and the app
 does not create lazy components inside renders, so v7's relative-splat and
 transition changes require no application rewrites. Nx 24 discovers tests
@@ -244,6 +244,22 @@ through the separate `@nx/vitest` plugin; Vite owns build/serve targets and
 selection rather than adopting Nx 24's new individual-task selection.
 SWC core/register/helpers remain aligned with their peer ranges. Do not
 disable provenance or TLS verification when updating dependencies.
+
+Following [Nx's dual-compiler guidance](https://nx.dev/docs/kb/typescript-7),
+`typescript` aliases `@typescript/typescript6` for the JavaScript compiler API
+used by Nx, SWC, and configuration tooling. `@typescript/native` aliases
+TypeScript 7 for the `tsc` executable; existing inferred Nx typecheck tasks
+therefore use the native compiler without changing their command names.
+`tsc6` remains available for TypeScript 6 compatibility diagnostics. Keep
+both aliases: installing TypeScript 7 alone removes the API those tools need.
+The shared lockfile is already a global Nx cache input, so either compiler's
+locked version invalidates cached tasks.
+
+Compiler configurations remove the deprecated, unused `baseUrl` options and
+explicitly include Node globals for Playwright. Existing strictness, ES2022
+targets, source roots, declaration output locations, and project references
+remain; no `ignoreDeprecations` escape hatch is used. TypeScript 6/7's
+side-effect-import checks and ESM interop defaults are retained.
 
 Vite 8 uses Rolldown and Oxc for bundling and JavaScript transforms, and
 Lightning CSS for CSS minification. React's plugin uses the native Oxc
