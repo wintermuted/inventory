@@ -94,22 +94,22 @@ export function KitchenDashboard({
 
       <section aria-label="Kitchen summary" className={styles.summary}>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
-          <strong>{leftovers.length}</strong>
+          <strong>{leftovers.length}</strong>{' '}
           <span>leftovers stored</span>
         </Link>
         <Link
           className={`${styles.summaryCard} wm-stat-card`}
           to="/ingredients"
         >
-          <strong>{availableIngredientCount}</strong>
+          <strong>{availableIngredientCount}</strong>{' '}
           <span>ingredients available</span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/tools">
-          <strong>{ownedToolCount}</strong>
+          <strong>{ownedToolCount}</strong>{' '}
           <span>tools owned</span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/locations">
-          <strong>{locations.length}</strong>
+          <strong>{locations.length}</strong>{' '}
           <span>storage locations</span>
         </Link>
       </section>
