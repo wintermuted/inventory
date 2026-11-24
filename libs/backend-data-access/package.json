@@ -19,6 +19,7 @@
       "scope:backend"
     ],
     "targets": {
+      "lint": {},
       "migrate-postgres": {
         "executor": "nx:run-commands",
         "options": {

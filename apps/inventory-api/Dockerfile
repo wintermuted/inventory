@@ -3,7 +3,7 @@ WORKDIR /workspace
 COPY package.json package-lock.json ./
 COPY apps apps
 COPY libs libs
-COPY eslint.config.mjs nx.json tsconfig.base.json tsconfig.json ./
+COPY nx.json tsconfig.base.json tsconfig.json ./
 RUN npm ci
 
 FROM dependencies AS source

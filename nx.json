@@ -8,8 +8,6 @@
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
       "default",
-      "!{projectRoot}/.eslintrc.json",
-      "!{projectRoot}/eslint.config.mjs",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json",
       "!{projectRoot}/src/test-setup.[jt]s"
@@ -49,12 +47,6 @@
         "startTargetName": "start",
         "watchDepsTargetName": "watch-deps",
         "buildDepsTargetName": "build-deps"
-      }
-    },
-    {
-      "plugin": "@nx/eslint/plugin",
-      "options": {
-        "targetName": "lint"
       }
     },
     {
@@ -98,6 +90,20 @@
     }
   ],
   "targetDefaults": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/.oxlintrc.json",
+        "{workspaceRoot}/tools/oxlint-nx-plugin.cjs",
+        "{workspaceRoot}/nx.json"
+      ],
+      "options": {
+        "command": "oxlint {projectRoot}"
+      }
+    },
     "build": {
       "cache": true,
       "inputs": ["production", "^production"]
@@ -111,7 +117,7 @@
       "application": {
         "babel": true,
         "style": "css",
-        "linter": "eslint",
+        "linter": "none",
         "bundler": "vite"
       },
       "component": {
@@ -119,7 +125,7 @@
       },
       "library": {
         "style": "css",
-        "linter": "eslint",
+        "linter": "none",
         "unitTestRunner": "vitest"
       }
     }

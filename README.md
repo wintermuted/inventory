@@ -66,6 +66,8 @@ npm run db:down
 npm test
 npm run typecheck
 npm run lint
+npm run format:check
+npm run format
 npm run build
 npm run e2e
 npm run graph
@@ -83,6 +85,18 @@ to manage the local Docker PostgreSQL instance, and set
 before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 
 CI runs the validation targets for pull requests.
+
+Lint targets use Oxlint, including native TypeScript, React hooks, and
+accessibility rules. JavaScript compatibility plugins retain Nx module
+boundaries, Playwright rules, and React prop-name checks. Run lint through Nx
+(`npm run lint` or `npx nx lint <project>`) so the boundary rule has the project
+graph it requires; a missing graph is an error rather than a skipped check.
+
+Oxfmt handles formatting with the existing single quotes, 80-column width, and
+ES5 trailing commas. Pass paths to `npm run format -- <paths>` to avoid
+unrelated formatting changes. Prettier is temporarily retained only for the
+existing infrastructure workflow until its formatter-command change is
+approved; that workflow and its file selection are unchanged.
 
 The GitHub Copilot app installs locked npm dependencies when a session is
 created. Its **Run PWA** script starts the web app and opens the detected local

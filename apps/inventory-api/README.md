@@ -140,6 +140,6 @@ npx nx test @inventory/inventory-api
 Use source/docs formatting checks for documentation-only changes:
 
 ```powershell
-npx prettier --check apps\inventory-api\README.md apps\inventory-api\docs\http-api.md apps\inventory-api\docs\openapi.yaml
+npm run format:check -- apps\inventory-api\README.md apps\inventory-api\docs\http-api.md apps\inventory-api\docs\openapi.yaml
 git --no-pager diff --check
 ```
