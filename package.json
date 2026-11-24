@@ -19,6 +19,9 @@
     "e2e": "nx e2e inventory-web-e2e"
   },
   "private": true,
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
   "dependencies": {
     "@wintermuted/ui-theme": "^0.21.4",
     "idb": "^8.0.3",
@@ -48,7 +51,7 @@
     "@swc/helpers": "~0.5.11",
     "@testing-library/dom": "10.4.0",
     "@testing-library/react": "16.1.0",
-    "@types/node": "20.19.9",
+    "@types/node": "24.19.2",
     "@types/pg": "^8.23.1",
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",

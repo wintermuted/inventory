@@ -173,7 +173,7 @@ or container control matters more than the lowest possible monthly bill.
 Use Raspberry Pi-class hardware when the goal is a home-lab deployment,
 private/family use, or learning the operational shape before paying for managed
 cloud. The application is technically compatible with a small ARM64 Linux host:
-the API is a Node container based on `node:22-alpine`, the local database harness
+the API is a Node container based on `node:24.22.3-alpine`, the local database harness
 already uses `postgres:16-alpine`, and the production runtime only needs
 environment variables, a reachable PostgreSQL URL, and OIDC/JWKS settings
 ([Dockerfile:1](../apps/inventory-api/Dockerfile#L1),
