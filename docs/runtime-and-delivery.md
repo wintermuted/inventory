@@ -234,9 +234,13 @@ substitute for framework migration steps or CI validation. All direct Nx
 packages are aligned at 24.0.6. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
 and Vitest/UI/V8 coverage 5.1 form the coordinated bundling/test toolchain;
 the API and PostgreSQL migration commands use vite-node 6.0. TypeScript 5.8
-and Router 6 remain unchanged. Nx 24 discovers tests through the separate
-`@nx/vitest` plugin; Vite owns build/serve targets and `@nx/js/typescript`
-owns TypeScript checks. `affected.legacy` preserves whole-project affected
+remains unchanged. React Router DOM 7.18 retains the existing declarative
+`BrowserRouter`/`Routes` APIs, imports, and Vite-base basename; no data-router
+or framework-mode migration is required. Routes have no splats, and the app
+does not create lazy components inside renders, so v7's relative-splat and
+transition changes require no application rewrites. Nx 24 discovers tests
+through the separate `@nx/vitest` plugin; Vite owns build/serve targets and
+`@nx/js/typescript` owns TypeScript checks. `affected.legacy` preserves whole-project affected
 selection rather than adopting Nx 24's new individual-task selection.
 SWC core/register/helpers remain aligned with their peer ranges. Do not
 disable provenance or TLS verification when updating dependencies.
@@ -247,7 +251,10 @@ transform without introducing a Babel/React-compiler plugin. The web build
 explicitly retains Vite 6's ES2020/Chrome 87/Edge 88/Firefox 78/Safari 14
 targets rather than silently raising the browser baseline. The removed
 `build.commonjsOptions` setting is a no-op in Vite 8; Rolldown now owns
-CommonJS interop.
+CommonJS interop. Unused direct Babel core/React-preset dependencies and the
+three obsolete `@nx/react/babel` configurations are removed. Nx's JavaScript
+tooling and Workbox still require Babel 7 transitively; its compatible core
+patch is updated without forcing Babel 8 into those consumers.
 
 Vite/Vitest configurations use `vitest/config` for typed test options and
 `import.meta.dirname` for ESM-safe roots. The root `vitest.config.ts` uses
