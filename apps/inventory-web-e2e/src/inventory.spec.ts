@@ -1,29 +1,35 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function navigateToMyRecipes(page: Page) {
+async function openNavigationMenu(page: Page, name: 'Recipes' | 'My Kitchen') {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
   const toggle = navigation.getByRole('button', {
-    name: 'Toggle Recipes menu',
+    name: `Toggle ${name} menu`,
   });
+  // Keep the pointer inside the group so it cannot dismiss the menu on the way to a link.
+  await toggle.hover();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
+    await toggle.press('Enter');
   }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  return navigation;
+}
+
+async function navigateToMyRecipes(page: Page) {
+  const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'My Recipes' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'My Recipes', exact: true, level: 1 })
+  ).toBeVisible();
 }
 
 async function navigateToCookbooks(page: Page) {
-  const navigation = page.getByRole('navigation', {
-    name: 'Primary navigation',
-  });
-  const toggle = navigation.getByRole('button', {
-    name: 'Toggle Recipes menu',
-  });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
-  }
+  const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'Cookbooks' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cookbooks', exact: true, level: 1 })
+  ).toBeVisible();
 }
 
 async function navigateToKitchenPage(
@@ -36,16 +42,15 @@ async function navigateToKitchenPage(
     Locations: '/locations',
     Tools: '/tools',
   }[destination];
-  const navigation = page.getByRole('navigation', {
-    name: 'Primary navigation',
-  });
-  const toggle = navigation.getByRole('button', {
-    name: 'Toggle My Kitchen menu',
-  });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
-  }
+  const navigation = await openNavigationMenu(page, 'My Kitchen');
   await navigation.locator(`a[href="${destinationPath}"]`).click();
+  await expect(
+    page.getByRole('heading', {
+      name: destination === 'Tools' ? 'Cooking tools' : destination,
+      exact: true,
+      level: 1,
+    })
+  ).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -53,7 +58,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 });
 
-test('uses global search from the desktop top bar', async ({ page }) => {
+test('uses global search from the desktop top bar and preserves browser history', async ({
+  page,
+}) => {
   const globalSearch = page.getByRole('search', { name: 'Global search' });
   await expect(globalSearch).toBeVisible();
   await expect(
@@ -129,6 +136,30 @@ test('uses global search from the desktop top bar', async ({ page }) => {
       .getByRole('link', { name: /Butter-Fried Eggs/ })
       .locator('.lucide-chef-hat')
   ).toBeVisible();
+
+  await recipeResults.getByRole('link', { name: /Butter-Fried Eggs/ }).click();
+  const recipeHeading = page.getByRole('heading', {
+    name: 'Butter-Fried Eggs',
+    exact: true,
+    level: 1,
+  });
+  await expect(recipeHeading).toBeVisible();
+  await expect(page).toHaveURL(/\/recipes\/[^/?]+$/);
+  const recipeUrl = page.url();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/search\?q=Butter$/);
+  await expect(input).toHaveValue('Butter');
+  await expect(
+    recipeResults.getByRole('link', { name: /Butter-Fried Eggs/ })
+  ).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(recipeUrl);
+  await expect(recipeHeading).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(recipeUrl);
+  await expect(recipeHeading).toBeVisible();
 });
 
 test('links the Home summary cards to their full views', async ({ page }) => {
@@ -140,6 +171,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
   const readyRecipes = cookingOverview.getByRole('link', {
     name: /\d+ ready to cook/,
   });
+  await expect(readyRecipes).toHaveText(/^\d+ ready to cook$/);
   await expect(cookingOverview.getByRole('link')).toHaveCount(2);
   await expect(cookingOverview.getByRole('link').first()).toContainText(
     'leftovers stored'
@@ -294,9 +326,7 @@ test('shows live leftover and ready recipe counts in navigation', async ({
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   const leftoversLink = navigation.getByRole('link', { name: /Leftovers/ });
   const recipesLink = navigation.getByRole('link', { name: /Recipes/ });
 
@@ -326,18 +356,14 @@ test('shows live leftover and ready recipe counts in navigation', async ({
     recipesLink.getByLabel(`${readyCount} ready recipes`)
   ).toHaveText(readyCount ?? '');
 
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   await leftoversLink.click();
   await page.getByRole('button', { name: 'Add leftovers' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
   await dialog.getByLabel('Dish name').fill('Badge test leftovers');
   await dialog.getByRole('button', { name: 'Add leftovers' }).click();
 
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   await expect(
     navigation
       .getByRole('link', { name: /Leftovers/ })
@@ -356,6 +382,9 @@ test('uses My Kitchen as the inventory dashboard', async ({ page }) => {
   ).toBeVisible();
   const summary = page.getByRole('region', { name: 'Kitchen summary' });
   await expect(summary.getByRole('link')).toHaveCount(4);
+  await expect(summary.getByRole('link').first()).toHaveText(
+    /^\d+ leftovers stored$/
+  );
   await expect(
     summary.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveAttribute('href', '/leftovers');
@@ -818,7 +847,7 @@ test('organizes cooking actions into a grouped list with a sidebar index', async
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Toggle Recipes menu' }).click();
+  await openNavigationMenu(page, 'Recipes');
   await expect(
     page.getByRole('link', { name: 'Cooking wiki', exact: true })
   ).toHaveAttribute('href', '/cooking-actions');
@@ -965,6 +994,8 @@ test('shows recipe ingredients and required tools as separate cards', async ({
   const detailsCard = page
     .getByRole('heading', { level: 2, name: 'Recipe details' })
     .locator('..');
+  await expect(detailsCard).toBeVisible();
+  await expect(preview).toBeVisible();
   const [previewBox, detailsBox] = await Promise.all([
     preview.boundingBox(),
     detailsCard.boundingBox(),
@@ -2571,6 +2602,9 @@ test('keeps long inventory names inside location tiles', async ({ page }) => {
     .getByRole('navigation', { name: 'Menu' })
     .getByRole('link', { name: 'Locations' })
     .click();
+  await expect(
+    page.getByRole('heading', { name: 'Locations', exact: true, level: 1 })
+  ).toBeVisible();
   const pantryCard = page.getByRole('article').filter({ hasText: 'Pantry' });
   await expect(pantryCard.getByText(longName, { exact: true })).toBeVisible();
   await expect(
@@ -2839,7 +2873,8 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit quantity for Butter' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Edit Butter quantity' });
-  await dialog.getByRole('radio', { name: 'Imperial' }).check();
+  await dialog.getByText('Imperial', { exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: 'Imperial' })).toBeChecked();
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('lb');
@@ -2856,13 +2891,18 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   const eggsDialog = page.getByRole('dialog', {
     name: 'Edit Eggs quantity',
   });
-  await eggsDialog.getByRole('radio', { name: 'Count' }).check();
+  await expect(eggsDialog).toBeVisible();
+  await eggsDialog.getByText('Count', { exact: true }).click();
+  await expect(eggsDialog.getByRole('radio', { name: 'Count' })).toBeChecked();
   await expect(
     eggsDialog.getByRole('combobox', { name: 'Unit', exact: true })
   ).toHaveCount(0);
   await eggsDialog.getByLabel('Total quantity').fill('12');
   await eggsDialog.getByLabel('Quantity remaining').fill('6');
-  await eggsDialog.getByRole('radio', { name: 'Percentage' }).check();
+  await eggsDialog.getByText('Percentage', { exact: true }).click();
+  await expect(
+    eggsDialog.getByRole('radio', { name: 'Percentage' })
+  ).toBeChecked();
   await expect(
     eggsDialog.getByRole('slider', { name: 'Percentage remaining' })
   ).toHaveValue('50');

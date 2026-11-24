@@ -14,6 +14,9 @@
     "./package.json": "./package.json"
   },
   "nx": {
+    "targets": {
+      "lint": {}
+    },
     "tags": [
       "type:contracts",
       "scope:shared"

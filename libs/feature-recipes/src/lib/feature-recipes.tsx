@@ -375,14 +375,14 @@ export function HomePage({
           <span className={styles.summaryValue}>
             <Snowflake aria-hidden="true" size={22} />
             <strong>{leftovers.length}</strong>
-          </span>
+          </span>{' '}
           <span>leftovers stored</span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
           <span className={styles.summaryValue}>
             <CheckCircle2 aria-hidden="true" size={22} />
             <strong>{readyRecipeCount}</strong>
-          </span>
+          </span>{' '}
           <span>ready to cook</span>
         </Link>
       </section>
@@ -406,7 +406,7 @@ export function HomePage({
             <span className={styles.summaryValue}>
               <CalendarPlus aria-hidden="true" size={22} />
               <strong>{plannedMealCount}</strong>
-            </span>
+            </span>{' '}
             <span>meals planned this week</span>
           </Link>
           <Link
@@ -416,7 +416,7 @@ export function HomePage({
             <span className={styles.summaryValue}>
               <ShoppingCart aria-hidden="true" size={22} />
               <strong>{shoppingListItemCount}</strong>
-            </span>
+            </span>{' '}
             <span>shopping list items</span>
           </Link>
         </div>
@@ -441,7 +441,7 @@ export function HomePage({
             <span className={styles.summaryValue}>
               <XCircle aria-hidden="true" size={22} />
               <strong>{outOfStockIngredients.length}</strong>
-            </span>
+            </span>{' '}
             <span>ingredients out of stock</span>
           </Link>
           <Link
@@ -451,7 +451,7 @@ export function HomePage({
             <span className={styles.summaryValue}>
               <AlertCircle aria-hidden="true" size={22} />
               <strong>{lowStockIngredientCount}</strong>
-            </span>
+            </span>{' '}
             <span>ingredients running low</span>
           </Link>
         </div>

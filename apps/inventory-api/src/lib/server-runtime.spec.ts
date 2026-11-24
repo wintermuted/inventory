@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 import {
   registerShutdownHandlers,
@@ -6,6 +9,28 @@ import {
 } from './server-runtime.js';
 
 describe('server runtime lifecycle', () => {
+  it('loads the production entry through vite-node before checking its mode', () => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        createRequire(import.meta.url).resolve('vite-node/cli'),
+        fileURLToPath(new URL('../server.ts', import.meta.url)),
+      ],
+      {
+        cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+        env: { ...process.env, INVENTORY_API_MODE: 'development' },
+        encoding: 'utf8',
+        timeout: 10_000,
+      }
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stderr).toContain(
+      'Use server.dev.ts for the local development API server.'
+    );
+  }, 15_000);
+
   it('starts and stops an HTTP server', async () => {
     const server = createServer((_request, response) => {
       response.end('ok');

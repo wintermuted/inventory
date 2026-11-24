@@ -66,6 +66,8 @@ npm run db:down
 npm test
 npm run typecheck
 npm run lint
+npm run format:check
+npm run format
 npm run build
 npm run e2e
 npm run graph
@@ -83,6 +85,21 @@ to manage the local Docker PostgreSQL instance, and set
 before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 
 CI runs the validation targets for pull requests.
+
+Lint targets use Oxlint, including native TypeScript, React hooks, and
+accessibility rules. A local ESLint-free plugin enforces Nx project tags,
+import boundaries, and cycles. Run lint through Nx
+(`npm run lint` or `npx nx lint <project>`) so the boundary rule has the project
+graph it requires; a missing graph is an error rather than a skipped check.
+ESLint and its compatibility plugins are not installed. Playwright-specific
+lint rules and React's `no-typos` have been retired; the browser suites and
+CI's focused-test prohibition remain.
+
+Oxfmt handles formatting with the existing single quotes, 80-column width, and
+ES5 trailing commas. Pass paths to `npm run format -- <paths>` to avoid
+unrelated formatting changes. The infrastructure workflow uses the same
+Oxfmt configuration to check its existing infrastructure/documentation file
+selection.
 
 The GitHub Copilot app installs locked npm dependencies when a session is
 created. Its **Run PWA** script starts the web app and opens the detected local
