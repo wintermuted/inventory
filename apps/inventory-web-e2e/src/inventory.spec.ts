@@ -1,28 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function navigateToMyRecipes(page: Page) {
+async function openNavigationMenu(page: Page, name: 'Recipes' | 'My Kitchen') {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
   const toggle = navigation.getByRole('button', {
-    name: 'Toggle Recipes menu',
+    name: `Toggle ${name} menu`,
   });
+  // Keep the pointer inside the group so it cannot dismiss the menu on the way to a link.
+  await toggle.hover();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.press('Enter');
   }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  return navigation;
+}
+
+async function navigateToMyRecipes(page: Page) {
+  const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'My Recipes' }).click();
 }
 
 async function navigateToCookbooks(page: Page) {
-  const navigation = page.getByRole('navigation', {
-    name: 'Primary navigation',
-  });
-  const toggle = navigation.getByRole('button', {
-    name: 'Toggle Recipes menu',
-  });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.press('Enter');
-  }
+  const navigation = await openNavigationMenu(page, 'Recipes');
   await navigation.getByRole('link', { name: 'Cookbooks' }).click();
 }
 
@@ -36,15 +36,7 @@ async function navigateToKitchenPage(
     Locations: '/locations',
     Tools: '/tools',
   }[destination];
-  const navigation = page.getByRole('navigation', {
-    name: 'Primary navigation',
-  });
-  const toggle = navigation.getByRole('button', {
-    name: 'Toggle My Kitchen menu',
-  });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.press('Enter');
-  }
+  const navigation = await openNavigationMenu(page, 'My Kitchen');
   await navigation.locator(`a[href="${destinationPath}"]`).click();
 }
 
@@ -295,9 +287,7 @@ test('shows live leftover and ready recipe counts in navigation', async ({
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
   });
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   const leftoversLink = navigation.getByRole('link', { name: /Leftovers/ });
   const recipesLink = navigation.getByRole('link', { name: /Recipes/ });
 
@@ -327,18 +317,14 @@ test('shows live leftover and ready recipe counts in navigation', async ({
     recipesLink.getByLabel(`${readyCount} ready recipes`)
   ).toHaveText(readyCount ?? '');
 
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   await leftoversLink.click();
   await page.getByRole('button', { name: 'Add leftovers' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add leftovers' });
   await dialog.getByLabel('Dish name').fill('Badge test leftovers');
   await dialog.getByRole('button', { name: 'Add leftovers' }).click();
 
-  await navigation
-    .getByRole('button', { name: 'Toggle My Kitchen menu' })
-    .click();
+  await openNavigationMenu(page, 'My Kitchen');
   await expect(
     navigation
       .getByRole('link', { name: /Leftovers/ })
@@ -822,7 +808,7 @@ test('organizes cooking actions into a grouped list with a sidebar index', async
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Toggle Recipes menu' }).click();
+  await openNavigationMenu(page, 'Recipes');
   await expect(
     page.getByRole('link', { name: 'Cooking wiki', exact: true })
   ).toHaveAttribute('href', '/cooking-actions');
@@ -2843,7 +2829,9 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit quantity for Butter' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Edit Butter quantity' });
-  await dialog.getByRole('radio', { name: 'Imperial' }).check();
+  await test.step('Select Imperial units for Butter', async () => {
+    await dialog.getByRole('radio', { name: 'Imperial' }).check();
+  });
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('lb');
@@ -2860,13 +2848,17 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   const eggsDialog = page.getByRole('dialog', {
     name: 'Edit Eggs quantity',
   });
-  await eggsDialog.getByRole('radio', { name: 'Count' }).check();
+  await test.step('Select Count units for Eggs', async () => {
+    await eggsDialog.getByRole('radio', { name: 'Count' }).check();
+  });
   await expect(
     eggsDialog.getByRole('combobox', { name: 'Unit', exact: true })
   ).toHaveCount(0);
   await eggsDialog.getByLabel('Total quantity').fill('12');
   await eggsDialog.getByLabel('Quantity remaining').fill('6');
-  await eggsDialog.getByRole('radio', { name: 'Percentage' }).check();
+  await test.step('Select Percentage remaining for Eggs', async () => {
+    await eggsDialog.getByRole('radio', { name: 'Percentage' }).check();
+  });
   await expect(
     eggsDialog.getByRole('slider', { name: 'Percentage remaining' })
   ).toHaveValue('50');
