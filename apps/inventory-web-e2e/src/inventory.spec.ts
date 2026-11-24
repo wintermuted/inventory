@@ -140,6 +140,7 @@ test('links the Home summary cards to their full views', async ({ page }) => {
   const readyRecipes = cookingOverview.getByRole('link', {
     name: /\d+ ready to cook/,
   });
+  await expect(readyRecipes).toHaveText(/^\d+ ready to cook$/);
   await expect(cookingOverview.getByRole('link')).toHaveCount(2);
   await expect(cookingOverview.getByRole('link').first()).toContainText(
     'leftovers stored'
@@ -356,6 +357,9 @@ test('uses My Kitchen as the inventory dashboard', async ({ page }) => {
   ).toBeVisible();
   const summary = page.getByRole('region', { name: 'Kitchen summary' });
   await expect(summary.getByRole('link')).toHaveCount(4);
+  await expect(summary.getByRole('link').first()).toHaveText(
+    /^\d+ leftovers stored$/
+  );
   await expect(
     summary.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveAttribute('href', '/leftovers');

@@ -93,7 +93,7 @@ describe('HomePage', () => {
       within(cookingOverview)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['0leftovers stored', '0ready to cook']);
+    ).toEqual(['0 leftovers stored', '0 ready to cook']);
     const readyCard = screen.getByRole('link', { name: '0 ready to cook' });
     expect(cookingOverview.contains(readyCard)).toBe(true);
     expect(readyCard.getAttribute('href')).toBe('/recipes');
@@ -121,7 +121,7 @@ describe('HomePage', () => {
       within(mealPlanSection)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['0meals planned this week', '0shopping list items']);
+    ).toEqual(['0 meals planned this week', '0 shopping list items']);
     expect(mealPlanSection.contains(shoppingCard)).toBe(true);
     expect(shoppingCard.getAttribute('href')).toBe('/meal-plan/shopping-list');
     expect(shoppingCard.querySelector('svg')?.getAttribute('class')).toContain(
