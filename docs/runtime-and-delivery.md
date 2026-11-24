@@ -236,6 +236,12 @@ SWC core/register/helpers are aligned with their peer ranges. Major Nx and
 toolchain migrations remain separate until verified migration access works.
 Do not disable provenance or TLS verification to perform those migrations.
 
+DOM-based unit suites use jsdom 31, whose Node 24 engine minimum is 24.15.0.
+Its canvas backend is optional and is not installed directly by this workspace;
+browser layout and rendering coverage remains in Playwright. Keep
+TypeScript-ESLint on stable releases compatible with the selected TypeScript
+and ESLint versions rather than following a prerelease `latest` tag.
+
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
 Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and publish into the `gh-pages` branch only for branches in the same repository ([preview-pages.yml:17](../.github/workflows/preview-pages.yml#L17), [preview-pages.yml:30](../.github/workflows/preview-pages.yml#L30)).
