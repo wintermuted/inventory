@@ -1672,54 +1672,70 @@ export async function confirmGuestInventoryImport(
     return;
   }
   const mutations: PendingLocalMutation[] = [
-    ...guestSnapshot.ingredients.map((record): PendingLocalMutation => ({
-      entityType: 'ingredient',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.tools.map((record): PendingLocalMutation => ({
-      entityType: 'tool',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.recipes.map((record): PendingLocalMutation => ({
-      entityType: 'recipe',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.recipeBooks.map((record): PendingLocalMutation => ({
-      entityType: 'recipeBook',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.leftovers.map((record): PendingLocalMutation => ({
-      entityType: 'leftover',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.locations.map((record): PendingLocalMutation => ({
-      entityType: 'location',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.mealPlanEntries.map((record): PendingLocalMutation => ({
-      entityType: 'mealPlanEntry',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.mealPlanCandidates.map((record): PendingLocalMutation => ({
-      entityType: 'mealPlanCandidate',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
+    ...guestSnapshot.ingredients.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'ingredient',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.tools.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'tool',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.recipes.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'recipe',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.recipeBooks.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'recipeBook',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.leftovers.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'leftover',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.locations.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'location',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.mealPlanEntries.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'mealPlanEntry',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
+    ...guestSnapshot.mealPlanCandidates.map(
+      (record): PendingLocalMutation => ({
+        entityType: 'mealPlanCandidate',
+        entityId: record.id,
+        operation: 'put',
+        payload: record,
+      })
+    ),
   ];
   const database = await getDatabase();
   await commitLocalMutations(database, mutations, 'confirmed');
@@ -2043,10 +2059,10 @@ async function seedStarterCatalog(
         supersededStarterImageUrls.has(ingredient.imageUrl));
     const starterImageUrl =
       version < 37 && shouldUpdateStarterImage
-        ? (starterIngredients.find(
+        ? starterIngredients.find(
             ({ name }) => normalizeName(name) === ingredient.normalizedName
-          )?.imageUrl ?? null)
-        : (ingredient.imageUrl ?? null);
+          )?.imageUrl ?? null
+        : ingredient.imageUrl ?? null;
     if (
       !Array.isArray(ingredient.tags) ||
       !ingredient.location ||
@@ -2190,7 +2206,7 @@ async function seedStarterCatalog(
     const starterImageUrl =
       version < 37 && starterRecipe?.imageUrl && !recipe.imageUrl
         ? starterRecipe.imageUrl
-        : (recipe.imageUrl ?? null);
+        : recipe.imageUrl ?? null;
     const ingredientCount = Math.max(
       recipe.ingredientQuantities?.length ?? 0,
       1
@@ -2239,20 +2255,20 @@ async function seedStarterCatalog(
         servings:
           Number.isInteger(recipe.servings) && recipe.servings > 0
             ? recipe.servings
-            : (starterRecipe?.servings ?? 2),
+            : starterRecipe?.servings ?? 2,
         prepTimeMinutes:
           Number.isInteger(recipe.prepTimeMinutes) && recipe.prepTimeMinutes > 0
             ? recipe.prepTimeMinutes
-            : (starterRecipe?.prepTimeMinutes ?? 10),
+            : starterRecipe?.prepTimeMinutes ?? 10,
         cookTimeMinutes:
           Number.isInteger(recipe.cookTimeMinutes) && recipe.cookTimeMinutes > 0
             ? recipe.cookTimeMinutes
-            : (starterRecipe?.cookTimeMinutes ?? 30),
+            : starterRecipe?.cookTimeMinutes ?? 30,
         estimatedCostPerServing:
           Number.isFinite(recipe.estimatedCostPerServing) &&
           recipe.estimatedCostPerServing > 0
             ? recipe.estimatedCostPerServing
-            : (starterRecipe?.estimatedCostPerServing ?? 2.5),
+            : starterRecipe?.estimatedCostPerServing ?? 2.5,
         ingredientQuantities: Array.isArray(recipe.ingredientQuantities)
           ? recipe.ingredientQuantities.map((amount) => ({
               ...amount,
@@ -2263,28 +2279,28 @@ async function seedStarterCatalog(
                   : ingredientCostFallback,
             }))
           : starterRecipe
-            ? starterRecipe.ingredientQuantities.map((amount) => ({
-                ingredientId: resolveIds(
-                  [amount.ingredient],
-                  ingredientIds,
-                  'ingredient'
-                )[0],
-                quantity: amount.quantity,
-                unit: amount.unit,
-                estimatedCost:
-                  Math.round(
-                    (starterRecipe.estimatedCostPerServing *
-                      starterRecipe.servings *
-                      100) /
-                      starterRecipe.ingredientQuantities.length
-                  ) / 100,
-              }))
-            : selectedIngredientIds.map((ingredientId) => ({
-                ingredientId,
-                quantity: 1,
-                unit: 'item',
-                estimatedCost: ingredientCostFallback,
-              })),
+          ? starterRecipe.ingredientQuantities.map((amount) => ({
+              ingredientId: resolveIds(
+                [amount.ingredient],
+                ingredientIds,
+                'ingredient'
+              )[0],
+              quantity: amount.quantity,
+              unit: amount.unit,
+              estimatedCost:
+                Math.round(
+                  (starterRecipe.estimatedCostPerServing *
+                    starterRecipe.servings *
+                    100) /
+                    starterRecipe.ingredientQuantities.length
+                ) / 100,
+            }))
+          : selectedIngredientIds.map((ingredientId) => ({
+              ingredientId,
+              quantity: 1,
+              unit: 'item',
+              estimatedCost: ingredientCostFallback,
+            })),
       });
     }
   }
@@ -2562,15 +2578,15 @@ export async function addMealPlanEntry(
     itemType === 'recipe'
       ? await database.get('recipes', itemId)
       : itemType === 'leftover'
-        ? await database.get('leftovers', itemId)
-        : await database.get('ingredients', itemId);
+      ? await database.get('leftovers', itemId)
+      : await database.get('ingredients', itemId);
   if (!item) {
     throw new Error(
       itemType === 'recipe'
         ? 'Recipe not found.'
         : itemType === 'leftover'
-          ? 'Leftover not found.'
-          : 'Ingredient not found.'
+        ? 'Leftover not found.'
+        : 'Ingredient not found.'
     );
   }
   const id = createId('meal-plan');
@@ -3254,7 +3270,7 @@ export async function addTool(
     location: resolvedLocation,
     imageUrl: resolvedImageUrl,
     capacityMeasurementSystem: isContainer
-      ? (capacityMeasurementSystem ?? 'metric')
+      ? capacityMeasurementSystem ?? 'metric'
       : null,
     capacityUnit: isContainer ? capacityUnit : null,
     capacity: isContainer ? capacity : null,
@@ -3395,7 +3411,7 @@ export async function updateTool(
     location,
     imageUrl: validateImageUrl(draft.imageUrl),
     capacityMeasurementSystem: isContainer
-      ? (draft.capacityMeasurementSystem ?? 'metric')
+      ? draft.capacityMeasurementSystem ?? 'metric'
       : null,
     capacityUnit: isContainer ? draft.capacityUnit : null,
     capacity: isContainer ? draft.capacity : null,
@@ -3782,23 +3798,27 @@ export async function deleteRecipe(id: string): Promise<void> {
     },
     ...entries
       .filter((entry) => entry.itemType === 'recipe' && entry.itemId === id)
-      .map((entry): PendingLocalMutation => ({
-        entityType: 'mealPlanEntry',
-        entityId: entry.id,
-        operation: 'delete',
-        payload: null,
-      })),
+      .map(
+        (entry): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: entry.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
     ...candidates
       .filter(
         (candidate) =>
           candidate.itemType === 'recipe' && candidate.itemId === id
       )
-      .map((candidate): PendingLocalMutation => ({
-        entityType: 'mealPlanCandidate',
-        entityId: candidate.id,
-        operation: 'delete',
-        payload: null,
-      })),
+      .map(
+        (candidate): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: candidate.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
   ];
   for (const book of books.filter((candidate) =>
     candidate.chapters.some((chapter) => chapter.recipeIds.includes(id))
@@ -3932,23 +3952,27 @@ export async function deleteLeftover(id: string): Promise<void> {
     },
     ...entries
       .filter((entry) => entry.itemType === 'leftover' && entry.itemId === id)
-      .map((entry): PendingLocalMutation => ({
-        entityType: 'mealPlanEntry',
-        entityId: entry.id,
-        operation: 'delete',
-        payload: null,
-      })),
+      .map(
+        (entry): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: entry.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
     ...candidates
       .filter(
         (candidate) =>
           candidate.itemType === 'leftover' && candidate.itemId === id
       )
-      .map((candidate): PendingLocalMutation => ({
-        entityType: 'mealPlanCandidate',
-        entityId: candidate.id,
-        operation: 'delete',
-        payload: null,
-      })),
+      .map(
+        (candidate): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: candidate.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
   ]);
 }
 
@@ -4085,54 +4109,70 @@ export async function resetInventory(): Promise<void> {
   if (activePartition.kind === 'account') {
     const snapshot = await loadInventory();
     await commitLocalMutations(database, [
-      ...snapshot.ingredients.map((record): PendingLocalMutation => ({
-        entityType: 'ingredient',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.tools.map((record): PendingLocalMutation => ({
-        entityType: 'tool',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.recipes.map((record): PendingLocalMutation => ({
-        entityType: 'recipe',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.recipeBooks.map((record): PendingLocalMutation => ({
-        entityType: 'recipeBook',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.leftovers.map((record): PendingLocalMutation => ({
-        entityType: 'leftover',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.locations.map((record): PendingLocalMutation => ({
-        entityType: 'location',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.mealPlanEntries.map((record): PendingLocalMutation => ({
-        entityType: 'mealPlanEntry',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
-      ...snapshot.mealPlanCandidates.map((record): PendingLocalMutation => ({
-        entityType: 'mealPlanCandidate',
-        entityId: record.id,
-        operation: 'delete',
-        payload: null,
-      })),
+      ...snapshot.ingredients.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'ingredient',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.tools.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'tool',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.recipes.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'recipe',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.recipeBooks.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'recipeBook',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.leftovers.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'leftover',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.locations.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'location',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.mealPlanEntries.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'mealPlanEntry',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
+      ...snapshot.mealPlanCandidates.map(
+        (record): PendingLocalMutation => ({
+          entityType: 'mealPlanCandidate',
+          entityId: record.id,
+          operation: 'delete',
+          payload: null,
+        })
+      ),
     ]);
     return;
   }
