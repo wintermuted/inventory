@@ -2825,19 +2825,26 @@ test('opens stable ingredient, tool, and location detail links', async ({
 });
 
 test('tracks total and remaining ingredient quantities', async ({ page }) => {
+  page.on('pageerror', (error) => console.error(error));
   await navigateToKitchenPage(page, 'Ingredients');
   await page.getByRole('button', { name: 'Edit quantity for Butter' }).click();
+  console.info('Quantity: Butter dialog opened');
 
   const dialog = page.getByRole('dialog', { name: 'Edit Butter quantity' });
   await test.step('Select Imperial units for Butter', async () => {
     await dialog.getByRole('radio', { name: 'Imperial' }).check();
   });
+  console.info('Quantity: Imperial selected');
   await dialog
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption('lb');
+  console.info('Quantity: pounds selected');
   await dialog.getByLabel('Total quantity').fill('2');
+  console.info('Quantity: Butter total filled');
   await dialog.getByLabel('Quantity remaining').fill('0.5');
+  console.info('Quantity: Butter remaining filled');
   await dialog.getByRole('button', { name: 'Save quantity' }).click();
+  console.info('Quantity: Butter saved');
 
   await expect(dialog).toBeHidden();
   await expect(
@@ -2845,25 +2852,31 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   ).toContainText('0.5 of 2 lb remaining');
 
   await page.getByRole('button', { name: 'Edit quantity for Eggs' }).click();
+  console.info('Quantity: Eggs dialog opened');
   const eggsDialog = page.getByRole('dialog', {
     name: 'Edit Eggs quantity',
   });
   await test.step('Select Count units for Eggs', async () => {
     await eggsDialog.getByRole('radio', { name: 'Count' }).check();
   });
+  console.info('Quantity: Count selected');
   await expect(
     eggsDialog.getByRole('combobox', { name: 'Unit', exact: true })
   ).toHaveCount(0);
   await eggsDialog.getByLabel('Total quantity').fill('12');
+  console.info('Quantity: Eggs total filled');
   await eggsDialog.getByLabel('Quantity remaining').fill('6');
+  console.info('Quantity: Eggs remaining filled');
   await test.step('Select Percentage remaining for Eggs', async () => {
     await eggsDialog.getByRole('radio', { name: 'Percentage' }).check();
   });
+  console.info('Quantity: Percentage selected');
   await expect(
     eggsDialog.getByRole('slider', { name: 'Percentage remaining' })
   ).toHaveValue('50');
   await expect(eggsDialog.getByText('Estimated: 6 units')).toBeVisible();
   await eggsDialog.getByRole('button', { name: 'Save quantity' }).click();
+  console.info('Quantity: Eggs saved');
 
   await expect(eggsDialog).toBeHidden();
   await expect(
