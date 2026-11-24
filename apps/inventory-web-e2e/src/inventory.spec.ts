@@ -8,7 +8,7 @@ async function navigateToMyRecipes(page: Page) {
     name: 'Toggle Recipes menu',
   });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
+    await toggle.press('Enter');
   }
   await navigation.getByRole('link', { name: 'My Recipes' }).click();
 }
@@ -21,7 +21,7 @@ async function navigateToCookbooks(page: Page) {
     name: 'Toggle Recipes menu',
   });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
+    await toggle.press('Enter');
   }
   await navigation.getByRole('link', { name: 'Cookbooks' }).click();
 }
@@ -43,7 +43,7 @@ async function navigateToKitchenPage(
     name: 'Toggle My Kitchen menu',
   });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-    await toggle.click();
+    await toggle.press('Enter');
   }
   await navigation.locator(`a[href="${destinationPath}"]`).click();
 }
