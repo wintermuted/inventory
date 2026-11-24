@@ -50,7 +50,8 @@
           },
           "{workspaceRoot}/.oxlintrc.json",
           "{workspaceRoot}/tools/oxlint-nx-plugin.cjs",
-          "{workspaceRoot}/nx.json"
+          "{workspaceRoot}/nx.json",
+          "{workspaceRoot}/libs/*/package.json"
         ]
       }
     },
