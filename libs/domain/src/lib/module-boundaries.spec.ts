@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url';
 const workspaceRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
 describe('Oxlint module boundaries', () => {
-  it('allows domain-local imports and rejects data-access imports', () => {
+  it('allows local imports and enforces cycles and tag constraints', () => {
     const fixtureDirectory = mkdtempSync(
       join(workspaceRoot, 'libs/domain/.oxlint-fixtures-')
     );
-    const lint = (name: string, source: string) => {
-      const path = join(fixtureDirectory, name);
+    const uiFixtureDirectory = mkdtempSync(
+      join(workspaceRoot, 'libs/ui/.oxlint-fixtures-')
+    );
+    const lint = (directory: string, name: string, source: string) => {
+      const path = join(directory, name);
       writeFileSync(path, source);
       const result = spawnSync(
         process.execPath,
@@ -30,20 +33,48 @@ describe('Oxlint module boundaries', () => {
     };
 
     try {
-      const allowed = lint('allowed.ts', "import '../src/index';\n");
+      const allowed = lint(
+        fixtureDirectory,
+        'allowed.ts',
+        "import '../src/index';\n"
+      );
       expect(allowed.status, allowed.stdout + allowed.stderr).toBe(0);
 
       const forbidden = lint(
+        fixtureDirectory,
         'forbidden.ts',
         "import '@inventory/data-access';\n"
       );
       expect(forbidden.status, forbidden.stdout + forbidden.stderr).toBe(1);
-      expect(forbidden.stdout).toContain('@nx/enforce-module-boundaries');
-      expect(forbidden.stdout).toContain(
-        'A project tagged with "type:domain" can only depend on libs tagged with "type:domain"'
+      expect(JSON.parse(forbidden.stdout).diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: '@nx(enforce-module-boundaries)',
+          message: expect.stringContaining(
+            'Circular dependency between "@inventory/domain" and "@inventory/data-access"'
+          ),
+        })
+      );
+
+      const forbiddenUiImport = lint(
+        uiFixtureDirectory,
+        'forbidden.ts',
+        "import '@inventory/data-access';\n"
+      );
+      expect(
+        forbiddenUiImport.status,
+        forbiddenUiImport.stdout + forbiddenUiImport.stderr
+      ).toBe(1);
+      expect(JSON.parse(forbiddenUiImport.stdout).diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: '@nx(enforce-module-boundaries)',
+          message: expect.stringContaining(
+            'A project tagged with "type:ui" can only depend on libs tagged with'
+          ),
+        })
       );
     } finally {
       rmSync(fixtureDirectory, { recursive: true, force: true });
+      rmSync(uiFixtureDirectory, { recursive: true, force: true });
     }
   }, 30_000);
 });
