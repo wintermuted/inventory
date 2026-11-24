@@ -12,6 +12,8 @@ npm run dev            # Start inventory-web and the local API together
 npm run build          # Build all projects
 npm run typecheck      # Type-check all projects
 npm run lint           # Lint all projects
+npm run format:check   # Check formatting with Oxfmt
+npm run format         # Format with Oxfmt; pass paths to limit changes
 npm test               # Run all Vitest suites
 npm run e2e            # Run Playwright critical flows in Chromium
 npm run graph          # Open the Nx project graph
@@ -32,16 +34,16 @@ npx nx e2e @inventory/inventory-web-e2e
 
 Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
 
-| Change                                                     | Read first                                                        | Minimum validation                           |
-| ---------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
-| Domain type, validation, matching, shopping, or cost logic | `libs/domain/AGENTS.md`, `docs/domain-and-data.md`                | `npx nx test @inventory/domain`              |
-| IndexedDB store, migration, seed, or repository operation  | `libs/data-access/AGENTS.md`, `docs/domain-and-data.md`           | Domain and data-access tests                 |
-| Ingredient, tool, location, or leftover UI                 | `libs/feature-inventory/`, app route wiring                       | Feature test, app typecheck, relevant E2E    |
-| Recipe, discovery, book, tag, or meal-plan UI              | `libs/feature-recipes/`, app route wiring                         | Feature test, app typecheck, relevant E2E    |
-| Route, shell, PWA, or application composition              | `apps/inventory-web/`, `libs/ui/`, `docs/runtime-and-delivery.md` | App/UI tests, build, relevant E2E            |
-| Playwright scenario or visible workflow                    | `apps/inventory-web-e2e/AGENTS.md`                                | Targeted or full E2E project                 |
-| CI, Pages, or preview behavior                             | `.github/workflows/`, `docs/runtime-and-delivery.md`              | YAML review and relevant local build         |
-| Architecture or agent guidance                             | `docs/README.md`, `AGENTS.md`                                     | Prettier, links, Mermaid, `git diff --check` |
+| Change                                                     | Read first                                                        | Minimum validation                        |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------- |
+| Domain type, validation, matching, shopping, or cost logic | `libs/domain/AGENTS.md`, `docs/domain-and-data.md`                | `npx nx test @inventory/domain`           |
+| IndexedDB store, migration, seed, or repository operation  | `libs/data-access/AGENTS.md`, `docs/domain-and-data.md`           | Domain and data-access tests              |
+| Ingredient, tool, location, or leftover UI                 | `libs/feature-inventory/`, app route wiring                       | Feature test, app typecheck, relevant E2E |
+| Recipe, discovery, book, tag, or meal-plan UI              | `libs/feature-recipes/`, app route wiring                         | Feature test, app typecheck, relevant E2E |
+| Route, shell, PWA, or application composition              | `apps/inventory-web/`, `libs/ui/`, `docs/runtime-and-delivery.md` | App/UI tests, build, relevant E2E         |
+| Playwright scenario or visible workflow                    | `apps/inventory-web-e2e/AGENTS.md`                                | Targeted or full E2E project              |
+| CI, Pages, or preview behavior                             | `.github/workflows/`, `docs/runtime-and-delivery.md`              | YAML review and relevant local build      |
+| Architecture or agent guidance                             | `docs/README.md`, `AGENTS.md`                                     | Oxfmt, links, Mermaid, `git diff --check` |
 
 ## Testing
 
@@ -92,7 +94,11 @@ Scoped instructions exist in `libs/domain/`, `libs/data-access/`, and
 
 ## Code Style
 
-- Keep TypeScript strict and preserve the existing ESLint and Prettier output.
+- Keep TypeScript strict and follow the Oxlint and Oxfmt configuration.
+- Run lint through Nx so module boundaries have a cached project graph.
+  ESLint remains a compatibility dependency for JavaScript rules, not a lint
+  runner. Prettier remains only for the unchanged infrastructure workflow until
+  its formatter-command replacement is approved.
 - Use PascalCase for React components and domain interfaces, camelCase for
   functions and values, and stable prefixed IDs for persisted relationships.
 - Keep domain functions deterministic and framework-independent.

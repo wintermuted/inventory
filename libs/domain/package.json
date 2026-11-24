@@ -14,6 +14,46 @@
     "./package.json": "./package.json"
   },
   "nx": {
+    "targets": {
+      "lint": {},
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "fileset": "{projectRoot}/tsconfig.spec.json",
+            "dependencies": true
+          },
+          {
+            "fileset": "{projectRoot}/tsconfig.storybook.json",
+            "dependencies": true
+          },
+          {
+            "json": "{workspaceRoot}/tsconfig.json",
+            "fields": [
+              "compilerOptions"
+            ]
+          },
+          {
+            "externalDependencies": [
+              "vitest",
+              "oxlint",
+              "@nx/eslint-plugin"
+            ]
+          },
+          {
+            "env": "CI"
+          },
+          {
+            "dependentTasksOutputFiles": "**/*.js",
+            "transitive": true
+          },
+          "{workspaceRoot}/.oxlintrc.json",
+          "{workspaceRoot}/tools/oxlint-nx-plugin.cjs",
+          "{workspaceRoot}/nx.json"
+        ]
+      }
+    },
     "tags": [
       "type:domain",
       "scope:shared"
