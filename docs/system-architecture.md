@@ -53,6 +53,7 @@ flowchart TD
     Inventory[feature-inventory]
     Recipes[feature-recipes]
     UI[ui]
+    Staging[ui-staging]
     Data[data-access]
     Contracts[sync-contracts]
     Api[inventory-api]
@@ -68,8 +69,10 @@ flowchart TD
     Web --> Data
     Web --> Domain
     Inventory --> UI
+    Inventory --> Staging
     Inventory --> Domain
     Recipes --> UI
+    UI --> Staging
     Recipes --> Domain
     Data --> Domain
     Data --> Contracts
@@ -82,12 +85,20 @@ flowchart TD
     Data --> Browser
 
     classDef project fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Web,E2E,Inventory,Recipes,UI,Data,Contracts,Api,BackendData,Domain,Theme,Browser project
+    class Web,E2E,Inventory,Recipes,UI,Staging,Data,Contracts,Api,BackendData,Domain,Theme,Browser project
 ```
 
 The dependency declarations encode this direction: the web app depends on its runtime libraries; feature libraries depend on domain and UI; browser data access depends on domain and sync contracts; the backend application core depends on backend data access and sync contracts; backend data access depends on domain and sync contracts; sync contracts depend on domain; and domain has no internal workspace dependency ([apps/inventory-web/package.json:8](../apps/inventory-web/package.json#L8), [inventory-api/package.json:22](../apps/inventory-api/package.json#L22), [backend-data-access/package.json:22](../libs/backend-data-access/package.json#L22), [data-access/package.json:22](../libs/data-access/package.json#L22), [sync-contracts/package.json:22](../libs/sync-contracts/package.json#L22)). The web app also imports the external `@wintermuted/ui-theme` stylesheet before applying its own composition styles ([styles.css:1](../apps/inventory-web/src/styles.css#L1)).
 
 ## Core components
+
+The private [`ui-staging`](../libs/ui-staging/README.md) library holds React-only
+presentation and disclosure behavior for a future, separately authorized
+transfer to `wintermuted/wintermuted-ui`. UI and inventory-feature adapters
+provide route links, kitchen copy, icons, and existing composition classes.
+Staging imports neither application libraries nor styles and is not published.
+The app shell and search remain Inventory-owned; theme styles still come from
+`@wintermuted/ui-theme`.
 
 | Component                  | Responsibility                                                                                                                                               | Evidence                                                                                                                                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
