@@ -1,5 +1,37 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test('preserves preview fallback and breadcrumb navigation through staged UI', async ({
+  page,
+}) => {
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'image'
+      ? route.abort()
+      : route.continue()
+  );
+  await page.goto('/ingredients');
+  await expect(
+    page.getByRole('heading', { name: 'Ingredients', level: 1 })
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Butter', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Butter', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Butter image placeholder' })
+  ).toBeVisible();
+  await expect(
+    page.getByText('No preview image', { exact: true })
+  ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Ingredients', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Ingredients', level: 1 })
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/ingredients$/);
+});
+
 async function openNavigationMenu(page: Page, name: 'Recipes' | 'My Kitchen') {
   const navigation = page.getByRole('navigation', {
     name: 'Primary navigation',
