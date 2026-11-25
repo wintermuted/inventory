@@ -3,6 +3,7 @@
   "compileOnSave": false,
   "files": [],
   "references": [
+    { "path": "./libs/ui-staging" },
     {
       "path": "./apps/inventory-web-e2e"
     },
