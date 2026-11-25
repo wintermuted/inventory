@@ -522,6 +522,14 @@ test.describe('mobile inventory filters', () => {
       await expect(filterPanel).toBeHidden();
       await expect(search).toBeVisible();
       await expect(filters).toBeFocused();
+
+      await filters.click();
+      await expect(filterPanel).toBeVisible();
+      await filterPanel.getByRole('button', { name: 'Close filters' }).focus();
+      await page.keyboard.press('Escape');
+      await expect(filterPanel).toBeHidden();
+      await expect(filters).toHaveAttribute('aria-expanded', 'false');
+      await expect(filters).toBeFocused();
     });
   }
 

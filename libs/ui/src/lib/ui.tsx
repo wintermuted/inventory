@@ -1,4 +1,11 @@
 import {
+  Breadcrumbs as StagedBreadcrumbs,
+  ErrorState as StagedErrorState,
+  LoadingState as StagedLoadingState,
+  PageHeader as StagedPageHeader,
+  PreviewImage as StagedPreviewImage,
+} from '@inventory/ui-staging';
+import {
   BookOpen,
   CalendarDays,
   ChefHat,
@@ -264,10 +271,10 @@ export function AppShell({
       item.to === '/recipes'
         ? recipesNavigation
         : item.to === '/meal-plan'
-        ? mealPlanNavigation
-        : item.to === '/kitchen'
-        ? kitchenNavigation
-        : null;
+          ? mealPlanNavigation
+          : item.to === '/kitchen'
+            ? kitchenNavigation
+            : null;
     if (!childItems) {
       return renderNavLink(item, 'bar');
     }
@@ -275,14 +282,14 @@ export function AppShell({
       item.to === '/recipes'
         ? isRecipesMenuOpen
         : item.to === '/meal-plan'
-        ? isMealPlanMenuOpen
-        : isKitchenMenuOpen;
+          ? isMealPlanMenuOpen
+          : isKitchenMenuOpen;
     const submenuId =
       item.to === '/recipes'
         ? recipesMenuId
         : item.to === '/meal-plan'
-        ? mealPlanMenuId
-        : kitchenMenuId;
+          ? mealPlanMenuId
+          : kitchenMenuId;
 
     return (
       <div
@@ -297,8 +304,8 @@ export function AppShell({
             item.to === '/recipes'
               ? recipesMenuToggleRef
               : item.to === '/meal-plan'
-              ? mealPlanMenuToggleRef
-              : kitchenMenuToggleRef
+                ? mealPlanMenuToggleRef
+                : kitchenMenuToggleRef
           }
           aria-controls={submenuId}
           aria-expanded={isOpen}
@@ -351,10 +358,10 @@ export function AppShell({
       {(item.to === '/recipes'
         ? recipesNavigation
         : item.to === '/meal-plan'
-        ? mealPlanNavigation
-        : item.to === '/kitchen'
-        ? kitchenNavigation
-        : []
+          ? mealPlanNavigation
+          : item.to === '/kitchen'
+            ? kitchenNavigation
+            : []
       ).map(({ to, label, icon: Icon }) => {
         const count = navigationCounts.get(to);
         return (
@@ -544,19 +551,16 @@ interface BreadcrumbItem {
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Breadcrumb" className={styles.breadcrumbs}>
-      <ol>
-        {items.map((item, index) => (
-          <li key={`${item.label}-${index}`}>
-            {item.to ? (
-              <Link to={item.to}>{item.label}</Link>
-            ) : (
-              <span>{item.label}</span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <StagedBreadcrumbs
+      label="Breadcrumb"
+      className={styles.breadcrumbs}
+      items={items.map((item, index) => ({
+        id: `${item.label}-${index}`,
+        label: item.label,
+        href: item.to || undefined,
+      }))}
+      renderLink={(item) => <Link to={item.href}>{item.label}</Link>}
+    />
   );
 }
 
@@ -576,17 +580,19 @@ export function PageHeader({
   const TitleIcon = navigationItem?.icon;
 
   return (
-    <header className={styles.pageHeader}>
-      <div>
-        {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
-        <div className={styles.pageTitle}>
-          {TitleIcon ? <TitleIcon aria-hidden="true" size={24} /> : null}
-          <h1>{title}</h1>
-        </div>
-        {description ? <p>{description}</p> : null}
-      </div>
-      {action ? <div className={styles.pageHeaderAction}>{action}</div> : null}
-    </header>
+    <StagedPageHeader
+      title={title}
+      eyebrow={eyebrow}
+      description={description}
+      action={action}
+      icon={TitleIcon ? <TitleIcon aria-hidden="true" size={24} /> : null}
+      classNames={{
+        root: styles.pageHeader,
+        eyebrow: styles.eyebrow,
+        title: styles.pageTitle,
+        action: styles.pageHeaderAction,
+      }}
+    />
   );
 }
 
@@ -607,20 +613,24 @@ export function NavigationPageIcon({
 
 export function LoadingState() {
   return (
-    <div className={styles.centered} role="status">
-      <ChefHat className={styles.pulse} aria-hidden="true" size={32} />
-      <p>Opening your kitchen inventory...</p>
-    </div>
+    <StagedLoadingState
+      className={styles.centered}
+      icon={<ChefHat className={styles.pulse} aria-hidden="true" size={32} />}
+      message="Opening your kitchen inventory..."
+    />
   );
 }
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <div className="wm-card" role="alert">
-      <h2>Inventory unavailable</h2>
-      <p>{message}</p>
-      <p>Your data has not been replaced. Reload to try opening it again.</p>
-    </div>
+    <StagedErrorState
+      className="wm-card"
+      title="Inventory unavailable"
+      message={message}
+      recovery={
+        <p>Your data has not been replaced. Reload to try opening it again.</p>
+      }
+    />
   );
 }
 
@@ -637,32 +647,23 @@ export function PreviewImage({
   variant = 'card',
   className = '',
 }: PreviewImageProps) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [imageUrl]);
   const classes = `${styles.recipeImageBase} ${
     variant === 'detail' ? styles.recipeImageDetail : ''
   } ${className}`;
 
-  if (!imageUrl || failed) {
-    return (
-      <div
-        aria-label={`${name} image placeholder`}
-        className={`${classes} ${styles.recipeImagePlaceholder}`}
-        role="img"
-      >
-        <ChefHat aria-hidden="true" size={variant === 'detail' ? 48 : 32} />
-        <span>No preview image</span>
-      </div>
-    );
-  }
-
   return (
-    <img
+    <StagedPreviewImage
       alt={`${name} preview`}
       className={classes}
-      loading="lazy"
       src={imageUrl}
-      onError={() => setFailed(true)}
+      fallbackLabel={`${name} image placeholder`}
+      fallbackClassName={`${classes} ${styles.recipeImagePlaceholder}`}
+      fallback={
+        <>
+          <ChefHat aria-hidden="true" size={variant === 'detail' ? 48 : 32} />
+          <span>No preview image</span>
+        </>
+      }
     />
   );
 }
