@@ -77,3 +77,27 @@ test('shell controls update theme and flavor without persistence', async ({
     await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
   }
 });
+
+test('dark herb shell initializes without locking appearance controls', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(
+    '/iframe.html?id=product-app-shell--dark-herb&viewMode=story',
+    { waitUntil: 'domcontentloaded' }
+  );
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
+  await page.getByRole('button', { name: 'Use light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(
+    page.getByRole('button', { name: 'Use dark theme' })
+  ).toBeVisible();
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Citrus', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-flavor', 'citrus');
+    await expect(
+      page.getByRole('button', { name: 'Citrus', exact: true })
+    ).toHaveAttribute('aria-pressed', 'true');
+  }
+});

@@ -55,6 +55,8 @@ use `MemoryRouter`, inline fixtures, and in-memory theme globals. They do not
 mount `App`, open IndexedDB, call the API, or persist theme preferences. The shell
 controls and toolbar share the same globals. Route links demonstrate navigation
 state; they do not load product route pages.
+The DarkHerb shell initializes its appearance once on story entry; it does not
+pin globals, so its appearance controls and the toolbar remain interactive.
 
 Docs examples render in separate iframes so root-level theme attributes and
 router state cannot leak between variants.
