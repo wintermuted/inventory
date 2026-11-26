@@ -65,14 +65,34 @@ separate from the local catalog suite and never start a local server.
 Stories live in `src/*.stories.tsx`. The catalog also discovers
 `libs/**/*.stories.tsx` so library-owned examples can grow beside their
 components. Import cross-project components through their package's public
-entry point; do not reach into another library's implementation or expand its
-exports solely for a story. Declare an npm workspace dependency and TypeScript
-project reference when introducing another library into the catalog.
+entry point; do not reach into another library's implementation. Public API
+expansion must be an explicit product-component decision, not a workaround for
+a story import. Declare an npm workspace dependency and TypeScript project
+reference when introducing another library into the catalog.
+
+The feature-owned catalog includes `FilterPanel` and `QuantityFields` from
+`@inventory/feature-inventory`, and `RecipeCard` and `TagLinks` from
+`@inventory/feature-recipes`. Filter stories keep search and availability in
+controlled args; quantity stories cover metric, imperial, count, and percentage
+entry. Recipe cards preserve discovery, catalog, cookbook, and chapter layouts,
+with consumer-owned metadata, tag/page content, and action slots. Route targets
+use stable recipe/book IDs; tag links retain their normalized tag routes.
+
+The remaining feature-owned examples cover `RequiredItemBadges`,
+`IngredientRequirementPicker`, `ShoppingListContents`, and
+`RecipeBookMetadataFields` from the recipe library, plus `CategoryTabs` and
+`DefrostTimeField` from the inventory library. Their existing implementations
+remain shared with production consumers. Fixtures demonstrate missing versus
+available requirements (including absent optional ingredients), editable
+ingredient amounts, keyboard category navigation, shared shopping quantities,
+publication metadata, and required defrost input.
+Book metadata keeps compound draft edits synchronous in local React state;
+changing its draft control resets that in-memory form.
 
 Use typed `Meta` and `StoryObj`, meaningful product fixtures with stable IDs,
 and named variants for normal, empty, loading, error, long-content, and disabled
 states where supported. `autodocs` generates API documentation. Use `fn()` from
-`storybook/test` for callbacks, and controlled args when the component expects
+`storybook/test` for callbacks, and controlled story state when the component expects
 the consumer to update its value. Add a `play` interaction when useful.
 
 The `Components` group shows Inventory adapters; `Patterns` shows interactive
@@ -101,6 +121,10 @@ Docs examples render in separate iframes so root-level theme attributes and
 router state cannot leak between variants.
 
 Do not add external image hosts or real user data to stories. Browser scenarios
-in `tests/catalog.spec.ts` cover catalog rendering, search, failed media, and
-theme controls at desktop and mobile sizes. Extend those scenarios for new
+in `tests/catalog.spec.ts` and `tests/product-components.spec.ts` cover catalog
+rendering, search, failed media, theme
+controls, filter disclosure, quantity updates, recipe cards, tag navigation,
+requirement selection/counts, category keyboard controls, shopping groups,
+publication fields, and defrost entry
+at desktop and mobile sizes. Extend those scenarios for new
 catalog behavior; retain product workflow coverage in `inventory-web-e2e`.

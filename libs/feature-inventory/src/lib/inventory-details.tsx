@@ -85,7 +85,7 @@ interface CategoryTabsProps {
   onSelect: (category: string) => void;
 }
 
-function CategoryTabs({
+export function CategoryTabs({
   id,
   label,
   categories,

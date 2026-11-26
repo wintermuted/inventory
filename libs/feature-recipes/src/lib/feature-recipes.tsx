@@ -64,6 +64,8 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import { currentMealPlanDateKeys } from './meal-plan';
+import { RecipeCard } from './recipe-card';
+import { TagLinks } from './tag-links';
 
 interface RecipeFeatureProps {
   ingredients: Ingredient[];
@@ -118,7 +120,7 @@ function recipeBookDraftFor(book: RecipeBook): RecipeBookDraft {
   };
 }
 
-function RecipeBookMetadataFields({
+export function RecipeBookMetadataFields({
   draft,
   onChange,
 }: {
@@ -235,33 +237,6 @@ function RecipeBookMetadataFields({
   );
 }
 
-function TagLinks({
-  tags,
-  separator = ', ',
-}: {
-  tags: string[];
-  separator?: string;
-}) {
-  if (tags.length === 0) {
-    return <>None</>;
-  }
-  return (
-    <span className={styles.tagLinks}>
-      {tags.map((tag, index) => (
-        <span key={tag}>
-          {index > 0 ? separator : null}
-          <Link
-            className="wm-badge"
-            to={`/tags/${encodeURIComponent(normalizeName(tag))}`}
-          >
-            {tag}
-          </Link>
-        </span>
-      ))}
-    </span>
-  );
-}
-
 const presetRecipeCategories = [
   'Breakfast',
   'Lunch',
@@ -285,7 +260,7 @@ function recipeCost(
   return currencyFormatter.format(estimatedRecipeCost(recipe, servings));
 }
 
-function RequiredItemBadges({
+export function RequiredItemBadges({
   recipe,
   ingredients,
   tools,
@@ -1377,35 +1352,22 @@ export function DiscoveryPage({
             role="region"
           >
             {discoveryRecipes.map((recipe) => (
-              <article
-                className={`${styles.discoveryCard} wm-card`}
+              <RecipeCard
                 key={recipe.id}
-              >
-                <Link
-                  className={styles.discoveryCardLink}
-                  to={`/recipes/${encodeURIComponent(recipe.id)}`}
-                >
-                  <RecipePreviewImage
-                    className={styles.discoveryImage}
-                    recipe={recipe}
-                  />
-                  <div>
-                    <h3>{recipe.title}</h3>
-                    <p>
-                      {recipe.category} · {recipeTotalTimeMinutes(recipe)} min
-                    </p>
-                  </div>
-                </Link>
-                <button
-                  className="btn btn-sm btn-primary-neutral"
-                  disabled={addingRecipeId === recipe.id}
-                  type="button"
-                  onClick={() => void addRecipe(recipe)}
-                >
-                  <Plus aria-hidden="true" size={16} />
-                  {addingRecipeId === recipe.id ? 'Adding...' : 'Add'}
-                </button>
-              </article>
+                recipe={recipe}
+                variant="discovery"
+                actions={
+                  <button
+                    className="btn btn-sm btn-primary-neutral"
+                    disabled={addingRecipeId === recipe.id}
+                    type="button"
+                    onClick={() => void addRecipe(recipe)}
+                  >
+                    <Plus aria-hidden="true" size={16} />
+                    {addingRecipeId === recipe.id ? 'Adding...' : 'Add'}
+                  </button>
+                }
+              />
             ))}
           </div>
         ) : (
@@ -2746,61 +2708,53 @@ export function RecipesPage({
                   }`}
                 >
                   {group.recipes.map((recipe) => (
-                    <article className="wm-card" key={recipe.id}>
-                      <RecipePreviewImage
-                        className={styles.cookbookImage}
-                        recipe={recipe}
-                      />
-                      <div>
-                        <h3>
-                          <Link
-                            to={`/recipes/${encodeURIComponent(recipe.id)}`}
-                          >
-                            {recipe.title}
-                          </Link>
-                        </h3>
-                        <p>
-                          {recipe.category} · Serves {recipe.servings} ·{' '}
-                          {recipe.prepTimeMinutes} min prep ·{' '}
-                          {recipe.cookTimeMinutes} min cook ·{' '}
-                          {recipeTotalTimeMinutes(recipe)} min total ·{' '}
-                          {recipeCost(recipe)} estimated ·{' '}
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      metadataSuffix={
+                        <>
+                          {' · '}
+                          {recipeCost(recipe)} estimated
+                          {' · '}
                           {recipe.requiredIngredientIds.length} required
                           ingredients
                           {' · '}
                           {recipe.requiredToolIds.length} required tools
+                        </>
+                      }
+                      actions={
+                        <div className={styles.listActions}>
+                          <Link
+                            className="btn btn-sm btn-secondary-neutral"
+                            to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
+                          >
+                            <Pencil aria-hidden="true" size={16} /> Edit
+                          </Link>
+                          <button
+                            className="btn btn-sm btn-secondary-neutral"
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Delete "${recipe.title}"?`)) {
+                                void onDelete(recipe.id);
+                              }
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" size={16} /> Delete
+                          </button>
+                        </div>
+                      }
+                    >
+                      <RequiredItemBadges
+                        ingredients={ingredients}
+                        recipe={recipe}
+                        tools={tools}
+                      />
+                      {recipe.tags.length > 0 ? (
+                        <p className={styles.recipeTags}>
+                          <TagLinks separator=" · " tags={recipe.tags} />
                         </p>
-                        <RequiredItemBadges
-                          ingredients={ingredients}
-                          recipe={recipe}
-                          tools={tools}
-                        />
-                        {recipe.tags.length > 0 ? (
-                          <p className={styles.recipeTags}>
-                            <TagLinks separator=" · " tags={recipe.tags} />
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className={styles.listActions}>
-                        <Link
-                          className="btn btn-sm btn-secondary-neutral"
-                          to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
-                        >
-                          <Pencil aria-hidden="true" size={16} /> Edit
-                        </Link>
-                        <button
-                          className="btn btn-sm btn-secondary-neutral"
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Delete "${recipe.title}"?`)) {
-                              void onDelete(recipe.id);
-                            }
-                          }}
-                        >
-                          <Trash2 aria-hidden="true" size={16} /> Delete
-                        </button>
-                      </div>
-                    </article>
+                      ) : null}
+                    </RecipeCard>
                   ))}
                 </div>
               </section>
@@ -3225,29 +3179,16 @@ export function RecipeBookDetailPage({
             ) : null}
             <div className={styles.cookbookGrid}>
               {section.recipes.map(({ recipe, pageNumber }) => (
-                <article className="wm-card" key={recipe.id}>
-                  <RecipePreviewImage
-                    className={styles.cookbookImage}
-                    recipe={recipe}
-                  />
-                  <h3>
-                    <Link
-                      to={`/recipes/${encodeURIComponent(
-                        recipe.id
-                      )}?book=${encodeURIComponent(book.id)}`}
-                    >
-                      {recipe.title}
-                    </Link>
-                  </h3>
-                  <p>
-                    {recipe.category} · Serves {recipe.servings} ·{' '}
-                    {recipe.prepTimeMinutes} min prep · {recipe.cookTimeMinutes}{' '}
-                    min cook · {recipeTotalTimeMinutes(recipe)} min total
-                  </p>
+                <RecipeCard
+                  key={recipe.id}
+                  recipe={recipe}
+                  to={`/recipes/${encodeURIComponent(recipe.id)}?book=${encodeURIComponent(book.id)}`}
+                  variant="book"
+                >
                   {pageNumber ? (
                     <span className="wm-badge">Page {pageNumber}</span>
                   ) : null}
-                </article>
+                </RecipeCard>
               ))}
             </div>
           </section>
@@ -3627,29 +3568,17 @@ export function RecipeBookChapterPage({
           {chapterRecipes.map((recipe) => {
             const pageNumber = chapter.pageNumbers[recipe.id];
             return (
-              <article className="wm-card" key={recipe.id}>
-                <RecipePreviewImage
-                  className={styles.cookbookImage}
-                  recipe={recipe}
-                />
-                <h2>
-                  <Link
-                    to={`/recipes/${encodeURIComponent(
-                      recipe.id
-                    )}?book=${encodeURIComponent(book.id)}`}
-                  >
-                    {recipe.title}
-                  </Link>
-                </h2>
-                <p>
-                  {recipe.category} · Serves {recipe.servings} ·{' '}
-                  {recipe.prepTimeMinutes} min prep · {recipe.cookTimeMinutes}{' '}
-                  min cook · {recipeTotalTimeMinutes(recipe)} min total
-                </p>
+              <RecipeCard
+                headingLevel={2}
+                key={recipe.id}
+                recipe={recipe}
+                to={`/recipes/${encodeURIComponent(recipe.id)}?book=${encodeURIComponent(book.id)}`}
+                variant="book"
+              >
                 {pageNumber ? (
                   <span className="wm-badge">Page {pageNumber}</span>
                 ) : null}
-              </article>
+              </RecipeCard>
             );
           })}
         </div>
@@ -4174,7 +4103,7 @@ interface IngredientRequirementPickerProps {
   ) => void;
 }
 
-function IngredientRequirementPicker({
+export function IngredientRequirementPicker({
   title,
   items,
   selected,

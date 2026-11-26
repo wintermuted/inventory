@@ -66,6 +66,9 @@ flowchart TD
     E2E --> Web
     Catalog --> UI
     Catalog --> Staging
+    Catalog --> Inventory
+    Catalog --> Recipes
+    Catalog --> Domain
     Catalog -. Composition stylesheet .-> Web
     Web --> Inventory
     Web --> Recipes
@@ -101,6 +104,15 @@ application catalogs product adapters and headless primitives using isolated
 fixtures and in-memory routing. It reuses the web composition stylesheet, but
 does not import the application runtime, mount persistence, or register the PWA.
 The catalog owns no production components and is not part of the shipped PWA.
+Its feature-owned public components are `FilterPanel` and `QuantityFields` in
+`feature-inventory`, and `RecipeCard` and `TagLinks` in `feature-recipes`.
+Recipe cards share presentation across discovery, the recipe catalog, and
+cookbooks; callers retain route context, badges, and mutation callbacks.
+Domain measurement units support controlled quantity fixtures.
+Additional public feature components cover requirement badges and selection,
+category tabs, shopping-list groups, recipe-book metadata, and defrost input.
+They remain in their existing feature libraries and share their production
+implementations; the catalog supplies only fixtures and controlled callbacks.
 
 The private [`ui-staging`](../libs/ui-staging/README.md) library holds React-only
 presentation and disclosure behavior for a future, separately authorized
