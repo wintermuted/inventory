@@ -1,0 +1,56 @@
+{
+  "name": "@inventory/inventory-storybook",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@inventory/ui": "*",
+    "@inventory/ui-staging": "*"
+  },
+  "nx": {
+    "projectType": "application",
+    "tags": [
+      "type:app",
+      "scope:inventory"
+    ],
+    "implicitDependencies": [
+      "@inventory/inventory-web"
+    ],
+    "targets": {
+      "storybook": {
+        "executor": "nx:run-commands",
+        "continuous": true,
+        "options": {
+          "command": "storybook dev --port 6006 --host localhost --ci --disable-telemetry",
+          "cwd": "apps/inventory-storybook"
+        }
+      },
+      "build": {
+        "executor": "nx:run-commands",
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "options": {
+          "command": "storybook build --output-dir dist --disable-telemetry",
+          "cwd": "apps/inventory-storybook"
+        }
+      },
+      "test": {
+        "executor": "nx:run-commands",
+        "outputs": [
+          "{projectRoot}/test-output"
+        ],
+        "options": {
+          "command": "playwright test --config apps/inventory-storybook/playwright.config.ts"
+        }
+      },
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "options": {
+          "command": "tsc --build apps/inventory-storybook/tsconfig.json --emitDeclarationOnly"
+        }
+      },
+      "lint": {}
+    }
+  }
+}
