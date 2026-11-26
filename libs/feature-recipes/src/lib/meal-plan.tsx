@@ -659,7 +659,7 @@ interface ShoppingListContentsProps {
   ) => void;
 }
 
-function ShoppingListContents({
+export function ShoppingListContents({
   entries,
   ingredients,
   recipes,

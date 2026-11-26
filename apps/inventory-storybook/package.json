@@ -3,6 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "dependencies": {
+    "@inventory/domain": "*",
+    "@inventory/feature-inventory": "*",
+    "@inventory/feature-recipes": "*",
     "@inventory/ui": "*",
     "@inventory/ui-staging": "*"
   },

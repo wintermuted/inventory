@@ -101,3 +101,181 @@ test('dark herb shell initializes without locking appearance controls', async ({
     ).toHaveAttribute('aria-pressed', 'true');
   }
 });
+
+test('filter stories retain controlled values through mobile disclosure', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  await page.goto(
+    '/iframe.html?id=components-filter-panel--default&viewMode=story',
+    {
+      waitUntil: 'domcontentloaded',
+    }
+  );
+  await page
+    .getByRole('searchbox', { name: 'Search ingredients' })
+    .fill('chick');
+  const controls = page.getByRole('complementary', { name: 'Filter controls' });
+  const toggle = page.getByRole('button', { name: 'Filters', exact: true });
+  if (isMobile) {
+    await expect(controls).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  await expect(controls).toBeVisible();
+  const availability = page.getByRole('combobox', { name: 'Availability' });
+  await availability.selectOption('in-stock');
+  await expect(page.getByText('Search: chick · In stock only')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('filters.png'),
+    fullPage: true,
+  });
+  if (isMobile) {
+    await availability.press('Escape');
+    await expect(controls).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await toggle.click();
+    await expect(availability).toHaveValue('in-stock');
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expect(controls).toBeHidden();
+    await expect(toggle).toBeFocused();
+  }
+});
+
+test('quantity stories update amounts, percentages, and measurement systems', async ({
+  page,
+}, testInfo) => {
+  await page.goto(
+    '/iframe.html?id=components-quantity-fields--count&viewMode=story',
+    {
+      waitUntil: 'domcontentloaded',
+    }
+  );
+  await expect(
+    page.getByRole('radio', { name: 'Count', exact: true })
+  ).toBeChecked();
+  await expect(
+    page.getByRole('combobox', { name: 'Unit', exact: true })
+  ).toHaveCount(0);
+  await page.getByText('Percentage', { exact: true }).click();
+  const percentage = page.getByRole('slider', { name: 'Percentage remaining' });
+  await expect(percentage).toHaveValue('37.5');
+  await percentage.press('ArrowRight');
+  await expect(percentage).toHaveValue('50');
+  await expect(page.getByText('Estimated: 4 units')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('quantities.png'),
+    fullPage: true,
+  });
+  await page.getByText('Amount', { exact: true }).click();
+  await expect(
+    page.getByRole('spinbutton', { name: 'Quantity remaining' })
+  ).toHaveValue('4');
+  await page.getByText('Metric', { exact: true }).click();
+  const unit = page.getByRole('combobox', { name: 'Unit', exact: true });
+  await expect(unit).toHaveValue('g');
+  await unit.selectOption('kg');
+  await expect(unit).toHaveValue('kg');
+  await page.getByText('Imperial', { exact: true }).click();
+  await expect(unit).toHaveValue('oz');
+  await page.getByRole('spinbutton', { name: 'Total quantity' }).fill('10');
+  await expect(
+    page.getByRole('spinbutton', { name: 'Total quantity' })
+  ).toHaveValue('10');
+});
+
+test('recipe stories preserve navigation, action placement, and chapter headings', async ({
+  page,
+}, testInfo) => {
+  await page.goto(
+    '/iframe.html?id=components-recipe-card--catalog&viewMode=story',
+    {
+      waitUntil: 'domcontentloaded',
+    }
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Chickpea salad', level: 3 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Chickpea salad', exact: true })
+  ).toHaveAttribute('href', '/recipes/recipe-chickpea-salad');
+  await expect(page.getByRole('link', { name: 'Edit recipe' })).toHaveAttribute(
+    'href',
+    '/recipes/recipe-chickpea-salad/edit'
+  );
+  await expect(
+    page.getByText(/Serves 2.*15 min total.*\$4.00 estimated/)
+  ).toBeVisible();
+  await page.goto(
+    '/iframe.html?id=components-recipe-card--discovery&viewMode=story'
+  );
+  await expect(page.locator('article > button')).toHaveText('Add recipe');
+  await expect(page.getByRole('link')).toHaveCount(1);
+  await expect(page.locator('a button, a a')).toHaveCount(0);
+  await page.goto(
+    '/iframe.html?id=components-recipe-card--adding&viewMode=story'
+  );
+  await expect(page.getByRole('button', { name: 'Adding...' })).toBeDisabled();
+  await page.goto(
+    '/iframe.html?id=components-recipe-card--chapter&viewMode=story'
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Chickpea salad', level: 2 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Chickpea salad', exact: true })
+  ).toHaveAttribute(
+    'href',
+    '/recipes/recipe-chickpea-salad?book=book-weeknight'
+  );
+  await expect(page.getByText('Page 24')).toBeVisible();
+  await page.goto(
+    '/iframe.html?id=components-recipe-card--long-title&viewMode=story'
+  );
+  await expect(page.getByRole('heading', { level: 3 })).toBeVisible();
+  await expect(page.getByText('No preview image')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('recipe-card.png'),
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth
+    )
+  ).toBe(true);
+});
+
+test('tag stories expose normalized routes, empty state, and wrapping labels', async ({
+  page,
+}, testInfo) => {
+  await page.goto(
+    '/iframe.html?id=components-tag-links--default&viewMode=story',
+    {
+      waitUntil: 'domcontentloaded',
+    }
+  );
+  await expect(
+    page.getByRole('link', { name: 'Weeknight meals' })
+  ).toHaveAttribute('href', '/tags/weeknight%20meals');
+  await page.goto('/iframe.html?id=components-tag-links--empty&viewMode=story');
+  await expect(page.getByText('None', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.goto(
+    '/iframe.html?id=components-tag-links--long-labels&viewMode=story'
+  );
+  await expect(page.getByRole('link')).toHaveCount(3);
+  await expect(page.locator('#storybook-root')).toContainText(' · ');
+  await page.screenshot({
+    path: testInfo.outputPath('tags.png'),
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth
+    )
+  ).toBe(true);
+});

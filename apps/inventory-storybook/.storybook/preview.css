@@ -4,3 +4,12 @@
   background: var(--wm-color-bg);
   color: var(--wm-color-text);
 }
+.catalog-card-story {
+  max-width: 32rem;
+}
+
+.catalog-form-story {
+  display: grid;
+  gap: var(--wm-space-3);
+  max-width: 48rem;
+}
