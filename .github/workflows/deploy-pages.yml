@@ -3,11 +3,16 @@ name: Deploy Pages
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: [Deploy Pages preview]
+    types: [completed]
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
+  pull-requests: write
 
 concurrency:
   group: pages
@@ -15,12 +20,38 @@ concurrency:
 
 jobs:
   deploy:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Download preview context
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-preview-context
+          path: tmp/preview-context
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Read preview context
+        id: context
+        if: github.event_name == 'workflow_run'
+        shell: bash
+        run: |
+          number=$(jq -er '.number | select(type == "number" and . > 0 and . == floor)' tmp/preview-context/preview.json)
+          action=$(jq -er '.action | select(. == "opened" or . == "reopened" or . == "synchronize" or . == "closed")' tmp/preview-context/preview.json)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "path=pr-preview/pr-${number}/" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
@@ -36,6 +67,22 @@ jobs:
         run: |
           cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
           touch apps/inventory-web/dist/.nojekyll
+      - name: Check out staged previews
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: tmp/pages-previews
+          persist-credentials: false
+      - name: Include staged previews
+        shell: bash
+        run: |
+          if [ -d tmp/pages-previews/pr-preview ]; then
+            if [ -n "$(find tmp/pages-previews/pr-preview -type l -print -quit)" ]; then
+              echo "::error::Staged previews must not contain symbolic links."
+              exit 1
+            fi
+            cp -a tmp/pages-previews/pr-preview apps/inventory-web/dist/pr-preview
+          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -43,3 +90,22 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Install preview test browser
+        if: github.event_name == 'workflow_run'
+        run: npx playwright install --with-deps chromium
+      - name: Verify published preview
+        if: github.event_name == 'workflow_run'
+        run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
+        env:
+          PAGES_PREVIEW_URL: ${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}
+          PAGES_PREVIEW_ACTION: ${{ steps.context.outputs.action }}
+      - name: Update published preview links
+        if: github.event_name == 'workflow_run'
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          number: ${{ steps.context.outputs.number }}
+          header: pr-preview
+          delete: ${{ steps.context.outputs.action == 'closed' }}
+          message: |
+            [App preview](${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }})
+            · [Storybook preview](${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}storybook/)

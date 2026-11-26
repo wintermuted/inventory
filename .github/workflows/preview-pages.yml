@@ -29,20 +29,50 @@ jobs:
         run: npm ci
       - name: Build
         if: github.event.action != 'closed'
-        run: npx nx build @inventory/inventory-web
+        run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
           BASE_PATH: /${{ github.event.repository.name }}/pr-preview/pr-${{ github.event.pull_request.number }}/
+          STORYBOOK_PREVIEW: 'true'
       - name: Add Pages files
         if: github.event.action != 'closed'
         shell: bash
         run: |
           cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
           touch apps/inventory-web/dist/.nojekyll
-      - name: Deploy preview
+          mkdir -p apps/inventory-web/dist/storybook
+          cp -a apps/inventory-storybook/dist/. apps/inventory-web/dist/storybook/
+      - name: Stage preview
+        id: preview
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: apps/inventory-web/dist
           preview-branch: gh-pages
           umbrella-dir: pr-preview
-          action: auto
+          action: ${{ github.event.action == 'closed' && 'remove' || 'deploy' }}
           qr-code: false
+          comment: false
+      - name: Record preview context
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+        run: |
+          mkdir -p tmp/preview-context
+          jq -n --argjson number "$PR_NUMBER" --arg action "$PR_ACTION" \
+            '{number: $number, action: $action}' > tmp/preview-context/preview.json
+      - name: Upload preview context
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-preview-context
+          path: tmp/preview-context/preview.json
+          retention-days: 7
+      - name: Update preview links
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          header: pr-preview
+          delete: ${{ github.event.action == 'closed' }}
+          message: |
+            [App preview](${{ steps.preview.outputs.preview-url }})
+            · [Storybook preview](${{ steps.preview.outputs.preview-url }}storybook/)
+
+            Preview files are staged. The main-branch Pages publisher will make them available.
