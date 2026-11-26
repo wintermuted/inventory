@@ -2,6 +2,7 @@ import { AppShell, PageHeader, type ThemeFlavor } from '@inventory/ui';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useGlobals } from 'storybook/preview-api';
 import { fn } from 'storybook/test';
+import type { ComponentProps } from 'react';
 
 const meta = {
   title: 'Product/App shell',
@@ -34,7 +35,7 @@ const meta = {
       />
     ),
   },
-  render: function InteractiveShell(args) {
+  render: function InteractiveShell(args: ComponentProps<typeof AppShell>) {
     const [globals, updateGlobals] = useGlobals();
     const theme = globals.theme === 'dark' ? 'dark' : 'light';
     const flavor: ThemeFlavor = ['herb', 'citrus', 'tomato', 'oat'].includes(

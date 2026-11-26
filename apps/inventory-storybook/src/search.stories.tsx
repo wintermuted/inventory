@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CookingPot, BookOpen } from 'lucide-react';
 import { useArgs } from 'storybook/preview-api';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import type { ComponentProps } from 'react';
 
 const items: SearchItem[] = [
   {
@@ -34,7 +35,9 @@ const meta = {
     onValueChange: fn(),
     onSubmit: fn(),
   },
-  render: function ControlledSearch(args) {
+  render: function ControlledSearch(
+    args: ComponentProps<typeof SearchTypeahead>
+  ) {
     const [, updateArgs] = useArgs();
     return (
       <SearchTypeahead
