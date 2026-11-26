@@ -101,7 +101,8 @@ reuse the product's existing theme.
 
 `npm run storybook:build` produces an independent static catalog in
 `apps/inventory-storybook/dist`. `npm run storybook:test` exercises the catalog
-with Playwright on desktop and mobile. No deployment workflow was added.
+with Playwright on desktop and mobile. Same-repository PR previews also publish
+the catalog under their `storybook/` subdirectory.
 See the [Storybook authoring guide](apps/inventory-storybook/README.md) for
 component ownership, story conventions, and fixture boundaries.
 
@@ -129,12 +130,17 @@ in the app before using these scripts.
 
 Merges to `main` publish the application to GitHub Pages. Pull requests from
 branches in this repository publish previews under
-`/inventory/pr-preview/pr-<number>/`; the preview is removed when the pull
-request closes.
+`/inventory/pr-preview/pr-<number>/`, with the component catalog at
+`/inventory/pr-preview/pr-<number>/storybook/`. Both are removed when the pull
+request closes, and the PR comment links to both previews.
 
 Configure **Settings > Pages > Build and deployment** to use **GitHub Actions**.
-Production deploys use a Pages artifact; pull-request previews are published to
-the `gh-pages` branch.
+PR jobs stage preview files in `gh-pages`. The main-only Pages publisher runs
+after successful preview jobs and on pushes to `main`, combining the production
+app with all staged previews in one Pages artifact. This keeps the production
+URL unchanged, preserves previews across production releases, and respects the
+`github-pages` environment's main-only deployment policy. The workflow changes
+must be merged into `main` before automatic preview publication becomes active.
 
 ## Data model
 

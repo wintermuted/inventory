@@ -19,21 +19,80 @@ The development catalog listens at `http://localhost:6006`. The static build
 lands in this project's ignored `dist` directory. Nx also exposes `lint` and
 `typecheck` targets. The `build` and `test` targets participate in existing
 affected validation. The CI validation job installs Chromium before running
-affected browser tests; Pages deployment configuration remains unchanged.
+affected browser tests. Same-repository Pages previews publish the catalog
+alongside the app; no catalog is added to the production app's root.
+
+## Pages previews
+
+The catalog lives at `/inventory/pr-preview/pr-<number>/storybook/`, using
+Storybook's relative static asset base. The preview workflow builds both
+applications and stages the catalog inside the app preview directory in
+`gh-pages`. Closing the PR removes that entire directory.
+
+Because Pages uses Actions deployments, a branch push alone is not publication.
+The main-branch Pages workflow reacts to successful preview runs and combines
+the production app with all staged previews before deploying. It checks out
+only `main` for executable build/test code; the PR run provides static preview
+files and claimed PR/action metadata. The publisher binds that claim to trusted
+workflow-run PR metadata or unique GitHub commit associations, excluding PRs
+created after the run when branches are reused. Live PR state and head checks
+prevent stale or false lifecycle claims from authorizing checks or comments.
+It never executes PR artifacts.
+The main-only Pages environment policy remains unchanged.
+
+The PR comment links both sites and changes from staged to published after
+the Pages smoke check passes. Those checks activate the production and preview
+service workers before navigating to Storybook, exercise its nested manager
+and iframe URLs, and verify cleanup on PR closure. The smoke check selects a
+story from the deployed `index.json`, rather than requiring a story or fixture
+from `main`. App navigation fallbacks
+exclude separately hosted previews/catalogs without disabling offline app
+routes.
+
+The publisher retains up to 100 pending runs with `queue: max`. Superseded
+heads/lifecycle events log a notice and skip outdated verification and comments.
+If `gh-pages` does not yet exist, production still publishes; other ref or
+checkout failures remain errors.
+
+The publisher workflow must first be merged into `main`. To run its deployed
+checks manually, set `PAGES_PREVIEW_URL` to the app preview root and run
+`npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
+Set `PAGES_PREVIEW_ACTION=closed` to check removal instead. These checks are
+separate from the local catalog suite and never start a local server.
 
 ## Authoring
 
 Stories live in `src/*.stories.tsx`. The catalog also discovers
 `libs/**/*.stories.tsx` so library-owned examples can grow beside their
 components. Import cross-project components through their package's public
-entry point; do not reach into another library's implementation or expand its
-exports solely for a story. Declare an npm workspace dependency and TypeScript
-project reference when introducing another library into the catalog.
+entry point; do not reach into another library's implementation. Public API
+expansion must be an explicit product-component decision, not a workaround for
+a story import. Declare an npm workspace dependency and TypeScript project
+reference when introducing another library into the catalog.
+
+The feature-owned catalog includes `FilterPanel` and `QuantityFields` from
+`@inventory/feature-inventory`, and `RecipeCard` and `TagLinks` from
+`@inventory/feature-recipes`. Filter stories keep search and availability in
+controlled args; quantity stories cover metric, imperial, count, and percentage
+entry. Recipe cards preserve discovery, catalog, cookbook, and chapter layouts,
+with consumer-owned metadata, tag/page content, and action slots. Route targets
+use stable recipe/book IDs; tag links retain their normalized tag routes.
+
+The remaining feature-owned examples cover `RequiredItemBadges`,
+`IngredientRequirementPicker`, `ShoppingListContents`, and
+`RecipeBookMetadataFields` from the recipe library, plus `CategoryTabs` and
+`DefrostTimeField` from the inventory library. Their existing implementations
+remain shared with production consumers. Fixtures demonstrate missing versus
+available requirements (including absent optional ingredients), editable
+ingredient amounts, keyboard category navigation, shared shopping quantities,
+publication metadata, and required defrost input.
+Book metadata keeps compound draft edits synchronous in local React state;
+changing its draft control resets that in-memory form.
 
 Use typed `Meta` and `StoryObj`, meaningful product fixtures with stable IDs,
 and named variants for normal, empty, loading, error, long-content, and disabled
 states where supported. `autodocs` generates API documentation. Use `fn()` from
-`storybook/test` for callbacks, and controlled args when the component expects
+`storybook/test` for callbacks, and controlled story state when the component expects
 the consumer to update its value. Add a `play` interaction when useful.
 
 The `Components` group shows Inventory adapters; `Patterns` shows interactive
@@ -62,6 +121,10 @@ Docs examples render in separate iframes so root-level theme attributes and
 router state cannot leak between variants.
 
 Do not add external image hosts or real user data to stories. Browser scenarios
-in `tests/catalog.spec.ts` cover catalog rendering, search, failed media, and
-theme controls at desktop and mobile sizes. Extend those scenarios for new
+in `tests/catalog.spec.ts` and `tests/product-components.spec.ts` cover catalog
+rendering, search, failed media, theme
+controls, filter disclosure, quantity updates, recipe cards, tag navigation,
+requirement selection/counts, category keyboard controls, shopping groups,
+publication fields, and defrost entry
+at desktop and mobile sizes. Extend those scenarios for new
 catalog behavior; retain product workflow coverage in `inventory-web-e2e`.

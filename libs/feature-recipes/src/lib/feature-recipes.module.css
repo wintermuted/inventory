@@ -908,6 +908,7 @@
 }
 
 .tagLinks > span {
+  display: inline-block;
   white-space: nowrap;
 }
 
@@ -1450,7 +1451,9 @@
   max-height: min(18rem, 40vh);
   overflow-y: auto;
   box-shadow: var(--wm-shadow-lg);
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .mealPlanCandidatesHeading {
@@ -1566,7 +1569,9 @@
   border-radius: var(--wm-radius-md);
   background: var(--wm-color-surface);
   box-shadow: var(--wm-shadow-sm);
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .mealLaneCollapsed {
