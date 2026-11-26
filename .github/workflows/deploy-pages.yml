@@ -17,6 +17,7 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -42,16 +43,22 @@ jobs:
           path: tmp/preview-context
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - name: Read preview context
+      - name: Validate preview context
         id: context
         if: github.event_name == 'workflow_run'
-        shell: bash
-        run: |
-          number=$(jq -er '.number | select(type == "number" and . > 0 and . == floor)' tmp/preview-context/preview.json)
-          action=$(jq -er '.action | select(. == "opened" or . == "reopened" or . == "synchronize" or . == "closed")' tmp/preview-context/preview.json)
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "action=$action" >> "$GITHUB_OUTPUT"
-          echo "path=pr-preview/pr-${number}/" >> "$GITHUB_OUTPUT"
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const { resolvePreviewContext } = require('./.github/scripts/pages-preview.cjs');
+            const result = await resolvePreviewContext({
+              github,
+              repository: { ...context.repo, id: context.payload.repository.id },
+              run: context.payload.workflow_run,
+              claimed: JSON.parse(readFileSync('tmp/preview-context/preview.json', 'utf8')),
+            });
+            for (const [key, value] of Object.entries(result)) core.setOutput(key, value);
+            if (!result.current) core.notice('Preview head or lifecycle changed; skipping its checks and comment update.');
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
@@ -67,13 +74,24 @@ jobs:
         run: |
           cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
           touch apps/inventory-web/dist/.nojekyll
+      - name: Find staged previews
+        id: previews
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { stagedPreviewsExist } = require('./.github/scripts/pages-preview.cjs');
+            const exists = await stagedPreviewsExist(github, context.repo);
+            core.setOutput('exists', exists);
+            if (!exists) core.notice('No gh-pages staging branch; publishing production only.');
       - name: Check out staged previews
+        if: steps.previews.outputs.exists == 'true'
         uses: actions/checkout@v4
         with:
           ref: gh-pages
           path: tmp/pages-previews
           persist-credentials: false
       - name: Include staged previews
+        if: steps.previews.outputs.exists == 'true'
         shell: bash
         run: |
           if [ -d tmp/pages-previews/pr-preview ]; then
@@ -90,17 +108,35 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check preview freshness
+        id: freshness
+        if: github.event_name == 'workflow_run' && steps.context.outputs.current == 'true'
+        uses: actions/github-script@v8
+        env:
+          PR_NUMBER: ${{ steps.context.outputs.number }}
+          PREVIEW_ACTION: ${{ steps.context.outputs.action }}
+        with:
+          script: |
+            const { isCurrentPreview } = require('./.github/scripts/pages-preview.cjs');
+            const { data: pullRequest } = await github.rest.pulls.get({
+              ...context.repo, pull_number: Number(process.env.PR_NUMBER),
+            });
+            const current = isCurrentPreview(context.payload.workflow_run, {
+              action: process.env.PREVIEW_ACTION,
+            }, pullRequest);
+            core.setOutput('current', current);
+            if (!current) core.notice('Preview changed during publication; skipping stale checks and comments.');
       - name: Install preview test browser
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
         run: npx playwright install --with-deps chromium
       - name: Verify published preview
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
         env:
           PAGES_PREVIEW_URL: ${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}
           PAGES_PREVIEW_ACTION: ${{ steps.context.outputs.action }}
       - name: Update published preview links
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
         uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
         with:
           number: ${{ steps.context.outputs.number }}

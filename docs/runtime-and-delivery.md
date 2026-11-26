@@ -349,13 +349,21 @@ that publisher builds only main-branch application code, copies the staged
 preview directories, and deploys one complete Pages artifact. Main pushes use
 the same assembly, so production releases do not discard previews. Preview
 staging retains its per-PR concurrency; all Pages artifact deployments share
-the publisher's `pages` concurrency group.
+the publisher's `pages` concurrency group with `queue: max`, retaining up to
+100 pending publishers rather than replacing the previous pending run.
 
-The publisher validates the context artifact, verifies the deployed app and
+The publisher binds the context artifact to trusted workflow-run PR metadata
+or unique GitHub commit associations. PRs created after the run are excluded
+when a branch is reused; ambiguous associations fail rather than accepting the
+artifact's claimed number. Live PR state determines the lifecycle action, and
+superseded head/lifecycle claims skip checks and comment updates with a notice.
+The publisher verifies the deployed app and
 catalog with Playwright, and updates the PR's combined preview links. Closure
 removes the staged directory and triggers another complete publication plus
 removal checks. The `github-pages` environment still permits only `main`;
 the new `workflow_run` subscription becomes active only after it is merged.
+An absent `gh-pages` ref permits production-only publication. Other API/ref or
+checkout failures still stop deployment.
 Staged previews containing symbolic links fail publication rather than allowing
 the artifact uploader to follow links into the publisher's checkout.
 
@@ -363,7 +371,9 @@ Production service-worker navigation fallback excludes `/pr-preview/` paths.
 Preview builds set `STORYBOOK_PREVIEW=true`, allowing their own app routes while
 excluding `/storybook/` paths. The deployed smoke check exercises both workers
 before opening the nested catalog, preventing either PWA from serving its
-app shell in place of Storybook.
+app shell in place of Storybook. It selects an actual story from the deployed
+catalog index and checks renderer/content readiness before and after reload,
+without depending on main-branch story IDs or fixture text.
 The app build's Nx inputs include `BASE_PATH` and `STORYBOOK_PREVIEW`, so cached
 production and preview output cannot be interchanged.
 
