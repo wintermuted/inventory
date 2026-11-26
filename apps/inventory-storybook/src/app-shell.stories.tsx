@@ -1,8 +1,8 @@
 import { AppShell, PageHeader, type ThemeFlavor } from '@inventory/ui';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Meta, StoryContext, StoryObj } from '@storybook/react-vite';
 import { useGlobals } from 'storybook/preview-api';
 import { fn } from 'storybook/test';
-import type { ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 
 const meta = {
   title: 'Product/App shell',
@@ -35,8 +35,25 @@ const meta = {
       />
     ),
   },
-  render: function InteractiveShell(args: ComponentProps<typeof AppShell>) {
+  render: function InteractiveShell(
+    args: ComponentProps<typeof AppShell>,
+    context: StoryContext<ComponentProps<typeof AppShell>>
+  ) {
     const [globals, updateGlobals] = useGlobals();
+    const initializedStory = useRef<string | null>(null);
+    useEffect(() => {
+      if (initializedStory.current === context.id) return;
+      initializedStory.current = context.id;
+      if (context.parameters.initializeTheme) {
+        updateGlobals({ theme: args.theme, flavor: args.flavor });
+      }
+    }, [
+      context.id,
+      context.parameters.initializeTheme,
+      args.theme,
+      args.flavor,
+      updateGlobals,
+    ]);
     const theme = globals.theme === 'dark' ? 'dark' : 'light';
     const flavor: ThemeFlavor = ['herb', 'citrus', 'tomato', 'oat'].includes(
       globals.flavor
@@ -70,5 +87,5 @@ export const EmptyKitchen: Story = {
 };
 export const DarkHerb: Story = {
   args: { theme: 'dark', flavor: 'herb' },
-  globals: { theme: 'dark', flavor: 'herb' },
+  parameters: { initializeTheme: true },
 };
