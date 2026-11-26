@@ -1,4 +1,5 @@
 import type { StorybookConfig } from '@storybook/react-vite';
+import { resolve } from 'node:path';
 
 const config: StorybookConfig = {
   stories: [
@@ -10,7 +11,10 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {
       builder: {
-        viteConfigPath: false,
+        viteConfigPath: resolve(
+          import.meta.dirname,
+          'storybook-vite.config.ts'
+        ),
       },
     },
   },

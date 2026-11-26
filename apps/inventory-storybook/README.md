@@ -18,7 +18,8 @@ npm run storybook:test
 The development catalog listens at `http://localhost:6006`. The static build
 lands in this project's ignored `dist` directory. Nx also exposes `lint` and
 `typecheck` targets. The `build` and `test` targets participate in existing
-affected validation; no GitHub Actions or Pages deployment configuration changed.
+affected validation. The CI validation job installs Chromium before running
+affected browser tests; Pages deployment configuration remains unchanged.
 
 ## Authoring
 
@@ -47,7 +48,8 @@ stylesheet already consumes `@wintermuted/ui-theme`; no styles or tokens are
 copied. This is a deliberate development-catalog composition dependency, tracked
 by Nx through `implicitDependencies`, not a TypeScript application import.
 
-Storybook uses its own Vite configuration rather than the PWA configuration, so
+Storybook explicitly loads `.storybook/storybook-vite.config.ts` rather than
+discovering the PWA configuration, so
 it does not install a service worker or inherit production base paths. Examples
 use `MemoryRouter`, inline fixtures, and in-memory theme globals. They do not
 mount `App`, open IndexedDB, call the API, or persist theme preferences. The shell
