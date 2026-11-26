@@ -33,6 +33,17 @@ is now a platform-selection problem rather than a missing runtime boundary
 
 ### Local full-stack development
 
+For component development, `npm run storybook` serves a separate catalog at
+`http://localhost:6006`. Its React/Vite preview loads product styles and library
+components with memory-only fixtures, routing, and theme controls.
+`npm run storybook:build` emits a standalone static site to
+`apps/inventory-storybook/dist`; `npm run storybook:test` runs its isolated
+desktop/mobile Playwright scenarios. The catalog has its own Vite configuration
+without PWA plugins, and no catalog publishing workflow was introduced.
+See the [authoring guide](../apps/inventory-storybook/README.md).
+The CI validation job installs Chromium and its system dependencies before
+running affected targets, including the catalog's browser tests.
+
 `npm run dev` uses Nx to run the web and API `serve` targets concurrently. Vite serves the PWA at `http://localhost:4200`; `vite-node` watches the API TypeScript sources and serves health, readiness, and `/v1` JSON routes at `http://localhost:3333`. The local adapter uses `Bearer dev:<subject>` to create a stable development identity and permits the local PWA origin. This identity format and the in-memory store are development conveniences, not production authentication or persistence ([package.json:9](../package.json#L9), [server.dev.ts:1](../apps/inventory-api/src/server.dev.ts#L1), [http-host.ts:29](../apps/inventory-api/src/lib/http-host.ts#L29)).
 
 Production server configuration is parsed separately and fails fast when required identity, origin, or database settings are missing. The production composition root validates OIDC/JWKS bearer access tokens, composes `InventoryApi` with `PostgreSQLBackendStore`, registers lifecycle cleanup for the HTTP server and owned database pool, and checks the database from `/ready`. Migrations still run through the explicit `npm run db:migrate` command before deployment rather than as a request-time side effect. The package-local production deployment runbook captures the provider-neutral rollout, verification, and rollback checklist ([server-config.ts:133](../apps/inventory-api/src/lib/server-config.ts#L133), [oidc-identity-verifier.ts:24](../apps/inventory-api/src/lib/oidc-identity-verifier.ts#L24), [production-runtime.ts:38](../apps/inventory-api/src/lib/production-runtime.ts#L38), [postgres-backend-store.ts:185](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185), [postgres-migrations.ts:46](../libs/backend-data-access/src/lib/postgres-migrations.ts#L46), [server.ts:1](../apps/inventory-api/src/server.ts#L1), [production-deployment.md](../apps/inventory-api/docs/production-deployment.md), [0005-production-api-server-boundary.md](./decisions/0005-production-api-server-boundary.md)).

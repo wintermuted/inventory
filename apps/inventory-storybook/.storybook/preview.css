@@ -1,0 +1,6 @@
+@import '../../inventory-web/src/styles.css';
+
+.sb-show-main {
+  background: var(--wm-color-bg);
+  color: var(--wm-color-text);
+}
