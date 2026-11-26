@@ -33,15 +33,26 @@ Because Pages uses Actions deployments, a branch push alone is not publication.
 The main-branch Pages workflow reacts to successful preview runs and combines
 the production app with all staged previews before deploying. It checks out
 only `main` for executable build/test code; the PR run provides static preview
-files and validated numeric/action metadata. It never executes PR artifacts.
+files and claimed PR/action metadata. The publisher binds that claim to trusted
+workflow-run PR metadata or unique GitHub commit associations, excluding PRs
+created after the run when branches are reused. Live PR state and head checks
+prevent stale or false lifecycle claims from authorizing checks or comments.
+It never executes PR artifacts.
 The main-only Pages environment policy remains unchanged.
 
 The PR comment links both sites and changes from staged to published after
 the Pages smoke check passes. Those checks activate the production and preview
 service workers before navigating to Storybook, exercise its nested manager
-and iframe URLs, and verify cleanup on PR closure. App navigation fallbacks
+and iframe URLs, and verify cleanup on PR closure. The smoke check selects a
+story from the deployed `index.json`, rather than requiring a story or fixture
+from `main`. App navigation fallbacks
 exclude separately hosted previews/catalogs without disabling offline app
 routes.
+
+The publisher retains up to 100 pending runs with `queue: max`. Superseded
+heads/lifecycle events log a notice and skip outdated verification and comments.
+If `gh-pages` does not yet exist, production still publishes; other ref or
+checkout failures remain errors.
 
 The publisher workflow must first be merged into `main`. To run its deployed
 checks manually, set `PAGES_PREVIEW_URL` to the app preview root and run

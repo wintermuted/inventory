@@ -22,6 +22,12 @@ jobs:
           node-version: 24.22.3
           cache: npm
       - run: npm ci
+      - name: Test Pages workflow helpers
+        run: |
+          node --test .github/scripts/pages-preview.spec.cjs
+          npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
+        env:
+          PAGES_PREVIEW_URL: https://pages-preview.invalid/
       - uses: nrwl/nx-set-shas@v4
       - run: npx playwright install --with-deps chromium
       - run: npx nx affected -t lint typecheck test build --parallel=3
