@@ -1,0 +1,78 @@
+import type { Preview } from '@storybook/react-vite';
+import { useEffect, type ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import './preview.css';
+
+function ProductTheme({
+  theme,
+  flavor,
+  children,
+}: {
+  theme: string;
+  flavor: string;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.flavor = flavor;
+    return () => {
+      delete root.dataset.theme;
+      delete root.dataset.flavor;
+    };
+  }, [theme, flavor]);
+
+  return children;
+}
+
+const preview: Preview = {
+  tags: ['autodocs'],
+  initialGlobals: {
+    theme: 'light',
+    flavor: 'neutral',
+  },
+  globalTypes: {
+    theme: {
+      description: 'Product color scheme',
+      toolbar: {
+        icon: 'circlehollow',
+        items: ['light', 'dark'],
+        dynamicTitle: true,
+      },
+    },
+    flavor: {
+      description: 'Product theme flavor',
+      toolbar: {
+        icon: 'paintbrush',
+        items: ['neutral', 'herb', 'citrus', 'tomato', 'oat'],
+        dynamicTitle: true,
+      },
+    },
+  },
+  parameters: {
+    layout: 'padded',
+    docs: {
+      story: { inline: false },
+    },
+    controls: { expanded: true },
+    options: {
+      storySort: {
+        order: ['Product', 'Components', 'Patterns', 'Staging'],
+      },
+    },
+  },
+  decorators: [
+    (Story, context) => (
+      <ProductTheme
+        theme={context.globals.theme}
+        flavor={context.globals.flavor}
+      >
+        <MemoryRouter initialEntries={[context.parameters.route ?? '/']}>
+          <Story />
+        </MemoryRouter>
+      </ProductTheme>
+    ),
+  ],
+};
+
+export default preview;

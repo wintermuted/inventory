@@ -45,6 +45,7 @@ domain and persistence model, runtime flows, and delivery pipeline.
 | -------------------------- | -------------------------------------------------------- |
 | `apps/inventory-web`       | React and Vite PWA                                       |
 | `apps/inventory-web-e2e`   | Playwright critical user flows                           |
+| `apps/inventory-storybook` | Product component catalog and isolated browser examples  |
 | `apps/inventory-api`       | Provider-neutral backend application core                |
 | `libs/backend-data-access` | Backend transaction contracts and in-memory adapter      |
 | `libs/domain`              | Framework-independent entities, validation, and matching |
@@ -71,6 +72,9 @@ npm run format
 npm run build
 npm run e2e
 npm run graph
+npm run storybook
+npm run storybook:build
+npm run storybook:test
 ```
 
 `npm start` runs only the PWA on `http://localhost:4200`. `npm run dev` runs
@@ -85,6 +89,21 @@ to manage the local Docker PostgreSQL instance, and set
 before `npm run db:test` to run the opt-in PostgreSQL integration suite.
 
 CI runs the validation targets for pull requests.
+
+## Product component library
+
+`npm run storybook` opens the component catalog at `http://localhost:6006`.
+It documents the existing product shell, page headers, breadcrumbs, image
+fallbacks, loading/error states, and interactive search, alongside the private
+headless staging primitives. Controls, generated API documentation, and the
+accessibility panel support component maintenance; theme/flavor toolbar controls
+reuse the product's existing theme.
+
+`npm run storybook:build` produces an independent static catalog in
+`apps/inventory-storybook/dist`. `npm run storybook:test` exercises the catalog
+with Playwright on desktop and mobile. No deployment workflow was added.
+See the [Storybook authoring guide](apps/inventory-storybook/README.md) for
+component ownership, story conventions, and fixture boundaries.
 
 Lint targets use Oxlint, including native TypeScript, React hooks, and
 accessibility rules. A local ESLint-free plugin enforces Nx project tags,
