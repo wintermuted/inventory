@@ -38,6 +38,10 @@ export default defineConfig(() => {
         workbox: {
           skipWaiting: true,
           clientsClaim: true,
+          navigateFallbackDenylist:
+            process.env.STORYBOOK_PREVIEW === 'true'
+              ? [/\/storybook(?:[/?]|$)/]
+              : [/\/pr-preview(?:[/?]|$)/],
         },
         includeAssets: [
           'icon.svg',

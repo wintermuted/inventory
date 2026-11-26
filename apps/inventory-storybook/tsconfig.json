@@ -12,7 +12,7 @@
     ".storybook/**/*.tsx",
     "src/**/*.tsx",
     "tests/**/*.ts",
-    "playwright.config.ts"
+    "playwright*.config.ts"
   ],
   "references": [
     { "path": "../../libs/ui/tsconfig.lib.json" },

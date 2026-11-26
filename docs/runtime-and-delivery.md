@@ -39,7 +39,8 @@ components with memory-only fixtures, routing, and theme controls.
 `npm run storybook:build` emits a standalone static site to
 `apps/inventory-storybook/dist`; `npm run storybook:test` runs its isolated
 desktop/mobile Playwright scenarios. The catalog has its own Vite configuration
-without PWA plugins, and no catalog publishing workflow was introduced.
+without PWA plugins. PR previews stage the catalog under the app preview's
+`storybook/` directory; the main-only Pages publisher deploys the combined site.
 See the [authoring guide](../apps/inventory-storybook/README.md).
 The CI validation job installs Chromium and its system dependencies before
 running affected targets, including the catalog's browser tests.
@@ -218,20 +219,23 @@ flowchart TD
     Main{Push to main}
     PR{Same-repository pull request}
     Prod[Build with repository BASE_PATH]
-    Preview[Build with PR preview BASE_PATH]
+    Preview[Build app preview and Storybook]
     Pages[GitHub Pages]
     PreviewBranch[gh-pages preview directory]
+    Combined[Production app plus all staged previews]
 
     Change --> CI
     CI --> Affected
     CI --> E2E
     Change --> Main
     Change --> PR
-    Main --> Prod --> Pages
+    Main --> Prod --> Combined --> Pages
     PR --> Preview --> PreviewBranch
+    PreviewBranch -->|Successful preview workflow_run| Prod
+    PreviewBranch --> Combined
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch architecture
+    class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
 ```
 
 CI and the API container use Node.js 24.22.3. Local development requires
@@ -336,7 +340,32 @@ dependency and configuration files have been removed.
 
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
-Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and publish into the `gh-pages` branch only for branches in the same repository ([preview-pages.yml:17](../.github/workflows/preview-pages.yml#L17), [preview-pages.yml:30](../.github/workflows/preview-pages.yml#L30)).
+Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and stage files in the `gh-pages` branch only for branches in the same repository ([preview-pages.yml](../.github/workflows/preview-pages.yml)).
+
+The preview directory includes a relative-base Storybook site under `storybook/`.
+The preview workflow stages static files and a small PR-number/action context
+artifact. A successful preview run triggers the Pages publisher on `main`;
+that publisher builds only main-branch application code, copies the staged
+preview directories, and deploys one complete Pages artifact. Main pushes use
+the same assembly, so production releases do not discard previews. Preview
+staging retains its per-PR concurrency; all Pages artifact deployments share
+the publisher's `pages` concurrency group.
+
+The publisher validates the context artifact, verifies the deployed app and
+catalog with Playwright, and updates the PR's combined preview links. Closure
+removes the staged directory and triggers another complete publication plus
+removal checks. The `github-pages` environment still permits only `main`;
+the new `workflow_run` subscription becomes active only after it is merged.
+Staged previews containing symbolic links fail publication rather than allowing
+the artifact uploader to follow links into the publisher's checkout.
+
+Production service-worker navigation fallback excludes `/pr-preview/` paths.
+Preview builds set `STORYBOOK_PREVIEW=true`, allowing their own app routes while
+excluding `/storybook/` paths. The deployed smoke check exercises both workers
+before opening the nested catalog, preventing either PWA from serving its
+app shell in place of Storybook.
+The app build's Nx inputs include `BASE_PATH` and `STORYBOOK_PREVIEW`, so cached
+production and preview output cannot be interchanged.
 
 ## Implementation details
 

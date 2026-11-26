@@ -4,7 +4,19 @@
   "private": true,
   "nx": {
     "targets": {
-      "lint": {}
+      "lint": {},
+      "build": {
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "env": "BASE_PATH"
+          },
+          {
+            "env": "STORYBOOK_PREVIEW"
+          }
+        ]
+      }
     },
     "tags": [
       "type:app",

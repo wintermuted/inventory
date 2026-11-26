@@ -19,7 +19,35 @@ The development catalog listens at `http://localhost:6006`. The static build
 lands in this project's ignored `dist` directory. Nx also exposes `lint` and
 `typecheck` targets. The `build` and `test` targets participate in existing
 affected validation. The CI validation job installs Chromium before running
-affected browser tests; Pages deployment configuration remains unchanged.
+affected browser tests. Same-repository Pages previews publish the catalog
+alongside the app; no catalog is added to the production app's root.
+
+## Pages previews
+
+The catalog lives at `/inventory/pr-preview/pr-<number>/storybook/`, using
+Storybook's relative static asset base. The preview workflow builds both
+applications and stages the catalog inside the app preview directory in
+`gh-pages`. Closing the PR removes that entire directory.
+
+Because Pages uses Actions deployments, a branch push alone is not publication.
+The main-branch Pages workflow reacts to successful preview runs and combines
+the production app with all staged previews before deploying. It checks out
+only `main` for executable build/test code; the PR run provides static preview
+files and validated numeric/action metadata. It never executes PR artifacts.
+The main-only Pages environment policy remains unchanged.
+
+The PR comment links both sites and changes from staged to published after
+the Pages smoke check passes. Those checks activate the production and preview
+service workers before navigating to Storybook, exercise its nested manager
+and iframe URLs, and verify cleanup on PR closure. App navigation fallbacks
+exclude separately hosted previews/catalogs without disabling offline app
+routes.
+
+The publisher workflow must first be merged into `main`. To run its deployed
+checks manually, set `PAGES_PREVIEW_URL` to the app preview root and run
+`npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
+Set `PAGES_PREVIEW_ACTION=closed` to check removal instead. These checks are
+separate from the local catalog suite and never start a local server.
 
 ## Authoring
 
