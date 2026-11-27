@@ -166,6 +166,10 @@ test('Inventory filter disclosure keeps its 760px breakpoint and drawer layout',
   await toggle.click();
   await expect(controls).toHaveCSS('position', 'fixed');
   await expect(controls).toHaveCSS('width', '288px');
+  const close = controls.getByRole('button', { name: 'Close filters' });
+  await expect(close.locator('svg')).toHaveCSS('width', '20px');
+  await expect(close.locator('svg')).toHaveCSS('height', '20px');
+  await expect(close).toHaveCSS('padding', '0px');
   const availability = page.getByRole('combobox', { name: 'Availability' });
   await availability.selectOption('in-stock');
   await availability.press('Escape');
