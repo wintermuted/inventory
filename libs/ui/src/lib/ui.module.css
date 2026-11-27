@@ -396,19 +396,30 @@
   background: #d6ae78;
 }
 
-.pageHeader {
+.pageHeader:global(.wm-page-header) {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--wm-space-3);
   margin-bottom: 1.5rem;
 }
 
-.breadcrumbs {
+.pageHeader:global(.wm-page-header) > div:first-child {
+  flex: 0 1 auto;
+  min-width: auto;
+}
+
+.pageHeader .pageHeaderAction {
+  display: block;
+}
+
+.breadcrumbs:global(.wm-breadcrumbs) {
+  display: block;
   margin-bottom: 1rem;
 }
 
-.breadcrumbs ol {
+.breadcrumbs:global(.wm-breadcrumbs) ol {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -417,6 +428,19 @@
   color: var(--wm-color-text-muted);
   font-size: 0.85rem;
   list-style: none;
+}
+
+.breadcrumbs:global(.wm-breadcrumbs) li {
+  display: block;
+  overflow-wrap: normal;
+}
+
+.breadcrumbs:global(.wm-breadcrumbs) li + li::before {
+  content: none;
+}
+
+.breadcrumbs:global(.wm-breadcrumbs) [aria-current='page'] {
+  color: inherit;
 }
 
 .breadcrumbs li:not(:last-child)::after {
@@ -432,7 +456,7 @@
   color: var(--wm-color-accent);
 }
 
-.pageTitle {
+.pageHeader .pageTitle {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -443,25 +467,40 @@
   color: var(--wm-color-accent);
 }
 
-.pageTitle h1 {
+.pageHeader .pageTitle h1 {
   margin: 0;
   font-size: clamp(1.35rem, 2vw, 1.75rem);
+  font-weight: 400;
   letter-spacing: -0.015em;
+  overflow-wrap: normal;
 }
 
 .pageHeader p:not(.eyebrow) {
   max-width: 42rem;
   margin: 0.5rem 0 0;
+  font-size: inherit;
   color: var(--wm-color-text-muted);
 }
 
-.eyebrow {
+.pageHeader:global(.wm-page-header) .eyebrow {
   margin: 0 0 0.5rem;
   color: var(--wm-color-accent);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.feedback:global(.wm-alert) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+
+.feedback.centered {
+  color: var(--wm-color-text-muted);
 }
 
 .centered {
@@ -485,8 +524,13 @@
   object-fit: cover;
 }
 
-.recipeImagePlaceholder {
+.recipeImageBase:global(.wm-preview-image) {
+  aspect-ratio: auto;
+}
+
+.recipeImagePlaceholder:global(.wm-preview-image-fallback) {
   display: grid;
+  padding: 0;
   place-content: center;
   justify-items: center;
   gap: 0.5rem;

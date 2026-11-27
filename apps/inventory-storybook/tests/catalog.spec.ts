@@ -142,6 +142,118 @@ test('filter stories retain controlled values through mobile disclosure', async 
   }
 });
 
+test('Inventory filter disclosure keeps its 760px breakpoint and drawer layout', async ({
+  page,
+}) => {
+  await page.goto(
+    '/iframe.html?id=components-filter-panel--default&viewMode=story'
+  );
+  const controls = page.getByRole('complementary', { name: 'Filter controls' });
+  const toggle = page.getByRole('button', { name: 'Filters', exact: true });
+
+  for (const width of [769, 764, 761]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(controls).toBeVisible();
+    await expect(controls).toHaveCSS('position', 'static');
+    await expect(toggle).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Close filters' })
+    ).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 760, height: 800 });
+  await expect(controls).toBeHidden();
+  await toggle.click();
+  await expect(controls).toHaveCSS('position', 'fixed');
+  await expect(controls).toHaveCSS('width', '288px');
+  const availability = page.getByRole('combobox', { name: 'Availability' });
+  await availability.selectOption('in-stock');
+  await availability.press('Escape');
+  await expect(controls).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(availability).toHaveValue('in-stock');
+  await page.getByRole('button', { name: 'Dismiss filters' }).click();
+  await expect(controls).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
+test('shared previews preserve Inventory card and detail heights', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  for (const [story, height] of [
+    ['available', '176px'],
+    ['missing', '176px'],
+    ['failed', '176px'],
+    ['detail', '340px'],
+  ]) {
+    await page.goto(
+      `/iframe.html?id=components-preview-image--${story}&viewMode=story`
+    );
+    const image = page.getByRole('img');
+    await expect(image).toHaveCSS('height', height);
+    await expect(image).toHaveCSS('aspect-ratio', 'auto');
+    if (story !== 'available') {
+      await expect(image).toHaveAccessibleName(
+        'Chickpea salad image placeholder'
+      );
+      await expect(image).toHaveCSS('padding', '0px');
+    }
+  }
+  for (const [story, height] of [
+    ['discovery', '160px'],
+    ['catalog', '192px'],
+  ]) {
+    await page.goto(
+      `/iframe.html?id=components-recipe-card--${story}&viewMode=story`
+    );
+    await expect(page.getByRole('img')).toHaveCSS('height', height);
+  }
+});
+
+test('shared breadcrumbs and headers retain product composition', async ({
+  page,
+}) => {
+  await page.goto(
+    '/iframe.html?id=components-breadcrumbs--detail&viewMode=story'
+  );
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(
+    trail.getByRole('link', { name: 'Ingredients' })
+  ).toHaveAttribute('href', '/ingredients');
+  await expect(trail.getByText('Chickpeas')).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  const separators = await trail.locator('li').evaluateAll((items) =>
+    items.map((item) => ({
+      before: getComputedStyle(item, '::before').content,
+      after: getComputedStyle(item, '::after').content,
+    }))
+  );
+  expect(separators.map(({ before }) => before)).toEqual([
+    'none',
+    'none',
+    'none',
+  ]);
+  expect(separators.map(({ after }) => after)).toEqual(['"/"', '"/"', 'none']);
+
+  await page.goto(
+    '/iframe.html?id=components-page-header--with-action&viewMode=story'
+  );
+  const heading = page.getByRole('heading', { name: 'Ingredients' });
+  await expect(heading).toHaveCSS('font-weight', '400');
+  await expect(
+    heading.locator('..').locator('.lucide-cooking-pot')
+  ).toBeVisible();
+  const header = heading.locator('xpath=ancestor::header');
+  await expect(header).toHaveCSS('flex-wrap', 'nowrap');
+  await expect(
+    header.getByRole('button', { name: 'Add ingredient' })
+  ).toBeVisible();
+});
+
 test('quantity stories update amounts, percentages, and measurement systems', async ({
   page,
 }, testInfo) => {

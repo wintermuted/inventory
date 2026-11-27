@@ -6,8 +6,7 @@
     "@inventory/domain": "*",
     "@inventory/feature-inventory": "*",
     "@inventory/feature-recipes": "*",
-    "@inventory/ui": "*",
-    "@inventory/ui-staging": "*"
+    "@inventory/ui": "*"
   },
   "nx": {
     "projectType": "application",

@@ -2,8 +2,11 @@
 
 Storybook is a development-only Nx application, not another implementation of
 the product or a published UI package. Maintain product components in `libs/ui`
-and their existing feature libraries. Keep reusable headless primitives in the
-private `libs/ui-staging` library until a separately authorized transfer.
+and their existing feature libraries. Product adapters consume the published
+`@wintermuted/ui-react` primitives and `@wintermuted/ui-theme` styles. Generic
+primitive implementations and API documentation belong to
+[Wintermuted UI](https://github.com/wintermuted/wintermuted-ui/tree/main/packages/ui-react),
+not a private staging library.
 
 ## Commands
 
@@ -96,9 +99,16 @@ states where supported. `autodocs` generates API documentation. Use `fn()` from
 the consumer to update its value. Add a `play` interaction when useful.
 
 The `Components` group shows Inventory adapters; `Patterns` shows interactive
-composition; `Product` holds the shell; `Staging` shows unstyled headless
-primitives. The accessibility addon is an inspection aid, not a claim that
+composition; `Product` holds the shell. The former generic
+`Staging/Headless page header` story was removed after canonical adoption;
+use `Components/Page header` for the retained Inventory composition.
+The accessibility addon is an inspection aid, not a claim that
 every state has passed an accessibility audit.
+
+The Inventory filter adapter preserves its 760px breakpoint and side drawer,
+not the central theme's 48rem default disclosure layout. Product media stories
+retain kitchen fallback content and card/detail sizing. Keep these adapter
+stories and their workflow checks even though the generic primitives are central.
 
 ## Runtime boundaries
 

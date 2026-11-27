@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test('preserves preview fallback and breadcrumb navigation through staged UI', async ({
+test('preserves preview fallback and breadcrumb navigation through canonical UI', async ({
   page,
 }) => {
   await page.route('**/*', (route) =>
@@ -12,6 +12,9 @@ test('preserves preview fallback and breadcrumb navigation through staged UI', a
   await expect(
     page.getByRole('heading', { name: 'Ingredients', level: 1 })
   ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Butter image placeholder' })
+  ).toHaveCSS('height', '160px');
   await page.getByRole('link', { name: 'Butter', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Butter', level: 1 })
