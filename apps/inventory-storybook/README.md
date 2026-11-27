@@ -1,6 +1,6 @@
 # Inventory product component catalog
 
-Storybook is a development-only Nx application, not another implementation of
+Storybook is a component-catalog Nx application, not another implementation of
 the product or a published UI package. Maintain product components in `libs/ui`
 and their existing feature libraries. Keep reusable headless primitives in the
 private `libs/ui-staging` library until a separately authorized transfer.
@@ -20,7 +20,31 @@ lands in this project's ignored `dist` directory. Nx also exposes `lint` and
 `typecheck` targets. The `build` and `test` targets participate in existing
 affected validation. The CI validation job installs Chromium before running
 affected browser tests. Same-repository Pages previews publish the catalog
-alongside the app; no catalog is added to the production app's root.
+alongside the app. Production Pages publishes the standalone catalog at
+`https://wintermuted.github.io/inventory/storybook/`, without replacing the
+Inventory app at `/inventory/`. This hosting becomes available after the
+production-publishing workflow is merged into `main` and deployed successfully.
+
+## Production Pages
+
+The main-only Pages publisher builds both the app and catalog from `main`.
+`.github/scripts/stage-pages.cjs` keeps the app at the artifact root, adds its
+`404.html` fallback and `.nojekyll`, and copies the catalog into `storybook/`
+with its relative manager, iframe, index, and asset URLs intact. Missing catalog
+entry points or symbolic links fail assembly. Only `pr-preview/` is copied from
+the staging branch, so a stale staged catalog cannot replace the production one.
+An absent staging branch or removal of every preview still publishes both
+production surfaces.
+
+Every Pages publication runs a deployed Playwright smoke check against the
+production catalog, including navigation after activating the app service
+worker, slashless manager links, iframe rendering, asset responses, and reload.
+Run these checks manually with `PAGES_PRODUCTION_URL` set to
+`https://wintermuted.github.io/inventory/` using
+`npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
+These checks do not start a local server. The app service worker excludes both
+`/storybook/` and `/pr-preview/` from navigation fallback; offline product routes
+remain supported.
 
 ## Pages previews
 

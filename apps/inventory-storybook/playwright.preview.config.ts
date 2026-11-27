@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.PAGES_PREVIEW_URL;
+const baseURL =
+  process.env.PAGES_PRODUCTION_URL ?? process.env.PAGES_PREVIEW_URL;
 if (!baseURL) {
   throw new Error(
-    'PAGES_PREVIEW_URL is required for published-preview checks.'
+    'PAGES_PRODUCTION_URL or PAGES_PREVIEW_URL is required for published Pages checks.'
   );
 }
 
