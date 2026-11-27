@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const previewURL = process.env.PAGES_PREVIEW_URL;
+const production = Boolean(process.env.PAGES_PRODUCTION_URL);
+const previewURL =
+  process.env.PAGES_PRODUCTION_URL ?? process.env.PAGES_PREVIEW_URL;
 if (!previewURL) {
   throw new Error(
-    'PAGES_PREVIEW_URL is required for published-preview checks.'
+    'PAGES_PRODUCTION_URL or PAGES_PREVIEW_URL is required for published Pages checks.'
   );
 }
 const storybookURL = new URL('storybook/', previewURL).href;
-const removed = process.env.PAGES_PREVIEW_ACTION === 'closed';
+const removed = !production && process.env.PAGES_PREVIEW_ACTION === 'closed';
 
 function findStoryId(index: unknown): string {
   if (
@@ -67,7 +69,24 @@ test('publishes the catalog beside the app without service-worker navigation fal
   expect(indexResponse.ok()).toBe(true);
   const index: unknown = await indexResponse.json();
   const storyId = findStoryId(index);
-  await activateAppWorker(page, new URL('../../', previewURL).href);
+  const iframeResponse = await request.get(
+    new URL('iframe.html', storybookURL).href
+  );
+  expect(iframeResponse.ok()).toBe(true);
+  expect(await iframeResponse.text()).toContain('storybook-root');
+  const failedAssets: string[] = [];
+  page.on('response', (response) => {
+    if (
+      response.url().startsWith(storybookURL) &&
+      ['script', 'stylesheet'].includes(response.request().resourceType()) &&
+      !response.ok()
+    ) {
+      failedAssets.push(response.url());
+    }
+  });
+  if (!production) {
+    await activateAppWorker(page, new URL('../../', previewURL).href);
+  }
   await activateAppWorker(page, previewURL);
   const storyURL = new URL(storybookURL.replace(/\/$/, ''));
   storyURL.searchParams.set('path', `/story/${storyId}`);
@@ -78,6 +97,7 @@ test('publishes the catalog beside the app without service-worker navigation fal
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(canvas.locator('body')).toHaveClass(/sb-show-main/);
   await expect(canvas.locator('#storybook-root')).not.toBeEmpty();
+  expect(failedAssets).toEqual([]);
 });
 
 test('selects a deployed story without relying on main-branch fixtures', () => {
