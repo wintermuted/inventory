@@ -1,0 +1,1 @@
+import"./react-DlPsW1c0.js";import"./react-dom-B2lTHb2f.js";import"./chunk-W22LQPXL-B0-F3AYw.js";import{at as e,ot as t}from"./DocsRenderer-JROSPFPF-B1HmlqDW.js";t();export{e as createCopyToClipboardFunction};
