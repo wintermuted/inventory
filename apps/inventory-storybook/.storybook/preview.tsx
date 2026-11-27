@@ -57,7 +57,7 @@ const preview: Preview = {
     controls: { expanded: true },
     options: {
       storySort: {
-        order: ['Product', 'Components', 'Patterns', 'Staging'],
+        order: ['Product', 'Components', 'Patterns'],
       },
     },
   },
