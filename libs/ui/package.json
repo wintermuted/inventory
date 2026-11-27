@@ -21,7 +21,7 @@
     ]
   },
   "dependencies": {
-    "@inventory/ui-staging": "*",
+    "@wintermuted/ui-react": "1.2.1",
     "lucide-react": "^1.74.0",
     "react-router-dom": "7.18.5"
   }

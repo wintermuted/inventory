@@ -54,7 +54,7 @@ flowchart TD
     Inventory[feature-inventory]
     Recipes[feature-recipes]
     UI[ui]
-    Staging[ui-staging]
+    Primitives[wintermuted ui-react]
     Data[data-access]
     Contracts[sync-contracts]
     Api[inventory-api]
@@ -65,7 +65,6 @@ flowchart TD
 
     E2E --> Web
     Catalog --> UI
-    Catalog --> Staging
     Catalog --> Inventory
     Catalog --> Recipes
     Catalog --> Domain
@@ -76,10 +75,10 @@ flowchart TD
     Web --> Data
     Web --> Domain
     Inventory --> UI
-    Inventory --> Staging
+    Inventory --> Primitives
     Inventory --> Domain
     Recipes --> UI
-    UI --> Staging
+    UI --> Primitives
     Recipes --> Domain
     Data --> Domain
     Data --> Contracts
@@ -89,10 +88,11 @@ flowchart TD
     BackendData --> Contracts
     BackendData --> Domain
     Web --> Theme
+    Primitives --> Theme
     Data --> Browser
 
     classDef project fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Web,E2E,Catalog,Inventory,Recipes,UI,Staging,Data,Contracts,Api,BackendData,Domain,Theme,Browser project
+    class Web,E2E,Catalog,Inventory,Recipes,UI,Primitives,Data,Contracts,Api,BackendData,Domain,Theme,Browser project
 ```
 
 The dependency declarations encode this direction: the web app depends on its runtime libraries; feature libraries depend on domain and UI; browser data access depends on domain and sync contracts; the backend application core depends on backend data access and sync contracts; backend data access depends on domain and sync contracts; sync contracts depend on domain; and domain has no internal workspace dependency ([apps/inventory-web/package.json:8](../apps/inventory-web/package.json#L8), [inventory-api/package.json:22](../apps/inventory-api/package.json#L22), [backend-data-access/package.json:22](../libs/backend-data-access/package.json#L22), [data-access/package.json:22](../libs/data-access/package.json#L22), [sync-contracts/package.json:22](../libs/sync-contracts/package.json#L22)). The web app also imports the external `@wintermuted/ui-theme` stylesheet before applying its own composition styles ([styles.css:1](../apps/inventory-web/src/styles.css#L1)).
@@ -100,7 +100,7 @@ The dependency declarations encode this direction: the web app depends on its ru
 ## Core components
 
 The development-only [`inventory-storybook`](../apps/inventory-storybook/README.md)
-application catalogs product adapters and headless primitives using isolated
+application catalogs product adapters and workflows using isolated
 fixtures and in-memory routing. It reuses the web composition stylesheet, but
 does not import the application runtime, mount persistence, or register the PWA.
 The catalog owns no production components and is not part of the shipped PWA.
@@ -114,13 +114,23 @@ category tabs, shopping-list groups, recipe-book metadata, and defrost input.
 They remain in their existing feature libraries and share their production
 implementations; the catalog supplies only fixtures and controlled callbacks.
 
-The private [`ui-staging`](../libs/ui-staging/README.md) library holds React-only
-presentation and disclosure behavior for a future, separately authorized
-transfer to `wintermuted/wintermuted-ui`. UI and inventory-feature adapters
-provide route links, kitchen copy, icons, and existing composition classes.
-Staging imports neither application libraries nor styles and is not published.
-The app shell and search remain Inventory-owned; theme styles still come from
-`@wintermuted/ui-theme`.
+UI and inventory-feature adapters consume canonical `PageHeader`, `Breadcrumbs`,
+`PreviewImage`, and `FilterPanel` exports from `@wintermuted/ui-react`; local
+loading/error adapters compose its `Alert`. The former private staging library
+and its duplicate generic header story have been removed. Route links, kitchen
+copy, icons, theme preferences, image sizing, the 760px filter-drawer breakpoint,
+and composition classes stay local. The central primitives are styled, so scoped
+composition overrides preserve Inventory's appearance without copying theme CSS.
+The app shell, search, product adapter stories, and workflows remain
+Inventory-owned; theme styles still come from `@wintermuted/ui-theme`.
+
+The root manifest pins official GitHub release tarballs for ui-react 1.2.1 and
+ui-theme 1.0.4, with integrity recorded in the npm lockfile. These compiled
+packages satisfy the React 19 peer and theme dependency contracts without
+requiring this machine's unavailable npm-registry versions. They are the
+checksum-verified npm release bytes, not source archives or local builds.
+Stable production Storybook publication and central catalog composition remain
+separate delivery work; retained PR previews are not permanent catalog references.
 
 | Component                  | Responsibility                                                                                                                                               | Evidence                                                                                                                                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

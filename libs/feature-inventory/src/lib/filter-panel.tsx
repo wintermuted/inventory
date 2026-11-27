@@ -1,5 +1,5 @@
 import { SlidersHorizontal, X } from 'lucide-react';
-import { FilterPanel as StagedFilterPanel } from '@inventory/ui-staging';
+import { FilterPanel as SharedFilterPanel } from '@wintermuted/ui-react';
 import type { ReactNode } from 'react';
 import styles from './filter-panel.module.css';
 
@@ -11,7 +11,7 @@ interface FilterPanelProps {
 
 export function FilterPanel({ children, search, summary }: FilterPanelProps) {
   return (
-    <StagedFilterPanel
+    <SharedFilterPanel
       search={search}
       summary={summary}
       labels={{
@@ -29,6 +29,6 @@ export function FilterPanel({ children, search, summary }: FilterPanelProps) {
       }}
     >
       {children}
-    </StagedFilterPanel>
+    </SharedFilterPanel>
   );
 }

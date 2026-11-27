@@ -1,6 +1,87 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { AppShell, PageHeader } from './ui';
+import {
+  AppShell,
+  Breadcrumbs,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  PreviewImage,
+} from './ui';
+
+describe('shared primitive adapters', () => {
+  it('keeps router links and the current breadcrumb label', () => {
+    render(
+      <MemoryRouter>
+        <Breadcrumbs
+          items={[
+            { label: 'My Kitchen', to: '/kitchen' },
+            { label: 'Ingredients', to: '/ingredients' },
+            { label: 'Butter' },
+          ]}
+        />
+      </MemoryRouter>
+    );
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(
+      within(trail)
+        .getByRole('link', { name: 'Ingredients' })
+        .getAttribute('href')
+    ).toBe('/ingredients');
+    expect(within(trail).getByText('Butter').getAttribute('aria-current')).toBe(
+      'page'
+    );
+    expect(within(trail).queryByRole('link', { name: 'Butter' })).toBeNull();
+  });
+
+  it('retains the kitchen loading announcement and storage recovery copy', () => {
+    const { rerender } = render(<LoadingState />);
+    const loading = screen.getByRole('status');
+    expect(loading.textContent).toBe('Opening your kitchen inventory...');
+    expect(loading.querySelector('.lucide-chef-hat')).toBeTruthy();
+
+    rerender(<ErrorState message="Storage is unavailable" />);
+    expect(screen.queryByRole('status')).toBeNull();
+    const error = screen.getByRole('alert');
+    expect(
+      within(error).getByRole('heading', { name: 'Inventory unavailable' })
+    ).toBeTruthy();
+    expect(error.textContent).toContain('Storage is unavailable');
+    expect(error.textContent).toContain(
+      'Your data has not been replaced. Reload to try opening it again.'
+    );
+  });
+
+  it('keeps a failed preview failed until its source changes', () => {
+    const { rerender } = render(
+      <PreviewImage name="Butter" imageUrl="/broken.png" variant="detail" />
+    );
+    const image = screen.getByRole('img', { name: 'Butter preview' });
+    expect(image.getAttribute('loading')).toBe('lazy');
+    fireEvent.error(image);
+    expect(
+      screen.getByRole('img', { name: 'Butter image placeholder' }).textContent
+    ).toBe('No preview image');
+
+    rerender(
+      <PreviewImage name="Butter" imageUrl="/broken.png" variant="detail" />
+    );
+    expect(screen.queryByRole('img', { name: 'Butter preview' })).toBeNull();
+    rerender(
+      <PreviewImage name="Butter" imageUrl="/updated.png" variant="detail" />
+    );
+    expect(
+      screen.getByRole('img', { name: 'Butter preview' }).getAttribute('src')
+    ).toBe('/updated.png');
+    rerender(<PreviewImage name="Butter" imageUrl={null} />);
+    expect(
+      screen
+        .getByRole('img', { name: 'Butter image placeholder' })
+        .querySelector('.lucide-chef-hat')
+        ?.getAttribute('width')
+    ).toBe('32');
+  });
+});
 
 describe('AppShell', () => {
   it('renders primary navigation', () => {

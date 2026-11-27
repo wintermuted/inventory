@@ -1,10 +1,9 @@
 import {
-  Breadcrumbs as StagedBreadcrumbs,
-  ErrorState as StagedErrorState,
-  LoadingState as StagedLoadingState,
-  PageHeader as StagedPageHeader,
-  PreviewImage as StagedPreviewImage,
-} from '@inventory/ui-staging';
+  Alert,
+  Breadcrumbs as SharedBreadcrumbs,
+  PageHeader as SharedPageHeader,
+  PreviewImage as SharedPreviewImage,
+} from '@wintermuted/ui-react';
 import {
   BookOpen,
   CalendarDays,
@@ -551,7 +550,7 @@ interface BreadcrumbItem {
 
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <StagedBreadcrumbs
+    <SharedBreadcrumbs
       label="Breadcrumb"
       className={styles.breadcrumbs}
       items={items.map((item, index) => ({
@@ -580,7 +579,7 @@ export function PageHeader({
   const TitleIcon = navigationItem?.icon;
 
   return (
-    <StagedPageHeader
+    <SharedPageHeader
       title={title}
       eyebrow={eyebrow}
       description={description}
@@ -613,24 +612,26 @@ export function NavigationPageIcon({
 
 export function LoadingState() {
   return (
-    <StagedLoadingState
-      className={styles.centered}
-      icon={<ChefHat className={styles.pulse} aria-hidden="true" size={32} />}
-      message="Opening your kitchen inventory..."
-    />
+    <Alert
+      role="status"
+      tone="neutral"
+      className={`${styles.feedback} ${styles.centered}`}
+    >
+      <ChefHat className={styles.pulse} aria-hidden="true" size={32} />
+      <p>Opening your kitchen inventory...</p>
+    </Alert>
   );
 }
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <StagedErrorState
-      className="wm-card"
-      title="Inventory unavailable"
-      message={message}
-      recovery={
+    <div className="wm-card">
+      <Alert role="alert" tone="danger" className={styles.feedback}>
+        <h2>Inventory unavailable</h2>
+        <p>{message}</p>
         <p>Your data has not been replaced. Reload to try opening it again.</p>
-      }
-    />
+      </Alert>
+    </div>
   );
 }
 
@@ -652,7 +653,7 @@ export function PreviewImage({
   } ${className}`;
 
   return (
-    <StagedPreviewImage
+    <SharedPreviewImage
       alt={`${name} preview`}
       className={classes}
       src={imageUrl}
