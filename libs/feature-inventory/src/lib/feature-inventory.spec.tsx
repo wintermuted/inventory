@@ -314,6 +314,18 @@ describe('IngredientInventory', () => {
     );
     expect(filters.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(filters);
+
+    fireEvent.click(filters);
+    const grouping = screen.getByLabelText('Group by');
+    fireEvent.change(grouping, { target: { value: 'category' } });
+    grouping.focus();
+    fireEvent.keyDown(grouping, { key: 'Escape' });
+    expect(filters.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(filters);
+    fireEvent.click(filters);
+    expect((screen.getByLabelText('Group by') as HTMLSelectElement).value).toBe(
+      'category'
+    );
   });
 
   it('renders inventory items', () => {

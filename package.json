@@ -28,7 +28,8 @@
     "node": ">=24.15.0 <25"
   },
   "dependencies": {
-    "@wintermuted/ui-theme": "^0.21.5",
+    "@wintermuted/ui-react": "https://github.com/wintermuted/wintermuted-ui/releases/download/ui-react%401.2.1/wintermuted-ui-react-1.2.1.tgz",
+    "@wintermuted/ui-theme": "https://github.com/wintermuted/wintermuted-ui/releases/download/ui-theme%401.0.4/wintermuted-ui-theme-1.0.4.tgz",
     "idb": "^8.0.4",
     "lucide-react": "^1.74.0",
     "pg": "^8.23.1",

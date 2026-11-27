@@ -23,6 +23,6 @@
   "dependencies": {
     "@inventory/domain": "*",
     "@inventory/ui": "*",
-    "@inventory/ui-staging": "*"
+    "@wintermuted/ui-react": "1.2.1"
   }
 }
