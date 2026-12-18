@@ -43,7 +43,7 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
 | Route, shell, PWA, or application composition              | `apps/inventory-web/`, `libs/ui/`, `docs/runtime-and-delivery.md` | App/UI tests, build, relevant E2E         |
 | Playwright scenario or visible workflow                    | `apps/inventory-web-e2e/AGENTS.md`                                | Targeted or full E2E project              |
 | CI, Pages, or preview behavior                             | `.github/workflows/`, `docs/runtime-and-delivery.md`              | YAML review and relevant local build      |
-| Architecture or agent guidance                             | `docs/README.md`, `AGENTS.md`                                     | Oxfmt, links, Mermaid, `git diff --check` |
+| Architecture or agent guidance                             | `docs/README.md`, `docs/adr/README.md`, `AGENTS.md`               | Oxfmt, links, Mermaid, `git diff --check` |
 
 ## Testing
 
@@ -126,6 +126,22 @@ export function normalizeName(value: string): string {
   existing browser data.
 - The product is local-first and browser-only. Do not introduce accounts,
   backend storage, or synchronization without an explicit product decision.
+
+## Architecture Decision Records
+
+This repository records significant architecture decisions as ADRs in `docs/adr/`, following the [wintermuted ADR standard](https://github.com/wintermuted/corpo/blob/main/adr/STANDARD.md).
+
+- Before making an architectural change, read `docs/adr/README.md` and the relevant ADRs. Follow decisions with status `Accepted`. If a change would contradict an accepted ADR, say so and propose a superseding ADR instead of silently diverging.
+- Propose a new ADR, in the same pull request as the change, when the change:
+  - introduces a new runtime, infrastructure or hosting choice;
+  - changes the data ownership or persistence model;
+  - changes authentication, authorization or trust boundaries;
+  - changes package or module boundaries;
+  - adopts or removes a significant dependency or framework;
+  - is otherwise expensive to reverse.
+- Routine refactors, bug fixes, dependency version bumps and per-feature plans do not need an ADR.
+- To write an ADR, copy the [ADR template](https://github.com/wintermuted/corpo/blob/main/adr/template.md) to `docs/adr/NNNN-kebab-case-title.md` using the next unused four-digit number, set `Status: Proposed`, and add it to the index in `docs/adr/README.md`.
+- Do not rewrite accepted ADRs. To change direction, add a new ADR that supersedes the old one, and update the old ADR's `Status`, `Date` and `Superseded by` metadata and the index.
 
 ## Git Workflow
 

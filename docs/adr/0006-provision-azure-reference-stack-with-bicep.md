@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-08-30
+- Supersedes: None
+- Superseded by: None
 
 ## Context
 

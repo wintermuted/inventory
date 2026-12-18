@@ -50,7 +50,7 @@ flowchart LR
 | [Runtime and delivery](./runtime-and-delivery.md)           | How does the app start, refresh, test, and reach GitHub Pages?                     | Bootstrap in [`main.tsx`](../apps/inventory-web/src/main.tsx), PWA configuration in [`vite.config.ts`](../apps/inventory-web/vite.config.ts), and GitHub Actions in [`ci.yml`](../.github/workflows/ci.yml)                         |
 | [Deployment options](./deployment-options.md)               | Where can the backend architecture be hosted, and what should it cost?             | Production API configuration in [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts), the API [`Dockerfile`](../apps/inventory-api/Dockerfile), and the deployment runbook                                          |
 | [Azure IaC deployment plan](./azure-iac-deployment-plan.md) | How should the Azure reference stack be provisioned with Bicep?                    | The Azure path in [Deployment options](./deployment-options.md), the API [`Dockerfile`](../apps/inventory-api/Dockerfile), and production API configuration in [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts) |
-| [Architecture decisions](./decisions/README.md)             | Which persistence, runtime, infrastructure, and delivery constraints are accepted? | Accepted records for offline authority, conflict ordering, identity scoping, provider-neutral boundaries, Azure IaC, and deployment lifecycles                                                                                      |
+| [Architecture decisions](./adr/README.md)                   | Which persistence, runtime, infrastructure, and delivery constraints are accepted? | Accepted records for offline authority, conflict ordering, identity scoping, provider-neutral boundaries, Azure IaC, and deployment lifecycles                                                                                      |
 
 ## Architecture at a glance
 
@@ -105,7 +105,7 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 - Read [System architecture](./system-architecture.md) before changing project boundaries or adding a library dependency.
 - Read [Domain and data](./domain-and-data.md) before changing entities, matching, validation, IndexedDB stores, or migrations.
 - Read [Runtime and delivery](./runtime-and-delivery.md) before changing routing, PWA behavior, test execution, base paths, or GitHub Pages workflows.
-- Read [Architecture decisions](./decisions/README.md) before implementing account persistence or synchronization.
+- Read [Architecture decisions](./adr/README.md) before implementing account persistence or synchronization.
 - Use the root [README](../README.md) for installation commands and current product scope.
 
 ## References

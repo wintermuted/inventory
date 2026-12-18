@@ -54,9 +54,9 @@ jobs:
             .github/workflows/deploy-azure-web.yml \
             infra/README.md \
             docs/azure-iac-deployment-plan.md \
-            docs/decisions/0006-provision-azure-reference-stack-with-bicep.md \
-            docs/decisions/0007-separate-infrastructure-and-application-deployments.md \
-            docs/decisions/README.md \
+            docs/adr/0006-provision-azure-reference-stack-with-bicep.md \
+            docs/adr/0007-separate-infrastructure-and-application-deployments.md \
+            docs/adr/README.md \
             docs/deployment-options.md \
             docs/runtime-and-delivery.md \
             apps/inventory-api/docs/production-deployment.md \
