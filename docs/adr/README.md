@@ -1,0 +1,25 @@
+---
+title: 'Architecture Decision Records'
+description: 'Architecture decisions for Inventory persistence, runtime, and delivery.'
+---
+
+# Architecture decision records
+
+These records capture significant architecture decisions for Inventory
+persistence, runtime, cloud infrastructure, and delivery. They follow the
+[wintermuted ADR standard](https://github.com/wintermuted/corpo/blob/main/adr/STANDARD.md).
+To add a decision, copy the
+[ADR template](https://github.com/wintermuted/corpo/blob/main/adr/template.md)
+to `docs/adr/NNNN-kebab-case-title.md` with the next unused number and add it
+to this index.
+
+| ADR                                                                   | Title                                               | Status   |
+| --------------------------------------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](./0001-indexeddb-working-authority.md)                         | Keep IndexedDB as the working data authority        | Accepted |
+| [0002](./0002-server-ordered-conflicts.md)                            | Order conflicts with server versions                | Accepted |
+| [0003](./0003-oidc-account-scope.md)                                  | Derive account scope from OIDC identity             | Accepted |
+| [0004](./0004-provider-neutral-sync-boundaries.md)                    | Keep sync contracts provider-neutral                | Accepted |
+| [0005](./0005-production-api-server-boundary.md)                      | Keep the production API server behind adapter ports | Accepted |
+| [0006](./0006-provision-azure-reference-stack-with-bicep.md)          | Provision the Azure reference stack with Bicep      | Accepted |
+| [0007](./0007-separate-infrastructure-and-application-deployments.md) | Separate infrastructure and application deployments | Accepted |
+| [0008](./0008-record-architecture-decisions.md)                       | Record architecture decisions                       | Accepted |
