@@ -50,13 +50,13 @@ receipts, account/version indexes, transactional writes, and pull queries over o
 
 - Do not replace the Node HTTP host or route surface; the accepted API boundary keeps the HTTP
   adapter separate from provider-specific storage choices
-  ([0005-production-api-server-boundary.md:25](../../docs/decisions/0005-production-api-server-boundary.md#L25)).
+  ([0005-production-api-server-boundary.md:27](../../docs/adr/0005-production-api-server-boundary.md#L27)).
 - Do not introduce browser database access outside `libs/data-access`; browser IndexedDB remains
   separate from backend persistence
   ([domain-and-data.md:228](../../docs/domain-and-data.md#L228)).
 - Do not enable production mode until the OIDC verifier is also implemented; the database adapter
   is necessary but not sufficient for a production server
-  ([0005-production-api-server-boundary.md:19](../../docs/decisions/0005-production-api-server-boundary.md#L19),
+  ([0005-production-api-server-boundary.md:21](../../docs/adr/0005-production-api-server-boundary.md#L21),
   [server.ts:9](../../apps/inventory-api/src/server.ts#L9)).
 - Do not add multi-user household sharing, field-level conflict merging, or recovery UX in this
   stage; server-order last-write-wins remains the accepted synchronization rule
@@ -342,6 +342,6 @@ transactions:
 - [Backend storage port and in-memory adapter](../../libs/backend-data-access/src/lib/backend-data-access.ts)
 - [Backend API use cases](../../apps/inventory-api/src/lib/inventory-api.ts)
 - [Production server configuration](../../apps/inventory-api/src/lib/server-config.ts)
-- [Production server boundary ADR](../../docs/decisions/0005-production-api-server-boundary.md)
+- [Production server boundary ADR](../../docs/adr/0005-production-api-server-boundary.md)
 - [Account-backed persistence roadmap](./2026-08-26-account-backed-persistence.md)
 - [Domain and data architecture](../../docs/domain-and-data.md)
