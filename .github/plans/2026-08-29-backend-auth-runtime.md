@@ -31,10 +31,10 @@ real OIDC/JWT verifier, PostgreSQL storage, observable startup, and safe shutdow
 
 - Implement a production `IdentityVerifier` that validates bearer JWT access tokens using OIDC/JWKS
   metadata and returns only the accepted `(issuer, subject)` identity used for account scope
-  ([0003-oidc-account-scope.md:13](../../docs/decisions/0003-oidc-account-scope.md#L13)).
+  ([0003-oidc-account-scope.md:15](../../docs/adr/0003-oidc-account-scope.md#L15)).
 - Enforce issuer, audience, signature, expiry, and required scope/claim checks at the identity
   boundary before any `/v1` use case executes
-  ([0005-production-api-server-boundary.md:19](../../docs/decisions/0005-production-api-server-boundary.md#L19)).
+  ([0005-production-api-server-boundary.md:21](../../docs/adr/0005-production-api-server-boundary.md#L21)).
 - Compose the production server with `InventoryApi`, `PostgreSQLBackendStore`, and the production
   identity verifier from validated environment configuration
   ([server-config.ts:172](../../apps/inventory-api/src/lib/server-config.ts#L172)).
@@ -53,13 +53,13 @@ real OIDC/JWT verifier, PostgreSQL storage, observable startup, and safe shutdow
   implemented separately.
 - Do not persist access tokens, refresh tokens, ID tokens, or identity-provider profile data in
   IndexedDB, `localStorage`, PostgreSQL, or logs
-  ([0003-oidc-account-scope.md:22](../../docs/decisions/0003-oidc-account-scope.md#L22)).
+  ([0003-oidc-account-scope.md:24](../../docs/adr/0003-oidc-account-scope.md#L24)).
 - Do not introduce user-supplied account IDs. `InventoryApi` continues to resolve account scope from
   the verified identity only
   ([inventory-api.ts:65](../../apps/inventory-api/src/lib/inventory-api.ts#L65)).
 - Do not replace the existing Node HTTP host unless a later observability or middleware requirement
   exceeds it. The accepted production boundary keeps the current adapter for the foundation
-  ([0005-production-api-server-boundary.md:25](../../docs/decisions/0005-production-api-server-boundary.md#L25)).
+  ([0005-production-api-server-boundary.md:27](../../docs/adr/0005-production-api-server-boundary.md#L27)).
 - Do not make local full-stack development require a live identity provider or PostgreSQL instance.
 
 ## Proposed architecture
