@@ -15,82 +15,151 @@ import type {
   VerifiedIdentity,
 } from './backend-data-access.js';
 
+/**
+ * Settings for a {@link PostgreSQLBackendStore}. Give either `pool` or
+ * `databaseUrl`.
+ */
 interface PostgreSQLBackendStoreOptions {
+  /**
+   * The PostgreSQL connection string used to open a pool the store owns.
+   * Ignored when `pool` is given.
+   */
   databaseUrl?: string;
+  /**
+   * An existing pool to use. The store doesn't close it. When left out, the
+   * store opens its own pool from `databaseUrl`.
+   */
   pool?: PgPool;
+  /**
+   * Returns the ID for a new account, which must be a UUID because the
+   * column is `uuid`. Defaults to a random UUID.
+   */
   createAccountId?: () => string;
 }
 
+/** The columns of the `accounts` table that the store reads. */
 interface AccountRow {
+  /** The server version the next write will receive, as a decimal string. */
   next_server_version: string;
+  /** When deletion was requested, or `null` if it wasn't. */
   deletion_requested_at: Date | string | null;
 }
 
+/** A row of the `account_identities` table, as selected by the store. */
 interface AccountIdentityRow {
+  /** The ID of the account linked to the identity. */
   account_id: string;
 }
 
+/** A row of the `devices` table. See {@link BackendDevice}. */
 interface DeviceRow {
+  /** The client-generated ID of the device. */
   device_id: string;
+  /** The user-facing name of the device, or `null`. */
   display_name: string | null;
+  /** The highest accepted client sequence, as a decimal string. */
   last_accepted_client_sequence: string;
+  /** The server version the device last pulled to, as a decimal string. */
   last_pulled_version: string;
+  /** When the device was last seen. */
   last_seen_at: Date | string;
+  /** When the device was retired, or `null` while it is active. */
   retired_at: Date | string | null;
 }
 
+/** A row of the `account_records` table. See {@link RemoteRecord}. */
 interface RecordRow {
+  /** The type of the synced entity. */
   entity_type: SyncEntityType;
+  /** The stable ID of the entity. */
   entity_id: string;
+  /** The entity's data, or `null` for a deletion tombstone. */
   payload: unknown;
+  /** Whether the row is a deletion tombstone. */
   deleted: boolean;
+  /** The server version of the latest change, as a decimal string. */
   server_version: string;
+  /** When the server accepted the latest change. */
   server_updated_at: Date | string;
+  /** The sync schema version the record was written with. */
   schema_version: number;
 }
 
+/** A row of the `mutation_receipts` table. See {@link MutationReceipt}. */
 interface MutationReceiptRow {
+  /** The client-generated ID of the mutation. */
   mutation_id: string;
+  /** The ID of the device that pushed the mutation. */
   device_id: string;
+  /** The type of the entity the mutation changed. */
   entity_type: SyncEntityType;
+  /** The stable ID of the entity the mutation changed. */
   entity_id: string;
+  /** The device's sequence number for the mutation, as a decimal string. */
   client_sequence: string;
+  /** The fingerprint of the mutation's content. */
   mutation_fingerprint: string;
+  /** The server version given to the change, as a decimal string. */
   server_version: string;
+  /** When the server accepted the mutation. */
   accepted_at: Date | string;
 }
 
+/** A row of the `account_imports` table. See {@link AccountImport}. */
 interface AccountImportRow {
+  /** The server-generated ID of the import. */
   import_id: string;
+  /** The ID of the device that started the import. */
   device_id: string;
+  /** The stage the import is in. */
   status: AccountImport['status'];
+  /** The number of current records of each type on the device. */
   local_counts: SyncEntityCounts;
+  /** When the import was created. */
   created_at: Date | string;
+  /** When the import was confirmed, or `null` before. */
   confirmed_at: Date | string | null;
+  /** When the import was applied, or `null` before. */
   completed_at: Date | string | null;
 }
 
+/** An account's data loaded into memory for the length of a transaction. */
 interface AccountState {
+  /** The server version the next write will receive. */
   nextServerVersion: bigint;
+  /**
+   * When deletion was requested, as an ISO 8601 time, or `null` if it wasn't.
+   */
   deletionRequestedAt: string | null;
+  /** The account's devices, keyed by device ID. */
   devices: Map<string, BackendDevice>;
+  /** The account's records, keyed by {@link recordKey}. */
   records: Map<string, RemoteRecord>;
+  /** The account's mutation receipts, keyed by mutation ID. */
   receipts: Map<string, MutationReceipt>;
+  /** The account's imports, keyed by import ID. */
   imports: Map<string, AccountImport>;
 }
 
+/** Returns the map key that identifies a record within an account. */
 function recordKey(entityType: SyncEntityType, entityId: string): string {
   return `${entityType}:${entityId}`;
 }
 
+/** Returns the issuer and subject of an identity as query parameters. */
 function identityKey(identity: VerifiedIdentity): [string, string] {
   return [identity.issuer, identity.subject];
 }
 
+/** Returns a deep copy of a structured-cloneable value. */
 function cloneValue<T>(value: T): T {
   return structuredClone(value);
 }
 
+/**
+ * Converts a timestamp column value to an ISO 8601 string. Strings are
+ * returned unchanged and `null` stays `null`.
+ */
 function toIsoString(value: Date | string | null): string | null {
   if (value === null) {
     return null;
@@ -98,6 +167,7 @@ function toIsoString(value: Date | string | null): string | null {
   return value instanceof Date ? value.toISOString() : value;
 }
 
+/** Creates an account's in-memory state from its row, with no child data. */
 function createAccountState(row: AccountRow): AccountState {
   return {
     nextServerVersion: BigInt(row.next_server_version),
@@ -109,45 +179,59 @@ function createAccountState(row: AccountRow): AccountState {
   };
 }
 
+/**
+ * A {@link BackendTransaction} that works on an account's state loaded from
+ * PostgreSQL. Changes are written back by the store when the operation ends.
+ */
 class PostgreSQLBackendTransaction implements BackendTransaction {
+  /** Creates a transaction that reads and changes `state` in place. */
   constructor(private readonly state: AccountState) {}
 
+  /** Returns when the account's deletion was requested, or `null`. */
   getDeletionRequestedAt(): string | null {
     return this.state.deletionRequestedAt;
   }
 
+  /** Records when the account's deletion was requested. */
   setDeletionRequestedAt(requestedAt: string): void {
     this.state.deletionRequestedAt = requestedAt;
   }
 
+  /** Returns a copy of a device, or `undefined` if there is none. */
   getDevice(deviceId: string): BackendDevice | undefined {
     const device = this.state.devices.get(deviceId);
     return device ? cloneValue(device) : undefined;
   }
 
+  /** Stores a copy of a device. */
   putDevice(device: BackendDevice): void {
     this.state.devices.set(device.deviceId, cloneValue(device));
   }
 
+  /** Returns a copy of a mutation receipt, or `undefined` if there is none. */
   getMutationReceipt(mutationId: string): MutationReceipt | undefined {
     const receipt = this.state.receipts.get(mutationId);
     return receipt ? cloneValue(receipt) : undefined;
   }
 
+  /** Stores a copy of a mutation receipt. */
   putMutationReceipt(receipt: MutationReceipt): void {
     this.state.receipts.set(receipt.mutationId, cloneValue(receipt));
   }
 
+  /** Returns the next server version and advances the counter. */
   allocateServerVersion(): string {
     const version = this.state.nextServerVersion;
     this.state.nextServerVersion += 1n;
     return version.toString();
   }
 
+  /** Returns the last allocated server version, or `'0'` if none. */
   getLatestServerVersion(): string {
     return (this.state.nextServerVersion - 1n).toString();
   }
 
+  /** Returns a copy of a record, or `undefined` if there is none. */
   getRecord(
     entityType: SyncEntityType,
     entityId: string
@@ -156,6 +240,7 @@ class PostgreSQLBackendTransaction implements BackendTransaction {
     return record ? cloneValue(record) : undefined;
   }
 
+  /** Stores a copy of a record. */
   putRecord(record: RemoteRecord): void {
     this.state.records.set(
       recordKey(record.entityType, record.entityId),
@@ -163,6 +248,7 @@ class PostgreSQLBackendTransaction implements BackendTransaction {
     );
   }
 
+  /** Returns copies of the records changed after a version, oldest first. */
   listRecordsAfter(serverVersion: string): RemoteRecord[] {
     const version = BigInt(serverVersion);
     return [...this.state.records.values()]
@@ -173,25 +259,40 @@ class PostgreSQLBackendTransaction implements BackendTransaction {
       .map(cloneValue);
   }
 
+  /** Returns copies of every record, including tombstones. */
   listCurrentRecords(): RemoteRecord[] {
     return [...this.state.records.values()].map(cloneValue);
   }
 
+  /** Returns a copy of an import, or `undefined` if there is none. */
   getImport(importId: string): AccountImport | undefined {
     const accountImport = this.state.imports.get(importId);
     return accountImport ? cloneValue(accountImport) : undefined;
   }
 
+  /** Stores a copy of an import. */
   putImport(accountImport: AccountImport): void {
     this.state.imports.set(accountImport.importId, cloneValue(accountImport));
   }
 }
 
+/**
+ * A {@link BackendStore} that keeps accounts in PostgreSQL, using the schema
+ * from `migrations/postgres`.
+ *
+ * Each transaction locks the account's row, so operations on the same account
+ * run one at a time.
+ */
 export class PostgreSQLBackendStore implements BackendStore {
   private readonly pool: PgPool;
   private readonly ownsPool: boolean;
   private readonly createAccountId: () => string;
 
+  /**
+   * Creates a store that uses a given pool or opens its own.
+   *
+   * @throws `Error` if neither `pool` nor `databaseUrl` is given.
+   */
   constructor(options: PostgreSQLBackendStoreOptions) {
     if (!options.pool && !options.databaseUrl) {
       throw new Error(
@@ -208,16 +309,25 @@ export class PostgreSQLBackendStore implements BackendStore {
       options.createAccountId ?? (() => crypto.randomUUID());
   }
 
+  /**
+   * Closes the store's connection pool if the store opened it. A pool passed
+   * in options is left open.
+   */
   async close(): Promise<void> {
     if (this.ownsPool) {
       await this.pool.end();
     }
   }
 
+  /** Runs a trivial query, rejecting if the database can't be reached. */
   async checkReady(): Promise<void> {
     await this.pool.query('SELECT 1');
   }
 
+  /**
+   * Returns the identity's account ID, creating an empty account if needed.
+   * If a concurrent request creates the account first, returns that one.
+   */
   async resolveAccount(identity: VerifiedIdentity): Promise<string> {
     const [issuer, subject] = identityKey(identity);
     const client = await this.pool.connect();
@@ -264,6 +374,12 @@ export class PostgreSQLBackendStore implements BackendStore {
     }
   }
 
+  /**
+   * Loads and locks an account, runs an operation on it and writes the
+   * result back in one database transaction, rolling back if anything fails.
+   *
+   * @returns A copy of the operation's result.
+   */
   async transact<T>(
     accountId: string,
     operation: (transaction: BackendTransaction) => T | Promise<T>
@@ -285,6 +401,7 @@ export class PostgreSQLBackendStore implements BackendStore {
   }
 }
 
+/** Returns whether an error is a PostgreSQL unique constraint violation. */
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -294,6 +411,12 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+/**
+ * Loads all of an account's data and locks its `accounts` row until the
+ * transaction ends.
+ *
+ * @throws `Error` if the account doesn't exist.
+ */
 async function loadAccountState(
   client: PoolClient,
   accountId: string
@@ -393,6 +516,10 @@ async function loadAccountState(
   return state;
 }
 
+/**
+ * Writes an account's state back to the database, replacing all of its
+ * devices, records, receipts and imports.
+ */
 async function persistAccountState(
   client: PoolClient,
   accountId: string,

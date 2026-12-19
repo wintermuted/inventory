@@ -1,179 +1,378 @@
+/** The stable ID of an {@link Ingredient}. */
 export type IngredientId = string;
+/** The stable ID of a {@link CookingTool}. */
 export type ToolId = string;
+/** The stable ID of a {@link Recipe}. */
 export type RecipeId = string;
+/** The stable ID of a {@link RecipeBook}. */
 export type RecipeBookId = string;
+/** The stable ID of a {@link Leftover}. */
 export type LeftoverId = string;
+/** The stable ID of a {@link KitchenLocation}. */
 export type LocationId = string;
+/** The stable ID of a {@link MealPlanEntry} or {@link MealPlanCandidate}. */
 export type MealPlanEntryId = string;
+/** The system of units a quantity or capacity is measured in. */
 export type MeasurementSystem = 'metric' | 'imperial';
+/** The units offered for each measurement system. */
 export const measurementUnits: Record<MeasurementSystem, string[]> = {
   metric: ['g', 'kg', 'mL', 'L'],
   imperial: ['oz', 'lb', 'fl oz', 'cup'],
 };
+/** Where a leftover is kept. */
 export type LeftoverStorage = 'fridge' | 'freezer';
 
+/** An ingredient in the catalog, and whether the user has it on hand. */
 export interface Ingredient {
+  /** The ingredient's stable ID. */
   id: IngredientId;
+  /** The display name. */
   name: string;
+  /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
+  /** The category the ingredient is grouped under, such as `Produce`. */
   category: string;
+  /** The name of the {@link KitchenLocation} it is stored in, not its ID. */
   location: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** Free-form tags for filtering. */
   tags: string[];
+  /** The measurement system of `quantityUnit`. */
   measurementSystem: MeasurementSystem;
+  /** The unit that `quantity` and `remainingQuantity` are measured in. */
   quantityUnit: string;
+  /**
+   * The full amount when stocked, in `quantityUnit`, or `null` when the
+   * amount isn't tracked.
+   */
   quantity: number | null;
+  /**
+   * The amount left, in `quantityUnit`, or `null` when it isn't tracked.
+   *
+   * When both this and `quantity` are set, it decides whether the ingredient
+   * is in stock instead of `present`. See {@link ingredientIsInStock}.
+   */
   remainingQuantity: number | null;
+  /** The time it takes to defrost, in minutes, or `null` when unknown. */
   defrostTimeMinutes: number | null;
+  /** Free-form notes from the user. */
   notes: string;
+  /**
+   * Whether the ingredient is part of the user's kitchen, rather than only
+   * in the catalog offered for discovery.
+   */
   inKitchen: boolean;
+  /**
+   * Whether the user marked the ingredient as on hand.
+   *
+   * Only used for stock when the quantities aren't tracked. See
+   * {@link ingredientIsInStock}.
+   */
   present: boolean;
+  /**
+   * Where the record came from.
+   *
+   * - `starter`: the built-in starter catalog.
+   * - `custom`: created by the user.
+   */
   source: 'starter' | 'custom';
+  /** When the record last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** A cooking tool in the catalog, and whether the user owns it. */
 export interface CookingTool {
+  /** The tool's stable ID. */
   id: ToolId;
+  /** The display name. */
   name: string;
+  /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
+  /** The category the tool is grouped under. */
   category: string;
+  /** The name of the {@link KitchenLocation} it is stored in, not its ID. */
   location: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The measurement system of `capacityUnit`, or `null` with no capacity. */
   capacityMeasurementSystem: MeasurementSystem | null;
+  /** The unit `capacity` is measured in, or `null` with no capacity. */
   capacityUnit: string | null;
+  /** How much the tool holds, in `capacityUnit`, or `null` when not set. */
   capacity: number | null;
+  /** Free-form notes from the user. */
   notes: string;
+  /** Whether the user owns the tool. Recipes need their tools to be owned. */
   owned: boolean;
+  /**
+   * Where the record came from.
+   *
+   * - `starter`: the built-in starter catalog.
+   * - `custom`: created by the user.
+   */
   source: 'starter' | 'custom';
+  /** When the record last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** The editable fields of an {@link Ingredient}, as saved from a form. */
 export interface IngredientUpdateDraft {
+  /** The display name. */
   name: string;
+  /** The category the ingredient is grouped under. */
   category: string;
+  /** The name of the {@link KitchenLocation} it is stored in. */
   location: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** Free-form tags for filtering. */
   tags: string[];
+  /** The measurement system of `quantityUnit`. */
   measurementSystem: MeasurementSystem;
+  /** The unit that `quantity` and `remainingQuantity` are measured in. */
   quantityUnit: string;
+  /** The full amount when stocked, or `null` when not tracked. */
   quantity: number | null;
+  /** The amount left, or `null` when not tracked. */
   remainingQuantity: number | null;
+  /** The time it takes to defrost, in minutes, or `null` when unknown. */
   defrostTimeMinutes: number | null;
 }
 
+/** The editable fields of a {@link CookingTool}, as saved from a form. */
 export interface ToolUpdateDraft {
+  /** The display name. */
   name: string;
+  /** The category the tool is grouped under. */
   category: string;
+  /** The name of the {@link KitchenLocation} it is stored in. */
   location: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The measurement system of `capacityUnit`, or `null` with no capacity. */
   capacityMeasurementSystem: MeasurementSystem | null;
+  /** The unit `capacity` is measured in, or `null` with no capacity. */
   capacityUnit: string | null;
+  /** How much the tool holds, in `capacityUnit`, or `null` when not set. */
   capacity: number | null;
 }
 
+/** A recipe, with the ingredients and tools it needs. */
 export interface Recipe {
+  /** The recipe's stable ID. */
   id: RecipeId;
+  /** The display title. */
   title: string;
+  /** The category the recipe is grouped under. */
   category: string;
+  /** A short description of the dish. */
   description: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The steps, in order. */
   instructions: string[];
+  /** The number of servings that the quantities and cost are for. */
   servings: number;
+  /** The preparation time, in minutes. */
   prepTimeMinutes: number;
+  /** The cooking time, in minutes. */
   cookTimeMinutes: number;
+  /** The estimated cost of one serving, in US dollars. */
   estimatedCostPerServing: number;
+  /** Whether the user marked the recipe as a favorite. */
   favorite: boolean;
+  /**
+   * Whether the user added the recipe to their collection.
+   *
+   * When left out, the recipe counts as collected if any of its books is in
+   * the user's collection.
+   */
   inCollection?: boolean;
+  /** The recipe books the recipe appears in. */
   bookIds: RecipeBookId[];
+  /** The ingredients that must all be in stock to cook the recipe. */
   requiredIngredientIds: IngredientId[];
+  /** The ingredients the recipe can use, which never block cooking it. */
   optionalIngredientIds: IngredientId[];
+  /** The amount of each required and optional ingredient for `servings`. */
   ingredientQuantities: RecipeIngredientQuantity[];
+  /** The tools that must all be owned to cook the recipe. */
   requiredToolIds: ToolId[];
+  /** Free-form tags for filtering. */
   tags: string[];
+  /** When the recipe was created, as an ISO 8601 timestamp. */
   createdAt: string;
+  /** When the recipe last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** The amount of one ingredient a recipe uses. */
 export interface RecipeIngredientQuantity {
+  /** The ingredient the amount is for. */
   ingredientId: IngredientId;
+  /** The amount, in `unit`. */
   quantity: number;
+  /** The unit `quantity` is measured in. */
   unit: string;
+  /** The estimated cost of the amount, in US dollars. */
   estimatedCost: number;
 }
 
+/** A recipe book, with its recipes grouped into chapters. */
 export interface RecipeBook {
+  /** The book's stable ID. */
   id: RecipeBookId;
+  /** The display title. */
   title: string;
+  /** The title normalized with {@link normalizeName}, to find duplicates. */
   normalizedTitle: string;
+  /** A short description of the book. */
   description: string;
+  /** The URL of the cover image, or `null` for none. */
   coverImageUrl: string | null;
+  /** The category the book is grouped under. */
   category: string;
+  /** Free-form tags for filtering. */
   tags: string[];
+  /** The chapters, in order. */
   chapters: RecipeBookChapter[];
+  /** The publishing details, or `null` for an unpublished book. */
   publication: RecipeBookPublication | null;
+  /**
+   * Where the record came from.
+   *
+   * - `library`: the built-in library of books offered for discovery.
+   * - `custom`: created by the user.
+   */
   source: 'library' | 'custom';
+  /** Whether the user added the book to their collection. */
   inCollection: boolean;
+  /** When the book was created, as an ISO 8601 timestamp. */
   createdAt: string;
+  /** When the book last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** A chapter of a {@link RecipeBook}. */
 export interface RecipeBookChapter {
+  /** The chapter's stable ID, unique within its book. */
   id: string;
+  /** The chapter title. */
   title: string;
+  /**
+   * The recipes in the chapter. Use {@link orderedChapterRecipeIds} for the
+   * order to show them in.
+   */
   recipeIds: RecipeId[];
+  /**
+   * The page each recipe is on, by recipe ID. Recipes without a page number
+   * are left out.
+   */
   pageNumbers: Record<RecipeId, number>;
 }
 
+/** The publishing details of a published recipe book. */
 export interface RecipeBookPublication {
+  /** The author's name. */
   author: string;
+  /** The publisher's name. */
   publisher: string;
+  /** The year the book was published. */
   year: number;
 }
 
+/** The editable fields of a {@link RecipeBook}, as saved from a form. */
 export interface RecipeBookDraft {
+  /** The display title. */
   title: string;
+  /** A short description of the book. */
   description: string;
+  /** The URL of the cover image. Required to save, despite allowing `null`. */
   coverImageUrl: string | null;
+  /** The category the book is grouped under. */
   category: string;
+  /** Free-form tags for filtering. */
   tags: string[];
+  /**
+   * The chapters, in order. A chapter without an `id` is new and gets one
+   * when the book is saved.
+   */
   chapters: Array<{
     id?: string;
     title: string;
     recipeIds: RecipeId[];
     pageNumbers: Record<RecipeId, number>;
   }>;
+  /** The publishing details, or `null` for an unpublished book. */
   publication: RecipeBookPublication | null;
 }
 
+/** Cooked food the user has kept to eat later. */
 export interface Leftover {
+  /** The leftover's stable ID. */
   id: LeftoverId;
+  /** The display name. */
   name: string;
+  /** Where the leftover is kept. */
   storage: LeftoverStorage;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The amount left, in `unit`. */
   quantity: number;
+  /** The unit `quantity` is measured in. */
   unit: string;
+  /** The tool the leftover is stored in, or `null` for none. */
   containerToolId: ToolId | null;
+  /** The date it was cooked, as `YYYY-MM-DD`. */
   cookedOn: string;
+  /** The date to eat it by, as `YYYY-MM-DD`. */
   eatBy: string;
+  /** The time it takes to defrost, in minutes, or `null` when unknown. */
   defrostTimeMinutes: number | null;
+  /** When the leftover was created, as an ISO 8601 timestamp. */
   createdAt: string;
+  /** When the leftover last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** The editable fields of a {@link Leftover}, as saved from a form. */
 export interface LeftoverDraft {
+  /** The display name. */
   name: string;
+  /** Where the leftover is kept. */
   storage: LeftoverStorage;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The amount left, in `unit`. */
   quantity: number;
+  /** The unit `quantity` is measured in. */
   unit: string;
+  /** The tool the leftover is stored in, or `null` for none. */
   containerToolId: ToolId | null;
+  /** The date it was cooked, as `YYYY-MM-DD`. */
   cookedOn: string;
+  /** The date to eat it by, as `YYYY-MM-DD`. */
   eatBy: string;
+  /** The time it takes to defrost, in minutes, or `null` when unknown. */
   defrostTimeMinutes: number | null;
 }
 
+/** The meal of the day that a meal-plan entry is for. */
 export type MealTime = 'breakfast' | 'lunch' | 'dinner';
 
+/**
+ * An item scheduled on the meal plan for a date.
+ *
+ * - `recipe`: a recipe to cook for a meal.
+ * - `leftover`: a portion of a leftover to eat for a meal, in the leftover's
+ *   unit.
+ * - `ingredient`: an ingredient to buy, shown on the shopping list. It has no
+ *   meal time, and its purchase quantity and unit are `null` or left out
+ *   until the user sets both.
+ *
+ * `date` is a `YYYY-MM-DD` date and `createdAt` an ISO 8601 timestamp.
+ */
 export type MealPlanEntry = {
   id: MealPlanEntryId;
   date: string;
@@ -194,6 +393,12 @@ export type MealPlanEntry = {
     }
 );
 
+/**
+ * A recipe or leftover waiting to be scheduled on the meal plan.
+ *
+ * A leftover's `portionQuantity` is in the leftover's unit, or `null` when no
+ * portion has been chosen. `createdAt` is an ISO 8601 timestamp.
+ */
 export type MealPlanCandidate = {
   id: MealPlanEntryId;
   createdAt: string;
@@ -206,89 +411,165 @@ export type MealPlanCandidate = {
     }
 );
 
+/** An ingredient to buy for the meal plan, in one unit. */
 export interface MealPlanShoppingItem {
+  /** The ingredient to buy. */
   ingredientId: IngredientId;
+  /** The ingredient's name, or `Deleted ingredient` if it no longer exists. */
   name: string;
+  /** The total amount to buy, in `unit`, or `null` when unknown. */
   quantity: number | null;
+  /** The unit `quantity` is measured in, or `null` when unknown. */
   unit: string | null;
+  /** The meal-plan entries that need the ingredient. */
   neededBy: MealPlanShoppingNeed[];
 }
 
+/** A meal-plan entry that a {@link MealPlanShoppingItem} is needed for. */
 export interface MealPlanShoppingNeed {
+  /** The meal-plan entry that needs the ingredient. */
   mealPlanEntryId: MealPlanEntryId;
+  /** The recipe that needs it, or `null` for an ingredient added by hand. */
   recipeId: RecipeId | null;
+  /** The recipe's title, or `Shopping list` for an ingredient added by hand. */
   recipeTitle: string;
+  /** The date of the meal-plan entry, as `YYYY-MM-DD`. */
   date: string;
 }
 
+/** A named place where ingredients and tools are stored. */
 export interface KitchenLocation {
+  /** The location's stable ID. */
   id: LocationId;
+  /** The display name, which ingredients and tools refer to. */
   name: string;
+  /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
+  /** The room the location is in, such as `Kitchen`. */
   room: string;
+  /**
+   * Where the record came from.
+   *
+   * - `starter`: the built-in starter locations.
+   * - `custom`: created by the user or from a name an item referred to.
+   */
   source: 'starter' | 'custom';
+  /** When the location was created, as an ISO 8601 timestamp. */
   createdAt: string;
+  /** When the location last changed, as an ISO 8601 timestamp. */
   updatedAt: string;
 }
 
+/** The editable fields of a {@link KitchenLocation}, as saved from a form. */
 export interface KitchenLocationDraft {
+  /** The display name. */
   name: string;
+  /** The room the location is in. */
   room: string;
 }
 
+/** Whether a recipe can be cooked now, and what is missing if not. */
 export interface RecipeMatch {
+  /** The recipe that was checked. */
   recipeId: RecipeId;
+  /** Whether every required ingredient is in stock and every tool owned. */
   cookable: boolean;
+  /** The required ingredients that are not in stock. */
   missingIngredientIds: IngredientId[];
+  /** The required tools that are not owned. */
   missingToolIds: ToolId[];
 }
 
+/** A recipe with some, but not all, of its required ingredients in stock. */
 export interface PartialRecipeMatch {
+  /** The recipe that was checked. */
   recipe: Recipe;
+  /** The number of required ingredients that are in stock. */
   availableIngredientCount: number;
+  /** The number of required ingredients. */
   requiredIngredientCount: number;
+  /** The required ingredients that are not in stock. */
   missingIngredientIds: IngredientId[];
 }
 
+/** Every persisted record, as loaded for the application. */
 export interface InventorySnapshot {
+  /** All ingredients, sorted by name. */
   ingredients: Ingredient[];
+  /** All cooking tools, sorted by name. */
   tools: CookingTool[];
+  /** All recipes, sorted by title. */
   recipes: Recipe[];
+  /** All recipe books, sorted by title. */
   recipeBooks: RecipeBook[];
+  /** All leftovers, sorted by name. */
   leftovers: Leftover[];
+  /** All kitchen locations, sorted by name. */
   locations: KitchenLocation[];
+  /** All scheduled meal-plan entries, by date and then creation time. */
   mealPlanEntries: MealPlanEntry[];
+  /** All unscheduled meal-plan candidates, by creation time. */
   mealPlanCandidates: MealPlanCandidate[];
 }
 
+/** The editable fields of a {@link Recipe}, as saved from a form. */
 export interface RecipeDraft {
+  /** The display title. */
   title: string;
+  /** The category the recipe is grouped under. */
   category: string;
+  /** A short description of the dish. */
   description: string;
+  /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
+  /** The steps, in order. Blank steps are ignored by validation. */
   instructions: string[];
+  /** The number of servings that the quantities and cost are for. */
   servings: number;
+  /** The preparation time, in minutes. */
   prepTimeMinutes: number;
+  /** The cooking time, in minutes. */
   cookTimeMinutes: number;
+  /** The estimated cost of one serving, in US dollars. */
   estimatedCostPerServing: number;
+  /** The recipe books the recipe appears in. */
   bookIds: RecipeBookId[];
+  /** The ingredients that must all be in stock to cook the recipe. */
   requiredIngredientIds: IngredientId[];
+  /** The ingredients the recipe can use, which never block cooking it. */
   optionalIngredientIds: IngredientId[];
+  /** The amount of each required and optional ingredient for `servings`. */
   ingredientQuantities: RecipeIngredientQuantity[];
+  /** The tools that must all be owned to cook the recipe. */
   requiredToolIds: ToolId[];
+  /** Free-form tags for filtering. */
   tags: string[];
 }
 
+/** The outcome of validating a draft. */
 export interface ValidationResult {
+  /** Whether the draft has no errors. */
   valid: boolean;
+  /** Messages to show the user, one per problem. Empty when valid. */
   errors: string[];
 }
 
+/** A tag and how many items use it. */
 export interface TagSummary {
+  /** The tag, normalized with {@link normalizeName}. */
   tag: string;
+  /** The number of items that have the tag. */
   count: number;
 }
 
+/**
+ * Counts how many items use each tag.
+ *
+ * Tags are normalized with {@link normalizeName}, blank tags are skipped and
+ * each item counts at most once per tag.
+ *
+ * @returns The tags, most used first and then in alphabetical order.
+ */
 export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
   const counts = new Map<string, number>();
   for (const item of items) {
@@ -304,6 +585,12 @@ export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
     );
 }
 
+/**
+ * Returns a chapter's recipe IDs in reading order.
+ *
+ * Recipes with a page number come first, by page. Recipes without one follow
+ * in the order they appear in `recipeIds`, which also breaks ties.
+ */
 export function orderedChapterRecipeIds(
   chapter: Pick<RecipeBookChapter, 'recipeIds' | 'pageNumbers'>
 ): RecipeId[] {
@@ -323,6 +610,11 @@ export function orderedChapterRecipeIds(
     .map(({ recipeId }) => recipeId);
 }
 
+/**
+ * Creates a new random stable ID, such as `recipe-<uuid>`.
+ *
+ * @param prefix - The kind of record the ID is for, put before the UUID.
+ */
 export function createId(
   prefix:
     | 'ingredient'
@@ -337,12 +629,26 @@ export function createId(
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+/** Returns a recipe's preparation and cooking time added up, in minutes. */
 export function recipeTotalTimeMinutes(
   recipe: Pick<Recipe, 'prepTimeMinutes' | 'cookTimeMinutes'>
 ): number {
   return recipe.prepTimeMinutes + recipe.cookTimeMinutes;
 }
 
+/**
+ * Builds the shopping list for a set of meal-plan entries.
+ *
+ * Recipe entries add each required ingredient that is not in stock; optional
+ * ingredients are skipped. Ingredient entries, added to the shopping list by
+ * hand, are always included. Leftover entries add nothing. Entries whose
+ * recipe or hand-added ingredient no longer exists are skipped.
+ *
+ * Needs for the same ingredient and unit are merged into one item and their
+ * quantities added up. Recipe quantities are not scaled.
+ *
+ * @returns The items to buy, by name and then unit.
+ */
 export function buildMealPlanShoppingList(
   entries: MealPlanEntry[],
   recipes: Recipe[],
@@ -431,12 +737,29 @@ export function buildMealPlanShoppingList(
   );
 }
 
+/**
+ * Returns a name in the form used to find duplicates: trimmed, lowercase and
+ * with runs of whitespace replaced by one space.
+ */
 export function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 }
 
+/**
+ * How much of an ingredient is left.
+ *
+ * - `known`: more than a quarter of the full amount is left.
+ * - `low`: a quarter of the full amount or less is left.
+ * - `unknown`: the amount isn't tracked.
+ */
 export type IngredientQuantityStatus = 'known' | 'low' | 'unknown';
 
+/**
+ * Returns whether an ingredient is in stock.
+ *
+ * When both quantities are tracked, the ingredient is in stock if some is
+ * left. Otherwise the user's `present` flag decides.
+ */
 export function ingredientIsInStock(
   ingredient: Pick<Ingredient, 'present' | 'quantity' | 'remainingQuantity'>
 ): boolean {
@@ -447,6 +770,7 @@ export function ingredientIsInStock(
   return ingredient.present;
 }
 
+/** Returns how much of an ingredient is left, compared with its full amount. */
 export function ingredientQuantityStatus(
   ingredient: Pick<Ingredient, 'quantity' | 'remainingQuantity'>
 ): IngredientQuantityStatus {
@@ -458,6 +782,13 @@ export function ingredientQuantityStatus(
     : 'known';
 }
 
+/**
+ * Returns the estimated cost of a recipe, in US dollars rounded to cents.
+ *
+ * @param recipe - The recipe to price.
+ * @param servings - The number of servings to price. Defaults to the
+ *   recipe's own `servings`.
+ */
 export function estimatedRecipeCost(
   recipe: Pick<Recipe, 'estimatedCostPerServing' | 'servings'>,
   servings = recipe.servings
@@ -465,6 +796,16 @@ export function estimatedRecipeCost(
   return Math.round(recipe.estimatedCostPerServing * servings * 100) / 100;
 }
 
+/**
+ * Returns an ingredient amount scaled to a different number of servings.
+ *
+ * The quantity and estimated cost are rounded to two decimal places.
+ *
+ * @param amount - The amount for the recipe's own servings.
+ * @param recipeServings - The number of servings `amount` is for. Must not be
+ *   `0`.
+ * @param requestedServings - The number of servings to scale to.
+ */
 export function scaleRecipeIngredient(
   amount: RecipeIngredientQuantity,
   recipeServings: number,
@@ -478,6 +819,12 @@ export function scaleRecipeIngredient(
   };
 }
 
+/**
+ * Checks whether a recipe can be cooked with the current inventory.
+ *
+ * The recipe is cookable only when every required ingredient is in stock and
+ * every required tool is owned. Optional ingredients are ignored.
+ */
 export function evaluateRecipe(
   recipe: Recipe,
   ingredients: Ingredient[],
@@ -504,6 +851,15 @@ export function evaluateRecipe(
   };
 }
 
+/**
+ * Finds recipes that are close to cookable, best matches first.
+ *
+ * Only required ingredients count; tools are not checked. Recipes with none
+ * or all of their required ingredients in stock are left out.
+ *
+ * @returns The partial matches, by most ingredients in stock and then by
+ *   title.
+ */
 export function rankPartiallyMatchedRecipes(
   recipes: Recipe[],
   ingredients: Ingredient[]
@@ -537,6 +893,12 @@ export function rankPartiallyMatchedRecipes(
     );
 }
 
+/**
+ * Checks a recipe draft for every problem that would stop it being saved.
+ *
+ * Every selected ingredient needs exactly one quantity, an ingredient can't be
+ * both required and optional, and lists can't contain duplicates.
+ */
 export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   const errors: string[] = [];
   const instructions = draft.instructions.filter((instruction) =>
@@ -644,6 +1006,13 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
   return { valid: errors.length === 0, errors };
 }
 
+/**
+ * Checks a recipe book draft for every problem that would stop it being saved.
+ *
+ * A cover image is required. A recipe can be in only one chapter, and page
+ * numbers must be for recipes in their chapter. A published book needs an
+ * author, a publisher and a year from 1000 to the current year.
+ */
 export function validateRecipeBookDraft(
   draft: RecipeBookDraft
 ): ValidationResult {
@@ -718,6 +1087,7 @@ export function validateRecipeBookDraft(
   return { valid: errors.length === 0, errors };
 }
 
+/** Returns a copy of the items sorted by name, without changing the input. */
 export function sortByName<T extends { name: string }>(items: T[]): T[] {
   return [...items].sort((left, right) => left.name.localeCompare(right.name));
 }

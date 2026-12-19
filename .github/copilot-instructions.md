@@ -10,6 +10,7 @@
 - Keep application-specific composition styles in the consuming project.
 - Add Playwright coverage for user-visible behavior changes.
 - Use conventional commits.
+- Doc comments: see the Doc comments section in `AGENTS.md`.
 
 ## Architecture Decision Records
 
