@@ -25,6 +25,7 @@ jobs:
       - name: Test Pages workflow helpers
         run: |
           node --test .github/scripts/pages-preview.spec.cjs
+          node --test .github/scripts/stage-pages.spec.cjs
           npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
         env:
           PAGES_PREVIEW_URL: https://pages-preview.invalid/
