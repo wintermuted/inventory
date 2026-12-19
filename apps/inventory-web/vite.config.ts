@@ -55,7 +55,7 @@ export default defineConfig(() => {
           name: 'Inventory',
           short_name: 'Inventory',
           description:
-            'Track cooking ingredients and tools, then discover recipes you can make.',
+            'Mark the ingredients and tools in your kitchen to see which recipes are ready. No account needed; data stays in this browser.',
           theme_color: '#171b22',
           background_color: '#171b22',
           display: 'standalone',
