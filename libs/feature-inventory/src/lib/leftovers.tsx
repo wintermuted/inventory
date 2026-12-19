@@ -26,11 +26,24 @@ import {
 import { FilterPanel } from './filter-panel';
 import styles from './leftovers.module.css';
 
+/** Props for {@link LeftoversPage}. */
 interface LeftoversPageProps {
+  /** All stored leftovers. */
   leftovers: Leftover[];
+  /**
+   * All storage locations. The fridge and freezer headings link to the
+   * locations with matching names, if there are any.
+   */
   locations: KitchenLocation[];
+  /** All cooking tools. Owned `Containers` tools can hold the leftover. */
   tools: CookingTool[];
+  /**
+   * Called when the user saves the editor, with the leftover and, when editing,
+   * the id of the leftover to update. A rejection's message is shown in the
+   * editor.
+   */
   onSave: (draft: LeftoverDraft, existingId?: string) => Promise<void>;
+  /** Called with a leftover's id when the user confirms deleting it. */
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -42,6 +55,7 @@ const leftoverDateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
+/** Formats a date as a local `YYYY-MM-DD` value for a date input. */
 function dateInputValue(date: Date): string {
   return [
     date.getFullYear(),
@@ -50,14 +64,20 @@ function dateInputValue(date: Date): string {
   ].join('-');
 }
 
+/** Returns midnight local time a number of days after a date. */
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
+/** Formats a `YYYY-MM-DD` date for display, such as `Jan 5, 2026`. */
 function displayDate(date: string): string {
   return leftoverDateFormatter.format(new Date(`${date}T00:00:00`));
 }
 
+/**
+ * Lets the user search, add, edit and delete leftovers, grouped into the fridge
+ * and the freezer and shown as a grid or a list.
+ */
 export function LeftoversPage({
   leftovers,
   locations,

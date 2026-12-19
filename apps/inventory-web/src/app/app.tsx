@@ -89,8 +89,13 @@ import { SyncSettings } from './sync-settings';
 import { SearchPage } from './search-page';
 import { createSearchItems } from './search-items';
 
+/** The color scheme the app uses. */
 type Theme = 'light' | 'dark';
 
+/**
+ * Returns the theme saved in local storage, or the system's preferred color
+ * scheme if none is saved.
+ */
 function initialTheme(): Theme {
   const savedTheme = localStorage.getItem('inventory-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') {
@@ -102,6 +107,10 @@ function initialTheme(): Theme {
     : 'light';
 }
 
+/**
+ * Returns the theme flavor saved in local storage, or `neutral` if none is
+ * saved or the saved value is not a known flavor.
+ */
 function initialFlavor(): ThemeFlavor {
   const savedFlavor = localStorage.getItem('inventory-theme-flavor');
   if (
@@ -116,6 +125,7 @@ function initialFlavor(): ThemeFlavor {
   return 'neutral';
 }
 
+/** Returns a date in the local time zone as `YYYY-MM-DD`. */
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -123,6 +133,13 @@ function localDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Shows the Inventory app: the shell and every route, backed by the local
+ * inventory database.
+ *
+ * Loads the inventory on mount and reloads it after each change. Saves the
+ * theme and flavor in local storage and applies them to the document root.
+ */
 export function App() {
   const [snapshot, setSnapshot] = useState<InventorySnapshot>();
   const [error, setError] = useState('');
@@ -650,6 +667,7 @@ export function App() {
   );
 }
 
+/** Shows the recipe whose ID is in the URL, in the book given by `?book=`. */
 function RecipeDetailRoute({
   snapshot,
   onToggleFavorite,
@@ -674,6 +692,10 @@ function RecipeDetailRoute({
   );
 }
 
+/**
+ * Shows the recipe book whose ID is in the URL, or an error if it is not in
+ * the user's collection.
+ */
 function RecipeBookDetailRoute({
   snapshot,
   onRemove,
@@ -698,6 +720,10 @@ function RecipeBookDetailRoute({
   );
 }
 
+/**
+ * Shows the recipe book chapter whose IDs are in the URL, or an error if the
+ * book is not in the user's collection.
+ */
 function RecipeBookChapterRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { chapterId, recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
@@ -713,6 +739,7 @@ function RecipeBookChapterRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   );
 }
 
+/** Shows the tag explorer, with the tag in the URL selected if there is one. */
 function TagExplorerRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { tag } = useParams();
   return (
@@ -725,6 +752,7 @@ function TagExplorerRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   );
 }
 
+/** Shows the ingredient whose ID is in the URL. */
 function IngredientDetailRoute({
   snapshot,
   onAddToKitchen,
@@ -754,6 +782,7 @@ function IngredientDetailRoute({
   );
 }
 
+/** Lets the user edit the ingredient whose ID is in the URL. */
 function IngredientEditRoute({
   snapshot,
   onSave,
@@ -771,6 +800,7 @@ function IngredientEditRoute({
   );
 }
 
+/** Shows the tool whose ID is in the URL. */
 function ToolDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { toolId } = useParams();
   return (
@@ -781,6 +811,7 @@ function ToolDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   );
 }
 
+/** Lets the user edit the tool whose ID is in the URL. */
 function ToolEditRoute({
   snapshot,
   onSave,
@@ -798,6 +829,10 @@ function ToolEditRoute({
   );
 }
 
+/**
+ * Shows the kitchen location whose ID is in the URL, with the items stored
+ * there.
+ */
 function LocationDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { locationId } = useParams();
   return (
@@ -810,6 +845,7 @@ function LocationDetailRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   );
 }
 
+/** Lets the user edit the kitchen location whose ID is in the URL. */
 function LocationEditRoute({
   snapshot,
   onSave,
@@ -826,6 +862,7 @@ function LocationEditRoute({
   );
 }
 
+/** Shows the leftover whose ID is in the URL and lets the user edit it. */
 function LeftoverDetailRoute({
   snapshot,
   onSave,
@@ -844,6 +881,10 @@ function LeftoverDetailRoute({
   );
 }
 
+/**
+ * Lets the user edit the recipe whose ID is in the URL, or shows the recipe
+ * page's not-found state if there is no such recipe.
+ */
 function RecipeEditorRoute({
   snapshot,
   onSave,
@@ -876,6 +917,10 @@ function RecipeEditorRoute({
   );
 }
 
+/**
+ * Shows the settings page, where the user can set up cloud sync, install the
+ * app and reset local data.
+ */
 function SettingsPage({
   installApp,
   onReset,

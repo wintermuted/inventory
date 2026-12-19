@@ -15,28 +15,56 @@ import {
   type StartedInventoryServer,
 } from './server-runtime.js';
 
+/** A backend store that holds resources, such as a database pool. */
 interface ClosableBackendStore extends BackendStore {
+  /** Releases the store's resources. */
   close: () => Promise<void>;
+  /**
+   * Rejects if the store cannot serve requests. When omitted, the store is
+   * always treated as ready.
+   */
   checkReady?: () => Promise<void>;
 }
 
+/** A production API server that has been created but not started. */
 export interface ProductionInventoryRuntime {
+  /** The HTTP server, not yet listening. */
   server: Server;
+  /** Closes the backend store. Does not stop the server. */
   close: () => Promise<void>;
 }
 
+/** Overrides for the services a production runtime creates, for tests. */
 export interface ProductionInventoryRuntimeDependencies {
+  /**
+   * Creates the backend store for a database URL. Defaults to a
+   * `PostgreSQLBackendStore`.
+   */
   createStore?: (databaseUrl: string) => ClosableBackendStore;
+  /**
+   * Creates the access token verifier. Defaults to an
+   * {@link OidcIdentityVerifier}.
+   */
   createIdentityVerifier?: (
     config: ProductionInventoryServerConfig['identity']
   ) => IdentityVerifier;
 }
 
+/** A running production API server. */
 export interface StartedProductionInventoryServer
   extends StartedInventoryServer {
+  /** Removes the `SIGINT` and `SIGTERM` handlers that stop the server. */
   unregisterShutdownHandlers: () => void;
 }
 
+/**
+ * Creates the production API server with an OIDC identity verifier and a
+ * PostgreSQL store, without starting it.
+ *
+ * @param config - The production server settings.
+ * @param dependencies - Overrides for the store and identity verifier.
+ *   Defaults to none.
+ */
 export function createProductionInventoryRuntime(
   config: ProductionInventoryServerConfig,
   dependencies: ProductionInventoryRuntimeDependencies = {}
@@ -66,6 +94,16 @@ export function createProductionInventoryRuntime(
   };
 }
 
+/**
+ * Creates and starts the production API server, and stops it on `SIGINT` or
+ * `SIGTERM`. Stopping the server also closes the backend store.
+ *
+ * @param config - The production server settings.
+ * @param dependencies - Overrides for the store and identity verifier.
+ *   Defaults to none.
+ * @returns The running server. If it fails to start, the store is closed
+ *   and the promise rejects with the error.
+ */
 export async function startProductionInventoryServer(
   config: ProductionInventoryServerConfig,
   dependencies: ProductionInventoryRuntimeDependencies = {}

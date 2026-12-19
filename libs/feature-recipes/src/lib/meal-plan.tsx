@@ -48,13 +48,29 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
+/**
+ * Props for {@link MealPlanPage}.
+ *
+ * Each callback's rejection is shown to the user as an error.
+ */
 interface MealPlanPageProps {
+  /** The unscheduled meal ideas the user has kept for later. */
   candidates: MealPlanCandidate[];
+  /** All scheduled meal plan entries. Only the visible week is shown. */
   entries: MealPlanEntry[];
+  /** The ingredient library. */
   ingredients: Ingredient[];
+  /** The leftovers that can be planned. */
   leftovers: Leftover[];
+  /** The recipe library. */
   recipes: Recipe[];
+  /** The cooking tools, used for readiness and leftover containers. */
   tools: CookingTool[];
+  /**
+   * Called when the user schedules an item, with the date as `YYYY-MM-DD`,
+   * the item type and ID, the meal time, and for a leftover the portion in
+   * the leftover's unit.
+   */
   onAdd: (
     date: string,
     itemType: MealPlanEntry['itemType'],
@@ -62,15 +78,35 @@ interface MealPlanPageProps {
     mealTime: MealTime,
     portionQuantity?: number
   ) => Promise<void>;
+  /** Called when the user adds an item as a candidate, with its type and ID. */
   onAddCandidate: (
     itemType: MealPlanCandidate['itemType'],
     itemId: string
   ) => Promise<void>;
+  /** Called when the user removes a candidate, with the candidate's ID. */
   onDeleteCandidate: (id: string) => Promise<void>;
+  /** Called when the user removes a scheduled entry, with the entry's ID. */
   onDelete: (id: string) => Promise<void>;
+  /**
+   * Called when the user moves a scheduled entry, with its ID and the new
+   * date, as `YYYY-MM-DD`, and meal time.
+   */
   onMove: (id: string, date: string, mealTime: MealTime) => Promise<void>;
+  /**
+   * Called when the user moves a scheduled entry back to the candidates, with
+   * the entry's ID.
+   */
   onMoveToCandidates: (id: string) => Promise<void>;
+  /**
+   * Called when the user resets all of a leftover's planned portions, with
+   * the leftover's ID.
+   */
   onResetLeftoverAllocations: (leftoverId: string) => Promise<void>;
+  /**
+   * Called when the user schedules a candidate, with its ID, the date as
+   * `YYYY-MM-DD`, the meal time, and for a leftover the portion in the
+   * leftover's unit.
+   */
   onScheduleCandidate: (
     id: string,
     date: string,
@@ -79,19 +115,36 @@ interface MealPlanPageProps {
   ) => Promise<void>;
 }
 
+/** The leftover or recipe shown in the meal idea preview dialog. */
 type MealIdeaPreview =
   | { itemType: 'leftover'; item: Leftover }
   | { itemType: 'recipe'; item: Recipe };
 
+/** A leftover the user is choosing a portion of before it is scheduled. */
 interface LeftoverPortionTarget {
+  /**
+   * Where the leftover was picked from:
+   *
+   * - `catalog`: the leftover list, so scheduling adds a new entry.
+   * - `candidate`: a meal candidate, so scheduling schedules the candidate.
+   */
   source: 'catalog' | 'candidate';
+  /** The leftover being portioned. */
   leftover: Leftover;
+  /** The candidate's ID when `source` is `candidate`, otherwise `undefined`. */
   candidateId?: string;
+  /** The date to schedule the portion on, as `YYYY-MM-DD`. */
   date: string;
+  /** The meal time to schedule the portion for. */
   mealTime: MealTime;
+  /**
+   * The largest portion that can be chosen, in the leftover's unit: the
+   * quantity not already planned elsewhere, and never less than `0`.
+   */
   maximumQuantity: number;
 }
 
+/** A meal plan entry for a recipe or leftover, not an added ingredient. */
 type ScheduledMealPlanEntry = Exclude<
   MealPlanEntry,
   { itemType: 'ingredient'; itemId: string }
@@ -147,14 +200,17 @@ const mealTimeHours: Record<MealTime, number> = {
   dinner: 18,
 };
 
+/** Returns local midnight at the start of a date's day. */
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/** Returns local midnight a number of days after a date's day. */
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
+/** Returns a date's local calendar day as `YYYY-MM-DD`. */
 function dateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -162,6 +218,11 @@ function dateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Returns the `YYYY-MM-DD` keys of the seven days starting on a date.
+ *
+ * @param date - The first day. Defaults to today.
+ */
 export function currentMealPlanDateKeys(date = new Date()): Set<string> {
   const start = startOfDay(date);
   return new Set(
@@ -169,11 +230,16 @@ export function currentMealPlanDateKeys(date = new Date()): Set<string> {
   );
 }
 
+/** Returns local midnight on a `YYYY-MM-DD` date. */
 function dateFromKey(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Returns a shopping item's quantity and unit as text, or "Quantity needed"
+ * when the quantity is `null`.
+ */
 function shoppingQuantity(
   quantity: number | null,
   unit: string | null
@@ -181,6 +247,10 @@ function shoppingQuantity(
   return quantity === null ? 'Quantity needed' : `${quantity} ${unit}`;
 }
 
+/**
+ * How a purchase quantity is measured: a metric or imperial unit, or `count`
+ * for a number of units.
+ */
 type PurchaseQuantitySystem = MeasurementSystem | 'count';
 const purchaseQuantitySystems: PurchaseQuantitySystem[] = [
   'metric',
@@ -189,6 +259,10 @@ const purchaseQuantitySystems: PurchaseQuantitySystem[] = [
 ];
 const countUnit = 'units';
 
+/**
+ * Returns the purchase quantity system a unit belongs to, or `fallback` when
+ * the unit is missing or unknown.
+ */
 function quantitySystemForUnit(
   unit: string | null | undefined,
   fallback: MeasurementSystem
@@ -205,12 +279,25 @@ function quantitySystemForUnit(
   return fallback;
 }
 
+/**
+ * Returns the message of a caught error, or a generic meal plan message when
+ * it is not an `Error`.
+ */
 function errorMessage(caught: unknown): string {
   return caught instanceof Error
     ? caught.message
     : 'The meal plan could not be updated.';
 }
 
+/**
+ * Formats a duration in minutes as minutes, hours, or hours and minutes.
+ *
+ * @example
+ * ```ts
+ * formatDuration(45); // "45 min"
+ * formatDuration(90); // "1 hr 30 min"
+ * ```
+ */
 function formatDuration(minutes: number): string {
   if (minutes < 60) {
     return `${minutes} min`;
@@ -222,50 +309,98 @@ function formatDuration(minutes: number): string {
     : `${hours} hr`;
 }
 
+/**
+ * Returns the local time a meal starts: 08:00 for breakfast, 12:00 for lunch
+ * and 18:00 for dinner on a `YYYY-MM-DD` date.
+ */
 function plannedMealTime(date: string, mealTime: MealTime): Date {
   const result = dateFromKey(date);
   result.setHours(mealTimeHours[mealTime], 0, 0, 0);
   return result;
 }
 
+/** Props for {@link FoodTimingGuidance}. */
 interface FoodTimingGuidanceProps {
+  /**
+   * The planned date, as `YYYY-MM-DD`. When omitted, no defrost start time or
+   * eat-by warning is shown.
+   */
   date?: string;
+  /** The planned meal time. When omitted, no defrost start time is shown. */
   mealTime?: MealTime;
+  /** The planned leftover. Omit for a recipe. */
   leftover?: Leftover;
+  /** The planned recipe. Omit for a leftover. */
   recipe?: Recipe;
+  /** The ingredient library, keyed by ingredient ID. */
   ingredientsById: Map<string, Ingredient>;
 }
 
+/** How long a meal needs to defrost. */
 interface DefrostTiming {
+  /** The defrost time in minutes, or `null` when none is known or needed. */
   minutes: number | null;
+  /** The names of frozen items with no defrost time set. */
   unknownItems: string[];
 }
 
+/** A reminder to start defrosting food for a planned meal. */
 interface DefrostReminder {
+  /** The ID of the meal plan entry the reminder is for. */
   entryId: string;
+  /** The date to start defrosting, as `YYYY-MM-DD`. */
   date: string;
+  /** The meal lane the reminder is shown in, from its start time. */
   mealTime: MealTime;
+  /** The name of the leftover or recipe to defrost. */
   itemTitle: string;
+  /** The meal time the food is planned for. */
   plannedMealTime: MealTime;
+  /** When to start defrosting. */
   startAt: Date;
+  /** When the planned meal starts. */
   endsAt: Date;
+  /** The defrost time, in minutes. */
   durationMinutes: number;
 }
 
+/** A reminder to start a long recipe early enough for a planned meal. */
 interface PreparationReminder {
+  /** The ID of the meal plan entry the reminder is for. */
   entryId: string;
+  /** The date to start preparing, as `YYYY-MM-DD`. */
   date: string;
+  /** The meal lane the reminder is shown in, from its start time. */
   mealTime: MealTime;
+  /** The recipe's title. */
   recipeTitle: string;
+  /** The meal time the recipe is planned for. */
   plannedMealTime: MealTime;
+  /** When to start preparing. */
   startAt: Date;
+  /** When the planned meal starts. */
   endsAt: Date;
+  /** The recipe's preparation time, in minutes. */
   prepTimeMinutes: number;
+  /** The recipe's cooking time, in minutes. */
   cookTimeMinutes: number;
 }
 
 const longRecipeMinutes = 45;
 
+/**
+ * Works out how long a leftover or recipe needs to defrost before a meal.
+ *
+ * For a recipe, only in-stock required ingredients stored in the freezer
+ * count, and the longest known defrost time is used.
+ *
+ * @param leftover - The planned leftover, if the meal is a leftover.
+ * @param recipe - The planned recipe, if the meal is a recipe.
+ * @param ingredientsById - The ingredient library, keyed by ingredient ID.
+ * @returns The defrost time in minutes, or `null` when nothing needs
+ *   defrosting or no time is known, and the names of frozen items with no
+ *   defrost time.
+ */
 function defrostTiming(
   leftover: Leftover | undefined,
   recipe: Recipe | undefined,
@@ -303,6 +438,10 @@ function defrostTiming(
   };
 }
 
+/**
+ * Returns the meal lane a reminder at a time belongs in: breakfast before
+ * 10:00, lunch before 15:00, and dinner otherwise.
+ */
 function reminderMealTime(date: Date): MealTime {
   const hour = date.getHours();
   if (hour < 10) {
@@ -311,6 +450,11 @@ function reminderMealTime(date: Date): MealTime {
   return hour < 15 ? 'lunch' : 'dinner';
 }
 
+/**
+ * Shows a leftover's eat-by date and the defrost time a meal needs, with a
+ * warning when a frozen item has no defrost time. Renders nothing when there
+ * is no timing to show.
+ */
 const FoodTimingGuidance = memo(function FoodTimingGuidance({
   date,
   mealTime,
@@ -379,6 +523,11 @@ const FoodTimingGuidance = memo(function FoodTimingGuidance({
   );
 });
 
+/**
+ * Shows a modal preview of a recipe or leftover with its key details and a
+ * link to its full page. `onClose` is called on Escape, the close button or a
+ * click on the backdrop.
+ */
 function MealIdeaPreviewDialog({
   preview,
   onClose,
@@ -517,6 +666,11 @@ function MealIdeaPreviewDialog({
   );
 }
 
+/**
+ * Shows a "Needs supplies" button on a planned recipe that opens a popover
+ * listing its missing ingredients and tools. The popover closes on Escape or
+ * a click outside it.
+ */
 const MealSupplyStatus = memo(function MealSupplyStatus({
   entryId,
   missingIngredients,
@@ -603,6 +757,16 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
   );
 });
 
+/**
+ * Groups shopping list items by the meal plan entries that need them.
+ *
+ * @param shoppingList - The shopping list built from `entries`.
+ * @param entries - The meal plan entries, in display order.
+ * @param recipes - The recipe library, used to look up planned recipes.
+ * @returns The items needed by more than one entry, the items for each
+ *   planned recipe, and the item for each added ingredient. Recipes and
+ *   ingredients with nothing to buy are left out.
+ */
 function buildShoppingListGroups(
   shoppingList: ReturnType<typeof buildMealPlanShoppingList>,
   entries: MealPlanEntry[],
@@ -646,19 +810,39 @@ function buildShoppingListGroups(
   };
 }
 
+/** Props for {@link ShoppingListContents}. */
 interface ShoppingListContentsProps {
+  /** The meal plan entries to build the shopping list from. */
   entries: MealPlanEntry[];
+  /** The ingredient library, used to find missing ingredients. */
   ingredients: Ingredient[];
+  /** The recipe library, used to look up planned recipes. */
   recipes: Recipe[];
+  /**
+   * The ID of the tab that labels the list. When set, the list is rendered as
+   * a `tabpanel`; when omitted, it has no role.
+   */
   labelledBy?: string;
+  /** The `id` of the list's root element. Defaults to no `id`. */
   panelId?: string;
+  /** Whether to show the "Shopping list" heading. Defaults to `true`. */
   showHeading?: boolean;
+  /**
+   * Called when the user picks the quantity of an added ingredient, with its
+   * meal plan entry and the ingredient's name. When omitted, quantities are
+   * shown as plain text.
+   */
   onEditIngredientQuantity?: (
     entry: Extract<MealPlanEntry, { itemType: 'ingredient' }>,
     ingredientName: string
   ) => void;
 }
 
+/**
+ * Shows the shopping list for a set of meal plan entries, grouped into
+ * ingredients shared by several dishes, added ingredients and each dish's own
+ * ingredients.
+ */
 export function ShoppingListContents({
   entries,
   ingredients,
@@ -850,11 +1034,24 @@ export function ShoppingListContents({
   );
 }
 
+/** Props for {@link ShoppingListPage}. */
 interface ShoppingListPageProps {
+  /** All meal plan entries. Only those in the next seven days are shown. */
   entries: MealPlanEntry[];
+  /** The ingredient library, used for stock and suggestions. */
   ingredients: Ingredient[];
+  /** The recipe library, used to look up planned recipes. */
   recipes: Recipe[];
+  /**
+   * Called when the user adds an out-of-stock ingredient to the shopping
+   * list, with the ingredient's ID. A rejection is shown as an error.
+   */
   onAddSuggestedIngredient: (ingredientId: string) => Promise<void>;
+  /**
+   * Called when the user saves or clears the purchase quantity of an added
+   * ingredient, with the meal plan entry ID and the quantity and unit, or
+   * `null` for both when cleared. A rejection is shown as an error.
+   */
   onSetIngredientQuantity: (
     entryId: string,
     quantity: number | null,
@@ -862,6 +1059,11 @@ interface ShoppingListPageProps {
   ) => Promise<void>;
 }
 
+/**
+ * Shows the shopping list for the next seven days and lets the user set
+ * purchase quantities for added ingredients and add out-of-stock ingredients
+ * from the library.
+ */
 export function ShoppingListPage({
   entries,
   ingredients,
@@ -1162,6 +1364,12 @@ export function ShoppingListPage({
   );
 }
 
+/**
+ * Shows a seven-day meal plan with breakfast, lunch and dinner lanes, and
+ * lets the user schedule, move and remove recipes and leftovers, keep meal
+ * candidates, portion leftovers, and see defrost and preparation reminders
+ * and the week's shopping list.
+ */
 export function MealPlanPage({
   candidates,
   entries,
