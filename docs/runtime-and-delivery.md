@@ -39,7 +39,8 @@ components with memory-only fixtures, routing, and theme controls.
 `npm run storybook:build` emits a standalone static site to
 `apps/inventory-storybook/dist`; `npm run storybook:test` runs its isolated
 desktop/mobile Playwright scenarios. The catalog has its own Vite configuration
-without PWA plugins. PR previews stage the catalog under the app preview's
+without PWA plugins. Production Pages hosts the standalone catalog at
+`https://wintermuted.github.io/inventory/storybook/`. PR previews stage it under the app preview's
 `storybook/` directory; the main-only Pages publisher deploys the combined site.
 See the [authoring guide](../apps/inventory-storybook/README.md).
 The CI validation job installs Chromium and its system dependencies before
@@ -222,7 +223,7 @@ flowchart TD
     Preview[Build app preview and Storybook]
     Pages[GitHub Pages]
     PreviewBranch[gh-pages preview directory]
-    Combined[Production app plus all staged previews]
+    Combined[Production app and Storybook plus all staged previews]
 
     Change --> CI
     CI --> Affected
@@ -340,12 +341,26 @@ dependency and configuration files have been removed.
 
 CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
-Production deployment builds with `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route fallback, and uploads the dist directory through the GitHub Pages action ([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and stage files in the `gh-pages` branch only for branches in the same repository ([preview-pages.yml](../.github/workflows/preview-pages.yml)).
+Production deployment builds the app and Storybook with the app's
+`BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route
+fallback, and uploads the combined dist directory through the GitHub Pages action
+([deploy-pages.yml](../.github/workflows/deploy-pages.yml)).
+The app remains at `/inventory/`; the stable catalog lives at
+`https://wintermuted.github.io/inventory/storybook/` after the updated publisher
+is merged and successfully deployed. The catalog keeps its independent
+relative-base Vite configuration.
+The [assembly helper](../.github/scripts/stage-pages.cjs) requires the catalog's
+manager, iframe, and index entry points, rejects symbolic links, and copies only
+`pr-preview/` from staging, never a stale production catalog. Missing or emptied
+staging branches do not prevent production catalog publication.
+Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and stage files
+in the `gh-pages` branch only for branches in the same repository
+([preview-pages.yml](../.github/workflows/preview-pages.yml)).
 
 The preview directory includes a relative-base Storybook site under `storybook/`.
 The preview workflow stages static files and a small PR-number/action context
 artifact. A successful preview run triggers the Pages publisher on `main`;
-that publisher builds only main-branch application code, copies the staged
+that publisher builds only main-branch app and catalog code, copies the staged
 preview directories, and deploys one complete Pages artifact. Main pushes use
 the same assembly, so production releases do not discard previews. Preview
 staging retains its per-PR concurrency; all Pages artifact deployments share
@@ -367,7 +382,11 @@ checkout failures still stop deployment.
 Staged previews containing symbolic links fail publication rather than allowing
 the artifact uploader to follow links into the publisher's checkout.
 
-Production service-worker navigation fallback excludes `/pr-preview/` paths.
+Production service-worker navigation fallback excludes `/pr-preview/` and
+`/storybook/` paths. Every deployment verifies the stable catalog with the
+production app worker active, including slashless manager links, iframe/asset
+responses, and rendered story readiness after reload. The published checks
+accept `PAGES_PRODUCTION_URL` for the app root or `PAGES_PREVIEW_URL` for a PR root.
 Preview builds set `STORYBOOK_PREVIEW=true`, allowing their own app routes while
 excluding `/storybook/` paths. The deployed smoke check exercises both workers
 before opening the nested catalog, preventing either PWA from serving its

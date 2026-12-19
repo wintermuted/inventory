@@ -66,14 +66,9 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
       - name: Build
-        run: npx nx build @inventory/inventory-web
+        run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
-      - name: Add Pages files
-        shell: bash
-        run: |
-          cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
-          touch apps/inventory-web/dist/.nojekyll
       - name: Find staged previews
         id: previews
         uses: actions/github-script@v8
@@ -90,17 +85,8 @@ jobs:
           ref: gh-pages
           path: tmp/pages-previews
           persist-credentials: false
-      - name: Include staged previews
-        if: steps.previews.outputs.exists == 'true'
-        shell: bash
-        run: |
-          if [ -d tmp/pages-previews/pr-preview ]; then
-            if [ -n "$(find tmp/pages-previews/pr-preview -type l -print -quit)" ]; then
-              echo "::error::Staged previews must not contain symbolic links."
-              exit 1
-            fi
-            cp -a tmp/pages-previews/pr-preview apps/inventory-web/dist/pr-preview
-          fi
+      - name: Assemble app, production catalog, and staged previews
+        run: node .github/scripts/stage-pages.cjs apps/inventory-web/dist apps/inventory-storybook/dist tmp/pages-previews
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -108,6 +94,12 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Install Pages test browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify published production catalog
+        run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
+        env:
+          PAGES_PRODUCTION_URL: ${{ steps.deployment.outputs.page_url }}
       - name: Check preview freshness
         id: freshness
         if: github.event_name == 'workflow_run' && steps.context.outputs.current == 'true'
@@ -126,9 +118,6 @@ jobs:
             }, pullRequest);
             core.setOutput('current', current);
             if (!current) core.notice('Preview changed during publication; skipping stale checks and comments.');
-      - name: Install preview test browser
-        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
-        run: npx playwright install --with-deps chromium
       - name: Verify published preview
         if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts

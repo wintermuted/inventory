@@ -41,7 +41,7 @@ export default defineConfig(() => {
           navigateFallbackDenylist:
             process.env.STORYBOOK_PREVIEW === 'true'
               ? [/\/storybook(?:[/?]|$)/]
-              : [/\/pr-preview(?:[/?]|$)/],
+              : [/\/pr-preview(?:[/?]|$)/, /\/storybook(?:[/?]|$)/],
         },
         includeAssets: [
           'icon.svg',
