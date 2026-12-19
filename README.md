@@ -5,12 +5,23 @@ shows which manually authored recipes are ready to cook.
 
 ## MVP behavior
 
-- Ingredient availability and tool ownership are boolean.
+- An ingredient with a recorded quantity is available while its remaining
+  quantity is above zero, and is marked low at 25% or less of its total.
+  Ingredients without a recorded quantity use an in-stock toggle. Tool
+  ownership is boolean.
 - A recipe is ready only when every required ingredient is available and every
-  required tool is owned.
+  required tool is owned. Readiness does not compare remaining amounts with the
+  quantities a recipe calls for.
 - Optional ingredients never block a recipe.
-- The shipped PWA stores data in IndexedDB and does not yet connect to an
-  account or synchronization service.
+- Recipes record ingredient quantities and units and an estimated cost per
+  serving. The weekly meal plan schedules recipes and leftovers, and its
+  shopping list collects the missing required ingredients of planned recipes
+  plus ingredients you add. Leftovers record whether they are in the fridge or
+  freezer, when they were cooked, and an eat-by date.
+- The shipped PWA stores data in IndexedDB. The public build does not connect
+  to an account or synchronization service on its own; Settings includes an
+  opt-in **Cloud sync** panel for testing account-backed sync against an
+  Inventory API URL with an access token.
 - The responsive application is installable as a PWA and uses
   `@wintermuted/ui-theme`.
 
@@ -51,8 +62,8 @@ domain and persistence model, runtime flows, and delivery pipeline.
 | `libs/domain`              | Framework-independent entities, validation, and matching |
 | `libs/data-access`         | IndexedDB schema, starter data, and repositories         |
 | `libs/sync-contracts`      | Provider-neutral sync types and runtime validation       |
-| `libs/feature-inventory`   | Ingredient and tool inventory screens                    |
-| `libs/feature-recipes`     | Recipe authoring and discovery                           |
+| `libs/feature-inventory`   | Ingredient, tool, location, and leftover screens         |
+| `libs/feature-recipes`     | Recipes, discovery, books, tags, and meal planning       |
 | `libs/ui`                  | Wintermuted-composed application shell                   |
 
 ## Commands
@@ -146,15 +157,20 @@ must be merged into `main` before automatic preview publication becomes active.
 
 Ingredient, tool, and recipe relationships use stable IDs. Display names are
 normalized only for duplicate detection, so renaming an item does not break a
-recipe. IndexedDB uses schema version 9, keeps the existing database as the guest
+recipe. IndexedDB uses schema version 11, keeps the existing database as the guest
 partition, and uses a separate local database for each account partition. Account
 writes atomically update the record and its ordered synchronization outbox.
 
 ## Deferred
 
-Quantities and units, substitutions, expiration dates, shopping lists, user
-accounts, household sharing, and synchronization are outside the initial
-release. Shared sync contracts, sync-capable local persistence, and a
-provider-neutral backend application core and a local development HTTP host are
-implemented. There is still no production identity-provider adapter, durable
-cloud database, deployed backend, or browser synchronization coordinator.
+Ingredient substitutions, ingredient expiration dates, user sign-in, household
+sharing, and automatic synchronization are not built yet.
+
+Account-backed sync is partly built but is not part of the public app. Shared
+sync contracts, sync-capable local persistence, a provider-neutral backend
+application core, a local development HTTP host, and a production API server
+that validates OIDC/JWKS access tokens and stores data in PostgreSQL are
+implemented. The browser syncs only when someone uses the **Cloud sync** panel
+in Settings with an API URL and an access token. There is no sign-in flow,
+background synchronization, or backend connected to the public GitHub Pages
+app.
