@@ -3699,3 +3699,27 @@ test('organizes recipes into library, custom, and standalone books', async ({
     page.getByRole('link', { name: 'Kung Pao Chicken' })
   ).toBeVisible();
 });
+
+test('describes the app for search results and link previews', async ({
+  page,
+}) => {
+  const title = 'Inventory | Cook with what you have';
+  const description =
+    'Mark the ingredients and tools in your kitchen to see which recipes are ready. No account needed; data stays in this browser.';
+
+  await expect(page).toHaveTitle(title);
+  const expectedTags: Array<[string, string]> = [
+    ['meta[name="description"]', description],
+    ['meta[property="og:type"]', 'website'],
+    ['meta[property="og:site_name"]', 'Inventory'],
+    ['meta[property="og:title"]', title],
+    ['meta[property="og:description"]', description],
+    ['meta[property="og:url"]', 'https://wintermuted.github.io/inventory/'],
+    ['meta[name="twitter:card"]', 'summary'],
+    ['meta[name="twitter:title"]', title],
+    ['meta[name="twitter:description"]', description],
+  ];
+  for (const [selector, content] of expectedTags) {
+    await expect(page.locator(selector)).toHaveAttribute('content', content);
+  }
+});
