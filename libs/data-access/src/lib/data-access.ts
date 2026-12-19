@@ -33,86 +33,150 @@ import {
 } from '@inventory/sync-contracts';
 import { DBSchema, IDBPDatabase, IDBPTransaction, openDB } from 'idb';
 
+/**
+ * The inventory that repository operations read and write.
+ *
+ * - `guest`: the signed-out inventory, seeded with the starter catalog.
+ * - `account`: one account's inventory, whose writes are queued for sync.
+ *
+ * Each partition is stored in its own IndexedDB database.
+ */
 export type InventoryPartition =
   | { kind: 'guest' }
   | { kind: 'account'; accountId: string };
 
+/**
+ * How far importing the guest inventory into an account has progressed.
+ *
+ * - `not-started`: no import has been attempted.
+ * - `previewing`: an import preview is being reviewed.
+ * - `confirmed`: the guest records are queued in the account's sync outbox.
+ * - `complete`: the import has finished.
+ */
 export type SyncImportState =
   | 'not-started'
   | 'previewing'
   | 'confirmed'
   | 'complete';
 
+/** The sync state of an account partition, stored in IndexedDB. */
 export interface SyncMetadata {
+  /** The partition the state belongs to, such as `account:<accountId>`. */
   partitionKey: string;
+  /** The ID of the device that owns the partition and its queued mutations. */
   deviceId: string;
+  /** The cursor to resume pulling remote records from, or `null` if none. */
   pullCursor: string | null;
+  /** The client sequence number for the next queued mutation, from `1`. */
   nextClientSequence: number;
+  /** How far importing the guest inventory into the account has progressed. */
   importState: SyncImportState;
+  /** The sync schema version the partition was initialized with. */
   schemaVersion: number;
 }
 
+/**
+ * A record of a local delete that the server has not acknowledged yet.
+ *
+ * It is removed when the delete is acknowledged, or when the entity is written
+ * again locally or by a remote record.
+ */
 export interface SyncTombstone {
+  /** The store key, in the form `<entityType>:<entityId>`. */
   key: string;
+  /** The kind of entity that was deleted. */
   entityType: SyncEntityType;
+  /** The stable ID of the deleted entity. */
   entityId: string;
+  /** The ID of the queued delete mutation. */
   mutationId: string;
+  /** When the entity was deleted, as an ISO 8601 timestamp. */
   deletedAt: string;
 }
 
+/**
+ * The IndexedDB schema: one object store per record type, plus stores for
+ * metadata and sync state.
+ *
+ * Schema versions, applied in order by {@link getDatabase}:
+ *
+ * - `1`: adds the `ingredients`, `tools`, `recipes` and `metadata` stores.
+ * - `2`: adds the `leftovers` store.
+ * - `3`: adds the `locations` store.
+ * - `4`: adds the `mealPlanEntries` store.
+ * - `5`: adds the `recipeBooks` store.
+ * - `6`: sets `mealTime` to `dinner` on planned meals that lack one.
+ * - `7`: adds the `mealPlanCandidates` store.
+ * - `8`: backfills `portionQuantity` on planned and candidate leftovers.
+ * - `9`: adds the `syncOutbox`, `syncTombstones` and `syncMetadata` stores.
+ * - `10`: backfills the purchase quantity and unit on shopping list items.
+ * - `11`: backfills `inCollection` on recipes.
+ */
 interface InventoryDatabase extends DBSchema {
+  /** Ingredients, unique by normalized name. */
   ingredients: {
     key: string;
     value: Ingredient;
     indexes: { 'by-normalized-name': string };
   };
+  /** Cooking tools, unique by normalized name. */
   tools: {
     key: string;
     value: CookingTool;
     indexes: { 'by-normalized-name': string };
   };
+  /** Recipes, indexed by when they were last updated. */
   recipes: {
     key: string;
     value: Recipe;
     indexes: { 'by-updated-at': string };
   };
+  /** Recipe books, unique by normalized title. */
   recipeBooks: {
     key: string;
     value: RecipeBook;
     indexes: { 'by-normalized-title': string };
   };
+  /** Leftovers, indexed by when they were last updated. */
   leftovers: {
     key: string;
     value: Leftover;
     indexes: { 'by-updated-at': string };
   };
+  /** Kitchen locations, unique by normalized name. */
   locations: {
     key: string;
     value: KitchenLocation;
     indexes: { 'by-normalized-name': string };
   };
+  /** Planned meals and shopping list items, indexed by date. */
   mealPlanEntries: {
     key: string;
     value: MealPlanEntry;
     indexes: { 'by-date': string };
   };
+  /** Recipes and leftovers waiting to be scheduled in the meal plan. */
   mealPlanCandidates: {
     key: string;
     value: MealPlanCandidate;
   };
+  /** Key-value settings, such as the seeded starter catalog version. */
   metadata: {
     key: string;
     value: { key: string; value: string };
   };
+  /** Local mutations waiting to be pushed, unique by client sequence. */
   syncOutbox: {
     key: string;
     value: LocalMutation & { queuedAt: string };
     indexes: { 'by-client-sequence': number };
   };
+  /** The sync state of each account partition, keyed by partition key. */
   syncMetadata: {
     key: string;
     value: SyncMetadata;
   };
+  /** Unacknowledged local deletes, unique by entity type and ID. */
   syncTombstones: {
     key: string;
     value: SyncTombstone;
@@ -144,13 +208,21 @@ const syncTransactionStoreNames = [
   'syncTombstones',
 ] as const;
 
+/** The name of an IndexedDB object store that sync transactions write. */
 type SyncTransactionStoreName = (typeof syncTransactionStoreNames)[number];
+/** A read-write transaction over the record stores and the sync stores. */
 type SyncTransaction = IDBPTransaction<
   InventoryDatabase,
   ArrayLike<SyncTransactionStoreName>,
   'readwrite'
 >;
 
+/**
+ * A local write to apply to one record: a `put` with the full record, or a
+ * `delete` with a `null` payload.
+ *
+ * In an account partition it is also queued as a {@link LocalMutation}.
+ */
 type PendingLocalMutation = {
   [K in SyncEntityType]:
     | {
@@ -167,6 +239,12 @@ type PendingLocalMutation = {
       };
 }[SyncEntityType];
 
+/**
+ * Returns a cropped 800 by 600 pixel preview URL for an Unsplash photo.
+ *
+ * @param photoPath - The photo's path on Unsplash, such as `photo-123`. Paths
+ *   starting with `premium_` are served from `plus.unsplash.com`.
+ */
 function unsplashPreviewImage(photoPath: string): string {
   const host = photoPath.startsWith('premium_')
     ? 'plus.unsplash.com'
@@ -179,7 +257,10 @@ const supersededStarterImageUrls = new Set([
   unsplashPreviewImage('photo-1587735243615-c03f25aaff15'),
 ]);
 
-// Default previews use freely licensed images hosted by Wikimedia Commons and Unsplash.
+/**
+ * The ingredients in the starter catalog. Default previews use freely
+ * licensed images hosted by Wikimedia Commons and Unsplash.
+ */
 const starterIngredients: Array<
   Pick<Ingredient, 'name' | 'category' | 'imageUrl'>
 > = [
@@ -351,6 +432,7 @@ const starterKitchenIngredientNames = new Set(
   ].map(normalizeName)
 );
 
+/** Returns the default location name for an ingredient category. */
 function defaultIngredientLocation(category: string): string {
   if (category === 'Frozen') {
     return 'Freezer';
@@ -362,6 +444,7 @@ function defaultIngredientLocation(category: string): string {
     : 'Pantry';
 }
 
+/** Returns the default location name for a tool category. */
 function defaultToolLocation(category: string): string {
   if (category === 'Appliances') {
     return 'Counter';
@@ -421,25 +504,47 @@ const starterLeftovers: Array<
   },
 ];
 
+/**
+ * A recipe in the starter catalog. Ingredients and tools are referred to by
+ * name and resolved to the IDs of the seeded records when it is seeded.
+ */
 interface StarterRecipe {
+  /** The stable recipe ID, kept when the recipe is seeded. */
   id: Recipe['id'];
+  /** The recipe title. */
   title: string;
+  /** The recipe category, such as `Side dish`. */
   category: string;
+  /** A short description of the dish. */
   description: string;
+  /** The preview image URL. When left out, the recipe has no image. */
   imageUrl?: string;
+  /** The cooking steps, in order. */
   instructions: string[];
+  /** The number of servings the recipe makes. */
   servings: number;
+  /** The preparation time, in minutes. */
   prepTimeMinutes: number;
+  /** The cooking time, in minutes. */
   cookTimeMinutes: number;
+  /**
+   * The estimated cost of one serving. Seeding splits the recipe's total cost
+   * evenly across its ingredient quantities.
+   */
   estimatedCostPerServing: number;
+  /** The names of the ingredients the recipe can't be made without. */
   requiredIngredients: string[];
+  /** The names of ingredients that don't block the recipe. */
   optionalIngredients: string[];
+  /** The amount of each ingredient, by ingredient name. */
   ingredientQuantities: Array<{
     ingredient: string;
     quantity: number;
     unit: string;
   }>;
+  /** The names of the tools the recipe needs. */
   requiredTools: string[];
+  /** The recipe tags. */
   tags: string[];
 }
 
@@ -1209,22 +1314,35 @@ const starterRecipeBooks: Array<
   },
 ];
 
+/** Returns the IDs of the starter recipe books that include a recipe. */
 function starterBookIdsForRecipe(recipeId: string): string[] {
   return starterRecipeBooks
     .filter((book) => book.recipeIds.includes(recipeId))
     .map((book) => book.id);
 }
 
+/**
+ * Returns whether a starter recipe belongs to a starter book that starts in
+ * the user's collection.
+ */
 function starterRecipeIsInCollection(recipeId: string): boolean {
   return starterRecipeBooks.some(
     (book) => book.inCollection && book.recipeIds.includes(recipeId)
   );
 }
 
+/** Returns the current time as an ISO 8601 timestamp. */
 function now(): string {
   return new Date().toISOString();
 }
 
+/**
+ * Adds a number of days to a calendar date, in local time.
+ *
+ * @param date - The date, in `YYYY-MM-DD` format.
+ * @param days - The number of days to add. Negative values go back in time.
+ * @returns The resulting date, in `YYYY-MM-DD` format.
+ */
 function addDaysToDate(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number);
   const result = new Date(year, month - 1, day + days);
@@ -1235,6 +1353,14 @@ function addDaysToDate(date: string, days: number): string {
   ].join('-');
 }
 
+/**
+ * Returns the IndexedDB database for the active partition, opening it on first
+ * use and caching it until the partition changes.
+ *
+ * Opening runs any pending schema upgrades (see {@link InventoryDatabase}).
+ * For the guest partition, every call also seeds or updates the starter
+ * catalog when its stored version is behind.
+ */
 async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
   databasePromise ??= openDB<InventoryDatabase>(
     getDatabaseName(),
@@ -1420,22 +1546,36 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
   return database;
 }
 
+/**
+ * Returns the key that identifies a partition's sync metadata: `guest` or
+ * `account:<accountId>`. Defaults to the active partition.
+ */
 function getPartitionKey(partition = activePartition): string {
   return partition.kind === 'guest'
     ? 'guest'
     : `account:${partition.accountId}`;
 }
 
+/**
+ * Returns the IndexedDB database name for a partition. Defaults to the active
+ * partition. Each account gets its own database, separate from the guest one.
+ */
 function getDatabaseName(partition = activePartition): string {
   return partition.kind === 'guest'
     ? DATABASE_NAME
     : `${DATABASE_NAME}-account-${encodeURIComponent(partition.accountId)}`;
 }
 
+/** Returns the {@link SyncTombstone} key for an entity. */
 function tombstoneKey(entityType: SyncEntityType, entityId: string): string {
   return `${entityType}:${entityId}`;
 }
 
+/**
+ * Aborts a transaction, waits for it to settle, then throws an error.
+ *
+ * @throws `Error` always: the `error` passed in.
+ */
 async function abortTransaction(
   transaction: { abort(): void; done: Promise<unknown> },
   error: Error
@@ -1445,6 +1585,10 @@ async function abortTransaction(
   throw error;
 }
 
+/**
+ * Writes or deletes the record a mutation targets, in an open transaction.
+ * Doesn't queue the mutation or touch tombstones.
+ */
 function applyMutationToTransaction(
   transaction: SyncTransaction,
   mutation: PendingLocalMutation
@@ -1487,6 +1631,20 @@ function applyMutationToTransaction(
   }
 }
 
+/**
+ * Applies local mutations to IndexedDB in a single transaction.
+ *
+ * A `put` clears any tombstone for the record. In an account partition, each
+ * mutation is also queued in the sync outbox with the next client sequence
+ * number, and each delete records a tombstone. If anything fails, the whole
+ * transaction is rolled back. Does nothing when `mutations` is empty.
+ *
+ * @param database - The open database for the active partition.
+ * @param mutations - The mutations to apply, in order.
+ * @param importState - The import state to store in the account's sync
+ *   metadata. Defaults to leaving it unchanged.
+ * @throws `Error` if the active account partition has no sync metadata.
+ */
 async function commitLocalMutations(
   database: IDBPDatabase<InventoryDatabase>,
   mutations: PendingLocalMutation[],
@@ -1558,6 +1716,7 @@ async function commitLocalMutations(
   }
 }
 
+/** Closes the cached database, if one is open, so the next use reopens it. */
 async function closeActiveDatabase(): Promise<void> {
   if (!databasePromise) {
     return;
@@ -1567,10 +1726,16 @@ async function closeActiveDatabase(): Promise<void> {
   databasePromise = undefined;
 }
 
+/** Returns a copy of the partition that repository operations use. */
 export function getActiveInventoryPartition(): InventoryPartition {
   return { ...activePartition };
 }
 
+/**
+ * Switches repository operations to the guest inventory, closing the account
+ * database and seeding the guest starter catalog if needed. Does nothing if
+ * the guest inventory is already active.
+ */
 export async function useGuestInventoryPartition(): Promise<void> {
   if (activePartition.kind === 'guest') {
     return;
@@ -1580,6 +1745,19 @@ export async function useGuestInventoryPartition(): Promise<void> {
   await getDatabase();
 }
 
+/**
+ * Switches repository operations to an account's inventory and claims it for
+ * a device.
+ *
+ * Creates the account's sync metadata in IndexedDB the first time a partition
+ * is used. If the partition belongs to another device, switches back to the
+ * previous partition before throwing.
+ *
+ * @param accountId - The account ID. Surrounding whitespace is ignored.
+ * @param deviceId - The ID of this device. Surrounding whitespace is ignored.
+ * @throws `Error` if `accountId` or `deviceId` is blank.
+ * @throws `Error` if the partition belongs to a different device.
+ */
 export async function useAccountInventoryPartition(
   accountId: string,
   deviceId: string
@@ -1624,11 +1802,21 @@ export async function useAccountInventoryPartition(
   }
 }
 
+/**
+ * Returns the active partition's sync metadata, or `null` if it has none, as
+ * for the guest inventory.
+ */
 export async function getSyncMetadata(): Promise<SyncMetadata | null> {
   const database = await getDatabase();
   return (await database.get('syncMetadata', getPartitionKey())) ?? null;
 }
 
+/**
+ * Stores the guest import state for the active account partition.
+ *
+ * @throws `Error` if the guest inventory is active.
+ * @throws `Error` if the account partition has no sync metadata.
+ */
 export async function setSyncImportState(
   importState: SyncImportState
 ): Promise<void> {
@@ -1643,6 +1831,18 @@ export async function setSyncImportState(
   await database.put('syncMetadata', { ...metadata, importState });
 }
 
+/**
+ * Copies every guest record into an account's inventory and queues them for
+ * upload, then leaves the account partition active.
+ *
+ * The import state becomes `confirmed`. Does nothing if the account's import
+ * is already `confirmed` or `complete`, so calling it twice is safe.
+ *
+ * @throws `Error` if an account partition is active, unless it is this
+ *   account's and its import is already `confirmed` or `complete`.
+ * @throws `Error` from {@link useAccountInventoryPartition} if the account
+ *   partition can't be claimed for `deviceId`.
+ */
 export async function confirmGuestInventoryImport(
   accountId: string,
   deviceId: string
@@ -1741,6 +1941,13 @@ export async function confirmGuestInventoryImport(
   await commitLocalMutations(database, mutations, 'confirmed');
 }
 
+/**
+ * Returns the oldest queued local mutations, in client sequence order,
+ * without removing them from the sync outbox.
+ *
+ * @param limit - The most mutations to return. Defaults to `100`.
+ * @throws `Error` if `limit` is not a positive integer.
+ */
 export async function readSyncOutbox(limit = 100): Promise<LocalMutation[]> {
   if (!Number.isSafeInteger(limit) || limit <= 0) {
     throw new Error('Outbox limit must be a positive integer.');
@@ -1762,6 +1969,21 @@ export async function readSyncOutbox(limit = 100): Promise<LocalMutation[]> {
   return mutations;
 }
 
+/**
+ * Removes mutations the server accepted from the sync outbox and stores the
+ * new pull cursor, in one IndexedDB transaction.
+ *
+ * Acknowledgements for mutations that are no longer queued are skipped. An
+ * acknowledged delete also clears its tombstone, unless a later delete of the
+ * same entity replaced it.
+ *
+ * @param acknowledgements - The server's acknowledgements of pushed mutations.
+ * @param pullCursor - The cursor to store for the next pull, or `null`.
+ * @throws `Error` if the guest inventory is active.
+ * @throws `Error` if the account partition has no sync metadata.
+ * @throws `Error` if an acknowledgement's entity doesn't match the queued
+ *   mutation. Nothing is changed.
+ */
 export async function acknowledgeSyncMutations(
   acknowledgements: MutationAcknowledgement[],
   pullCursor: string | null
@@ -1819,6 +2041,19 @@ export async function acknowledgeSyncMutations(
   await transaction.done;
 }
 
+/**
+ * Writes records pulled from the server into the account's IndexedDB stores
+ * and stores the new pull cursor, in one transaction.
+ *
+ * Remote records replace local ones, deleted records are removed, and any
+ * tombstones for them are cleared. The writes are not queued for upload.
+ *
+ * @param records - The remote records, in the order to apply them.
+ * @param pullCursor - The cursor to store for the next pull, or `null`.
+ * @throws `Error` if the guest inventory is active.
+ * @throws `Error` if any record is invalid. Nothing is changed.
+ * @throws `Error` if the account partition has no sync metadata.
+ */
 export async function applyRemoteRecords(
   records: RemoteRecord[],
   pullCursor: string | null
@@ -1872,6 +2107,20 @@ export async function applyRemoteRecords(
   await transaction.done;
 }
 
+/**
+ * Seeds the starter catalog into IndexedDB and repairs older records, unless
+ * the stored starter catalog version is already current.
+ *
+ * Adds missing starter ingredients, tools, locations, leftovers, recipes and
+ * recipe books, matched by normalized name or stable ID, and backfills fields
+ * added since older catalog versions. Existing user data is kept. Writes
+ * bypass the sync outbox.
+ *
+ * @throws `Error` if the stored starter catalog version is not a non-negative
+ *   integer.
+ * @throws `Error` if a starter recipe refers to an ingredient or tool that
+ *   isn't in the database.
+ */
 async function seedStarterCatalog(
   database: IDBPDatabase<InventoryDatabase>
 ): Promise<void> {
@@ -2456,6 +2705,13 @@ async function seedStarterCatalog(
   await transaction.done;
 }
 
+/**
+ * Loads every record in the active partition.
+ *
+ * Ingredients, tools and locations are sorted by name, recipes and books by
+ * title, leftovers by name, planned meals by date then creation time, and
+ * candidates by creation time.
+ */
 export async function loadInventory(): Promise<InventorySnapshot> {
   const database = await getDatabase();
   const [
@@ -2502,6 +2758,15 @@ export async function loadInventory(): Promise<InventorySnapshot> {
   };
 }
 
+/**
+ * Checks that a date is a real calendar date in `YYYY-MM-DD` format.
+ *
+ * @param date - The date to check.
+ * @param label - The name of the field in error messages. Defaults to
+ *   `Meal plan date`.
+ * @throws `Error` if `date` is not in `YYYY-MM-DD` format.
+ * @throws `Error` if `date` is not a real date, such as `2024-02-30`.
+ */
 function validateDateOnly(date: string, label = 'Meal plan date'): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error(`${label} must use YYYY-MM-DD format.`);
@@ -2518,6 +2783,12 @@ function validateDateOnly(date: string, label = 'Meal plan date'): void {
   }
 }
 
+/**
+ * Returns a leftover portion count after checking that it is positive.
+ *
+ * @throws `Error` if `portionQuantity` is missing, not finite, or not above
+ *   zero.
+ */
 function validatePortionQuantity(portionQuantity: number | undefined): number {
   if (
     portionQuantity === undefined ||
@@ -2529,6 +2800,18 @@ function validatePortionQuantity(portionQuantity: number | undefined): number {
   return portionQuantity;
 }
 
+/**
+ * Checks that a leftover has enough unallocated portions for a new
+ * allocation, counting portions already in planned meals and candidates.
+ *
+ * @param database - The open database for the active partition.
+ * @param leftover - The leftover, with the quantity to check against.
+ * @param portionQuantity - The portions to allocate. Pass `0` to check that
+ *   existing allocations still fit.
+ * @param excludedCandidateId - A candidate whose allocation isn't counted,
+ *   such as the one being scheduled. Defaults to counting every candidate.
+ * @throws `Error` if the allocation would exceed the leftover's quantity.
+ */
 async function validateLeftoverAllocation(
   database: IDBPDatabase<InventoryDatabase>,
   leftover: Pick<Leftover, 'id' | 'quantity' | 'unit'>,
@@ -2565,6 +2848,22 @@ async function validateLeftoverAllocation(
   }
 }
 
+/**
+ * Adds a recipe or leftover to the meal plan, or an ingredient to the
+ * shopping list, and saves it to IndexedDB.
+ *
+ * @param date - The date, in `YYYY-MM-DD` format.
+ * @param itemType - The kind of item to add.
+ * @param itemId - The ID of the recipe, leftover or ingredient.
+ * @param mealTime - The meal to plan it for. Defaults to `dinner`. Ignored
+ *   for ingredients.
+ * @param portionQuantity - The leftover portions to allocate. Required for
+ *   leftovers and ignored otherwise.
+ * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `Error` if the item doesn't exist.
+ * @throws `Error` if a leftover's `portionQuantity` is missing or not
+ *   positive, or more than its unallocated portions.
+ */
 export async function addMealPlanEntry(
   date: string,
   itemType: MealPlanEntry['itemType'],
@@ -2655,6 +2954,18 @@ export async function addMealPlanEntry(
   ]);
 }
 
+/**
+ * Sets how much of a shopping list ingredient to buy, and saves it to
+ * IndexedDB.
+ *
+ * @param id - The ID of the shopping list entry.
+ * @param purchaseQuantity - The amount to buy, or `null` to clear it.
+ * @param purchaseUnit - The unit of `purchaseQuantity`, or `null` to clear
+ *   it. Surrounding whitespace is trimmed and a blank unit counts as `null`.
+ * @throws `Error` if the entry doesn't exist or isn't a shopping list item.
+ * @throws `Error` if `purchaseQuantity` is not a positive number.
+ * @throws `Error` if only one of the quantity and unit is set.
+ */
 export async function setShoppingListItemQuantity(
   id: string,
   purchaseQuantity: number | null,
@@ -2693,6 +3004,10 @@ export async function setShoppingListItemQuantity(
   ]);
 }
 
+/**
+ * Deletes a planned meal or shopping list item from IndexedDB. Deleting an
+ * entry that doesn't exist does nothing.
+ */
 export async function deleteMealPlanEntry(id: string): Promise<void> {
   const database = await getDatabase();
   await commitLocalMutations(database, [
@@ -2705,6 +3020,17 @@ export async function deleteMealPlanEntry(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Moves a planned meal to another date and meal time, and saves it to
+ * IndexedDB.
+ *
+ * @param id - The ID of the planned meal.
+ * @param date - The new date, in `YYYY-MM-DD` format.
+ * @param mealTime - The new meal time.
+ * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `Error` if the planned meal doesn't exist or is a shopping list
+ *   item.
+ */
 export async function moveMealPlanEntry(
   id: string,
   date: string,
@@ -2727,6 +3053,13 @@ export async function moveMealPlanEntry(
   ]);
 }
 
+/**
+ * Adds a recipe or leftover to the unscheduled meal plan candidates, and
+ * saves it to IndexedDB. Leftover candidates start with no portions
+ * allocated.
+ *
+ * @throws `Error` if the recipe or leftover doesn't exist.
+ */
 export async function addMealPlanCandidate(
   itemType: MealPlanCandidate['itemType'],
   itemId: string
@@ -2768,6 +3101,20 @@ export async function addMealPlanCandidate(
   ]);
 }
 
+/**
+ * Turns a meal plan candidate into a planned meal, keeping its ID, in one
+ * IndexedDB transaction.
+ *
+ * @param id - The ID of the candidate.
+ * @param date - The date, in `YYYY-MM-DD` format.
+ * @param mealTime - The meal to plan it for.
+ * @param portionQuantity - The leftover portions to allocate. Required for
+ *   leftovers and ignored for recipes.
+ * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `Error` if the candidate or its leftover doesn't exist.
+ * @throws `Error` if a leftover's `portionQuantity` is missing or not
+ *   positive, or more than its unallocated portions.
+ */
 export async function scheduleMealPlanCandidate(
   id: string,
   date: string,
@@ -2823,6 +3170,13 @@ export async function scheduleMealPlanCandidate(
   ]);
 }
 
+/**
+ * Turns a planned meal back into an unscheduled candidate, keeping its ID and
+ * any leftover portions, in one IndexedDB transaction.
+ *
+ * @throws `Error` if the planned meal doesn't exist or is a shopping list
+ *   item.
+ */
 export async function moveMealPlanEntryToCandidates(id: string): Promise<void> {
   const database = await getDatabase();
   const entry = await database.get('mealPlanEntries', id);
@@ -2860,6 +3214,10 @@ export async function moveMealPlanEntryToCandidates(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Deletes a meal plan candidate from IndexedDB. Deleting a candidate that
+ * doesn't exist does nothing.
+ */
 export async function deleteMealPlanCandidate(id: string): Promise<void> {
   const database = await getDatabase();
   await commitLocalMutations(database, [
@@ -2872,6 +3230,15 @@ export async function deleteMealPlanCandidate(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Frees every portion of a leftover allocated in the meal plan, in one
+ * IndexedDB transaction.
+ *
+ * Deletes the leftover's planned meals and clears the portions of its
+ * candidates, which stay in the candidate list.
+ *
+ * @throws `Error` if the leftover doesn't exist.
+ */
 export async function resetLeftoverMealPlanAllocations(
   leftoverId: string
 ): Promise<void> {
@@ -2911,6 +3278,15 @@ export async function resetLeftoverMealPlanAllocations(
   await commitLocalMutations(database, mutations);
 }
 
+/**
+ * Returns the name of the location matching a name, creating a custom
+ * location in IndexedDB if there is none.
+ *
+ * @param database - The open database for the active partition.
+ * @param locationName - The location name. Matched by normalized name; a
+ *   blank name means `Unassigned`.
+ * @returns The existing location's name, or the trimmed new name.
+ */
 async function ensureLocation(
   database: IDBPDatabase<InventoryDatabase>,
   locationName: string
@@ -2946,6 +3322,14 @@ async function ensureLocation(
   return name;
 }
 
+/**
+ * Returns a trimmed preview image URL after checking that it is an HTTP or
+ * HTTPS URL.
+ *
+ * @returns The trimmed URL, or `null` if `imageUrl` is `null` or blank.
+ * @throws `Error` if the URL doesn't use HTTP or HTTPS.
+ * @throws `Error` if the value is not a valid URL.
+ */
 function validateImageUrl(imageUrl: string | null): string | null {
   const value = imageUrl?.trim();
   if (!value) {
@@ -2968,6 +3352,29 @@ function validateImageUrl(imageUrl: string | null): string | null {
   return value;
 }
 
+/**
+ * Adds a custom ingredient to the kitchen and saves it to IndexedDB.
+ *
+ * The ingredient is present when `remainingQuantity` is above zero. Tags are
+ * normalized and deduplicated, and a blank category becomes `Other`. Creates
+ * the location if it doesn't exist yet.
+ *
+ * @param name - The ingredient name. Must be unique by normalized name.
+ * @param category - The category, such as `Produce`.
+ * @param location - The name of the location it is stored in.
+ * @param imageUrl - An HTTP or HTTPS preview image URL, or `null` for none.
+ * @param tags - The ingredient tags.
+ * @param measurementSystem - The measurement system of `quantityUnit`.
+ * @param quantityUnit - The unit of the quantities, such as `g`.
+ * @param quantity - The total quantity, zero or more.
+ * @param remainingQuantity - The quantity left, from zero to `quantity`.
+ * @param defrostTimeMinutes - The defrost time, in minutes. Required and
+ *   positive when the location is `Freezer`; otherwise stored as `null`.
+ * @throws `Error` if the name is blank or already used.
+ * @throws `Error` if the quantities or unit are invalid.
+ * @throws `Error` if a freezer item has no positive defrost time.
+ * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ */
 export async function addIngredient(
   name: string,
   category: string,
@@ -3031,6 +3438,13 @@ export async function addIngredient(
   ]);
 }
 
+/**
+ * Checks an ingredient's total and remaining quantities and their unit.
+ *
+ * @throws `Error` if either quantity is negative or not finite.
+ * @throws `Error` if `remainingQuantity` is more than `quantity`.
+ * @throws `Error` if `quantityUnit` is blank.
+ */
 function validateQuantity(
   quantity: number,
   remainingQuantity: number,
@@ -3050,6 +3464,15 @@ function validateQuantity(
   }
 }
 
+/**
+ * Sets an ingredient's quantities and unit, and saves it to IndexedDB. The
+ * ingredient is present when `remainingQuantity` is above zero.
+ *
+ * @throws `Error` if either quantity is negative or not finite, or
+ *   `remainingQuantity` is more than `quantity`.
+ * @throws `Error` if `quantityUnit` is blank.
+ * @throws `Error` if the ingredient doesn't exist.
+ */
 export async function setIngredientQuantity(
   id: string,
   measurementSystem: MeasurementSystem,
@@ -3083,6 +3506,15 @@ export async function setIngredientQuantity(
   ]);
 }
 
+/**
+ * Marks an ingredient as present or used up, and saves it to IndexedDB.
+ *
+ * For an ingredient with tracked quantities, marking it used up sets the
+ * remaining quantity to `0`, and marking it present refills an empty one to
+ * its total quantity. An ingredient whose total is `0` stays absent.
+ *
+ * @throws `Error` if the ingredient doesn't exist.
+ */
 export async function setIngredientPresent(
   id: string,
   present: boolean
@@ -3119,6 +3551,12 @@ export async function setIngredientPresent(
   ]);
 }
 
+/**
+ * Adds a catalog ingredient to the kitchen and marks it present, saving it to
+ * IndexedDB. Its quantities are left unchanged.
+ *
+ * @throws `Error` if the ingredient doesn't exist.
+ */
 export async function addIngredientToKitchen(id: string): Promise<void> {
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
@@ -3141,6 +3579,14 @@ export async function addIngredientToKitchen(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Sets or clears an ingredient's preview image, and saves it to IndexedDB.
+ *
+ * @param id - The ingredient ID.
+ * @param imageUrl - An HTTP or HTTPS URL, or `null` or blank to clear it.
+ * @throws `Error` if the ingredient doesn't exist.
+ * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ */
 export async function setIngredientImage(
   id: string,
   imageUrl: string | null
@@ -3165,6 +3611,22 @@ export async function setIngredientImage(
   ]);
 }
 
+/**
+ * Updates an ingredient's details from a form draft, and saves it to
+ * IndexedDB.
+ *
+ * Quantities are optional, but the total and remaining quantity must be set
+ * or left empty together. When they are set, the ingredient is present if the
+ * remaining quantity is above zero; otherwise its presence is unchanged.
+ * Creates the location if it doesn't exist yet.
+ *
+ * @throws `Error` if the ingredient doesn't exist.
+ * @throws `Error` if the name is blank or used by another ingredient.
+ * @throws `Error` if only one quantity is set, or the quantities or unit are
+ *   invalid.
+ * @throws `Error` if a freezer item has no positive defrost time.
+ * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ */
 export async function updateIngredient(
   id: string,
   draft: IngredientUpdateDraft
@@ -3236,6 +3698,25 @@ export async function updateIngredient(
   ]);
 }
 
+/**
+ * Adds a custom tool that the user owns, and saves it to IndexedDB.
+ *
+ * Only tools in the `Containers` category keep a capacity. A blank category
+ * becomes `Other`. Creates the location if it doesn't exist yet.
+ *
+ * @param name - The tool name. Must be unique by normalized name.
+ * @param category - The category, such as `Cookware`.
+ * @param location - The name of the location it is stored in.
+ * @param imageUrl - An HTTP or HTTPS preview image URL, or `null` for none.
+ * @param capacityMeasurementSystem - The measurement system of the capacity.
+ *   Defaults to `metric` for containers.
+ * @param capacityUnit - The capacity unit, such as `L`. Required for
+ *   containers.
+ * @param capacity - The capacity. Required and positive for containers.
+ * @throws `Error` if the name is blank or already used.
+ * @throws `Error` if a container has no positive capacity or no unit.
+ * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ */
 export async function addTool(
   name: string,
   category: string,
@@ -3289,6 +3770,12 @@ export async function addTool(
   ]);
 }
 
+/**
+ * Checks a container's capacity and unit.
+ *
+ * @throws `Error` if `capacity` is `null`, not finite or not above zero.
+ * @throws `Error` if `capacityUnit` is `null` or blank.
+ */
 function validateCapacity(
   capacity: number | null,
   capacityUnit: string | null
@@ -3301,6 +3788,13 @@ function validateCapacity(
   }
 }
 
+/**
+ * Sets a container tool's capacity, and saves it to IndexedDB.
+ *
+ * @throws `Error` if `capacity` is not positive or `capacityUnit` is blank.
+ * @throws `Error` if the tool doesn't exist.
+ * @throws `Error` if the tool is not in the `Containers` category.
+ */
 export async function setToolCapacity(
   id: string,
   measurementSystem: MeasurementSystem,
@@ -3334,6 +3828,11 @@ export async function setToolCapacity(
   ]);
 }
 
+/**
+ * Sets whether the user owns a tool, and saves it to IndexedDB.
+ *
+ * @throws `Error` if the tool doesn't exist.
+ */
 export async function setToolOwned(id: string, owned: boolean): Promise<void> {
   const database = await getDatabase();
   const tool = await database.get('tools', id);
@@ -3351,6 +3850,14 @@ export async function setToolOwned(id: string, owned: boolean): Promise<void> {
   ]);
 }
 
+/**
+ * Sets or clears a tool's preview image, and saves it to IndexedDB.
+ *
+ * @param id - The tool ID.
+ * @param imageUrl - An HTTP or HTTPS URL, or `null` or blank to clear it.
+ * @throws `Error` if the tool doesn't exist.
+ * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ */
 export async function setToolImage(
   id: string,
   imageUrl: string | null
@@ -3375,6 +3882,17 @@ export async function setToolImage(
   ]);
 }
 
+/**
+ * Updates a tool's details from a form draft, and saves it to IndexedDB.
+ *
+ * Only tools in the `Containers` category keep a capacity; it is cleared for
+ * other categories. Creates the location if it doesn't exist yet.
+ *
+ * @throws `Error` if the tool doesn't exist.
+ * @throws `Error` if the name is blank or used by another tool.
+ * @throws `Error` if a container has no positive capacity or no unit.
+ * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ */
 export async function updateTool(
   id: string,
   draft: ToolUpdateDraft
@@ -3427,6 +3945,21 @@ export async function updateTool(
   ]);
 }
 
+/**
+ * Creates or updates a recipe from a form draft, and saves it to IndexedDB in
+ * one transaction.
+ *
+ * IDs and tags are deduplicated. An existing recipe keeps its ID, favorite
+ * and collection status, and is removed from the chapters of any books it is
+ * taken out of. A new recipe starts in the collection.
+ *
+ * @param draft - The recipe details.
+ * @param existingId - The ID of the recipe to update. When left out, or when
+ *   no recipe has this ID, a new recipe is created.
+ * @throws `Error` if the draft is invalid.
+ * @throws `Error` if a selected recipe book is missing or not in the
+ *   collection.
+ */
 export async function saveRecipe(
   draft: RecipeDraft,
   existingId?: string
@@ -3522,6 +4055,14 @@ export async function saveRecipe(
   await commitLocalMutations(database, mutations);
 }
 
+/**
+ * Creates a custom recipe book in the collection, and saves it to IndexedDB.
+ * Chapters without an ID get a new one.
+ *
+ * @throws `Error` if the draft is invalid.
+ * @throws `Error` if the cover image URL is not a valid HTTP or HTTPS URL.
+ * @throws `Error` if another book has the same normalized title.
+ */
 export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
   const validation = validateRecipeBookDraft(draft);
   if (!validation.valid) {
@@ -3581,6 +4122,16 @@ export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
   ]);
 }
 
+/**
+ * Updates a recipe book's details and chapters from a form draft, and saves
+ * it to IndexedDB. Chapters without an ID get a new one.
+ *
+ * @throws `Error` if the draft is invalid.
+ * @throws `Error` if the book doesn't exist.
+ * @throws `Error` if another book has the same normalized title.
+ * @throws `Error` if a chapter includes a recipe that isn't in the book.
+ * @throws `Error` if the cover image URL is not a valid HTTP or HTTPS URL.
+ */
 export async function updateRecipeBook(
   id: string,
   draft: RecipeBookDraft
@@ -3653,6 +4204,11 @@ export async function updateRecipeBook(
   ]);
 }
 
+/**
+ * Adds a recipe book to the user's collection, and saves it to IndexedDB.
+ *
+ * @throws `Error` if the book doesn't exist.
+ */
 export async function addRecipeBookToCollection(id: string): Promise<void> {
   const database = await getDatabase();
   const book = await database.get('recipeBooks', id);
@@ -3674,6 +4230,11 @@ export async function addRecipeBookToCollection(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Adds a recipe to the user's collection, and saves it to IndexedDB.
+ *
+ * @throws `Error` if the recipe doesn't exist.
+ */
 export async function addRecipeToCollection(id: string): Promise<void> {
   const database = await getDatabase();
   const recipe = await database.get('recipes', id);
@@ -3695,6 +4256,13 @@ export async function addRecipeToCollection(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Removes a library recipe book from the user's collection, and saves it to
+ * IndexedDB. The book and its recipes are kept.
+ *
+ * @throws `Error` if the book doesn't exist.
+ * @throws `Error` if the book is a custom book, which must be deleted instead.
+ */
 export async function removeRecipeBookFromCollection(
   id: string
 ): Promise<void> {
@@ -3721,6 +4289,14 @@ export async function removeRecipeBookFromCollection(
   ]);
 }
 
+/**
+ * Deletes a custom recipe book and removes it from its recipes, in one
+ * IndexedDB transaction. The recipes are kept.
+ *
+ * @throws `Error` if the book doesn't exist.
+ * @throws `Error` if the book is a library book, which can only be removed
+ *   from the collection.
+ */
 export async function deleteRecipeBook(id: string): Promise<void> {
   const database = await getDatabase();
   const book = await database.get('recipeBooks', id);
@@ -3758,6 +4334,11 @@ export async function deleteRecipeBook(id: string): Promise<void> {
   await commitLocalMutations(database, mutations);
 }
 
+/**
+ * Sets whether a recipe is a favorite, and saves it to IndexedDB.
+ *
+ * @throws `Error` if the recipe doesn't exist.
+ */
 export async function setRecipeFavorite(
   id: string,
   favorite: boolean
@@ -3782,6 +4363,10 @@ export async function setRecipeFavorite(
   ]);
 }
 
+/**
+ * Deletes a recipe, its planned meals and candidates, and its place in book
+ * chapters, in one IndexedDB transaction.
+ */
 export async function deleteRecipe(id: string): Promise<void> {
   const database = await getDatabase();
   const [entries, candidates, books] = await Promise.all([
@@ -3845,6 +4430,15 @@ export async function deleteRecipe(id: string): Promise<void> {
   await commitLocalMutations(database, mutations);
 }
 
+/**
+ * Checks a leftover draft.
+ *
+ * @throws `Error` if the name or unit is blank.
+ * @throws `Error` if the quantity is not above zero.
+ * @throws `Error` if the cooked or eat-by date is not a valid `YYYY-MM-DD`
+ *   date, or the eat-by date is before the cooked date.
+ * @throws `Error` if a frozen leftover has no positive defrost time.
+ */
 function validateLeftoverDraft(draft: LeftoverDraft): void {
   if (!draft.name.trim()) {
     throw new Error('Dish name is required.');
@@ -3863,6 +4457,17 @@ function validateLeftoverDraft(draft: LeftoverDraft): void {
   validateDefrostTime(draft.storage, draft.defrostTimeMinutes);
 }
 
+/**
+ * Returns the defrost time to store for an item, which only freezer items
+ * have.
+ *
+ * @param storageLocation - The item's location or storage. Only `freezer`,
+ *   matched by normalized name, needs a defrost time.
+ * @param defrostTimeMinutes - The defrost time, in minutes.
+ * @returns `defrostTimeMinutes` for freezer items, otherwise `null`.
+ * @throws `Error` if a freezer item's defrost time is `null` or not
+ *   positive.
+ */
 function validateDefrostTime(
   storageLocation: string,
   defrostTimeMinutes: number | null
@@ -3882,6 +4487,19 @@ function validateDefrostTime(
   return defrostTimeMinutes;
 }
 
+/**
+ * Creates or updates a leftover from a form draft, and saves it to IndexedDB.
+ *
+ * @param draft - The leftover details.
+ * @param existingId - The ID of the leftover to update. When left out, or
+ *   when no leftover has this ID, a new leftover is created.
+ * @throws `Error` if the draft is invalid.
+ * @throws `Error` if the selected container doesn't exist or isn't in the
+ *   `Containers` category.
+ * @throws `Error` if an updated quantity is less than the portions already
+ *   allocated in the meal plan.
+ * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ */
 export async function saveLeftover(
   draft: LeftoverDraft,
   existingId?: string
@@ -3937,6 +4555,10 @@ export async function saveLeftover(
   ]);
 }
 
+/**
+ * Deletes a leftover and its planned meals and candidates, in one IndexedDB
+ * transaction.
+ */
 export async function deleteLeftover(id: string): Promise<void> {
   const database = await getDatabase();
   const [entries, candidates] = await Promise.all([
@@ -3976,6 +4598,20 @@ export async function deleteLeftover(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Creates or updates a kitchen location, and saves it to IndexedDB in one
+ * transaction.
+ *
+ * Renaming a location also moves the ingredients and tools stored there to
+ * the new name.
+ *
+ * @param draft - The location details.
+ * @param existingId - The ID of the location to update. When left out, a new
+ *   custom location is created.
+ * @throws `Error` if the name or room is blank.
+ * @throws `Error` if `existingId` is given but no location has it.
+ * @throws `Error` if another location has the same normalized name.
+ */
 export async function saveLocation(
   draft: KitchenLocationDraft,
   existingId?: string
@@ -4064,6 +4700,12 @@ export async function saveLocation(
   await commitLocalMutations(database, mutations);
 }
 
+/**
+ * Deletes a kitchen location from IndexedDB.
+ *
+ * @throws `Error` if the location doesn't exist.
+ * @throws `Error` if any ingredient or tool is still stored there.
+ */
 export async function deleteLocation(id: string): Promise<void> {
   const database = await getDatabase();
   const transaction = database.transaction(
@@ -4104,6 +4746,13 @@ export async function deleteLocation(id: string): Promise<void> {
   ]);
 }
 
+/**
+ * Deletes every record in the active partition.
+ *
+ * In an account partition, the deletes are queued for sync. In the guest
+ * partition, every IndexedDB store is cleared, including metadata and sync
+ * state, and the starter catalog is seeded again.
+ */
 export async function resetInventory(): Promise<void> {
   const database = await getDatabase();
   if (activePartition.kind === 'account') {
