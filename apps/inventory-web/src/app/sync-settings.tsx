@@ -15,6 +15,11 @@ const ACCESS_TOKEN_STORAGE_KEY = 'inventory-api-access-token';
 const API_URL_STORAGE_KEY = 'inventory-api-base-url';
 const DEVICE_ID_STORAGE_KEY = 'inventory-sync-device-id';
 
+/**
+ * Returns the Inventory API URL set at build time through
+ * `VITE_INVENTORY_API_URL`, without trailing slashes, or `null` if it is not
+ * set.
+ */
 export function getConfiguredSyncApiBaseUrl(): string | null {
   const configured = import.meta.env.VITE_INVENTORY_API_URL;
   return typeof configured === 'string' && configured.trim()
@@ -22,6 +27,10 @@ export function getConfiguredSyncApiBaseUrl(): string | null {
     : null;
 }
 
+/**
+ * Returns this browser's sync device ID from local storage, creating and
+ * saving a new one on first use.
+ */
 function getOrCreateSyncDeviceId(): string {
   const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
   if (existing) {
@@ -32,6 +41,7 @@ function getOrCreateSyncDeviceId(): string {
   return deviceId;
 }
 
+/** Returns a status message with the number of changes pushed and pulled. */
 function syncSummary(result: InventorySyncResult): string {
   return `Synced inventory: pushed ${result.pushed.toString()} local change${
     result.pushed === 1 ? '' : 's'
@@ -40,6 +50,10 @@ function syncSummary(result: InventorySyncResult): string {
   }.`;
 }
 
+/**
+ * Returns a comma-separated list of the nonzero record counts by type, such
+ * as `2 recipes, 5 ingredients`, or `none` if every count is zero.
+ */
 function countSummary(counts: Record<string, number>): string {
   return (
     Object.entries(counts)
@@ -49,6 +63,15 @@ function countSummary(counts: Record<string, number>): string {
   );
 }
 
+/**
+ * Lets the user connect this browser to the Inventory API, sync inventory
+ * changes, and preview, confirm or cancel copying local guest data into
+ * their account.
+ *
+ * Saves the API URL and access token in local storage when a sync or import
+ * starts, and calls `onSyncComplete` after a sync or import changes local
+ * data.
+ */
 export function SyncSettings({
   onSyncComplete,
 }: {

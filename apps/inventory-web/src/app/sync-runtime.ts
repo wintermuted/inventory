@@ -19,41 +19,67 @@ import type {
   SyncEntityCounts,
 } from '@inventory/sync-contracts';
 
+/**
+ * The Inventory API operations that the sync runtime needs, implemented by
+ * `InventorySyncClient`.
+ */
 export interface InventorySyncRuntimeClient {
+  /** Registers a device with the signed-in account. */
   registerDevice(
     request: RegisterDeviceRequest
   ): Promise<RegisterDeviceResponse>;
+  /** Sends local changes to the account. */
   push(request: PushRequest): Promise<PushResponse>;
+  /** Returns a page of the account's changes after a cursor. */
   pull(request: PullRequest): Promise<PullResponse>;
+  /** Starts a guest data import and returns its preview. */
   createImport(request: {
     deviceId: string;
     localCounts: SyncEntityCounts;
   }): Promise<ImportPreview>;
+  /** Confirms a previewed import and pushes its records to the account. */
   confirmImport(
     importId: string,
     request: { deviceId: string; mutations: PushRequest['mutations'] }
   ): Promise<{ push: PushResponse }>;
+  /** Cancels a previewed import. */
   cancelImport(importId: string, deviceId: string): Promise<{ status: string }>;
 }
 
+/** A device registered with an account. */
 export interface AccountDeviceSession {
+  /** The account's ID. */
   accountId: string;
+  /** The device's ID. */
   deviceId: string;
+  /**
+   * The device's pull cursor that the API returned at registration, or
+   * `null` if there is none.
+   */
   cursor: string | null;
 }
 
+/** The outcome of {@link synchronizeInventory}. */
 export interface InventorySyncResult {
+  /** The number of local changes pushed. */
   pushed: number;
+  /** The number of remote records pulled and applied. */
   pulled: number;
+  /** The pull cursor after the last page, or `null` if none was returned. */
   cursor: string | null;
+  /** Whether the API reported more changes to pull. */
   hasMore: boolean;
 }
 
+/** The outcome of {@link previewGuestInventoryImport}. */
 export interface GuestImportPreviewResult {
+  /** The device registration used for the import. */
   session: AccountDeviceSession;
+  /** The import's ID and the local and cloud record counts. */
   preview: ImportPreview;
 }
 
+/** Returns the number of records of each sync entity type in a snapshot. */
 function countSnapshotRecords(
   snapshot: Awaited<ReturnType<typeof loadInventory>>
 ): SyncEntityCounts {
@@ -69,6 +95,16 @@ function countSnapshotRecords(
   };
 }
 
+/**
+ * Registers a device with the signed-in account and switches local storage
+ * to that account's inventory partition.
+ *
+ * @param client - The API client.
+ * @param deviceId - This browser's sync device ID.
+ * @param displayName - The device name shown in the account. Omitted from
+ *   the registration when left out.
+ * @returns The account and device IDs and the device's pull cursor.
+ */
 export async function registerAccountDevice(
   client: InventorySyncRuntimeClient,
   deviceId: string,
@@ -86,6 +122,16 @@ export async function registerAccountDevice(
   };
 }
 
+/**
+ * Pushes one batch of queued local changes and then pulls and applies remote
+ * changes until the API has no more, in the active account partition.
+ *
+ * Changes beyond `pushLimit` stay queued for the next sync. `pushLimit`
+ * defaults to `100` and `pullLimit`, the page size for each pull, to `500`.
+ *
+ * @throws `Error` if no account partition is active, or if it is closed
+ *   during the sync.
+ */
 export async function synchronizeInventory(
   client: InventorySyncRuntimeClient,
   options: { pushLimit?: number; pullLimit?: number } = {}
@@ -134,6 +180,16 @@ export async function synchronizeInventory(
   };
 }
 
+/**
+ * Registers the device and asks the API to preview copying the local guest
+ * inventory into the account. Switches back to the guest partition
+ * afterwards, even if the preview fails.
+ *
+ * @param client - The API client.
+ * @param deviceId - This browser's sync device ID.
+ * @param displayName - The device name shown in the account. Omitted from
+ *   the registration when left out.
+ */
 export async function previewGuestInventoryImport(
   client: InventorySyncRuntimeClient,
   deviceId: string,
@@ -152,6 +208,13 @@ export async function previewGuestInventoryImport(
   }
 }
 
+/**
+ * Copies the local guest inventory into the account partition, confirms the
+ * import with the API, and then syncs. Leaves the account partition active.
+ *
+ * At most 1,000 queued changes are sent with the confirmation; the sync
+ * pushes up to 1,000 more.
+ */
 export async function confirmGuestInventoryImportToAccount(
   client: InventorySyncRuntimeClient,
   session: AccountDeviceSession,
@@ -171,6 +234,10 @@ export async function confirmGuestInventoryImportToAccount(
   return synchronizeInventory(client, { pushLimit: 1_000 });
 }
 
+/**
+ * Cancels a previewed guest import with the API and switches to the guest
+ * partition. Local guest data is not changed.
+ */
 export async function cancelGuestInventoryImport(
   client: InventorySyncRuntimeClient,
   session: AccountDeviceSession,

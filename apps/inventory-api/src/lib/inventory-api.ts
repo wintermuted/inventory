@@ -37,18 +37,46 @@ import {
   validateRegisterDeviceRequest,
 } from '@inventory/sync-contracts';
 
+/** Verifies the bearer credential sent with an API request. */
 export interface IdentityVerifier {
+  /**
+   * Returns the identity a credential belongs to. Rejects with a
+   * {@link BackendApplicationError} if the credential is not valid.
+   */
   verify(credential: string): Promise<VerifiedIdentity>;
 }
 
+/** Settings for {@link InventoryApi}. */
 export interface InventoryApiOptions {
+  /**
+   * Returns the current time as an ISO 8601 string. Defaults to the system
+   * clock.
+   */
   clock?: () => string;
+  /** Returns the ID for a new import. Defaults to `import-` and a UUID. */
   createImportId?: () => string;
+  /**
+   * The most mutations accepted in one push or import confirmation.
+   * Defaults to `100`.
+   */
   maximumPushBatchSize?: number;
+  /** The most records returned in one pull. Defaults to `500`. */
   maximumPullPageSize?: number;
 }
 
+/**
+ * An expected API failure, such as invalid input or a missing permission,
+ * that the HTTP host sends to the client with a matching status code.
+ */
 export class BackendApplicationError extends Error {
+  /**
+   * Creates an error.
+   *
+   * @param code - The error code sent to the client.
+   * @param message - The message sent to the client.
+   * @param details - Extra information sent to the client, such as the list
+   *   of validation errors. Omitted when left out.
+   */
   constructor(
     readonly code: SyncErrorCode,
     message: string,
@@ -62,6 +90,12 @@ export class BackendApplicationError extends Error {
   }
 }
 
+/**
+ * Checks that an identity has an issuer and a subject.
+ *
+ * @throws `BackendApplicationError` with code `authentication_required` if
+ *   either is blank.
+ */
 function validateIdentity(identity: VerifiedIdentity): void {
   if (!identity.issuer.trim() || !identity.subject.trim()) {
     throw new BackendApplicationError(
@@ -71,6 +105,11 @@ function validateIdentity(identity: VerifiedIdentity): void {
   }
 }
 
+/**
+ * Checks that the account is not pending deletion.
+ *
+ * @throws `BackendApplicationError` with code `forbidden` if it is.
+ */
 function assertAccountActive(transaction: BackendTransaction): void {
   if (transaction.getDeletionRequestedAt()) {
     throw new BackendApplicationError(
@@ -80,6 +119,12 @@ function assertAccountActive(transaction: BackendTransaction): void {
   }
 }
 
+/**
+ * Returns a device registered with the account.
+ *
+ * @throws `BackendApplicationError` with code `forbidden` if the device is
+ *   not registered or has been retired.
+ */
 function requireDevice(
   transaction: BackendTransaction,
   deviceId: string
@@ -94,6 +139,10 @@ function requireDevice(
   return device;
 }
 
+/**
+ * Throws a `validation_failed` error with the validation errors in its
+ * details.
+ */
 function throwValidation(errors: string[]): never {
   throw new BackendApplicationError(
     'validation_failed',
@@ -102,10 +151,23 @@ function throwValidation(errors: string[]): never {
   );
 }
 
+/**
+ * Returns the pull cursor for a server version: `v1:` followed by the
+ * version in base 36.
+ *
+ * @param serverVersion - A server version as a decimal integer string.
+ */
 function encodeCursor(serverVersion: string): string {
   return `v1:${BigInt(serverVersion).toString(36)}`;
 }
 
+/**
+ * Returns the server version, as a decimal integer string, that a pull
+ * cursor points to, or `0` for a `null` cursor.
+ *
+ * @throws `BackendApplicationError` with code `validation_failed` if the
+ *   cursor is not in the form {@link encodeCursor} produces.
+ */
 function decodeCursor(cursor: string | null): string {
   if (cursor === null) {
     return '0';
@@ -124,6 +186,10 @@ function decodeCursor(cursor: string | null): string {
   return version.toString();
 }
 
+/**
+ * Returns the stored record for an accepted mutation. A delete becomes a
+ * record with `deleted: true` and no payload.
+ */
 function createRemoteRecord(
   mutation: LocalMutation,
   serverVersion: string,
@@ -151,12 +217,29 @@ function createRemoteRecord(
   } as RemoteRecord;
 }
 
+/**
+ * The provider-neutral Inventory API: device registration, sync, guest
+ * imports and account export and deletion.
+ *
+ * Each method validates the caller's identity and request, resolves the
+ * caller's account, and runs in a single store transaction. Methods reject
+ * with {@link BackendApplicationError} for invalid requests, and every
+ * method except {@link InventoryApi.deleteAccount} rejects with code
+ * `forbidden` while the account is pending deletion.
+ */
 export class InventoryApi {
   private readonly clock: () => string;
   private readonly createImportId: () => string;
   private readonly maximumPushBatchSize: number;
   private readonly maximumPullPageSize: number;
 
+  /**
+   * Creates an API backed by a store.
+   *
+   * @param store - The store that holds accounts, devices and records.
+   * @param options - Overrides for the clock, import IDs and batch sizes.
+   *   Defaults to no overrides.
+   */
   constructor(
     private readonly store: BackendStore,
     options: InventoryApiOptions = {}
@@ -168,6 +251,14 @@ export class InventoryApi {
     this.maximumPullPageSize = options.maximumPullPageSize ?? 500;
   }
 
+  /**
+   * Registers a device with the caller's account, or updates its display
+   * name and last-seen time if it is already registered. Reactivates a
+   * retired device.
+   *
+   * @returns The account and device IDs, and the device's pull cursor or
+   *   `null` if it has never pulled anything.
+   */
   async registerDevice(
     identity: VerifiedIdentity,
     request: unknown
@@ -203,6 +294,15 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Applies a batch of a device's local mutations to the account.
+   *
+   * Mutations already accepted are acknowledged again without being
+   * reapplied. New mutations must continue the device's client sequence.
+   *
+   * @returns An acknowledgement for each mutation, and a cursor at the
+   *   account's latest server version.
+   */
   async push(
     identity: VerifiedIdentity,
     request: unknown
@@ -224,6 +324,13 @@ export class InventoryApi {
     );
   }
 
+  /**
+   * Returns a page of the account's records changed after a cursor, and
+   * records how far the device has pulled.
+   *
+   * @returns The records, the cursor for the next page, and whether more
+   *   records are waiting.
+   */
   async pull(
     identity: VerifiedIdentity,
     request: unknown
@@ -276,6 +383,10 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Returns a device's pull cursor, the account's latest server version and
+   * the supported sync schema versions.
+   */
   async getStatus(
     identity: VerifiedIdentity,
     deviceId: string
@@ -299,6 +410,12 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Starts a guest data import that waits for confirmation.
+   *
+   * @returns The import's ID, the local record counts the device sent, and
+   *   the counts of records already in the account.
+   */
   async createImport(
     identity: VerifiedIdentity,
     request: unknown
@@ -331,6 +448,17 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Confirms an import by applying its mutations like a push and marking it
+   * complete.
+   *
+   * Confirming a completed import again returns the original
+   * acknowledgements without applying anything.
+   *
+   * @param identity - The caller.
+   * @param importId - The import to confirm.
+   * @param request - The device ID and the mutations to apply.
+   */
   async confirmImport(
     identity: VerifiedIdentity,
     importId: string,
@@ -412,6 +540,10 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Cancels an import that has not completed. Cancelling it again has no
+   * further effect.
+   */
   async cancelImport(
     identity: VerifiedIdentity,
     importId: string,
@@ -439,6 +571,10 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Returns every record in the account that is not deleted, in server
+   * version order.
+   */
   async exportAccount(
     identity: VerifiedIdentity
   ): Promise<AccountExportResponse> {
@@ -459,6 +595,14 @@ export class InventoryApi {
     });
   }
 
+  /**
+   * Marks the account for deletion, which blocks every other operation on
+   * it. Requesting deletion again keeps the original request time.
+   *
+   * @param identity - The caller.
+   * @param request - Must contain the account deletion confirmation token.
+   * @returns The deletion status and the time deletion was first requested.
+   */
   async deleteAccount(
     identity: VerifiedIdentity,
     request: unknown

@@ -11,52 +11,110 @@ import {
 import { Link } from 'react-router-dom';
 import styles from './ui.module.css';
 
+/** A record that can be found by search, such as an ingredient or recipe. */
 export interface SearchItem {
+  /** The record's stable ID, unique within its `type`. */
   id: string;
+  /** The record's display name, searched first. */
   title: string;
+  /**
+   * The record's kind, such as `Recipe`. Suggestions are grouped by it under
+   * a heading made by adding `s` to it.
+   */
   type: string;
+  /** The icon shown next to the record in search suggestions. */
   icon: LucideIcon;
+  /** A short description shown under the title, searched after it. */
   detail: string;
+  /** The app path the record's suggestion links to. */
   to: string;
+  /**
+   * Extra terms that find the record, searched after `detail`. When omitted,
+   * only the title and detail are searched.
+   */
   keywords?: readonly string[];
 }
 
+/** A {@link SearchItem} that matches a query, with what matched. */
 export interface SearchMatch extends SearchItem {
+  /** The 0-based character indexes in `title` that matched the query. */
   titleMatches: number[];
+  /** The text shown under the title: `detail`, or the keyword that matched. */
   context: string;
+  /** The 0-based character indexes in `context` that matched the query. */
   contextMatches: number[];
+  /**
+   * How well the item matches; lower is better. Title matches rank before
+   * detail matches, which rank before keyword matches.
+   */
   score: number;
 }
 
+/** The search matches of one record type, for showing under a heading. */
 export interface SearchMatchGroup {
+  /** The record type shared by the group's matches. */
   type: string;
+  /** The group's heading: the type with an `s` added. */
   heading: string;
+  /** The group's matches, in ranking order. */
   matches: SearchMatch[];
 }
 
+/** Where a query matched within a piece of text, and how well. */
 interface TextMatch {
+  /** The 0-based character indexes that matched, in order. */
   indices: number[];
+  /** How well the text matches; lower is better and `0` is a prefix match. */
   score: number;
 }
 
+/** Props for {@link SearchTypeahead}. */
 interface SearchTypeaheadProps {
+  /** The records to suggest from. */
   items: readonly SearchItem[];
+  /** The current query. */
   value: string;
+  /** Called when the user edits the query, with the new text. */
   onValueChange: (value: string) => void;
+  /** Called when the user submits the form, with the trimmed query. */
   onSubmit: (value: string) => void;
+  /** Whether to focus the input when it mounts. Defaults to `false`. */
   autoFocus?: boolean;
+  /** The accessible name of the search form. */
   formLabel: string;
+  /** The accessible name of the search input. */
   inputLabel: string;
+  /** The input's placeholder. Defaults to "Search inventory". */
   placeholder?: string;
+  /**
+   * The layout:
+   *
+   * - `compact`: a small field, such as in the app header.
+   * - `page`: a large field with a Search button, for the search page.
+   *
+   * Defaults to `compact`.
+   */
   variant?: 'compact' | 'page';
 }
 
+/** Returns the lowercase letters and digits of a string, in order. */
 function significantCharacters(value: string): string[] {
   return Array.from(value.toLocaleLowerCase()).filter((character) =>
     /[\p{L}\p{N}]/u.test(character)
   );
 }
 
+/**
+ * Matches the letters and digits of a query, in order, against a piece of
+ * text, ignoring case.
+ *
+ * Contiguous matches score best, starting with a match at the start of the
+ * text; scattered matches score worse the later they start and the more gaps
+ * they have.
+ *
+ * @returns The matched character indexes and score, or `null` when the query
+ *   has no letters or digits or the text doesn't contain them all in order.
+ */
 function matchText(value: string, query: string): TextMatch | null {
   const queryCharacters = significantCharacters(query);
   if (queryCharacters.length === 0) {
@@ -105,6 +163,16 @@ function matchText(value: string, query: string): TextMatch | null {
   };
 }
 
+/**
+ * Finds the items whose title, detail or keywords contain a query's letters
+ * and digits in order, best matches first.
+ *
+ * @param items - The items to search.
+ * @param query - The text to search for. Only letters and digits count.
+ * @param limit - The most matches to return. Defaults to no limit.
+ * @returns The matches sorted by score, then title. Empty when the query has
+ *   no letters or digits.
+ */
 export function fuzzySearchItems(
   items: readonly SearchItem[],
   query: string,
@@ -171,6 +239,10 @@ export function fuzzySearchItems(
     .slice(0, limit);
 }
 
+/**
+ * Groups search matches by type, keeping the order in which each type and
+ * match first appears.
+ */
 export function groupSearchMatches(
   matches: readonly SearchMatch[]
 ): SearchMatchGroup[] {
@@ -193,6 +265,10 @@ export function groupSearchMatches(
   return Array.from(groups.values());
 }
 
+/**
+ * Shows text with the characters at the given 0-based indexes highlighted,
+ * while screen readers read the plain text.
+ */
 export function HighlightedSearchText({
   text,
   matches,
@@ -230,6 +306,10 @@ export function HighlightedSearchText({
   );
 }
 
+/**
+ * Lets the user type a search query, shows up to six matching items grouped
+ * by type as linked suggestions, and lets them submit the query.
+ */
 export function SearchTypeahead({
   items,
   value,
