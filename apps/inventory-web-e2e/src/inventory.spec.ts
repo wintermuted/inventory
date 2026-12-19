@@ -3700,7 +3700,7 @@ test('organizes recipes into library, custom, and standalone books', async ({
   ).toBeVisible();
 });
 
-test('describes the app for search results and link previews', async ({
+test('describes the app for search results, link previews and installs', async ({
   page,
 }) => {
   const title = 'Inventory | Cook with what you have';
@@ -3722,4 +3722,14 @@ test('describes the app for search results and link previews', async ({
   for (const [selector, content] of expectedTags) {
     await expect(page.locator(selector)).toHaveAttribute('content', content);
   }
+
+  const manifestLink = page.locator('link[rel="manifest"]');
+  await expect(manifestLink).toHaveAttribute('href', /manifest\.webmanifest$/);
+  const manifestHref = (await manifestLink.getAttribute('href')) ?? '';
+  const manifestResponse = await page.request.get(
+    new URL(manifestHref, page.url()).href
+  );
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = (await manifestResponse.json()) as { description?: string };
+  expect(manifest.description).toBe(description);
 });
