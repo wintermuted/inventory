@@ -463,7 +463,9 @@ export function SearchTypeahead({
             : undefined
         }
         aria-autocomplete="list"
-        aria-controls={showDropdown ? listboxId : undefined}
+        aria-controls={
+          showDropdown && matches.length > 0 ? listboxId : undefined
+        }
         aria-expanded={showDropdown}
         aria-label={inputLabel}
         autoComplete="off"

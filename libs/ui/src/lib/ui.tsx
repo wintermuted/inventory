@@ -531,6 +531,7 @@ export function AppShell({
                   }`}
                   type="button"
                   onClick={() => onFlavorChange(id)}
+                  aria-label={label}
                   aria-pressed={flavor === id}
                 >
                   <span

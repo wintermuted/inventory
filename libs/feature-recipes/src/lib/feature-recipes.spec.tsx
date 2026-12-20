@@ -630,7 +630,7 @@ describe('ShoppingListPage', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Set purchase quantity for Eggs',
+        name: /set purchase quantity for Eggs$/,
       })
     );
     fireEvent.change(screen.getByLabelText('Quantity'), {
