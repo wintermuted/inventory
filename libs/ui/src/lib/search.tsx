@@ -480,7 +480,7 @@ export function SearchTypeahead({
         onKeyDown={handleKeyDown}
       />
       {variant === 'page' ? (
-        <button className="wm-button wm-button-primary" type="submit">
+        <button className="btn btn-primary-neutral" type="submit">
           Search
         </button>
       ) : null}

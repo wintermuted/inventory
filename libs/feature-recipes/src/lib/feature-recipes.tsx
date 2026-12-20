@@ -1988,7 +1988,7 @@ export function RecipeDetailPage({
                         </dl>
                         {ingredient ? (
                           <Link
-                            aria-label={`Add ${name} to shopping list`}
+                            aria-label={`Add to shopping list: ${name}`}
                             className="btn btn-sm btn-secondary-neutral"
                             to={`/meal-plan?ingredient=${encodeURIComponent(
                               ingredient.id
@@ -3159,8 +3159,7 @@ export function TagExplorerPage({
             style={{ fontSize: `${0.9 + (count / maxCount) * 0.9}rem` }}
             to={`/tags/${encodeURIComponent(tag)}`}
           >
-            {tag}
-            <span aria-hidden="true">{count}</span>
+            {tag} <span aria-hidden="true">{count}</span>
           </Link>
         ))}
       </nav>

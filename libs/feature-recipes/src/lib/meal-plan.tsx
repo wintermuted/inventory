@@ -2195,13 +2195,16 @@ export function MealPlanPage({
               <div className={styles.mealLaneLabelSpacer}>Meal</div>
               {mealTimes.map((mealTime) => {
                 const isExpanded = !collapsedMealTimes.has(mealTime.id);
+                const mealHour = mealHourFormatter.format(
+                  new Date(2026, 0, 1, mealTimeHours[mealTime.id])
+                );
                 return (
                   <div className={styles.mealLaneLabel} key={mealTime.id}>
                     <button
                       aria-expanded={isExpanded}
                       aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${
                         mealTime.label
-                      } swim lane`}
+                      } ${mealHour} swim lane`}
                       type="button"
                       onClick={() =>
                         setCollapsedMealTimes((current) => {
@@ -2223,12 +2226,8 @@ export function MealPlanPage({
                         size={15}
                       />
                       <span>
-                        <strong>{mealTime.label}</strong>
-                        <small>
-                          {mealHourFormatter.format(
-                            new Date(2026, 0, 1, mealTimeHours[mealTime.id])
-                          )}
-                        </small>
+                        <strong>{mealTime.label}</strong>{' '}
+                        <small>{mealHour}</small>
                       </span>
                     </button>
                   </div>
