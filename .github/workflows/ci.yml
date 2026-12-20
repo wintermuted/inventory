@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 24.22.3
           cache: npm
+      - name: Check lockfile registry URLs
+        run: npm run lockfile:check
       - run: npm ci
       - name: Test Pages workflow helpers
         run: |

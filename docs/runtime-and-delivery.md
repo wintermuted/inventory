@@ -261,6 +261,13 @@ selection rather than adopting Nx 24's new individual-task selection.
 SWC core/register/helpers remain aligned with their peer ranges. Do not
 disable provenance or TLS verification when updating dependencies.
 
+Run `npm run lockfile:normalize` after regenerating the lockfile. An install
+through a private registry mirror records the mirror's tarball URLs, and
+[`lockfile-registry.mjs`](../scripts/lockfile-registry.mjs) rewrites them to
+the public npm registry without changing integrity hashes. npm's default
+`replace-registry-host=npmjs` setting still lets a mirror-configured machine
+install the normalized lockfile.
+
 Following [Nx's dual-compiler guidance](https://nx.dev/docs/kb/typescript-7),
 `typescript` aliases `@typescript/typescript6` for the JavaScript compiler API
 used by Nx, SWC, and configuration tooling. `@typescript/native` aliases
@@ -339,7 +346,7 @@ locked formatter through `npm run format:check`, retaining its existing
 checked file list, triggers, and build/deployment behavior. The direct Prettier
 dependency and configuration files have been removed.
 
-CI installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
+CI first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
 
 Production deployment builds the app and Storybook with the app's
 `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route
