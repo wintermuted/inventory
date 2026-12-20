@@ -41,14 +41,24 @@ import {
 } from './defrost-time';
 import { QuantityFields, measurementUnits } from './quantity-fields';
 
+/** Props shared by the ingredient and tool detail pages. */
 interface ItemDetailProps {
+  /** All storage locations, used to link the item's location by name. */
   locations: KitchenLocation[];
 }
 
+/** Props for {@link IngredientDetailPage}. */
 interface IngredientDetailPageProps extends ItemDetailProps {
+  /** The ingredient to show. A not-found message is shown when omitted. */
   ingredient?: Ingredient;
+  /** Called with the ingredient's id when the user adds it to the kitchen. */
   onAddToKitchen: (id: string) => Promise<void>;
+  /**
+   * Called with the ingredient's id when the user adds it to the shopping
+   * list.
+   */
   onAddToShoppingList: (id: string) => Promise<void>;
+  /** Called when the user saves the quantity, in `quantityUnit`. */
   onSetQuantity: (
     id: string,
     measurementSystem: MeasurementSystem,
@@ -58,33 +68,65 @@ interface IngredientDetailPageProps extends ItemDetailProps {
   ) => Promise<void>;
 }
 
+/** Props for {@link ToolDetailPage}. */
 interface ToolDetailPageProps extends ItemDetailProps {
+  /** The tool to show. A not-found message is shown when omitted. */
   tool?: CookingTool;
 }
 
+/** Props for {@link LocationDetailPage}. */
 interface LocationDetailPageProps {
+  /** The location to show. A not-found message is shown when omitted. */
   location?: KitchenLocation;
+  /** All ingredients. Those whose location matches by name are shown. */
   ingredients: Ingredient[];
+  /** All leftovers. Those whose storage matches by name are shown. */
   leftovers: Leftover[];
+  /** All cooking tools. Those whose location matches by name are shown. */
   tools: CookingTool[];
 }
 
+/** Props for {@link LeftoverDetailPage}. */
 interface LeftoverDetailPageProps {
+  /** The leftover to show. A not-found message is shown when omitted. */
   leftover?: Leftover;
+  /** All storage locations, used to link the leftover's storage by name. */
   locations: KitchenLocation[];
+  /**
+   * All cooking tools, used to show the leftover's container and to offer
+   * owned containers when editing.
+   */
   tools: CookingTool[];
+  /**
+   * Called with the edited leftover and its id when the user saves it. A
+   * rejection's message is shown in the form.
+   */
   onSave: (draft: LeftoverDraft, existingId?: string) => Promise<void>;
 }
 
+/** Props for {@link CategoryTabs}. */
 interface CategoryTabsProps {
+  /**
+   * The prefix of the tab ids. The tabs control the element with the id
+   * `${id}-panel`.
+   */
   id: string;
+  /** The accessible label of the tab list. */
   label: string;
+  /** The categories to show a tab for, with their item counts. */
   categories: Array<{ name: string; count: number }>;
+  /** The name of the selected category, or `all`. */
   selected: string;
+  /** The item count shown on the `All` tab. */
   totalCount: number;
+  /** Called with a category name, or `all`, when the user picks a tab. */
   onSelect: (category: string) => void;
 }
 
+/**
+ * Lets the user filter items by category with a row of tabs, including an
+ * `All` tab, which the arrow, `Home` and `End` keys move between.
+ */
 export function CategoryTabs({
   id,
   label,
@@ -149,6 +191,10 @@ export function CategoryTabs({
   );
 }
 
+/**
+ * Returns the managed location whose name matches a location name, compared
+ * after normalizing, or `undefined` when there is none.
+ */
 function locationForName(
   locationName: string,
   locations: KitchenLocation[]
@@ -159,6 +205,10 @@ function locationForName(
   );
 }
 
+/**
+ * Shows an ingredient's details and lets the user add it to the kitchen or the
+ * shopping list, update its quantity, or open its editor.
+ */
 export function IngredientDetailPage({
   ingredient,
   locations,
@@ -471,6 +521,7 @@ export function IngredientDetailPage({
   );
 }
 
+/** Shows a cooking tool's details, with a link to its editor. */
 export function ToolDetailPage({ tool, locations }: ToolDetailPageProps) {
   if (!tool) {
     return (
@@ -493,6 +544,7 @@ export function ToolDetailPage({ tool, locations }: ToolDetailPageProps) {
   return renderToolDetail(tool, locations);
 }
 
+/** Shows a leftover's details and lets the user edit them in place. */
 export function LeftoverDetailPage({
   leftover,
   locations,
@@ -533,6 +585,10 @@ const leftoverDateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
+/**
+ * Shows a leftover's details and lets the user switch to a form that edits
+ * them. Cancelling or starting a new edit discards unsaved changes.
+ */
 function EditableLeftoverDetail({
   leftover,
   locations,
@@ -911,6 +967,7 @@ function EditableLeftoverDetail({
   );
 }
 
+/** Renders the detail page of a cooking tool that exists. */
 function renderToolDetail(
   tool: CookingTool,
   locations: KitchenLocation[]
@@ -997,6 +1054,10 @@ function renderToolDetail(
   );
 }
 
+/**
+ * Shows a storage location with the ingredients, tools and leftovers stored
+ * there, filterable by category and shown as a grid or a list.
+ */
 export function LocationDetailPage({
   location,
   ingredients,
@@ -1042,12 +1103,21 @@ export function LocationDetailPage({
   );
 }
 
+/** Props for {@link IngredientEditPage}. */
 interface IngredientEditPageProps {
+    /** The ingredient to edit. A not-found message is shown when omitted. */
     ingredient?: Ingredient;
+    /** All storage locations, offered as the ingredient's location. */
     locations: KitchenLocation[];
+    /**
+     * Called with the ingredient's id and its edited fields when the user
+     * saves. On success the page navigates to the ingredient; a rejection's
+     * message is shown in the form.
+     */
     onSave: (id: string, draft: IngredientUpdateDraft) => Promise<void>;
   }
 
+  /** Lets the user edit an ingredient's details, keeping its id. */
   export function IngredientEditPage({
     ingredient,
     locations,
@@ -1246,12 +1316,25 @@ interface IngredientEditPageProps {
     );
   }
 
+  /** Props for {@link ToolEditPage}. */
   interface ToolEditPageProps {
+    /** The tool to edit. A not-found message is shown when omitted. */
     tool?: CookingTool;
+    /**
+     * All storage locations, offered as the tool's location and used to link
+     * its current location by name.
+     */
     locations: KitchenLocation[];
+    /**
+     * Called with the tool's id and its edited fields when the user saves. The
+     * capacity fields are `null` unless the category is `Containers`. On
+     * success the page navigates to the tool; a rejection's message is shown in
+     * the form.
+     */
     onSave: (id: string, draft: ToolUpdateDraft) => Promise<void>;
   }
 
+  /** Lets the user edit a cooking tool's details, keeping its id. */
   export function ToolEditPage({
     tool,
     locations,
@@ -1418,11 +1501,19 @@ interface IngredientEditPageProps {
     );
   }
 
+  /** Props for {@link LocationEditPage}. */
   interface LocationEditPageProps {
+    /** The location to edit. A not-found message is shown when omitted. */
     location?: KitchenLocation;
+    /**
+     * Called with the edited name and room and the location's id when the user
+     * saves. On success the page navigates to the location; a rejection's
+     * message is shown in the form.
+     */
     onSave: (draft: KitchenLocationDraft, id: string) => Promise<void>;
   }
 
+  /** Lets the user edit a storage location's name and room, keeping its id. */
   export function LocationEditPage({
     location,
     onSave,
@@ -1501,6 +1592,10 @@ interface IngredientEditPageProps {
     );
   }
 
+  /**
+   * Shows an editor form's error, if any, and its save and cancel buttons.
+   * Cancel links to `cancelTo`, and save is disabled while `saving` is `true`.
+   */
   function EditorActions({
     cancelTo,
     error,
@@ -1529,6 +1624,10 @@ interface IngredientEditPageProps {
     );
   }
 
+  /**
+   * Shows that the ingredient, tool or location to edit doesn't exist, with a
+   * link back to its list page.
+   */
   function EditorNotFound({
     kind,
   }: {
@@ -1552,6 +1651,11 @@ interface IngredientEditPageProps {
     );
   }
 
+/**
+ * Renders the detail page of a storage location that exists. The view mode and
+ * selected categories are owned by {@link LocationDetailPage} and passed in
+ * with their setters.
+ */
 function renderLocationDetail(
   location: KitchenLocation,
   ingredients: Ingredient[],

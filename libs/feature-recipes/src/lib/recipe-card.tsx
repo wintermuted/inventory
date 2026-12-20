@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
+/** Props for {@link RecipeCard}. */
 export interface RecipeCardProps {
+  /** The recipe to show. */
   recipe: Pick<
     Recipe,
     | 'id'
@@ -15,15 +17,31 @@ export interface RecipeCardProps {
     | 'prepTimeMinutes'
     | 'cookTimeMinutes'
   >;
+  /**
+   * The card layout. Defaults to `'catalog'`.
+   *
+   * - `catalog`: the image, then the linked title, full timing metadata and
+   *   children grouped together.
+   * - `discovery`: the whole image and title area is one link, with total
+   *   time only.
+   * - `book`: image, title, metadata and children stacked.
+   */
   variant?: 'catalog' | 'discovery' | 'book';
+  /** The link target. Defaults to the recipe's detail page. */
   to?: string;
+  /** The heading level for the recipe title. Defaults to `3`. */
   headingLevel?: 2 | 3;
+  /** An extra class name added to the card. */
   className?: string;
+  /** Content appended to the end of the metadata line. */
   metadataSuffix?: ReactNode;
+  /** Content shown after the metadata. */
   children?: ReactNode;
+  /** Content shown at the end of the card, outside the recipe link. */
   actions?: ReactNode;
 }
 
+/** Shows a recipe's image, title, category and timing as a linked card. */
 export function RecipeCard({
   recipe,
   variant = 'catalog',

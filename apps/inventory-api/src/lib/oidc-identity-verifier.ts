@@ -12,15 +12,29 @@ import {
   type IdentityVerifier,
 } from './inventory-api.js';
 
+/** Settings for {@link OidcIdentityVerifier}. */
 export interface OidcIdentityVerifierOptions {
+  /** The issuer that access tokens must come from. */
   issuer: string;
+  /** The audience that access tokens must be issued for. */
   audience: string;
+  /** The URL of the issuer's JSON Web Key Set. Ignored when `getKey` is set. */
   jwksUrl: string;
+  /** The scopes every access token must have. Defaults to none. */
   requiredScopes?: string[];
+  /** The allowed clock skew, in seconds. Defaults to `60`. */
   clockToleranceSeconds?: number;
+  /**
+   * Returns the key that verifies a token's signature. Defaults to fetching
+   * keys from `jwksUrl`.
+   */
   getKey?: JWTVerifyGetKey;
 }
 
+/**
+ * Verifies OIDC bearer access tokens: their signature, issuer, audience,
+ * expiry, subject and required scopes.
+ */
 export class OidcIdentityVerifier implements IdentityVerifier {
   private readonly issuer: string;
   private readonly audience: string;
@@ -28,6 +42,7 @@ export class OidcIdentityVerifier implements IdentityVerifier {
   private readonly clockToleranceSeconds: number;
   private readonly getKey: JWTVerifyGetKey;
 
+  /** Creates a verifier for one issuer and audience. */
   constructor(options: OidcIdentityVerifierOptions) {
     this.issuer = options.issuer;
     this.audience = options.audience;
@@ -37,6 +52,12 @@ export class OidcIdentityVerifier implements IdentityVerifier {
       options.getKey ?? createRemoteJWKSet(new URL(options.jwksUrl));
   }
 
+  /**
+   * Verifies an access token and returns the issuer and the token's subject.
+   *
+   * @throws `BackendApplicationError` with code `authentication_required` if
+   *   the token is not valid for any reason.
+   */
   async verify(credential: string): Promise<VerifiedIdentity> {
     try {
       const { payload } = await jwtVerify(credential, this.getKey, {
@@ -56,6 +77,11 @@ export class OidcIdentityVerifier implements IdentityVerifier {
   }
 }
 
+/**
+ * Returns a token's subject.
+ *
+ * @throws `Error` if the subject is missing or blank.
+ */
 function readSubject(payload: JWTPayload): string {
   if (typeof payload.sub !== 'string' || !payload.sub.trim()) {
     throw new Error('OIDC access tokens must include a subject.');
@@ -63,6 +89,11 @@ function readSubject(payload: JWTPayload): string {
   return payload.sub;
 }
 
+/**
+ * Checks that a token has every required scope.
+ *
+ * @throws `Error` if any required scope is missing.
+ */
 function assertRequiredScopes(
   payload: JWTPayload,
   requiredScopes: string[]
@@ -78,6 +109,10 @@ function assertRequiredScopes(
   }
 }
 
+/**
+ * Returns the scopes in a token's `scope` and `scp` claims, each of which
+ * may be a space-separated string or an array of strings.
+ */
 function readScopes(payload: JWTPayload): Set<string> {
   const scopes = new Set<string>();
   for (const claimName of ['scope', 'scp']) {

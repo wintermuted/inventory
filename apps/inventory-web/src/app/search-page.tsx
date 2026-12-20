@@ -11,10 +11,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import styles from './search-page.module.css';
 
+/** Props for {@link SearchPage}. */
 interface SearchPageProps {
+  /** The entries to search. */
   items: readonly SearchItem[];
 }
 
+/**
+ * Lets the user search the inventory, and shows the matches for the `q`
+ * URL parameter grouped by type. Submitting a search updates the URL.
+ */
 export function SearchPage({ items }: SearchPageProps) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();

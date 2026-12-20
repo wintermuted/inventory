@@ -7,6 +7,7 @@ import type {
 
 const timestamp = '2026-11-26T00:00:00.000Z';
 
+/** Sample ingredients for stories: chickpeas in stock and tomatoes used up. */
 export const ingredients: Ingredient[] = [
   {
     id: 'ingredient-chickpeas',
@@ -48,6 +49,7 @@ export const ingredients: Ingredient[] = [
   },
 ];
 
+/** The sample {@link ingredients}, all present and fully stocked. */
 export const stockedIngredients: Ingredient[] = ingredients.map(
   (ingredient) => ({
     ...ingredient,
@@ -56,6 +58,7 @@ export const stockedIngredients: Ingredient[] = ingredients.map(
   })
 );
 
+/** Sample cooking tools for stories: an owned kitchen knife. */
 export const tools: CookingTool[] = [
   {
     id: 'tool-knife',
@@ -74,6 +77,10 @@ export const tools: CookingTool[] = [
   },
 ];
 
+/**
+ * A sample recipe that requires both sample ingredients and the knife, with
+ * parsley as an optional ingredient.
+ */
 export const recipe: Recipe = {
   id: 'recipe-chickpea-salad',
   title: 'Chickpea salad',
@@ -101,6 +108,7 @@ export const recipe: Recipe = {
   updatedAt: timestamp,
 };
 
+/** A second sample recipe that requires only tomatoes and the knife. */
 export const secondRecipe: Recipe = {
   ...recipe,
   id: 'recipe-tomato-toast',
@@ -117,6 +125,7 @@ export const secondRecipe: Recipe = {
   ],
 };
 
+/** A sample meal plan entry for {@link recipe} at lunch. */
 export const recipeEntry: MealPlanEntry = {
   id: 'meal-salad',
   itemType: 'recipe',
@@ -126,6 +135,7 @@ export const recipeEntry: MealPlanEntry = {
   createdAt: timestamp,
 };
 
+/** A sample meal plan entry for buying chickpeas, with no quantity set. */
 export const ingredientEntry: Extract<
   MealPlanEntry,
   { itemType: 'ingredient' }

@@ -67,30 +67,61 @@ import { currentMealPlanDateKeys } from './meal-plan';
 import { RecipeCard } from './recipe-card';
 import { TagLinks } from './tag-links';
 
+/** Props for {@link HomePage}. */
 interface RecipeFeatureProps {
+  /** All ingredients, used for readiness, stock and shopping counts. */
   ingredients: Ingredient[];
+  /** The stored leftovers, shown as a count. */
   leftovers: Leftover[];
+  /** All meal plan entries; only those in the current week are counted. */
   mealPlanEntries: MealPlanEntry[];
+  /** All cooking tools, used to work out which recipes are ready to cook. */
   tools: CookingTool[];
+  /** All recipes. */
   recipes: Recipe[];
 }
 
+/** Props for {@link RecipesPage}. */
 interface RecipesPageProps {
+  /** All recipes. */
   recipes: Recipe[];
+  /** All recipe books, both collected and in the library. */
   recipeBooks: RecipeBook[];
+  /** All ingredients, used for readiness, search and requirement badges. */
   ingredients: Ingredient[];
+  /** All tools, used for readiness, search and requirement badges. */
   tools: CookingTool[];
+  /** Called when the user confirms deleting a recipe, with its ID. */
   onDelete: (id: string) => Promise<void>;
+  /** Called when the user adds a library cookbook to their collection. */
   onAddLibraryBook: (id: string) => Promise<void>;
+  /**
+   * Called when the user submits the new cookbook form. A rejection is shown
+   * in the form.
+   */
   onCreateBook: (draft: RecipeBookDraft) => Promise<void>;
+  /**
+   * Which page to show: the user's recipes or their cookbooks and the
+   * cookbook library. Defaults to `'recipes'`.
+   */
   mode?: 'recipes' | 'cookbooks';
 }
 
+/** Props for {@link RecipeEditorPage}. */
 interface RecipeEditorPageProps {
+  /** All ingredients the recipe can require or use optionally. */
   ingredients: Ingredient[];
+  /** All tools the recipe can require. */
   tools: CookingTool[];
+  /** All recipe books the recipe can be added to. */
   recipeBooks: RecipeBook[];
+  /** The recipe to edit. When omitted, the page creates a new recipe. */
   recipe?: Recipe;
+  /**
+   * Called when the user saves, with the draft and the ID of the recipe being
+   * edited, or `undefined` for a new recipe. On success the page navigates to
+   * the recipe list; a rejection is shown on the page.
+   */
   onSave: (draft: RecipeDraft, existingId?: string) => Promise<void>;
 }
 
@@ -104,6 +135,7 @@ const emptyRecipeBookDraft: RecipeBookDraft = {
   publication: null,
 };
 
+/** Returns an editable copy of a recipe book, with nested values copied. */
 function recipeBookDraftFor(book: RecipeBook): RecipeBookDraft {
   return {
     title: book.title,
@@ -120,6 +152,12 @@ function recipeBookDraftFor(book: RecipeBook): RecipeBookDraft {
   };
 }
 
+/**
+ * Lets the user edit a recipe book's category, tags and, for a digital
+ * edition of a published cookbook, its author, publisher and year.
+ *
+ * Each edit calls `onChange` with an updated copy of `draft`.
+ */
 export function RecipeBookMetadataFields({
   draft,
   onChange,
@@ -253,6 +291,13 @@ const currencyFormatter = new Intl.NumberFormat(undefined, {
   currency: 'USD',
 });
 
+/**
+ * Returns a recipe's estimated cost formatted as US dollars.
+ *
+ * @param recipe - The recipe to price.
+ * @param servings - The number of servings to price. Defaults to the
+ *   recipe's own `servings`.
+ */
 function recipeCost(
   recipe: Pick<Recipe, 'estimatedCostPerServing' | 'servings'>,
   servings = recipe.servings
@@ -260,6 +305,10 @@ function recipeCost(
   return currencyFormatter.format(estimatedRecipeCost(recipe, servings));
 }
 
+/**
+ * Shows how many of a recipe's required ingredients are available and how
+ * many of its required tools are owned.
+ */
 export function RequiredItemBadges({
   recipe,
   ingredients,
@@ -293,6 +342,11 @@ export function RequiredItemBadges({
   );
 }
 
+/**
+ * Shows the home overview: counts of leftovers, recipes ready to cook, meals
+ * planned this week, shopping list items and out-of-stock or low ingredients,
+ * each linking to its page.
+ */
 export function HomePage({
   ingredients,
   leftovers,
@@ -435,20 +489,43 @@ export function HomePage({
   );
 }
 
+/** Props for {@link RecipeDetailPage}. */
 interface RecipeDetailPageProps {
+  /** The recipe to show. When `undefined`, a "not found" message is shown. */
   recipe?: Recipe;
+  /** All ingredients, used for readiness, names and instruction links. */
   ingredients: Ingredient[];
+  /** All tools, used for readiness, names and instruction links. */
   tools: CookingTool[];
+  /** All recipes, used to list the recipes in the cookbook navigation. */
   recipes: Recipe[];
+  /** All recipe books, used to find the cookbook to navigate within. */
   recipeBooks: RecipeBook[];
+  /**
+   * The ID of the cookbook the user came from. When omitted or not a
+   * collected book containing the recipe, the first collected book containing
+   * it is used, if any.
+   */
   activeBookId?: string;
+  /**
+   * Called when the user toggles the favorite button, with the recipe ID and
+   * the new favorite state. When omitted, the button does nothing.
+   */
   onToggleFavorite?: (id: string, favorite: boolean) => Promise<void>;
 }
 
+/** A cooking technique described on the cooking action wiki. */
 interface CookingAction {
+  /** The stable ID, also used as the action's anchor on the wiki page. */
   id: string;
+  /** The display name. */
   title: string;
+  /**
+   * The words, matched case-insensitively, that link to this action in recipe
+   * instructions.
+   */
   aliases: string[];
+  /** A short explanation of the technique. */
   description: string;
 }
 
@@ -881,6 +958,10 @@ const cookingToolSectionOrder = [
   'Containers',
 ] as const;
 
+/**
+ * Returns the wiki description of a tool: the curated description for its
+ * name, else its notes, else a generic sentence naming its category.
+ */
 function cookingToolDescription(tool: CookingTool): string {
   const curatedDescription = cookingToolDescriptions[normalizeName(tool.name)];
   if (curatedDescription) {
@@ -892,10 +973,16 @@ function cookingToolDescription(tool: CookingTool): string {
   return `A ${tool.category.toLocaleLowerCase()} tool in your cooking inventory.`;
 }
 
+/** Returns the element ID of a tool's entry on the cooking tools wiki. */
 function cookingToolAnchor(toolId: string): string {
   return `tool-${toolId}`;
 }
 
+/**
+ * Returns the cooking action with an ID.
+ *
+ * @throws `Error` if no cooking action has the ID.
+ */
 function cookingActionForId(id: string): CookingAction {
   const action = cookingActions.find((candidate) => candidate.id === id);
   if (!action) {
@@ -904,10 +991,27 @@ function cookingActionForId(id: string): CookingAction {
   return action;
 }
 
+/** Returns a string with regular expression special characters escaped. */
 function escapeRegularExpression(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Splits a recipe instruction into text and links for the recipe's
+ * ingredients, its required tools and cooking actions mentioned in it.
+ *
+ * Matches are whole words, case-insensitive, and prefer the longest phrase.
+ * When a phrase names several targets, an ingredient wins; otherwise a tool
+ * wins after words such as "a", "the" or "using", and an action wins
+ * elsewhere.
+ *
+ * @param instruction - The instruction text.
+ * @param recipe - The recipe, whose required and optional ingredients and
+ *   required tools can be linked.
+ * @param ingredients - All ingredients, used to look up names.
+ * @param tools - All tools, used to look up names.
+ * @returns The instruction as text pieces and `Link` elements, in order.
+ */
 function instructionWithLinks(
   instruction: string,
   recipe: Recipe,
@@ -996,6 +1100,13 @@ function instructionWithLinks(
   return parts;
 }
 
+/**
+ * Returns whether a wiki page's index is open, and a setter for it.
+ *
+ * The index starts open on screens wider than `52rem` and follows that media
+ * query as it changes. When the URL hash changes, the element with that ID is
+ * focused and scrolled into view on the next animation frame.
+ */
 function useCookingWikiNavigation() {
   const { hash } = useLocation();
   const [indexOpen, setIndexOpen] = useState(
@@ -1029,6 +1140,10 @@ function useCookingWikiNavigation() {
   return { indexOpen, setIndexOpen };
 }
 
+/**
+ * Shows the cooking action wiki: each technique, grouped into illustrated
+ * sections, with an index.
+ */
 export function CookingActionsPage() {
   const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
 
@@ -1138,10 +1253,16 @@ export function CookingActionsPage() {
   );
 }
 
+/** Props for {@link CookingToolsWikiPage}. */
 interface CookingToolsWikiPageProps {
+  /** The tools to describe. */
   tools: CookingTool[];
 }
 
+/**
+ * Shows the cooking tools wiki: each tool's description, grouped by category,
+ * with an index.
+ */
 export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
   const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
   const sections = useMemo(() => {
@@ -1244,12 +1365,21 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
   );
 }
 
+/** Props for {@link DiscoveryPage}. */
 interface DiscoveryPageProps
   extends Pick<RecipesPageProps, 'ingredients' | 'recipes' | 'recipeBooks'> {
+  /** Called when the user adds an ingredient to their kitchen, with its ID. */
   onAddIngredient: (id: string) => Promise<void>;
+  /** Called when the user adds a library recipe, with the recipe's ID. */
   onAddRecipe: (id: string) => Promise<void>;
 }
 
+/**
+ * Lets the user add library recipes they haven't collected and ingredients
+ * that aren't in their kitchen.
+ *
+ * Added items are hidden from the page. A rejected add is shown as an error.
+ */
 export function DiscoveryPage({
   ingredients,
   recipes,
@@ -1456,6 +1586,14 @@ export function DiscoveryPage({
   );
 }
 
+/**
+ * Shows a recipe's details, ingredients, required tools and linked
+ * instructions, and lets the user scale servings, favorite the recipe and add
+ * it or its ingredients to the meal plan.
+ *
+ * When the recipe belongs to a collected cookbook, a collapsible sidebar lists
+ * the book's chapters and recipes.
+ */
 export function RecipeDetailPage({
   recipe,
   ingredients,
@@ -1935,10 +2073,34 @@ export function RecipeDetailPage({
   );
 }
 
+/**
+ * How the recipe list is grouped.
+ *
+ * - `none`: one ungrouped list.
+ * - `category`: by recipe category.
+ * - `tag`: by tag; a recipe appears under each of its tags, and untagged
+ *   recipes under "Untagged".
+ */
 type RecipeGroupBy = 'none' | 'category' | 'tag';
+/** Which recipe time the maximum-time filter compares against. */
 type RecipeTimeFilter = 'prep' | 'cook' | 'total';
+/**
+ * A tab on the recipes page.
+ *
+ * - `ready`, `all` and `favorites` list recipes on the My Recipes page.
+ * - `cookbooks` lists collected cookbooks and `library` lists library
+ *   cookbooks not yet collected, on the Cookbooks page.
+ */
 type RecipesPageTab = 'ready' | 'all' | 'favorites' | 'cookbooks' | 'library';
 
+/**
+ * Shows the recipes overview: recipe counts (total, ready to cook, almost
+ * ready and favorites) and cookbook counts, linking to My Recipes and
+ * Cookbooks.
+ *
+ * A recipe is almost ready when at least 70% of its required ingredients are
+ * in stock.
+ */
 export function RecipesDashboard({
   recipes,
   recipeBooks,
@@ -2038,6 +2200,10 @@ const cookbookPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
   { id: 'library', label: 'Cookbook library' },
 ];
 
+/**
+ * Returns the group labels a recipe is listed under, or an empty array when
+ * `groupBy` is `'none'`.
+ */
 function recipeGroupLabels(recipe: Recipe, groupBy: RecipeGroupBy): string[] {
   if (groupBy === 'category') {
     return [recipe.category];
@@ -2048,10 +2214,16 @@ function recipeGroupLabels(recipe: Recipe, groupBy: RecipeGroupBy): string[] {
   return [];
 }
 
+/** Returns the element ID of the tab for a recipe group. */
 function recipeTabId(groupBy: Exclude<RecipeGroupBy, 'none'>, value: string) {
   return `recipe-${groupBy}-tab-${normalizeName(value).replace(/\s+/g, '-')}`;
 }
 
+/**
+ * Lets the user browse, search, filter and group their recipes, or, in
+ * `cookbooks` mode, browse their cookbooks, add library cookbooks and create
+ * new ones.
+ */
 export function RecipesPage({
   recipes,
   recipeBooks,
@@ -2884,19 +3056,42 @@ export function RecipesPage({
   );
 }
 
+/** Props for {@link RecipeBookDetailPage}. */
 interface RecipeBookDetailPageProps {
+  /** The cookbook to show. */
   book: RecipeBook;
+  /** All recipes; those in the book are listed. */
   recipes: Recipe[];
+  /**
+   * Called when the user confirms removing a library book from their
+   * collection or deleting their own book, with its ID. On success the page
+   * navigates to the cookbooks page.
+   */
   onRemove: (id: string) => Promise<void>;
+  /**
+   * Called when the user saves the edit form, with the book ID and the edited
+   * draft. A rejection is shown in the form.
+   */
   onSave: (id: string, draft: RecipeBookDraft) => Promise<void>;
 }
 
+/** Props for {@link RecipeBookChapterPage}. */
 interface RecipeBookChapterPageProps {
+  /** The cookbook the chapter belongs to. */
   book: RecipeBook;
+  /** The ID of the chapter to show. */
   chapterId: string;
+  /** All recipes, used to look up the chapter's recipes. */
   recipes: Recipe[];
 }
 
+/**
+ * Lets the user browse a tag cloud of the tags on ingredients, recipes and
+ * collected cookbooks, and see the items with the selected tag.
+ *
+ * `selectedTag` is matched by normalized name; when `null`, the page asks the
+ * user to choose a tag.
+ */
 export function TagExplorerPage({
   ingredients,
   recipes,
@@ -3014,6 +3209,12 @@ export function TagExplorerPage({
   );
 }
 
+/**
+ * Shows a cookbook's details and its recipes by chapter, and lets the user
+ * edit the book or remove it.
+ *
+ * Recipes in the book but in no chapter are listed under "Other recipes".
+ */
 export function RecipeBookDetailPage({
   book,
   recipes,
@@ -3502,6 +3703,12 @@ export function RecipeBookDetailPage({
   );
 }
 
+/**
+ * Shows a cookbook chapter's recipes in chapter order, or a "Chapter not
+ * found" message when the book has no chapter with `chapterId`.
+ *
+ * Only recipes that are still in the book are shown.
+ */
 export function RecipeBookChapterPage({
   book,
   chapterId,
@@ -3610,6 +3817,10 @@ const emptyDraft: RecipeDraft = {
   tags: [],
 };
 
+/**
+ * Returns an editable copy of a recipe, or the default new-recipe draft when
+ * `recipe` is `undefined`.
+ */
 function draftForRecipe(recipe?: Recipe): RecipeDraft {
   return recipe
     ? {
@@ -3634,6 +3845,11 @@ function draftForRecipe(recipe?: Recipe): RecipeDraft {
     : emptyDraft;
 }
 
+/**
+ * Lets the user create a recipe, or edit `recipe` when it is given: its
+ * details, tags, ingredients with quantities, tools, instructions and
+ * cookbooks.
+ */
 export function RecipeEditorPage({
   ingredients,
   tools,
@@ -4090,12 +4306,22 @@ export function RecipeEditorPage({
   );
 }
 
+/** Props for {@link IngredientRequirementPicker}. */
 interface IngredientRequirementPickerProps {
+  /** The legend shown above the list. */
   title: string;
+  /** The ingredients the user can pick from. */
   items: Ingredient[];
+  /** The IDs of the picked ingredients. */
   selected: string[];
+  /** The quantities entered so far, matched to ingredients by ID. */
   quantities: Recipe['ingredientQuantities'];
+  /** Called when the user checks or unchecks an ingredient. */
   onToggle: (id: string, checked: boolean) => void;
+  /**
+   * Called when the user edits a picked ingredient's quantity, unit or
+   * estimated cost, with the raw input value.
+   */
   onAmountChange: (
     ingredientId: string,
     field: 'quantity' | 'unit' | 'estimatedCost',
@@ -4103,6 +4329,10 @@ interface IngredientRequirementPickerProps {
   ) => void;
 }
 
+/**
+ * Lets the user pick ingredients from a checklist and enter a quantity, unit
+ * and estimated cost for each picked ingredient.
+ */
 export function IngredientRequirementPicker({
   title,
   items,
@@ -4197,13 +4427,19 @@ export function IngredientRequirementPicker({
   );
 }
 
+/** Props for {@link RequirementPicker}. */
 interface RequirementPickerProps {
+  /** The legend shown above the list. */
   title: string;
+  /** The items the user can pick from. */
   items: Array<{ id: string; name: string }>;
+  /** The IDs of the picked items. */
   selected: string[];
+  /** Called when the user checks or unchecks an item. */
   onToggle: (id: string, checked: boolean) => void;
 }
 
+/** Lets the user pick items, such as required tools, from a checklist. */
 function RequirementPicker({
   title,
   items,
