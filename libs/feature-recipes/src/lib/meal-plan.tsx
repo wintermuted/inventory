@@ -957,7 +957,10 @@ export function ShoppingListContents({
                   </Link>
                   {onEditIngredientQuantity ? (
                     <button
-                      aria-label={`Set purchase quantity for ${item.name}`}
+                      aria-label={`${shoppingQuantity(
+                        item.quantity,
+                        item.unit
+                      )}: set purchase quantity for ${item.name}`}
                       className={`${styles.shoppingQuantityButton} ${
                         item.quantity === null
                           ? styles.shoppingQuantityMissing

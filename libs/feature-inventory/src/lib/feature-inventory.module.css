@@ -508,7 +508,7 @@
 }
 
 .stockUnknown {
-  color: var(--wm-color-text-secondary);
+  color: var(--wm-color-text);
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
