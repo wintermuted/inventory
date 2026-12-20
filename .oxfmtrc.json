@@ -10,6 +10,7 @@
     "**/out-tsc/**",
     "**/test-output/**",
     ".nx/**",
-    "package-lock.json"
+    "package-lock.json",
+    "scripts/lockfile-registry.mjs"
   ]
 }
