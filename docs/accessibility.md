@@ -1,0 +1,91 @@
+---
+title: 'Accessibility'
+description: 'What Inventory checks for accessibility, how to run the checks, and what they miss.'
+---
+
+# Accessibility
+
+Inventory follows the wintermuted accessibility standard: WCAG 2.2 Level AA,
+described in `accessibility/STANDARD.md` in
+[wintermuted/corpo](https://github.com/wintermuted/corpo). The agent rules that
+go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
+
+## What's checked
+
+Three automated checks run in CI. Each one fails the build on any finding.
+
+| Check             | What it covers                                                                                                                                                                                                                                                                            | Where                                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint       | 27 `jsx-a11y` rules at `error` in every linted project, such as missing labels, alt text, invalid ARIA and click handlers without keyboard support.                                                                                                                                       | [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                            |
+| Storybook stories | The Storybook a11y addon runs axe after every story renders. `parameters.a11y.test` is `error`, and a Playwright test opens every story and fails if the addon reports a violation or the story fails to render.                                                                          | [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx), [`tests/accessibility.spec.ts`](../apps/inventory-storybook/tests/accessibility.spec.ts) |
+| Page scans        | `@axe-core/playwright` scans every route with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page is scanned in all 10 themes (light and dark, each with the Neutral, Herb, Citrus, Tomato and Oat flavors) and at 320 CSS pixels wide. The open mobile menu is scanned in all 10 themes. | [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)                                                                                |
+
+Inventory has no sign-in, so every page is reachable without one. Pages for
+records with generated IDs, such as an ingredient or a location, are reached by
+following links from the seeded starter catalog.
+
+The shared lint config is a byte-identical copy of the corpo copy. Keep it that
+way: put repo-specific `settings.jsx-a11y` and rule options in `.oxlintrc.json`.
+`.oxlintrc.json` doesn't override any of the shared rules, and Nx includes the
+shared file in the lint cache inputs.
+
+CI runs the lint and Storybook checks through `nx affected -t lint test` in the
+`validate` job, and the page scans through `nx e2e @inventory/inventory-web-e2e`
+in the `e2e` job ([`ci.yml`](../.github/workflows/ci.yml)).
+
+## Run the checks locally
+
+From the repository root:
+
+```powershell
+npm run lint                            # Static lint, every project
+npm run storybook:test                  # Storybook tests, including every story's a11y check
+npx nx e2e @inventory/inventory-web-e2e # Page scans and the other end-to-end tests
+```
+
+To run only the a11y tests, pass a file filter to Playwright:
+
+```powershell
+npx playwright test --config apps/inventory-storybook/playwright.config.ts accessibility --project chromium
+npx playwright test --config apps/inventory-web-e2e/playwright.config.ts accessibility
+```
+
+The page scans start the Vite preview server, which needs a build. To reuse a
+server you already started, set `BASE_URL`, for example
+`$env:BASE_URL = 'http://localhost:4300'`. Add `--grep "settings page"` to scan
+one page.
+
+A failing page scan lists each axe rule with its impact, the element's selector
+and the reason, for each theme. In Storybook, the Accessibility panel shows the
+same axe results for the story and theme you're looking at.
+
+## What isn't covered
+
+Automated checks find only part of what WCAG 2.2 AA asks for. These still need
+a person:
+
+- Keyboard-only use: focus order, visible focus, no keyboard traps, and that
+  every action works without a pointer.
+- Screen readers: that names, roles, states and live announcements make sense
+  in context.
+- 200% zoom and text spacing, and reflow beyond the 320 px scan.
+- Reduced motion, and animations or timeouts.
+- Content: link and button text, headings, error messages and instructions that
+  make sense.
+- Contrast of states the scans don't reach, such as hover, focus, pressed,
+  disabled and error states.
+
+## Known gaps
+
+- The page scans check each page as it first loads. They don't open dialogs,
+  popovers, the search typeahead or form validation errors, and they don't
+  check pages after edits. Only the open mobile menu is scanned in an open
+  state.
+- The page scans run only the WCAG rules, not axe's best-practice rules such as
+  `region` and `heading-order`.
+- The Storybook check runs each story in the default light Neutral theme only,
+  and uses the addon's defaults, which turn off the `region` rule because
+  stories render outside the app's landmarks.
+- The static lint checks only JSX. It can't see props passed through wrapper
+  components unless the wrappers are mapped in `settings.jsx-a11y`.
+- No manual audit of the checks above has been done yet.
