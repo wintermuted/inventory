@@ -320,6 +320,17 @@ within a project. Imports, exports, dynamic imports, and CommonJS imports are
 covered. Missing graph data fails rather than silently skipping enforcement.
 The plugin has no ESLint dependency.
 
+The main `.oxlintrc.json` extends `.oxlintrc.jsdoc.json` as well as the
+[accessibility rules](./accessibility.md), so every Nx lint target also
+requires the doc comments described in the
+[wintermuted JSDoc standard](https://github.com/wintermuted/corpo/blob/main/jsdoc/STANDARD.md).
+That configuration loads `require-jsdoc` from `eslint-plugin-jsdoc` and the
+local [`jsdoc-scope` plugin](../tools/jsdoc-scope-plugin.mjs). Because
+oxlint's JavaScript plugins are alpha, CI also runs
+[`jsdoc-lint.test.mjs`](../tools/jsdoc-lint.test.mjs) with
+`node --test tools/*.test.mjs`; it fails unless the rules report exactly the
+fixture lines marked `// flagged`.
+
 ESLint, TypeScript-ESLint, and the Nx/React/Playwright ESLint plugins are no
 longer installed. The 24 Playwright-specific lint rules and React's `no-typos`
 have no retained native equivalent and were retired, not silently mapped to

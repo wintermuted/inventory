@@ -31,6 +31,8 @@ jobs:
           npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
         env:
           PAGES_PREVIEW_URL: https://pages-preview.invalid/
+      - name: Test JSDoc lint fixtures
+        run: node --test tools/*.test.mjs
       - uses: nrwl/nx-set-shas@v4
       - run: npx playwright install --with-deps chromium
       - run: npx nx affected -t lint typecheck test build --parallel=3
