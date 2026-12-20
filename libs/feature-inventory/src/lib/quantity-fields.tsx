@@ -313,7 +313,9 @@ export function QuantityFields({
           />
           <datalist id={`${idPrefix}-remaining-stops`}>
             {remainingPercentageStops.map((stop) => (
-              <option key={stop} value={stop} />
+              <option key={stop} value={stop}>
+                {stop}%
+              </option>
             ))}
           </datalist>
           <div className={styles.percentageSummary}>
