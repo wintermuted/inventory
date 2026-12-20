@@ -11,10 +11,15 @@ import { AlertCircle, Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import styles from './kitchen-dashboard.module.css';
 
+/** Props for {@link KitchenDashboard}. */
 interface KitchenDashboardProps {
+  /** All ingredients. Only those marked as in the kitchen are counted. */
   ingredients: Ingredient[];
+  /** All stored leftovers. */
   leftovers: Leftover[];
+  /** All storage locations. */
   locations: KitchenLocation[];
+  /** All cooking tools. Only owned tools are counted. */
   tools: CookingTool[];
 }
 
@@ -23,15 +28,24 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
 });
 
+/** Parses a `YYYY-MM-DD` date key as midnight local time. */
 function dateFromKey(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
+/** Returns midnight local time on the same day as a date. */
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/**
+ * Describes how soon a leftover must be eaten, such as `Eat today`,
+ * `Eat in 3 days` or `2 days past eat-by`.
+ *
+ * @param value - The eat-by date as a `YYYY-MM-DD` key.
+ * @param today - Midnight local time today.
+ */
 function eatByStatus(value: string, today: Date): string {
   const days = Math.round(
     (dateFromKey(value).getTime() - today.getTime()) / 86_400_000
@@ -48,6 +62,11 @@ function eatByStatus(value: string, today: Date): string {
   return `Eat in ${days} days`;
 }
 
+/**
+ * Shows an overview of the kitchen: counts of leftovers, available ingredients,
+ * owned tools and locations, the leftovers to eat within three days, and
+ * kitchen ingredients that are out of stock or running low.
+ */
 export function KitchenDashboard({
   ingredients,
   leftovers,

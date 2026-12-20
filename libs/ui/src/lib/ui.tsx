@@ -78,14 +78,17 @@ const kitchenNavigation = [
   { to: '/locations', label: 'Locations', icon: MapPin, end: false },
 ] as const;
 
+/** An entry in any of the app's navigation menus. */
 type NavigationItem =
   | (typeof navigation)[number]
   | (typeof recipesNavigation)[number]
   | (typeof mealPlanNavigation)[number]
   | (typeof kitchenNavigation)[number];
 
+/** The path of a page that appears in the app's navigation menus. */
 export type NavigationPath = NavigationItem['to'];
 
+/** The accent color palettes the user can choose for the app theme. */
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
 const themeFlavors: {
@@ -100,16 +103,32 @@ const themeFlavors: {
   { id: 'oat', label: 'Oat', swatchClass: styles.flavorOat },
 ];
 
+/** Props for {@link AppShell}. */
 interface AppShellProps extends PropsWithChildren {
+  /** The active color scheme, which picks the theme toggle's label. */
   theme: 'light' | 'dark';
+  /** The selected theme flavor, shown as pressed in the footer. */
   flavor: ThemeFlavor;
+  /** The number of leftovers, shown as a badge on the Leftovers link. */
   leftoverCount: number;
+  /** The number of cookable recipes, shown as a badge on the Recipes link. */
   readyRecipeCount: number;
+  /** The records offered by the header search. Defaults to none. */
   searchItems?: readonly SearchItem[];
+  /** Called when the user switches between the light and dark themes. */
   onToggleTheme: () => void;
+  /** Called when the user picks a theme flavor, with that flavor. */
   onFlavorChange: (flavor: ThemeFlavor) => void;
 }
 
+/**
+ * Shows the app frame around the current page: the header with navigation
+ * menus and global search, the mobile menu, and the footer with theme
+ * controls. `children` is shown in the main content area.
+ *
+ * Scrolls to the top on forward navigation, closes open menus when the route
+ * changes, and opens the search page when the user submits a search.
+ */
 export function AppShell({
   children,
   theme,
@@ -535,19 +554,32 @@ export function AppShell({
   );
 }
 
+/** Props for {@link PageHeader}. */
 interface PageHeaderProps {
+  /** A short label shown above the title. When omitted, none is shown. */
   eyebrow?: string;
+  /** The page title. */
   title: string;
+  /** Text shown under the title. When omitted, none is shown. */
   description?: string;
+  /** Content shown beside the title, such as a button. */
   action?: ReactNode;
+  /**
+   * The navigation path whose icon is shown next to the title. When omitted,
+   * no icon is shown.
+   */
   navigationPath?: NavigationPath;
 }
 
+/** A page in a breadcrumb trail. */
 interface BreadcrumbItem {
+  /** The text shown for the page. */
   label: string;
+  /** The page's app path. When omitted, the item is shown without a link. */
   to?: string;
 }
 
+/** Shows a breadcrumb trail with each item that has a path as a link. */
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   return (
     <SharedBreadcrumbs
@@ -563,6 +595,7 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   );
 }
 
+/** Shows a page title with optional eyebrow, description, icon and action. */
 export function PageHeader({
   eyebrow,
   title,
@@ -595,6 +628,10 @@ export function PageHeader({
   );
 }
 
+/**
+ * Shows the icon of a top-level navigation page, `size` pixels square
+ * (default `28`). Renders nothing for paths that aren't top-level.
+ */
 export function NavigationPageIcon({
   path,
   size = 28,
@@ -610,6 +647,7 @@ export function NavigationPageIcon({
   return <Icon aria-hidden="true" size={size} />;
 }
 
+/** Shows a status message while the inventory is loading. */
 export function LoadingState() {
   return (
     <Alert
@@ -623,6 +661,10 @@ export function LoadingState() {
   );
 }
 
+/**
+ * Shows an alert that the inventory couldn't be opened, with an error message
+ * and advice to reload.
+ */
 export function ErrorState({ message }: { message: string }) {
   return (
     <div className="wm-card">
@@ -635,13 +677,22 @@ export function ErrorState({ message }: { message: string }) {
   );
 }
 
+/** Props for {@link PreviewImage}. */
 interface PreviewImageProps {
+  /** The name of the pictured item, used in the image's alternative text. */
   name: string;
+  /** The image URL, or `null` to show a placeholder. */
   imageUrl: string | null;
+  /**
+   * The size: `card` for list cards or `detail` for a larger image on a
+   * detail page. Defaults to `card`.
+   */
   variant?: 'card' | 'detail';
+  /** Extra CSS classes for the image or placeholder. Defaults to none. */
   className?: string;
 }
 
+/** Shows an item's preview image, or a placeholder when it has none. */
 export function PreviewImage({
   name,
   imageUrl,
@@ -669,12 +720,17 @@ export function PreviewImage({
   );
 }
 
+/** Props for {@link RecipePreviewImage}. */
 interface RecipePreviewImageProps {
+  /** The recipe whose title and image to show. */
   recipe: { title: string; imageUrl: string | null };
+  /** The size, as for {@link PreviewImage}. Defaults to `card`. */
   variant?: 'card' | 'detail';
+  /** Extra CSS classes for the image or placeholder. Defaults to none. */
   className?: string;
 }
 
+/** Shows a recipe's preview image, or a placeholder when it has none. */
 export function RecipePreviewImage({
   recipe,
   variant,

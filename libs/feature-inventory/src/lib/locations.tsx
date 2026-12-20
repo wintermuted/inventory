@@ -20,14 +20,27 @@ import { Link } from 'react-router-dom';
 import { FilterPanel } from './filter-panel';
 import styles from './locations.module.css';
 
+/** Props for {@link LocationsPage}. */
 interface LocationsPageProps {
+  /** All storage locations. */
   locations: KitchenLocation[];
+  /** All ingredients, listed under the location whose name they match. */
   ingredients: Ingredient[];
+  /** All cooking tools, listed under the location whose name they match. */
   tools: CookingTool[];
+  /**
+   * Called when the user saves the editor, with the location and, when
+   * editing, the id of the location to update. A rejection's message is shown
+   * in the editor.
+   */
   onSave: (
     draft: KitchenLocationDraft,
     existingId?: string
   ) => Promise<void>;
+  /**
+   * Called with a location's id when the user confirms deleting it. A
+   * rejection's message is shown above the locations.
+   */
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -41,6 +54,10 @@ const presetRooms = [
 ];
 const customRoomValue = '__custom-room__';
 
+/**
+ * Lets the user search, add, edit and delete storage locations, grouped by
+ * room, with the ingredients and tools stored in each one.
+ */
 export function LocationsPage({
   locations,
   ingredients,

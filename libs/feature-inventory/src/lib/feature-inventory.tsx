@@ -36,11 +36,21 @@ import {
 import { FilterPanel } from './filter-panel';
 import { QuantityFields, measurementUnits } from './quantity-fields';
 
+/** Props for {@link IngredientInventory}. */
 interface IngredientInventoryProps {
+  /** All ingredients, including starter ingredients not yet in the kitchen. */
   ingredients: Ingredient[];
+  /** All storage locations, offered as ingredient locations. */
   locations: KitchenLocation[];
+  /** All cooking tools. Not currently used by the page. */
   tools: CookingTool[];
+  /** All recipes. Not currently used by the page. */
   recipes: Recipe[];
+  /**
+   * Called when the user adds a custom ingredient, with its details. The
+   * quantities are in `quantityUnit`, and `defrostTimeMinutes` is `null` unless
+   * the location is the freezer. A rejection's message is shown in the dialog.
+   */
   onAdd: (
     name: string,
     category: string,
@@ -53,8 +63,17 @@ interface IngredientInventoryProps {
     remainingQuantity: number,
     defrostTimeMinutes: number | null
   ) => Promise<void>;
+  /**
+   * Called with an ingredient's id when the user adds an ingredient that isn't
+   * in the kitchen yet from the catalog.
+   */
   onAddFromCatalog: (id: string) => Promise<void>;
+  /**
+   * Called when the user saves an ingredient's image URL, or `null` to remove
+   * the image.
+   */
   onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  /** Called when the user saves an ingredient's quantity, in `quantityUnit`. */
   onSetQuantity: (
     id: string,
     measurementSystem: MeasurementSystem,
@@ -62,12 +81,21 @@ interface IngredientInventoryProps {
     quantity: number,
     remainingQuantity: number
   ) => Promise<void>;
+  /** Called when the user marks an ingredient as in stock or out of stock. */
   onToggle: (id: string, present: boolean) => Promise<void>;
 }
 
+/** Props for {@link ToolInventory}. */
 interface ToolInventoryProps {
+  /** All cooking tools. */
   tools: CookingTool[];
+  /** All storage locations, offered as tool locations. */
   locations: KitchenLocation[];
+  /**
+   * Called when the user adds a custom tool, with its details. The capacity
+   * fields are `null` unless the category is `Containers`. A rejection's
+   * message is shown in the dialog.
+   */
   onAdd: (
     name: string,
     category: string,
@@ -77,44 +105,88 @@ interface ToolInventoryProps {
     capacityUnit: string | null,
     capacity: number | null
   ) => Promise<void>;
+  /**
+   * Called when the user saves a tool's image URL, or `null` to remove the
+   * image.
+   */
   onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  /** Called when the user saves a container's capacity, in `capacityUnit`. */
   onSetCapacity: (
     id: string,
     measurementSystem: MeasurementSystem,
     capacityUnit: string,
     capacity: number
   ) => Promise<void>;
+  /** Called when the user marks a tool as owned or not owned. */
   onToggle: (id: string, owned: boolean) => Promise<void>;
 }
 
+/**
+ * An ingredient or tool as shown by {@link CatalogPage}. Fields that only
+ * apply to the other kind of item are left out.
+ */
 interface CatalogItem {
+  /** The ingredient or tool id. */
   id: string;
+  /** The display name. */
   name: string;
+  /** The category the item is grouped under. */
   category: string;
+  /** The storage location name. The item is unassigned when omitted. */
   location?: string;
+  /** The preview image URL. A placeholder is shown when omitted or `null`. */
   imageUrl?: string | null;
+  /** The ingredient's normalized tags. */
   tags?: string[];
+  /** The measurement system of the ingredient's quantity. */
   measurementSystem?: MeasurementSystem;
+  /** The unit of the ingredient's quantities. */
   quantityUnit?: string;
+  /** The ingredient's total quantity, or `null` when unknown. */
   quantity?: number | null;
+  /** The ingredient's quantity left, or `null` when unknown. */
   remainingQuantity?: number | null;
+  /** The ingredient's defrost time in minutes, or `null` when not set. */
   defrostTimeMinutes?: number | null;
+  /**
+   * Whether the ingredient is in the kitchen. Ingredients set to `false` are
+   * only offered in the add dialog's catalog. Tools leave it out.
+   */
   inKitchen?: boolean;
+  /** The measurement system of a container's capacity. */
   capacityMeasurementSystem?: MeasurementSystem | null;
+  /** The unit of a container's capacity. */
   capacityUnit?: string | null;
+  /** A container's capacity, in `capacityUnit`. */
   capacity?: number | null;
+  /** Whether the ingredient is in stock or the tool is owned. */
   selected: boolean;
+  /** Whether the item came from the starter catalog or was added by a user. */
   source: 'starter' | 'custom';
 }
 
+/** Props for {@link CatalogPage}. */
 interface CatalogPageProps {
+  /** The kind of item the page manages, which sets its labels and fields. */
   noun: 'ingredient' | 'tool';
+  /** The page title. */
   title: string;
+  /** The text shown under the page title. */
   description: string;
+  /** The items to show. */
   items: CatalogItem[];
+  /** The storage locations that item locations link to when names match. */
   managedLocations: KitchenLocation[];
+  /** The location names offered when adding an item. */
   locationOptions: string[];
+  /** Whether to show the grid and list view buttons. Defaults to `false`. */
   viewOptions?: boolean;
+  /**
+   * Called when the user adds a custom item, with all of the add form's
+   * fields. Ingredient and capacity fields are passed for both kinds of item;
+   * `defrostTimeMinutes` is `null` unless the location is the freezer. A
+   * rejection's message is shown in the dialog.
+   */
   onAdd: (
     name: string,
     category: string,
@@ -130,10 +202,27 @@ interface CatalogPageProps {
     capacityUnit: string,
     capacity: number
   ) => Promise<void>;
+  /** Called when the user checks or unchecks an item's checkbox. */
   onToggle: (id: string, selected: boolean) => Promise<void>;
+  /**
+   * Called with an item's id when the user adds it from the catalog. Adding
+   * from the catalog shows an error when omitted.
+   */
   onAddExisting?: (id: string) => Promise<void>;
+  /**
+   * Called when the user saves an item's image URL, or `null` to remove the
+   * image.
+   */
   onSetImage: (id: string, imageUrl: string | null) => Promise<void>;
+  /**
+   * Called when the user asks to edit an ingredient's quantity. The quantity
+   * buttons are hidden when omitted.
+   */
   onEditQuantity?: (item: CatalogItem) => void;
+  /**
+   * Called when the user asks to edit a container's capacity. The capacity
+   * button is hidden when omitted.
+   */
   onEditCapacity?: (item: CatalogItem) => void;
 }
 
@@ -154,9 +243,15 @@ const capacityUnits: Record<MeasurementSystem, string[]> = {
 };
 const customCategoryValue = '__custom__';
 const customLocationValue = '__custom-location__';
+/**
+ * The field the catalog items are sorted by. `status` sorts by whether the
+ * item is in stock or owned.
+ */
 type CatalogSort = 'name' | 'category' | 'location' | 'status';
+/** The order the catalog items are sorted in. */
 type SortDirection = 'ascending' | 'descending';
 
+/** Returns the element id of a group tab, unique per noun and grouping. */
 function groupTabId(
   noun: 'ingredient' | 'tool',
   groupBy: 'category' | 'location',
@@ -165,11 +260,17 @@ function groupTabId(
   return `${noun}-${groupBy}-tab-${normalizeName(value).replace(/\s+/g, '-')}`;
 }
 
+/** Returns the app route of an ingredient's or tool's detail page. */
 function itemDetailPath(noun: 'ingredient' | 'tool', id: string): string {
   const segment = noun === 'ingredient' ? 'ingredients' : 'tools';
   return `/${segment}/${encodeURIComponent(id)}`;
 }
 
+/**
+ * Lets the user search, sort, group and view ingredients or tools, mark them
+ * as in stock or owned, edit their images and add custom items or, for
+ * ingredients, items from the catalog.
+ */
 function CatalogPage({
   noun,
   title,
@@ -1328,16 +1429,25 @@ function CatalogPage({
   );
 }
 
+/** Props for {@link CapacityFields}. */
 interface CapacityFieldsProps {
+  /** A prefix for the ids of the inputs, unique on the page. */
   idPrefix: string;
+  /** The measurement system whose units the unit picker offers. */
   measurementSystem: MeasurementSystem;
+  /** The selected capacity unit. */
   capacityUnit: string;
+  /** The capacity, as typed into the input. */
   capacity: string;
+  /** Called when the user picks a measurement system. */
   onMeasurementSystemChange: (system: MeasurementSystem) => void;
+  /** Called when the user picks a capacity unit. */
   onCapacityUnitChange: (unit: string) => void;
+  /** Called when the user edits the capacity, with the raw input text. */
   onCapacityChange: (capacity: string) => void;
 }
 
+/** Lets the user enter a container's capacity, unit system and unit. */
 function CapacityFields({
   idPrefix,
   measurementSystem,
@@ -1395,6 +1505,10 @@ function CapacityFields({
   );
 }
 
+/**
+ * Lets the user manage the ingredients in the kitchen: mark them as in stock,
+ * add custom or catalog ingredients, and edit their images and quantities.
+ */
 export function IngredientInventory({
   ingredients,
   locations,
@@ -1527,6 +1641,10 @@ export function IngredientInventory({
   );
 }
 
+/**
+ * Lets the user manage cooking tools: mark them as owned, add custom tools,
+ * and edit their images and, for containers, their capacities.
+ */
 export function ToolInventory({
   tools,
   locations,

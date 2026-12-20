@@ -1,6 +1,10 @@
 import { PageHeader } from '@inventory/ui';
 import type { InstallAppViewModel } from './install-app';
 
+/**
+ * Shows the install instructions for the current device, with an install
+ * button when the browser offers an install prompt.
+ */
 export function InstallAction({
   installApp,
 }: {
@@ -55,6 +59,10 @@ export function InstallAction({
   }
 }
 
+/**
+ * Shows the install page, with the install status for this device and
+ * instructions for Windows, macOS, iPhone and iPad.
+ */
 export function InstallPage({
   installApp,
 }: {

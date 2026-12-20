@@ -9,6 +9,10 @@ import {
   Utensils,
 } from 'lucide-react';
 
+/**
+ * Returns the search entries for every recipe, ingredient, tool, leftover,
+ * location and cookbook in an inventory, each linking to its detail page.
+ */
 export function createSearchItems(snapshot: InventorySnapshot): SearchItem[] {
   return [
     ...snapshot.recipes.map((recipe) => ({

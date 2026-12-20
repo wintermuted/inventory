@@ -3,11 +3,20 @@ import type { AddressInfo } from 'node:net';
 
 import type { InventoryServerConfig } from './server-config.js';
 
+/** A running Inventory API HTTP server. */
 export interface StartedInventoryServer {
+  /** The URL the server listens on, using the configured host. */
   url: URL;
+  /** Stops accepting connections and resolves once the server has closed. */
   stop: () => Promise<void>;
 }
 
+/**
+ * Starts an HTTP server on the configured host and port.
+ *
+ * @returns The running server. Rejects if the server fails to listen, for
+ *   example because the port is in use.
+ */
 export function startInventoryHttpServer(
   server: Server,
   config: InventoryServerConfig
@@ -41,6 +50,15 @@ export function startInventoryHttpServer(
   });
 }
 
+/**
+ * Stops the server and exits the process with code `0` when it receives one
+ * of the given signals.
+ *
+ * @param server - The server to stop.
+ * @param signals - The signals to handle. Defaults to `SIGINT` and
+ *   `SIGTERM`.
+ * @returns A function that removes the handlers.
+ */
 export function registerShutdownHandlers(
   server: StartedInventoryServer,
   signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM']

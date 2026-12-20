@@ -15,32 +15,70 @@ import {
   InventoryApi,
 } from './inventory-api.js';
 
+/** Settings for {@link createInventoryHttpServer}. */
 export interface InventoryHttpHostOptions {
+  /** The application core that handles API requests. */
   api: InventoryApi;
+  /** Verifies the bearer token sent with each API request. */
   identityVerifier: IdentityVerifier;
+  /**
+   * The browser origins allowed to call the API through CORS. Defaults to
+   * none.
+   */
   allowedOrigins?: string[];
+  /** The largest request body accepted, in bytes. Defaults to 1 MiB. */
   maximumBodyBytes?: number;
+  /**
+   * Returns the ID for a request, sent in the `x-request-id` header.
+   * Defaults to a random UUID.
+   */
   createRequestId?: () => string;
+  /**
+   * Rejects if the server cannot serve requests, which makes `/ready` respond
+   * with `503`. When omitted, the server is always ready.
+   */
   readinessCheck?: () => Promise<void>;
+  /** Called after each response is sent. When omitted, nothing is logged. */
   logRequest?: (event: InventoryHttpRequestLogEvent) => void;
 }
 
+/** The request that an API route handles. */
 interface RouteContext {
+  /** The verified caller. */
   identity: VerifiedIdentity;
+  /** The HTTP request. */
   request: IncomingMessage;
+  /** The request URL, parsed against a placeholder origin. */
   url: URL;
 }
 
+/** A log entry for one HTTP request. */
 export interface InventoryHttpRequestLogEvent {
+  /** The request's ID, also sent in the `x-request-id` header. */
   requestId: string;
+  /** The HTTP method. */
   method: string;
+  /** The URL path, without the query string. */
   path: string;
+  /** The HTTP status code of the response. */
   statusCode: number;
+  /** The time taken to handle the request, in whole milliseconds. */
   durationMs: number;
+  /** The API error code, or `undefined` if the request succeeded. */
   errorCode?: SyncApiError['code'];
 }
 
+/** An error for a request to an unknown route or with an unsupported method. */
 class HttpRouteError extends BackendApplicationError {
+  /**
+   * Creates a route error with the `validation_failed` code.
+   *
+   * @param message - The error message sent to the client.
+   * @param statusCode - `404` for an unknown route or `405` for an
+   *   unsupported method.
+   * @param allowedMethods - The methods the route supports, sent in the
+   *   `allow` header. Defaults to none.
+   */
   constructor(
     message: string,
     readonly statusCode: 404 | 405,
@@ -63,7 +101,18 @@ const ROUTES = new Map<string, string[]>([
   ['/v1/account', ['DELETE']],
 ]);
 
+/**
+ * Accepts development bearer tokens in the form `dev:<subject>`, without any
+ * signature. For local development only.
+ */
 export class DevelopmentIdentityVerifier implements IdentityVerifier {
+  /**
+   * Returns the subject from a `dev:<subject>` token, with the
+   * `inventory-development` issuer.
+   *
+   * @throws `BackendApplicationError` with code `authentication_required` if
+   *   the token is not in that form.
+   */
   async verify(credential: string): Promise<VerifiedIdentity> {
     const match = /^dev:([A-Za-z0-9._-]+)$/.exec(credential);
     if (!match) {
@@ -76,6 +125,10 @@ export class DevelopmentIdentityVerifier implements IdentityVerifier {
   }
 }
 
+/**
+ * Sends a JSON response with the request ID and security headers, and with
+ * caching disabled.
+ */
 function sendJson(
   response: ServerResponse,
   statusCode: number,
@@ -94,6 +147,7 @@ function sendJson(
   response.end(JSON.stringify(value));
 }
 
+/** Returns the HTTP status code for an application error. */
 function statusForError(error: BackendApplicationError): number {
   if (error instanceof HttpRouteError) {
     return error.statusCode;
@@ -118,6 +172,7 @@ function statusForError(error: BackendApplicationError): number {
   }
 }
 
+/** Returns whether a client may retry a request that failed with a code. */
 function isRetryable(code: SyncApiError['code']): boolean {
   return (
     code === 'rate_limited' ||
@@ -126,6 +181,15 @@ function isRetryable(code: SyncApiError['code']): boolean {
   );
 }
 
+/**
+ * Reads and parses a JSON request body.
+ *
+ * @param request - The request to read.
+ * @param maximumBodyBytes - The largest body accepted, in bytes.
+ * @returns The parsed body, or an empty object if the body is empty.
+ * @throws `BackendApplicationError` with code `batch_too_large` if the body
+ *   is too large, or `validation_failed` if it is not valid JSON.
+ */
 async function readJsonBody(
   request: IncomingMessage,
   maximumBodyBytes: number
@@ -156,6 +220,12 @@ async function readJsonBody(
   }
 }
 
+/**
+ * Returns the token from a request's `Authorization: Bearer` header.
+ *
+ * @throws `BackendApplicationError` with code `authentication_required` if
+ *   there is no bearer token.
+ */
 function bearerCredential(request: IncomingMessage): string {
   const authorization = request.headers.authorization;
   const match = authorization && /^Bearer (.+)$/.exec(authorization);
@@ -168,6 +238,10 @@ function bearerCredential(request: IncomingMessage): string {
   return match[1];
 }
 
+/**
+ * Returns the HTTP methods a path supports, or `undefined` if the path is
+ * not an API route.
+ */
 function allowedMethodsFor(path: string): string[] | undefined {
   if (/^\/v1\/imports\/[^/]+\/confirm$/.test(path)) {
     return ['POST'];
@@ -178,6 +252,19 @@ function allowedMethodsFor(path: string): string[] | undefined {
   return ROUTES.get(path);
 }
 
+/**
+ * Handles an authenticated API request with the matching {@link InventoryApi}
+ * method.
+ *
+ * @param context - The request and its verified caller.
+ * @param api - The application core.
+ * @param maximumBodyBytes - The largest request body accepted, in bytes.
+ * @returns The response body.
+ * @throws `HttpRouteError` with status `405` if the route does not support
+ *   the method, or `404` if there is no such route.
+ * @throws `BackendApplicationError` with code `validation_failed` if an
+ *   import cancellation has no string `deviceId`.
+ */
 async function routeRequest(
   context: RouteContext,
   api: InventoryApi,
@@ -258,6 +345,14 @@ async function routeRequest(
   throw new HttpRouteError('The requested API route does not exist.', 404);
 }
 
+/**
+ * Creates the Inventory API HTTP server, without starting it.
+ *
+ * The server answers CORS preflight requests, serves unauthenticated
+ * `/health` and `/ready` checks, and requires a bearer token for every other
+ * request. Errors are sent as JSON `SyncApiError` bodies; unexpected errors
+ * become `internal_error` with status `500`.
+ */
 export function createInventoryHttpServer(
   options: InventoryHttpHostOptions
 ): Server {
