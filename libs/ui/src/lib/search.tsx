@@ -331,6 +331,7 @@ export function SearchTypeahead({
   const matchGroups = useMemo(() => groupSearchMatches(matches), [matches]);
   const hasQuery = significantCharacters(value).length > 0;
   const showDropdown = isOpen && hasQuery;
+  const showListbox = showDropdown && matches.length > 0;
 
   useEffect(() => {
     setActiveIndex(0);
@@ -458,15 +459,11 @@ export function SearchTypeahead({
       <Search aria-hidden="true" size={variant === 'page' ? 20 : 16} />
       <input
         aria-activedescendant={
-          showDropdown && matches.length > 0
-            ? `${listboxId}-${activeIndex}`
-            : undefined
+          showListbox ? `${listboxId}-${activeIndex}` : undefined
         }
         aria-autocomplete="list"
-        aria-controls={
-          showDropdown && matches.length > 0 ? listboxId : undefined
-        }
-        aria-expanded={showDropdown}
+        aria-controls={showListbox ? listboxId : undefined}
+        aria-expanded={showListbox}
         aria-label={inputLabel}
         autoComplete="off"
         autoFocus={autoFocus}

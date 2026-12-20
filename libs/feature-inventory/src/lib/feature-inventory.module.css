@@ -498,7 +498,7 @@
   font-weight: 800;
 }
 
-.stockLow {
+.stockBadge.stockLow {
   color: var(--wm-color-warning, #9a6700);
   background: color-mix(
     in srgb,
@@ -507,7 +507,7 @@
   );
 }
 
-.stockUnknown {
+.stockBadge.stockUnknown {
   color: var(--wm-color-text);
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
