@@ -1331,7 +1331,7 @@ describe('RecipesPage', () => {
       expect(screen.getByText('Low quantity')).toBeTruthy();
       expect(
         screen
-          .getByRole('link', { name: 'Add Flour to shopping list' })
+          .getByRole('link', { name: 'Add to shopping list: Flour' })
           .getAttribute('href')
       ).toBe('/meal-plan?ingredient=flour');
       expect(

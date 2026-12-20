@@ -33,7 +33,7 @@
 }
 
 .viewOptions button[aria-pressed='true'] {
-  color: var(--wm-color-text-on-accent, white);
+  color: var(--wm-color-text-on-accent, var(--wm-color-bg));
   background: var(--wm-color-accent);
 }
 
@@ -50,7 +50,7 @@
 }
 
 .categoryTabs button[aria-selected='true'] {
-  color: var(--wm-color-text-on-accent, white);
+  color: var(--wm-color-text-on-accent, var(--wm-color-bg));
   background: var(--wm-color-accent);
 }
 
@@ -508,7 +508,7 @@
 }
 
 .stockUnknown {
-  color: var(--wm-color-text-muted);
+  color: var(--wm-color-text-secondary);
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
