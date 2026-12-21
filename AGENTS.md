@@ -129,6 +129,20 @@ export function normalizeName(value: string): string {
 }
 ```
 
+## Domain Invariants
+
+- A recipe is cookable only when every required ingredient is present and every
+  required tool is owned.
+- Optional ingredients never block recipe readiness.
+- Ingredient, tool, recipe, book, leftover, and meal-plan relationships use
+  stable IDs; normalized names are for duplicate detection.
+- IndexedDB schema changes require an explicit versioned upgrade that preserves
+  existing browser data.
+- The product is local-first and browser-only. Do not introduce accounts,
+  backend storage, or synchronization without an explicit product decision.
+
+<!-- Begin JSDoc instruction snippet -->
+
 ## Doc comments
 
 This repository documents its TypeScript code with JSDoc comments, following the [wintermuted JSDoc standard](https://github.com/wintermuted/corpo/blob/main/jsdoc/STANDARD.md). When you add or change TypeScript code, write or update the doc comments for the declarations you add or change, in the same change.
@@ -142,14 +156,19 @@ This repository documents its TypeScript code with JSDoc comments, following the
   - `@param name - Description.` when a parameter has something its name and type don't show. If you write one, write one for every parameter, in order. Don't write one for a destructured parameter.
   - `@returns Description.` when the summary doesn't say what is returned or misses cases. Never for `void` or React components.
   - ``@throws `ErrorClass` if condition.`` for each error the function throws itself.
+  - `@default value` only on a React component prop whose default the repository's documentation tooling reads, in addition to "Defaults to ..." in the description.
   - `@example` only when the way to call it isn't obvious.
   - `@deprecated Use {@link Replacement} instead.` on anything callers should stop using.
-  - Don't use `@type`, `@typedef`, `@property`, `@default`, `@template` or other tags that repeat what TypeScript knows.
+  - Don't use `@type`, `@typedef`, `@property`, `@template` or other tags that repeat what TypeScript knows. Write defaults as "Defaults to ..." in the description.
 - Overloads: comment each overload signature, not the implementation.
 - React: comment the component with what the user sees or can do, and document every prop on its props type. Don't write `@param props` or `@returns` on a component.
 - Existing comments: keep accurate ones, fix wrong or out-of-date ones, and remove `{type}` annotations.
 - When the task is to add doc comments to existing code, change comments only: no code changes, renames or formatting changes. Mention any bugs you find in the pull request description instead of fixing them.
 - Check the files you changed with `npx oxlint -c .oxlintrc.jsdoc.json -A all <path>`, or `npx eslint -c eslint.jsdoc.config.js <path>` in repositories that lint with ESLint, and add any missing comments it reports.
+
+<!-- End JSDoc instruction snippet -->
+
+<!-- Begin accessibility instruction snippet -->
 
 ## Accessibility
 
@@ -160,7 +179,11 @@ This repo follows the wintermuted accessibility standard: WCAG 2.2 Level AA, des
 - Give every new page a Playwright axe check. Where this repo has Storybook, give every new component a story so the a11y addon tests it.
 - Passing the automated checks doesn't prove a page is accessible. Before a public release, still check keyboard-only use, a screen reader, 200% zoom and 320px reflow, reduced motion, and contrast in every theme.
 
+<!-- End accessibility instruction snippet -->
+
 [docs/accessibility.md](docs/accessibility.md) lists what this repo checks, how to run the checks and the known gaps.
+
+<!-- Begin internationalization instruction snippet -->
 
 ## Internationalization
 
@@ -175,19 +198,11 @@ This repo follows the wintermuted internationalization standard, described in `i
 - Detect the language from `?lng=`, then the reader's saved pick, then the browser's language. Save a language only from the app's language picker; keep the detector's `caches: []`. Keep `<html lang>` and `dir` in step with the language the app shows.
 - Give every new page a Playwright check in both pseudo-locales, `en-XA` and `en-Arab`. Look at new UI with `?lng=en-XA` and `?lng=en-Arab` for clipped text and layouts that don't mirror.
 
+<!-- End internationalization instruction snippet -->
+
 [docs/internationalization.md](docs/internationalization.md) lists what this repo checks, how to run the checks and the known gaps.
 
-## Domain Invariants
-
-- A recipe is cookable only when every required ingredient is present and every
-  required tool is owned.
-- Optional ingredients never block recipe readiness.
-- Ingredient, tool, recipe, book, leftover, and meal-plan relationships use
-  stable IDs; normalized names are for duplicate detection.
-- IndexedDB schema changes require an explicit versioned upgrade that preserves
-  existing browser data.
-- The product is local-first and browser-only. Do not introduce accounts,
-  backend storage, or synchronization without an explicit product decision.
+<!-- Begin ADR instruction snippet -->
 
 ## Architecture Decision Records
 
@@ -202,8 +217,13 @@ This repository records significant architecture decisions as ADRs in `docs/adr/
   - adopts or removes a significant dependency or framework;
   - is otherwise expensive to reverse.
 - Routine refactors, bug fixes, dependency version bumps and per-feature plans do not need an ADR.
-- To write an ADR, copy the [ADR template](https://github.com/wintermuted/corpo/blob/main/adr/template.md) to `docs/adr/NNNN-kebab-case-title.md` using the next unused four-digit number, set `Status: Proposed`, and add it to the index in `docs/adr/README.md`.
+- To write an ADR, copy `docs/adr/template.md` if this repository has one, otherwise the [corpo ADR template](https://github.com/wintermuted/corpo/blob/main/adr/template.md), to `docs/adr/NNNN-kebab-case-title.md` using the next unused four-digit number, and add it to the index in `docs/adr/README.md`. Set `Status: Proposed` unless the repository owner has already made the decision, in which case use `Accepted`. Proposed ADRs are not in force.
+- Use the four statuses only (`Proposed`, `Accepted`, `Superseded`, `Deprecated`); put extra detail such as partial implementation in an optional `Status note:` bullet. `Status note` and repository-specific metadata bullets may be updated on accepted ADRs without changing `Date`.
+- Link to ADR files or headings, not line anchors such as `#L13`.
 - Do not rewrite accepted ADRs. To change direction, add a new ADR that supersedes the old one, and update the old ADR's `Status`, `Date` and `Superseded by` metadata and the index.
+- Exception: when conforming existing ADRs to the standard during adoption, you may change their location, file name, title format, metadata and section order, but never the decision text, and keep their original `Date`. See [Conforming existing ADRs](https://github.com/wintermuted/corpo/blob/main/adr/STANDARD.md#conforming-existing-adrs).
+
+<!-- End ADR instruction snippet -->
 
 ## Git Workflow
 
