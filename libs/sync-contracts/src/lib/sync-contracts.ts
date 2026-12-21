@@ -375,14 +375,81 @@ export interface SyncApiError {
    */
   details?: Record<
     string,
-    string | number | boolean | null | string[] | number[]
+    | string
+    | number
+    | boolean
+    | null
+    | string[]
+    | number[]
+    | ContractValidationError[]
   >;
+}
+
+/** Every {@link ContractValidationErrorCode} a contract validator can return. */
+export const CONTRACT_VALIDATION_ERROR_CODES = [
+  'object_required',
+  'array_required',
+  'string_required',
+  'non_empty_string_required',
+  'string_or_null_required',
+  'boolean_required',
+  'positive_integer_required',
+  'positive_integer_string_required',
+  'non_negative_integer_required',
+  'unsupported_entity_type',
+  'unsupported_schema_version',
+  'invalid_operation',
+  'invalid_payload',
+  'null_payload_required',
+  'entity_id_mismatch',
+  'device_id_mismatch',
+  'missing_reference',
+] as const;
+
+/**
+ * Why a field failed contract validation. Clients turn the code into a
+ * message in the reader's language.
+ *
+ * - `object_required`, `array_required`, `string_required`,
+ *   `non_empty_string_required`, `string_or_null_required`,
+ *   `boolean_required`, `positive_integer_required`,
+ *   `positive_integer_string_required` and `non_negative_integer_required`:
+ *   the field has the wrong type or is out of range.
+ * - `unsupported_entity_type`: the entity type isn't one of
+ *   {@link SYNC_ENTITY_TYPES}.
+ * - `unsupported_schema_version`: the schema version isn't supported;
+ *   `expected` is the current version.
+ * - `invalid_operation`: the operation isn't `put` or `delete`.
+ * - `invalid_payload`: the payload isn't a valid record; `expected` is the
+ *   entity type.
+ * - `null_payload_required`: a delete or deleted record has a payload.
+ * - `entity_id_mismatch`: `entityId` doesn't match `payload.id`.
+ * - `device_id_mismatch`: a mutation's `deviceId` doesn't match the
+ *   request's.
+ * - `missing_reference`: a record refers to a record that doesn't exist;
+ *   `path` is the referring field, such as `recipe:recipe-1.bookIds`, and
+ *   `expected` is the missing record, such as `recipeBook:book-2`.
+ */
+export type ContractValidationErrorCode =
+  (typeof CONTRACT_VALIDATION_ERROR_CODES)[number];
+
+/** One problem a contract validator found, as data rather than English. */
+export interface ContractValidationError {
+  /** What is wrong. */
+  code: ContractValidationErrorCode;
+  /**
+   * Where it is, as a property path such as `mutations[2].deviceId`. Empty
+   * for the value itself.
+   */
+  path: string;
+  /** The value the field should have, when the code has one. */
+  expected?: string | number;
 }
 
 /**
  * The result of validating an unknown value against a contract: either the
- * value typed as `T`, or the messages that explain why it is invalid.
+ * value typed as `T`, or the problems that make it invalid.
  */
 export type ContractValidationResult<T> =
   | { valid: true; value: T }
-  | { valid: false; errors: string[] };
+  | { valid: false; errors: ContractValidationError[] };

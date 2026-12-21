@@ -17,6 +17,8 @@ import {
   MINIMUM_SYNC_SCHEMA_VERSION,
   SYNC_ENTITY_TYPES,
   type ConfirmImportRequest,
+  type ContractValidationError,
+  type ContractValidationErrorCode,
   type ContractValidationResult,
   type CreateImportRequest,
   type DeleteAccountRequest,
@@ -359,6 +361,40 @@ export function isSupportedSyncSchemaVersion(value: unknown): value is number {
 }
 
 /**
+ * Returns one contract validation problem.
+ *
+ * @param code - What is wrong.
+ * @param path - Where it is, such as `deviceId`. Empty for the value itself.
+ * @param expected - The value the field should have, if the code has one.
+ * @returns The problem.
+ */
+function problem(
+  code: ContractValidationErrorCode,
+  path: string,
+  expected?: string | number
+): ContractValidationError {
+  return expected === undefined ? { code, path } : { code, path, expected };
+}
+
+/**
+ * Returns problems found inside a nested value with their paths moved under
+ * it.
+ *
+ * @param errors - The nested value's problems.
+ * @param prefix - The nested value's path, such as `mutations[2]`.
+ * @returns The problems, with paths such as `mutations[2].deviceId`.
+ */
+function nested(
+  errors: ContractValidationError[],
+  prefix: string
+): ContractValidationError[] {
+  return errors.map((error) => ({
+    ...error,
+    path: error.path ? `${prefix}.${error.path}` : prefix,
+  }));
+}
+
+/**
  * Checks that a value is a valid record of an entity type. It checks the
  * record's own fields only, not whether the IDs it refers to exist.
  */
@@ -369,7 +405,7 @@ export function validateSyncEntityPayload<T extends SyncEntityType>(
   if (!payloadValidators[entityType](value)) {
     return {
       valid: false,
-      errors: [`payload is not a valid ${entityType} record`],
+      errors: [problem('invalid_payload', '', entityType)],
     };
   }
 
@@ -383,36 +419,40 @@ export function validateSyncEntityPayload<T extends SyncEntityType>(
 export function validateLocalMutation(
   value: unknown
 ): ContractValidationResult<LocalMutation> {
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
 
   if (!isRecord(value)) {
-    return { valid: false, errors: ['mutation must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
   if (!isNonEmptyString(value['mutationId'])) {
-    errors.push('mutationId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'mutationId'));
   }
   if (!isNonEmptyString(value['deviceId'])) {
-    errors.push('deviceId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'deviceId'));
   }
   if (!isSyncEntityType(value['entityType'])) {
-    errors.push('entityType is not supported');
+    errors.push(problem('unsupported_entity_type', 'entityType'));
   }
   if (!isNonEmptyString(value['entityId'])) {
-    errors.push('entityId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'entityId'));
   }
   if (!isPositiveInteger(value['clientSequence'])) {
-    errors.push('clientSequence must be a positive safe integer');
+    errors.push(problem('positive_integer_required', 'clientSequence'));
   }
   if (!isSupportedSyncSchemaVersion(value['schemaVersion'])) {
     errors.push(
-      `schemaVersion must be ${CURRENT_SYNC_SCHEMA_VERSION.toString()}`
+      problem(
+        'unsupported_schema_version',
+        'schemaVersion',
+        CURRENT_SYNC_SCHEMA_VERSION
+      )
     );
   }
 
   if (value['operation'] === 'delete') {
     if (value['payload'] !== null) {
-      errors.push('delete mutations must have a null payload');
+      errors.push(problem('null_payload_required', 'payload'));
     }
   } else if (value['operation'] === 'put') {
     if (isSyncEntityType(value['entityType'])) {
@@ -421,13 +461,13 @@ export function validateLocalMutation(
         value['payload']
       );
       if (!payloadResult.valid) {
-        errors.push(...payloadResult.errors);
+        errors.push(...nested(payloadResult.errors, 'payload'));
       } else if (payloadResult.value.id !== value['entityId']) {
-        errors.push('entityId must match payload.id');
+        errors.push(problem('entity_id_mismatch', 'entityId'));
       }
     }
   } else {
-    errors.push('operation must be put or delete');
+    errors.push(problem('invalid_operation', 'operation'));
   }
 
   return errors.length > 0
@@ -442,38 +482,42 @@ export function validateLocalMutation(
 export function validateRemoteRecord(
   value: unknown
 ): ContractValidationResult<RemoteRecord> {
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
 
   if (!isRecord(value)) {
-    return { valid: false, errors: ['record must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
   if (!isSyncEntityType(value['entityType'])) {
-    errors.push('entityType is not supported');
+    errors.push(problem('unsupported_entity_type', 'entityType'));
   }
   if (!isNonEmptyString(value['entityId'])) {
-    errors.push('entityId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'entityId'));
   }
   if (
     !/^[1-9]\d*$/.test(
       isString(value['serverVersion']) ? value['serverVersion'] : ''
     )
   ) {
-    errors.push('serverVersion must be a positive integer string');
+    errors.push(problem('positive_integer_string_required', 'serverVersion'));
   }
   if (!isString(value['serverUpdatedAt'])) {
-    errors.push('serverUpdatedAt must be a string');
+    errors.push(problem('string_required', 'serverUpdatedAt'));
   }
   if (!isSupportedSyncSchemaVersion(value['schemaVersion'])) {
     errors.push(
-      `schemaVersion must be ${CURRENT_SYNC_SCHEMA_VERSION.toString()}`
+      problem(
+        'unsupported_schema_version',
+        'schemaVersion',
+        CURRENT_SYNC_SCHEMA_VERSION
+      )
     );
   }
   if (!isBoolean(value['deleted'])) {
-    errors.push('deleted must be a boolean');
+    errors.push(problem('boolean_required', 'deleted'));
   } else if (value['deleted']) {
     if (value['payload'] !== null) {
-      errors.push('deleted records must have a null payload');
+      errors.push(problem('null_payload_required', 'payload'));
     }
   } else if (isSyncEntityType(value['entityType'])) {
     const payloadResult = validateSyncEntityPayload(
@@ -481,9 +525,9 @@ export function validateRemoteRecord(
       value['payload']
     );
     if (!payloadResult.valid) {
-      errors.push(...payloadResult.errors);
+      errors.push(...nested(payloadResult.errors, 'payload'));
     } else if (payloadResult.value.id !== value['entityId']) {
-      errors.push('entityId must match payload.id');
+      errors.push(problem('entity_id_mismatch', 'entityId'));
     }
   }
 
@@ -493,36 +537,31 @@ export function validateRemoteRecord(
 }
 
 /**
- * Checks that a value is a valid {@link PushRequest}. Errors for a mutation
- * start with its index, such as `mutations[2]: `, and every mutation must
- * have the request's `deviceId`.
+ * Checks that a value is a valid {@link PushRequest}. Problems in a mutation
+ * have paths under its index, such as `mutations[2].deviceId`, and every
+ * mutation must have the request's `deviceId`.
  */
 export function validatePushRequest(
   value: unknown
 ): ContractValidationResult<PushRequest> {
   if (!isRecord(value)) {
-    return { valid: false, errors: ['push request must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
   if (!isNonEmptyString(value['deviceId'])) {
-    errors.push('deviceId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'deviceId'));
   }
   if (!Array.isArray(value['mutations'])) {
-    errors.push('mutations must be an array');
+    errors.push(problem('array_required', 'mutations'));
   } else {
     value['mutations'].forEach((mutation, index) => {
+      const path = `mutations[${index.toString()}]`;
       const result = validateLocalMutation(mutation);
       if (!result.valid) {
-        errors.push(
-          ...result.errors.map(
-            (error) => `mutations[${index.toString()}]: ${error}`
-          )
-        );
+        errors.push(...nested(result.errors, path));
       } else if (result.value.deviceId !== value['deviceId']) {
-        errors.push(
-          `mutations[${index.toString()}]: deviceId must match the request`
-        );
+        errors.push(problem('device_id_mismatch', `${path}.deviceId`));
       }
     });
   }
@@ -537,21 +576,18 @@ export function validateRegisterDeviceRequest(
   value: unknown
 ): ContractValidationResult<RegisterDeviceRequest> {
   if (!isRecord(value)) {
-    return {
-      valid: false,
-      errors: ['device registration request must be an object'],
-    };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
   if (!isNonEmptyString(value['deviceId'])) {
-    errors.push('deviceId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'deviceId'));
   }
   if (
     value['displayName'] !== undefined &&
     !isNonEmptyString(value['displayName'])
   ) {
-    errors.push('displayName must be a non-empty string when provided');
+    errors.push(problem('non_empty_string_required', 'displayName'));
   }
 
   return errors.length > 0
@@ -567,18 +603,18 @@ export function validatePullRequest(
   value: unknown
 ): ContractValidationResult<PullRequest> {
   if (!isRecord(value)) {
-    return { valid: false, errors: ['pull request must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
   if (!isNonEmptyString(value['deviceId'])) {
-    errors.push('deviceId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'deviceId'));
   }
   if (!isNullable(value['cursor'], isString)) {
-    errors.push('cursor must be a string or null');
+    errors.push(problem('string_or_null_required', 'cursor'));
   }
   if (value['limit'] !== undefined && !isPositiveInteger(value['limit'])) {
-    errors.push('limit must be a positive safe integer when provided');
+    errors.push(problem('positive_integer_required', 'limit'));
   }
 
   return errors.length > 0
@@ -587,36 +623,32 @@ export function validatePullRequest(
 }
 
 /**
- * Checks that a value is a valid {@link PullResponse}. Errors for a record
- * start with its index, such as `records[2]: `.
+ * Checks that a value is a valid {@link PullResponse}. Problems in a record
+ * have paths under its index, such as `records[2].entityId`.
  */
 export function validatePullResponse(
   value: unknown
 ): ContractValidationResult<PullResponse> {
   if (!isRecord(value)) {
-    return { valid: false, errors: ['pull response must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
 
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
   if (!Array.isArray(value['records'])) {
-    errors.push('records must be an array');
+    errors.push(problem('array_required', 'records'));
   } else {
     value['records'].forEach((record, index) => {
       const result = validateRemoteRecord(record);
       if (!result.valid) {
-        errors.push(
-          ...result.errors.map(
-            (error) => `records[${index.toString()}]: ${error}`
-          )
-        );
+        errors.push(...nested(result.errors, `records[${index.toString()}]`));
       }
     });
   }
   if (!isNullable(value['nextCursor'], isString)) {
-    errors.push('nextCursor must be a string or null');
+    errors.push(problem('string_or_null_required', 'nextCursor'));
   }
   if (!isBoolean(value['hasMore'])) {
-    errors.push('hasMore must be a boolean');
+    errors.push(problem('boolean_required', 'hasMore'));
   }
 
   return errors.length > 0
@@ -628,20 +660,20 @@ export function validatePullResponse(
  * Checks that a value has a non-negative integer count for every entity type.
  *
  * @param value - The value to check.
- * @param label - The field name to start each error message with.
- * @returns The typed counts, or one error for each missing or invalid count.
+ * @param path - The field's path, which each problem's path starts with.
+ * @returns The typed counts, or one problem for each missing or invalid count.
  */
 function validateSyncEntityCounts(
   value: unknown,
-  label: string
+  path: string
 ): ContractValidationResult<SyncEntityCounts> {
   if (!isRecord(value)) {
-    return { valid: false, errors: [`${label} must be an object`] };
+    return { valid: false, errors: [problem('object_required', path)] };
   }
   const errors = SYNC_ENTITY_TYPES.flatMap((entityType) =>
     Number.isSafeInteger(value[entityType]) && Number(value[entityType]) >= 0
       ? []
-      : [`${label}.${entityType} must be a non-negative safe integer`]
+      : [problem('non_negative_integer_required', `${path}.${entityType}`)]
   );
   return errors.length > 0
     ? { valid: false, errors }
@@ -653,11 +685,11 @@ export function validateCreateImportRequest(
   value: unknown
 ): ContractValidationResult<CreateImportRequest> {
   if (!isRecord(value)) {
-    return { valid: false, errors: ['import request must be an object'] };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
-  const errors: string[] = [];
+  const errors: ContractValidationError[] = [];
   if (!isNonEmptyString(value['deviceId'])) {
-    errors.push('deviceId must be a non-empty string');
+    errors.push(problem('non_empty_string_required', 'deviceId'));
   }
   const counts = validateSyncEntityCounts(value['localCounts'], 'localCounts');
   if (!counts.valid) {
@@ -687,10 +719,7 @@ export function validateDeleteAccountRequest(
   value: unknown
 ): ContractValidationResult<DeleteAccountRequest> {
   if (!isRecord(value)) {
-    return {
-      valid: false,
-      errors: ['account deletion request must be an object'],
-    };
+    return { valid: false, errors: [problem('object_required', '')] };
   }
   return isNonEmptyString(value['confirmationToken'])
     ? {
@@ -699,6 +728,6 @@ export function validateDeleteAccountRequest(
       }
     : {
         valid: false,
-        errors: ['confirmationToken must be a non-empty string'],
+        errors: [problem('non_empty_string_required', 'confirmationToken')],
       };
 }

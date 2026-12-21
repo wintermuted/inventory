@@ -17,6 +17,7 @@ import {
   MINIMUM_SYNC_SCHEMA_VERSION,
   type AccountExportResponse,
   type ConfirmImportRequest,
+  type ContractValidationError,
   type ConfirmImportResponse,
   type DeleteAccountResponse,
   type ImportPreview,
@@ -27,6 +28,7 @@ import {
   type PushResponse,
   type RegisterDeviceResponse,
   type RemoteRecord,
+  type SyncApiError,
   type SyncErrorCode,
   type SyncStatusResponse,
   validateConfirmImportRequest,
@@ -80,10 +82,7 @@ export class BackendApplicationError extends Error {
   constructor(
     readonly code: SyncErrorCode,
     message: string,
-    readonly details?: Record<
-      string,
-      string | number | boolean | null | string[] | number[]
-    >
+    readonly details?: SyncApiError['details']
   ) {
     super(message);
     this.name = 'BackendApplicationError';
@@ -143,7 +142,7 @@ function requireDevice(
  * Throws a `validation_failed` error with the validation errors in its
  * details.
  */
-function throwValidation(errors: string[]): never {
+function throwValidation(errors: ContractValidationError[]): never {
   throw new BackendApplicationError(
     'validation_failed',
     'The request is invalid.',

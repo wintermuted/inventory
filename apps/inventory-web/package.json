@@ -28,6 +28,7 @@
     "@inventory/domain": "*",
     "@inventory/feature-inventory": "*",
     "@inventory/feature-recipes": "*",
+    "@inventory/i18n": "*",
     "@inventory/sync-contracts": "*",
     "@inventory/ui": "*"
   }

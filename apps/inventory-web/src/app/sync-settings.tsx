@@ -1,6 +1,10 @@
+import { useFormatters, type Formatters } from '@inventory/i18n';
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
-import { InventorySyncClient } from './sync-client';
+import { InventorySyncClient, InventorySyncError } from './sync-client';
+import { syncErrorMessage } from './sync-error-message';
 import {
   cancelGuestInventoryImport,
   confirmGuestInventoryImportToAccount,
@@ -8,7 +12,6 @@ import {
   registerAccountDevice,
   synchronizeInventory,
   type AccountDeviceSession,
-  type InventorySyncResult,
 } from './sync-runtime';
 
 const ACCESS_TOKEN_STORAGE_KEY = 'inventory-api-access-token';
@@ -41,26 +44,52 @@ function getOrCreateSyncDeviceId(): string {
   return deviceId;
 }
 
-/** Returns a status message with the number of changes pushed and pulled. */
-function syncSummary(result: InventorySyncResult): string {
-  return `Synced inventory: pushed ${result.pushed.toString()} local change${
-    result.pushed === 1 ? '' : 's'
-  } and pulled ${result.pulled.toString()} remote change${
-    result.pulled === 1 ? '' : 's'
-  }.`;
+/**
+ * Returns a record count with its type name, such as `2 recipe books`.
+ *
+ * @param t - The translation function to use.
+ * @param type - A sync entity type, such as `recipeBook`. Unknown types are
+ *   counted as other records.
+ * @param count - The number of records.
+ */
+function recordCount(t: TFunction, type: string, count: number): string {
+  switch (type) {
+    case 'ingredient':
+      return t('app.sync.records.ingredient', { count });
+    case 'tool':
+      return t('app.sync.records.tool', { count });
+    case 'recipe':
+      return t('app.sync.records.recipe', { count });
+    case 'recipeBook':
+      return t('app.sync.records.recipeBook', { count });
+    case 'leftover':
+      return t('app.sync.records.leftover', { count });
+    case 'location':
+      return t('app.sync.records.location', { count });
+    case 'mealPlanEntry':
+      return t('app.sync.records.mealPlanEntry', { count });
+    case 'mealPlanCandidate':
+      return t('app.sync.records.mealPlanCandidate', { count });
+    default:
+      return t('app.sync.records.other', { count });
+  }
 }
 
 /**
- * Returns a comma-separated list of the nonzero record counts by type, such
- * as `2 recipes, 5 ingredients`, or `none` if every count is zero.
+ * Returns a list of the nonzero record counts by type, such as
+ * `2 recipes, 5 ingredients`, or `none` if every count is zero.
  */
-function countSummary(counts: Record<string, number>): string {
-  return (
-    Object.entries(counts)
-      .filter(([, count]) => count > 0)
-      .map(([type, count]) => `${count.toString()} ${type}`)
-      .join(', ') || 'none'
-  );
+function countSummary(
+  t: TFunction,
+  formatList: Formatters['formatList'],
+  counts: Record<string, number>
+): string {
+  const items = Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(([type, count]) => recordCount(t, type, count));
+  return items.length > 0
+    ? formatList(items, { type: 'unit', style: 'short' })
+    : t('app.sync.noRecords');
 }
 
 /**
@@ -77,6 +106,8 @@ export function SyncSettings({
 }: {
   onSyncComplete: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
+  const { formatList } = useFormatters();
   const configuredApiBaseUrl = useMemo(getConfiguredSyncApiBaseUrl, []);
   const [apiBaseUrl, setApiBaseUrl] = useState(
     () =>
@@ -98,10 +129,16 @@ export function SyncSettings({
   function createClient(): InventorySyncClient {
     const trimmedApiBaseUrl = apiBaseUrl.trim().replace(/\/+$/, '');
     if (!trimmedApiBaseUrl) {
-      throw new Error('Enter the Inventory API URL before syncing.');
+      throw new InventorySyncError(
+        'missing-api-url',
+        'Enter the Inventory API URL before syncing.'
+      );
     }
     if (!accessToken.trim()) {
-      throw new Error('Enter an access token before syncing.');
+      throw new InventorySyncError(
+        'missing-access-token',
+        'Enter an access token before syncing.'
+      );
     }
     localStorage.setItem(API_URL_STORAGE_KEY, trimmedApiBaseUrl);
     localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
@@ -114,7 +151,7 @@ export function SyncSettings({
   async function handleSync(): Promise<void> {
     setSyncing(true);
     setError('');
-    setStatus('Connecting to the Inventory API...');
+    setStatus(t('app.sync.status.connecting'));
     try {
       const client = createClient();
       await registerAccountDevice(
@@ -122,14 +159,14 @@ export function SyncSettings({
         getOrCreateSyncDeviceId(),
         'Inventory web'
       );
-      setStatus('Syncing local changes and pulling remote updates...');
+      setStatus(t('app.sync.status.syncing'));
       const result = await synchronizeInventory(client);
       await onSyncComplete();
-      setStatus(syncSummary(result));
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Inventory sync failed.'
+      setStatus(
+        t('app.sync.summary', { pushed: result.pushed, pulled: result.pulled })
       );
+    } catch (caught) {
+      setError(syncErrorMessage(t, caught, 'sync'));
       setStatus('');
     } finally {
       setSyncing(false);
@@ -139,7 +176,7 @@ export function SyncSettings({
   async function handlePreviewImport(): Promise<void> {
     setSyncing(true);
     setError('');
-    setStatus('Preparing local inventory import preview...');
+    setStatus(t('app.sync.status.preparingImport'));
     try {
       const result = await previewGuestInventoryImport(
         createClient(),
@@ -152,11 +189,9 @@ export function SyncSettings({
         localCounts: result.preview.localCounts,
         cloudCounts: result.preview.cloudCounts,
       });
-      setStatus('Review the import preview before copying local data.');
+      setStatus(t('app.sync.status.reviewImport'));
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Inventory import failed.'
-      );
+      setError(syncErrorMessage(t, caught, 'import'));
       setStatus('');
     } finally {
       setSyncing(false);
@@ -169,7 +204,7 @@ export function SyncSettings({
     }
     setSyncing(true);
     setError('');
-    setStatus('Copying local inventory into your account...');
+    setStatus(t('app.sync.status.importing'));
     try {
       const result = await confirmGuestInventoryImportToAccount(
         createClient(),
@@ -178,11 +213,14 @@ export function SyncSettings({
       );
       setPendingImport(undefined);
       await onSyncComplete();
-      setStatus(`Import complete. ${syncSummary(result)}`);
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Inventory import failed.'
+      setStatus(
+        t('app.sync.importSummary', {
+          pushed: result.pushed,
+          pulled: result.pulled,
+        })
       );
+    } catch (caught) {
+      setError(syncErrorMessage(t, caught, 'import'));
       setStatus('');
     } finally {
       setSyncing(false);
@@ -202,11 +240,9 @@ export function SyncSettings({
         pendingImport.importId
       );
       setPendingImport(undefined);
-      setStatus('Import cancelled. Your local guest inventory is unchanged.');
+      setStatus(t('app.sync.status.importCancelled'));
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Inventory import failed.'
-      );
+      setError(syncErrorMessage(t, caught, 'import'));
       setStatus('');
     } finally {
       setSyncing(false);
@@ -215,21 +251,26 @@ export function SyncSettings({
 
   return (
     <section className="wm-card settings-card" aria-labelledby="cloud-sync">
-      <h2 id="cloud-sync">Cloud sync</h2>
+      <h2 id="cloud-sync">{t('app.sync.heading')}</h2>
       {configuredApiBaseUrl ? (
         <p>
-          Connect this browser to the configured Inventory API at{' '}
-          <code>{configuredApiBaseUrl}</code>. The app remains local-first:
-          edits are saved locally first, then pushed when you sync.
+          <Trans
+            i18nKey="app.sync.configuredDescription"
+            values={{ url: configuredApiBaseUrl }}
+            components={{ code: <code translate="no" /> }}
+          />
         </p>
       ) : (
         <p>
-          Enter an Inventory API URL to test account-backed sync. Production
-          builds can preconfigure this with <code>VITE_INVENTORY_API_URL</code>.
+          <Trans
+            i18nKey="app.sync.unconfiguredDescription"
+            values={{ variable: 'VITE_INVENTORY_API_URL' }}
+            components={{ code: <code translate="no" /> }}
+          />
         </p>
       )}
       <label className="field-label" htmlFor="inventory-api-url">
-        API base URL
+        {t('app.sync.apiUrlLabel')}
       </label>
       <input
         id="inventory-api-url"
@@ -239,7 +280,7 @@ export function SyncSettings({
         onChange={(event) => setApiBaseUrl(event.target.value)}
       />
       <label className="field-label" htmlFor="inventory-access-token">
-        Access token
+        {t('app.sync.accessTokenLabel')}
       </label>
       <input
         id="inventory-access-token"
@@ -255,7 +296,7 @@ export function SyncSettings({
         disabled={syncing}
         onClick={() => void handleSync()}
       >
-        {syncing ? 'Syncing...' : 'Connect and sync'}
+        {syncing ? t('app.sync.syncingButton') : t('app.sync.syncButton')}
       </button>
       <button
         className="btn btn-sm btn-secondary-neutral"
@@ -263,17 +304,19 @@ export function SyncSettings({
         disabled={syncing}
         onClick={() => void handlePreviewImport()}
       >
-        Preview guest import
+        {t('app.sync.previewImportButton')}
       </button>
       {pendingImport ? (
         <div role="status">
           <p>
-            Local records ready to import:{' '}
-            {countSummary(pendingImport.localCounts)}.
+            {t('app.sync.localRecords', {
+              summary: countSummary(t, formatList, pendingImport.localCounts),
+            })}
           </p>
           <p>
-            Cloud records already present:{' '}
-            {countSummary(pendingImport.cloudCounts)}.
+            {t('app.sync.cloudRecords', {
+              summary: countSummary(t, formatList, pendingImport.cloudCounts),
+            })}
           </p>
           <button
             className="btn btn-sm btn-primary"
@@ -281,7 +324,7 @@ export function SyncSettings({
             disabled={syncing}
             onClick={() => void handleConfirmImport()}
           >
-            Confirm import
+            {t('app.sync.confirmImportButton')}
           </button>
           <button
             className="btn btn-sm btn-secondary-neutral"
@@ -289,7 +332,7 @@ export function SyncSettings({
             disabled={syncing}
             onClick={() => void handleCancelImport()}
           >
-            Cancel import
+            {t('app.sync.cancelImportButton')}
           </button>
         </div>
       ) : null}

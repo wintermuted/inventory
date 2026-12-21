@@ -1,6 +1,7 @@
 import { recipeTotalTimeMinutes, type Recipe } from '@inventory/domain';
 import { RecipePreviewImage } from '@inventory/ui';
 import type { ReactNode } from 'react';
+import { Trans } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 
@@ -61,25 +62,36 @@ export function RecipeCard({
       recipe={recipe}
     />
   );
+  const category = <span translate="no" />;
   const metadata = (
     <p>
-      {recipe.category}
       {variant === 'discovery' ? (
-        <> · {recipeTotalTimeMinutes(recipe)} min</>
+        <Trans
+          i18nKey="recipes.card.discoveryMetadata"
+          values={{
+            category: recipe.category,
+            minutes: recipeTotalTimeMinutes(recipe),
+          }}
+          components={{ category }}
+        />
       ) : (
-        <>
-          {' · '}Serves {recipe.servings} · {recipe.prepTimeMinutes} min prep
-          {' · '}
-          {recipe.cookTimeMinutes} min cook
-          {' · '}
-          {recipeTotalTimeMinutes(recipe)} min total
-        </>
+        <Trans
+          i18nKey="recipes.card.metadata"
+          values={{
+            category: recipe.category,
+            servings: recipe.servings,
+            prep: recipe.prepTimeMinutes,
+            cook: recipe.cookTimeMinutes,
+            total: recipeTotalTimeMinutes(recipe),
+          }}
+          components={{ category }}
+        />
       )}
       {metadataSuffix}
     </p>
   );
   const heading = (
-    <Heading>
+    <Heading translate="no">
       <Link to={to}>{recipe.title}</Link>
     </Heading>
   );
@@ -99,7 +111,7 @@ export function RecipeCard({
           <Link className={styles.discoveryCardLink} to={to}>
             {image}
             <div>
-              <Heading>{recipe.title}</Heading>
+              <Heading translate="no">{recipe.title}</Heading>
               {metadata}
             </div>
           </Link>

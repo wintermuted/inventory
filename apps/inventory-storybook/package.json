@@ -6,6 +6,7 @@
     "@inventory/domain": "*",
     "@inventory/feature-inventory": "*",
     "@inventory/feature-recipes": "*",
+    "@inventory/i18n": "*",
     "@inventory/ui": "*"
   },
   "nx": {

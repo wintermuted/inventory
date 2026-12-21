@@ -15,6 +15,7 @@
   registry mirror instead of the public npm registry.
 - Doc comments: see the Doc comments section in `AGENTS.md`.
 - Accessibility: see the Accessibility section in `AGENTS.md`.
+- Internationalization: see the Internationalization section in `AGENTS.md`.
 
 ## Architecture Decision Records
 

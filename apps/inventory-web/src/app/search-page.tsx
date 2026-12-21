@@ -1,3 +1,4 @@
+import { useFormatters } from '@inventory/i18n';
 import {
   fuzzySearchItems,
   groupSearchMatches,
@@ -8,7 +9,9 @@ import {
 } from '@inventory/ui';
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { searchKindLabels, type SearchKind } from './search-items';
 import styles from './search-page.module.css';
 
 /** Props for {@link SearchPage}. */
@@ -22,6 +25,8 @@ interface SearchPageProps {
  * URL parameter grouped by type. Submitting a search updates the URL.
  */
 export function SearchPage({ items }: SearchPageProps) {
+  const { t } = useTranslation();
+  const { compare } = useFormatters();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const query = searchParams.get('q')?.trim() ?? '';
@@ -31,7 +36,10 @@ export function SearchPage({ items }: SearchPageProps) {
     setInput(query);
   }, [query]);
 
-  const results = useMemo(() => fuzzySearchItems(items, query), [items, query]);
+  const results = useMemo(
+    () => fuzzySearchItems(items, query, compare),
+    [compare, items, query]
+  );
   const resultGroups = useMemo(() => groupSearchMatches(results), [results]);
 
   const submit = (nextQuery: string) => {
@@ -43,13 +51,13 @@ export function SearchPage({ items }: SearchPageProps) {
   return (
     <>
       <PageHeader
-        title="Search"
-        description="Find recipes, ingredients, tools, leftovers, locations, and cookbooks."
+        title={t('app.search.title')}
+        description={t('app.search.description')}
       />
       <SearchTypeahead
         autoFocus={!query}
-        formLabel="Inventory search"
-        inputLabel="Search inventory"
+        formLabel={t('app.search.formLabel')}
+        inputLabel={t('app.search.inputLabel')}
         items={items}
         value={input}
         variant="page"
@@ -57,16 +65,22 @@ export function SearchPage({ items }: SearchPageProps) {
         onValueChange={setInput}
       />
       {query ? (
-        <section aria-live="polite" aria-label="Search results">
+        <section aria-live="polite" aria-label={t('app.search.results')}>
           <p className={styles.summary}>
-            {results.length} {results.length === 1 ? 'result' : 'results'} for{' '}
-            <strong>{query}</strong>
+            <Trans
+              i18nKey="app.search.summary"
+              count={results.length}
+              values={{ query }}
+              components={{ strong: <strong translate="no" /> }}
+            />
           </p>
           {results.length > 0 ? (
             <div className={styles.results}>
               {resultGroups.map((group) => (
                 <section
-                  aria-label={`${group.type} results`}
+                  aria-label={
+                    searchKindLabels(t, group.type as SearchKind).results
+                  }
                   className={styles.resultGroup}
                   key={group.type}
                 >
@@ -82,15 +96,15 @@ export function SearchPage({ items }: SearchPageProps) {
                         >
                           <span className={styles.resultType}>
                             <Icon aria-hidden="true" size={20} />
-                            <span className="sr-only">{result.type}</span>
+                            <span className="sr-only">{result.typeLabel}</span>
                           </span>
-                          <strong>
+                          <strong translate="no">
                             <HighlightedSearchText
                               matches={result.titleMatches}
                               text={result.title}
                             />
                           </strong>
-                          <span>
+                          <span translate="no">
                             <HighlightedSearchText
                               matches={result.contextMatches}
                               text={result.context}
@@ -105,16 +119,16 @@ export function SearchPage({ items }: SearchPageProps) {
             </div>
           ) : (
             <div className="wm-empty-state">
-              <h2>No matches found</h2>
-              <p>Try a name, category, tag, room, or storage location.</p>
+              <h2>{t('app.search.noMatchesTitle')}</h2>
+              <p>{t('app.search.noMatchesHint')}</p>
             </div>
           )}
         </section>
       ) : (
         <div className="wm-empty-state">
           <Search aria-hidden="true" size={32} />
-          <h2>Search everything</h2>
-          <p>Enter a term to search your inventory and recipe catalog.</p>
+          <h2>{t('app.search.emptyTitle')}</h2>
+          <p>{t('app.search.emptyHint')}</p>
         </div>
       )}
     </>

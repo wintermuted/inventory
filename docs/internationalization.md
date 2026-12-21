@@ -1,0 +1,148 @@
+---
+title: 'Internationalization'
+description: 'How Inventory is ready to translate, what the checks cover, and what they miss.'
+---
+
+# Internationalization
+
+Inventory follows the wintermuted internationalization standard, described in
+`i18n/STANDARD.md` in [wintermuted/corpo](https://github.com/wintermuted/corpo).
+The agent rules that go with it are in the Internationalization section of
+[`AGENTS.md`](../AGENTS.md). The design is recorded in
+[ADR 0009](./adr/0009-share-one-i18next-setup.md).
+
+The app is ready to translate, but it ships only English. Adding a language
+means adding a catalog; choosing which languages to ship is a product decision.
+
+## How it works
+
+- **Library.** [`libs/i18n`](../libs/i18n/src/index.ts) wraps i18next,
+  react-i18next and i18next-browser-languagedetector. The app starts it once in
+  [`apps/inventory-web/src/i18n/config.ts`](../apps/inventory-web/src/i18n/config.ts),
+  which `main.tsx` imports first.
+- **Catalogs.** There's one namespace, `translation`. Each UI library owns the
+  English messages under one key, as a TypeScript module it exports:
+  `ui` in [`libs/ui`](../libs/ui/src/lib/locales/en.ts), `inventory` in
+  [`libs/feature-inventory`](../libs/feature-inventory/src/lib/locales/en.ts)
+  and `recipes` in
+  [`libs/feature-recipes`](../libs/feature-recipes/src/lib/locales/en.ts). The
+  app owns `app` and composes them in
+  [`locales/en.ts`](../apps/inventory-web/src/i18n/locales/en.ts). To add a
+  language, add its catalog to `resources` in `config.ts`, typed with
+  `Translation<typeof en>`.
+- **Typed keys.** Each project's `src/i18next.d.ts` declares
+  `CustomTypeOptions` for the keys it uses, and the app's declares the whole
+  catalog, so `t()` with a missing key fails typecheck.
+- **Messages.** Plurals use `_one` and `_other` keys with `count`. Values are
+  interpolated (`"Delete {{name}}"`), never concatenated. Sentences with markup
+  use `<Trans>`.
+- **Language.** The detector reads `?lng=`, then the language saved under the
+  `language` key in `localStorage`, then the browser's languages, with
+  `caches: []`, so it never saves what it detects. Only `chooseLanguage` saves
+  a language; there's no language picker yet, because there's only one
+  language. `<html lang>` and `dir` follow i18next's `resolvedLanguage`, and the
+  document title follows the catalog.
+- **Formatting.** Dates, numbers, money and lists use `useFormatters()`, which
+  formats with `Intl` for the active language. Lists the reader sees are sorted
+  with an `Intl.Collator` for the active language.
+- **Layout.** CSS uses logical properties, such as `margin-inline-start` and
+  `inset-inline-end`, so the layout mirrors right to left. Chevrons mirror with
+  `[dir='rtl']` in [`styles.css`](../apps/inventory-web/src/styles.css). Arrow keys in tab lists move in
+  reading order with `inlineArrowStep`, so ArrowLeft moves forward right to
+  left. `libs/domain` sorts with a `TextComparer` the UI passes in, and
+  defaults to English collation.
+- **Codes, not English.** Recipe and recipe-book validation in `libs/domain`
+  and the sync contract validators in `libs/sync-contracts` return codes with
+  their values as data. The sync API sends them in `details.errors`, and the
+  UI turns each code into a catalog message.
+- **User data.** Names, notes, descriptions, instructions and the seeded
+  starter catalog are user data, not UI text. They're shown inside
+  `translate="no"` elements, which translation tools and the page check skip.
+
+## What's checked
+
+Three automated checks run in CI. Each fails the build on any finding.
+
+| Check          | What it covers                                                                                                                                                                                                                                        | Where                                                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. Tests and stories are exempt.                                                                           | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                     |
+| Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                     | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                           |
+| Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab` and fails on visible text, titles or user-facing attributes that aren't pseudo-localized, a wrong `<html lang>` or `dir`, and sideways scrolling. | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts) |
+
+`.oxlintrc.i18n.json`, [`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts),
+`catalog-check.ts` and `pseudo-locale-page.ts` are byte-identical copies of the
+corpo files. Don't edit them; they're in the Oxfmt ignore list, so don't pass
+them to the formatter by path either. Nx includes `.oxlintrc.i18n.json` in the
+lint cache inputs.
+
+The page check skips text inside `translate="no"`, but an attribute such as
+`aria-label="Add Butter to shopping list"` can't mark the name inside it. So
+[`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts)
+allows two things on each page: the exact values the page itself marks
+`translate="no"`, and the month, weekday and AM/PM names `Intl` writes in
+dates. Pseudo-locales have no `Intl` data of their own, so dates fall back
+to English; a real language gets its own from `Intl`.
+The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
+in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
+Playwright serves. Production builds don't contain them.
+
+CI runs the lint and catalog check through `nx affected -t lint test` in the
+`validate` job, and the pseudo-locale pages in the `pseudo-locale` job
+([`ci.yml`](../.github/workflows/ci.yml)). The other end-to-end tests stay in
+English.
+
+## Run the checks locally
+
+From the repository root:
+
+```powershell
+npm run lint                     # Static lint, every project
+npx nx test @inventory/inventory-web # Catalog check and the app's unit tests
+npm run pseudo-locale            # Every page in en-XA and en-Arab
+```
+
+To look at a page yourself, run `npm start` and open it with `?lng=en-XA` or
+`?lng=en-Arab`. The language isn't saved, so the next page without `?lng=` is
+English again.
+
+## What isn't covered
+
+- **Languages.** Only English ships. There's no language picker until there's
+  a second language.
+- **User data.** Names, notes and the starter catalog stay as entered. The
+  starter catalog is English.
+- **Text outside the checks.** Lint can't see text in constants, ternaries or
+  props other than the listed attributes; the page check sees only what the
+  route shows on load. States behind interaction, such as dialogs, validation
+  errors and toasts, rely on review and on the catalog check.
+- **Keys built at runtime.** The catalog check can't see keys assembled from
+  data, such as a code mapped to a message; typed keys cover them instead.
+- **The PWA manifest and `index.html` metadata.** The app name, description
+  and shortcuts in the web manifest and the `<meta>` description are English,
+  built at build time.
+- **wintermuted-ui built-in text.** No built-in English from
+  `@wintermuted/ui-react` showed up on any page; Inventory passes the labels
+  that `PageHeader`, `Breadcrumbs` and `FilterPanel` show.
+- **Storybook.** Stories render English only; they aren't checked in the
+  pseudo-locales.
+- **API messages.** The sync API's top-level `message` is developer-facing
+  English; the UI shows a catalog message for each error `code` instead.
+- **Manual checks.** Before a public release, work through the standard's
+  manual checklist in both pseudo-locales.
+
+## Known gaps
+
+Tracked in issues labeled `i18n`.
+
+- Storybook stories have no pseudo-locale coverage.
+- The PWA manifest and `index.html` metadata are English only.
+- `loadInventory` sorts names and titles with English collation, and some
+  lists show them in that order rather than the reader's.
+- Some errors still show an `Error`'s own message: failed meal-plan saves,
+  and the local database failing to load. `saveRecipe` and
+  `saveRecipeBook` in `libs/data-access` throw with the validation codes
+  joined, though the UI validates first.
+- Preset values are stored as English text: recipe categories show a
+  translated label for presets, while ingredient categories, preset rooms and
+  default locations are shown as user data. Leftover search matches the stored
+  storage value, not the translated label.

@@ -22,7 +22,9 @@
   },
   "dependencies": {
     "@inventory/domain": "*",
+    "@inventory/i18n": "*",
     "@inventory/ui": "*",
-    "@wintermuted/ui-react": "1.2.1"
+    "@wintermuted/ui-react": "1.2.1",
+    "react-i18next": "^18.0.3"
   }
 }
