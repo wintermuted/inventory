@@ -245,3 +245,9 @@ textarea {
   white-space: nowrap;
   border: 0;
 }
+
+/* Icons that point along the reading direction mirror in right-to-left layouts. */
+[dir='rtl'] .lucide-chevron-left,
+[dir='rtl'] .lucide-chevron-right {
+  transform: scaleX(-1);
+}

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import * as ReactDOM from 'react-dom/client';
+import './i18n/config';
 import App from './app/app';
 import { PwaUpdateManager } from './app/pwa-update-manager';
 

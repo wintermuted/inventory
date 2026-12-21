@@ -17,7 +17,10 @@ import {
   recipeTotalTimeMinutes,
   scaleRecipeIngredient,
   summarizeTags,
+  validateRecipeBookDraft,
+  validateRecipeDraft,
 } from '@inventory/domain';
+import { inlineArrowStep, useFormatters } from '@inventory/i18n';
 import {
   Breadcrumbs,
   PageHeader,
@@ -57,12 +60,15 @@ import {
   KeyboardEvent,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
+import type { recipePageMessages } from './locales/recipes.en';
 import { currentMealPlanDateKeys } from './meal-plan';
 import { RecipeCard } from './recipe-card';
 import { TagLinks } from './tag-links';
@@ -165,10 +171,11 @@ export function RecipeBookMetadataFields({
   draft: RecipeBookDraft;
   onChange: (draft: RecipeBookDraft) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <label>
-        Category
+        {t('recipes.bookFields.category')}
         <input
           required
           value={draft.category}
@@ -178,7 +185,7 @@ export function RecipeBookMetadataFields({
         />
       </label>
       <label>
-        Tags
+        {t('recipes.bookFields.tags')}
         <input
           value={draft.tags.join(', ')}
           onChange={(event) =>
@@ -190,7 +197,7 @@ export function RecipeBookMetadataFields({
                 .filter(Boolean),
             })
           }
-          placeholder="weeknight, family, baking"
+          placeholder={t('recipes.bookFields.tagsPlaceholder')}
         />
       </label>
       <label className={styles.checkboxLabel}>
@@ -211,12 +218,12 @@ export function RecipeBookMetadataFields({
             });
           }}
         />
-        Digital edition of a published cookbook
+        {t('recipes.bookFields.publishedEdition')}
       </label>
       {draft.publication ? (
         <div className={styles.publicationFields}>
           <label>
-            Author
+            {t('recipes.bookFields.author')}
             <input
               required
               value={draft.publication.author}
@@ -233,7 +240,7 @@ export function RecipeBookMetadataFields({
             />
           </label>
           <label>
-            Publisher
+            {t('recipes.bookFields.publisher')}
             <input
               required
               value={draft.publication.publisher}
@@ -250,7 +257,7 @@ export function RecipeBookMetadataFields({
             />
           </label>
           <label>
-            Publication year
+            {t('recipes.bookFields.publicationYear')}
             <input
               max={new Date().getFullYear()}
               min="1000"
@@ -275,34 +282,46 @@ export function RecipeBookMetadataFields({
   );
 }
 
+/**
+ * The suggested recipe categories, stored in English as the recipe's category
+ * and shown with a translated label from `recipes.categories`.
+ */
 const presetRecipeCategories = [
-  'Breakfast',
-  'Lunch',
-  'Dinner',
-  'Snack',
-  'Dessert',
-  'Side dish',
-  'Beverage',
-  'Other',
-];
+  { value: 'Breakfast', label: 'breakfast' },
+  { value: 'Lunch', label: 'lunch' },
+  { value: 'Dinner', label: 'dinner' },
+  { value: 'Snack', label: 'snack' },
+  { value: 'Dessert', label: 'dessert' },
+  { value: 'Side dish', label: 'sideDish' },
+  { value: 'Beverage', label: 'beverage' },
+  { value: 'Other', label: 'other' },
+] as const;
 const customCategoryValue = '__custom-category__';
-const currencyFormatter = new Intl.NumberFormat(undefined, {
+/** The currency that recipe costs are entered and shown in. */
+const recipeCurrencyOptions: Intl.NumberFormatOptions = {
   style: 'currency',
   currency: 'USD',
-});
+};
 
 /**
- * Returns a recipe's estimated cost formatted as US dollars.
+ * Returns a recipe's estimated cost formatted as US dollars in the reader's
+ * locale.
  *
+ * @param formatters - The formatters for the reader's locale, from
+ *   `useFormatters()`.
  * @param recipe - The recipe to price.
  * @param servings - The number of servings to price. Defaults to the
  *   recipe's own `servings`.
  */
 function recipeCost(
+  formatters: ReturnType<typeof useFormatters>,
   recipe: Pick<Recipe, 'estimatedCostPerServing' | 'servings'>,
   servings = recipe.servings
 ) {
-  return currencyFormatter.format(estimatedRecipeCost(recipe, servings));
+  return formatters.formatNumber(
+    estimatedRecipeCost(recipe, servings),
+    recipeCurrencyOptions
+  );
 }
 
 /**
@@ -323,20 +342,33 @@ export function RequiredItemBadges({
     recipe.requiredIngredientIds.length - match.missingIngredientIds.length;
   const ownedToolCount =
     recipe.requiredToolIds.length - match.missingToolIds.length;
+  const { t } = useTranslation();
 
   return (
     <div className={styles.bookBadges}>
       <span
-        aria-label={`${availableIngredientCount} of ${recipe.requiredIngredientIds.length} required ingredients available`}
+        aria-label={t('recipes.badges.ingredientsLabel', {
+          available: availableIngredientCount,
+          total: recipe.requiredIngredientIds.length,
+        })}
         className="wm-badge"
       >
-        {`Ingredients ${availableIngredientCount}/${recipe.requiredIngredientIds.length}`}
+        {t('recipes.badges.ingredients', {
+          available: availableIngredientCount,
+          total: recipe.requiredIngredientIds.length,
+        })}
       </span>
       <span
-        aria-label={`${ownedToolCount} of ${recipe.requiredToolIds.length} required tools owned`}
+        aria-label={t('recipes.badges.toolsLabel', {
+          owned: ownedToolCount,
+          total: recipe.requiredToolIds.length,
+        })}
         className="wm-badge"
       >
-        Tools {ownedToolCount}/{recipe.requiredToolIds.length}
+        {t('recipes.badges.tools', {
+          owned: ownedToolCount,
+          total: recipe.requiredToolIds.length,
+        })}
       </span>
     </div>
   );
@@ -354,6 +386,8 @@ export function HomePage({
   tools,
   recipes,
 }: RecipeFeatureProps) {
+  const { t } = useTranslation();
+  const formatters = useFormatters();
   const readyRecipeCount = useMemo(
     () =>
       recipes.filter(
@@ -381,8 +415,8 @@ export function HomePage({
           (ingredient) =>
             ingredient.inKitchen && !ingredientIsInStock(ingredient)
         )
-        .sort((left, right) => left.name.localeCompare(right.name)),
-    [ingredients]
+        .sort((left, right) => formatters.compare(left.name, right.name)),
+    [formatters, ingredients]
   );
   const lowStockIngredientCount = useMemo(
     () =>
@@ -397,22 +431,29 @@ export function HomePage({
 
   return (
     <>
-      <PageHeader title="Let's eat!" navigationPath="/" />
+      <PageHeader title={t('recipes.home.title')} navigationPath="/" />
 
-      <section className={styles.stats} aria-label="Cooking overview">
+      <section
+        className={styles.stats}
+        aria-label={t('recipes.home.overviewLabel')}
+      >
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
           <span className={styles.summaryValue}>
             <Snowflake aria-hidden="true" size={22} />
             <strong>{leftovers.length}</strong>
           </span>{' '}
-          <span>leftovers stored</span>
+          <span>
+            {t('recipes.home.leftoversStored', { count: leftovers.length })}
+          </span>
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/recipes">
           <span className={styles.summaryValue}>
             <CheckCircle2 aria-hidden="true" size={22} />
             <strong>{readyRecipeCount}</strong>
           </span>{' '}
-          <span>ready to cook</span>
+          <span>
+            {t('recipes.home.readyToCook', { count: readyRecipeCount })}
+          </span>
         </Link>
       </section>
 
@@ -425,7 +466,7 @@ export function HomePage({
           id="discover-meal-plan-title"
         >
           <CalendarDays aria-hidden="true" size={22} />
-          Meal plan
+          {t('recipes.home.mealPlan')}
         </h2>
         <div className={styles.stats}>
           <Link
@@ -436,7 +477,9 @@ export function HomePage({
               <CalendarPlus aria-hidden="true" size={22} />
               <strong>{plannedMealCount}</strong>
             </span>{' '}
-            <span>meals planned this week</span>
+            <span>
+              {t('recipes.home.mealsPlanned', { count: plannedMealCount })}
+            </span>
           </Link>
           <Link
             className={`${styles.summaryCard} wm-stat-card`}
@@ -446,7 +489,11 @@ export function HomePage({
               <ShoppingCart aria-hidden="true" size={22} />
               <strong>{shoppingListItemCount}</strong>
             </span>{' '}
-            <span>shopping list items</span>
+            <span>
+              {t('recipes.home.shoppingListItems', {
+                count: shoppingListItemCount,
+              })}
+            </span>
           </Link>
         </div>
       </section>
@@ -460,7 +507,7 @@ export function HomePage({
           id="discover-kitchen-title"
         >
           <House aria-hidden="true" size={22} />
-          My kitchen
+          {t('recipes.home.myKitchen')}
         </h2>
         <div className={styles.stats}>
           <Link
@@ -471,7 +518,11 @@ export function HomePage({
               <XCircle aria-hidden="true" size={22} />
               <strong>{outOfStockIngredients.length}</strong>
             </span>{' '}
-            <span>ingredients out of stock</span>
+            <span>
+              {t('recipes.home.outOfStock', {
+                count: outOfStockIngredients.length,
+              })}
+            </span>
           </Link>
           <Link
             className={`${styles.summaryCard} wm-stat-card`}
@@ -481,7 +532,9 @@ export function HomePage({
               <AlertCircle aria-hidden="true" size={22} />
               <strong>{lowStockIngredientCount}</strong>
             </span>{' '}
-            <span>ingredients running low</span>
+            <span>
+              {t('recipes.home.runningLow', { count: lowStockIngredientCount })}
+            </span>
           </Link>
         </div>
       </section>
@@ -514,310 +567,92 @@ interface RecipeDetailPageProps {
   onToggleFavorite?: (id: string, favorite: boolean) => Promise<void>;
 }
 
-/** A cooking technique described on the cooking action wiki. */
+/**
+ * The stable ID of a cooking action, also used as the action's anchor on the
+ * wiki page and as its key under `recipes.cookingActions.actions`.
+ */
+type CookingActionId = keyof typeof recipePageMessages.cookingActions.actions;
+
+/**
+ * A cooking technique described on the cooking action wiki. Its title and
+ * description are in the catalog under its ID.
+ */
 interface CookingAction {
-  /** The stable ID, also used as the action's anchor on the wiki page. */
-  id: string;
-  /** The display name. */
-  title: string;
+  /** The stable ID. */
+  id: CookingActionId;
   /**
-   * The words, matched case-insensitively, that link to this action in recipe
-   * instructions.
+   * The English words, matched case-insensitively, that link to this action
+   * in recipe instructions.
    */
   aliases: string[];
-  /** A short explanation of the technique. */
-  description: string;
 }
 
 const cookingActions: CookingAction[] = [
-  {
-    id: 'bake',
-    title: 'Bake',
-    aliases: ['bake', 'bakes', 'baked', 'baking'],
-    description:
-      'Cook food with dry, enclosed heat in an oven. Preheat the oven before timing begins.',
-  },
-  {
-    id: 'boil',
-    title: 'Boil',
-    aliases: ['boil', 'boils', 'boiled', 'boiling'],
-    description:
-      'Heat a liquid until large bubbles continuously rise and break at the surface.',
-  },
-  {
-    id: 'braise',
-    title: 'Braise',
-    aliases: ['braise', 'braises', 'braised', 'braising'],
-    description:
-      'Brown food first, then cook it slowly in a covered pot with a small amount of liquid.',
-  },
-  {
-    id: 'brown',
-    title: 'Brown',
-    aliases: ['brown', 'browns', 'browned', 'browning'],
-    description:
-      'Cook the surface until it develops a deeper color and richer flavor without burning.',
-  },
-  {
-    id: 'chop',
-    title: 'Chop',
-    aliases: ['chop', 'chops', 'chopped', 'chopping'],
-    description:
-      'Cut an ingredient into pieces of roughly the requested size; uniformity matters more than exact shape.',
-  },
-  {
-    id: 'coat',
-    title: 'Coat',
-    aliases: ['coat', 'coats', 'coated', 'coating'],
-    description:
-      'Cover the surface of an ingredient evenly with oil, seasoning, sauce, or another mixture.',
-  },
-  {
-    id: 'cook',
-    title: 'Cook',
-    aliases: ['cook', 'cooks', 'cooked', 'cooking'],
-    description:
-      'Apply heat until the food reaches the texture, temperature, or doneness described by the recipe.',
-  },
-  {
-    id: 'cover',
-    title: 'Cover',
-    aliases: ['cover', 'covers', 'covered', 'covering'],
-    description:
-      'Place a lid over the cookware to retain heat and moisture while food cooks.',
-  },
-  {
-    id: 'crack',
-    title: 'Crack',
-    aliases: ['crack', 'cracks', 'cracked', 'cracking'],
-    description:
-      'Break an eggshell cleanly and open it without dropping shell fragments into the food.',
-  },
-  {
-    id: 'cream',
-    title: 'Cream',
-    aliases: ['cream', 'creams', 'creamed', 'creaming'],
-    description:
-      'Beat softened fat and sugar together until the mixture becomes pale, smooth, and airy.',
-  },
-  {
-    id: 'cut',
-    title: 'Cut',
-    aliases: ['cut', 'cuts', 'cutting'],
-    description:
-      'Divide an ingredient with a knife using the size and shape requested by the recipe.',
-  },
-  {
-    id: 'dice',
-    title: 'Dice',
-    aliases: ['dice', 'dices', 'diced', 'dicing'],
-    description:
-      'Cut an ingredient into small, evenly sized cubes so the pieces cook at a similar rate.',
-  },
-  {
-    id: 'drain',
-    title: 'Drain',
-    aliases: ['drain', 'drains', 'drained', 'draining'],
-    description:
-      'Remove unwanted liquid from food using a colander, sieve, or carefully tilted pan.',
-  },
-  {
-    id: 'flip',
-    title: 'Flip',
-    aliases: ['flip', 'flips', 'flipped', 'flipping'],
-    description:
-      'Turn food over so its other side contacts the cooking surface and cooks evenly.',
-  },
-  {
-    id: 'fluff',
-    title: 'Fluff',
-    aliases: ['fluff', 'fluffs', 'fluffed', 'fluffing'],
-    description:
-      'Gently separate cooked grains with a fork so steam escapes without crushing them.',
-  },
-  {
-    id: 'fold',
-    title: 'Fold',
-    aliases: ['fold', 'folds', 'folded', 'folding'],
-    description:
-      'Combine a light mixture with a heavier one using broad, gentle turns that preserve trapped air.',
-  },
-  {
-    id: 'fry',
-    title: 'Fry',
-    aliases: ['fry', 'fries', 'fried', 'frying'],
-    description:
-      'Cook food in hot fat or oil until the surface browns and the center reaches the desired doneness.',
-  },
-  {
-    id: 'heat',
-    title: 'Heat',
-    aliases: ['heat', 'heats', 'heated', 'heating'],
-    description:
-      'Raise the temperature of food or cookware to the level specified before continuing.',
-  },
-  {
-    id: 'knead',
-    title: 'Knead',
-    aliases: ['knead', 'kneads', 'kneaded', 'kneading'],
-    description:
-      'Work dough by pressing, stretching, and folding it until it becomes smooth and elastic.',
-  },
-  {
-    id: 'melt',
-    title: 'Melt',
-    aliases: ['melt', 'melts', 'melted', 'melting'],
-    description:
-      'Warm a solid fat or ingredient gently until it becomes liquid without browning or burning.',
-  },
-  {
-    id: 'mince',
-    title: 'Mince',
-    aliases: ['mince', 'minces', 'minced', 'mincing'],
-    description:
-      'Cut an ingredient into very fine pieces so its flavor disperses throughout the dish.',
-  },
-  {
-    id: 'mix',
-    title: 'Mix',
-    aliases: ['mix', 'mixes', 'mixed', 'mixing'],
-    description:
-      'Combine ingredients until they are distributed as evenly as the recipe requires.',
-  },
+  { id: 'bake', aliases: ['bake', 'bakes', 'baked', 'baking'] },
+  { id: 'boil', aliases: ['boil', 'boils', 'boiled', 'boiling'] },
+  { id: 'braise', aliases: ['braise', 'braises', 'braised', 'braising'] },
+  { id: 'brown', aliases: ['brown', 'browns', 'browned', 'browning'] },
+  { id: 'chop', aliases: ['chop', 'chops', 'chopped', 'chopping'] },
+  { id: 'coat', aliases: ['coat', 'coats', 'coated', 'coating'] },
+  { id: 'cook', aliases: ['cook', 'cooks', 'cooked', 'cooking'] },
+  { id: 'cover', aliases: ['cover', 'covers', 'covered', 'covering'] },
+  { id: 'crack', aliases: ['crack', 'cracks', 'cracked', 'cracking'] },
+  { id: 'cream', aliases: ['cream', 'creams', 'creamed', 'creaming'] },
+  { id: 'cut', aliases: ['cut', 'cuts', 'cutting'] },
+  { id: 'dice', aliases: ['dice', 'dices', 'diced', 'dicing'] },
+  { id: 'drain', aliases: ['drain', 'drains', 'drained', 'draining'] },
+  { id: 'flip', aliases: ['flip', 'flips', 'flipped', 'flipping'] },
+  { id: 'fluff', aliases: ['fluff', 'fluffs', 'fluffed', 'fluffing'] },
+  { id: 'fold', aliases: ['fold', 'folds', 'folded', 'folding'] },
+  { id: 'fry', aliases: ['fry', 'fries', 'fried', 'frying'] },
+  { id: 'heat', aliases: ['heat', 'heats', 'heated', 'heating'] },
+  { id: 'knead', aliases: ['knead', 'kneads', 'kneaded', 'kneading'] },
+  { id: 'melt', aliases: ['melt', 'melts', 'melted', 'melting'] },
+  { id: 'mince', aliases: ['mince', 'minces', 'minced', 'mincing'] },
+  { id: 'mix', aliases: ['mix', 'mixes', 'mixed', 'mixing'] },
   {
     id: 'preheat',
-    title: 'Preheat',
     aliases: ['preheat', 'preheats', 'preheated', 'preheating'],
-    description:
-      'Bring an oven or piece of cookware to the requested temperature before adding food.',
   },
-  {
-    id: 'reduce',
-    title: 'Reduce',
-    aliases: ['reduce', 'reduces', 'reduced', 'reducing'],
-    description:
-      'Simmer a liquid so water evaporates and the flavor and consistency become more concentrated.',
-  },
-  {
-    id: 'rest',
-    title: 'Rest',
-    aliases: ['rest', 'rests', 'rested', 'resting'],
-    description:
-      'Leave food or dough undisturbed for the specified time so moisture, heat, or structure can settle.',
-  },
-  {
-    id: 'rise',
-    title: 'Rise',
-    aliases: ['rise', 'rises', 'rose', 'risen', 'rising'],
-    description:
-      'Let yeast dough expand in a warm, draft-free place until it reaches the requested size.',
-  },
-  {
-    id: 'roast',
-    title: 'Roast',
-    aliases: ['roast', 'roasts', 'roasted', 'roasting'],
-    description:
-      'Cook uncovered with dry oven heat, usually at a higher temperature to encourage browning.',
-  },
+  { id: 'reduce', aliases: ['reduce', 'reduces', 'reduced', 'reducing'] },
+  { id: 'rest', aliases: ['rest', 'rests', 'rested', 'resting'] },
+  { id: 'rise', aliases: ['rise', 'rises', 'rose', 'risen', 'rising'] },
+  { id: 'roast', aliases: ['roast', 'roasts', 'roasted', 'roasting'] },
   {
     id: 'scramble',
-    title: 'Scramble',
     aliases: ['scramble', 'scrambles', 'scrambled', 'scrambling'],
-    description:
-      'Cook beaten eggs while stirring and folding them into soft curds.',
   },
-  {
-    id: 'season',
-    title: 'Season',
-    aliases: ['season', 'seasons', 'seasoned', 'seasoning'],
-    description:
-      'Add salt, pepper, herbs, or spices gradually, tasting when it is safe to do so.',
-  },
-  {
-    id: 'sear',
-    title: 'Sear',
-    aliases: ['sear', 'sears', 'seared', 'searing'],
-    description:
-      'Brown the surface quickly in a very hot pan before continuing with another cooking method.',
-  },
-  {
-    id: 'simmer',
-    title: 'Simmer',
-    aliases: ['simmer', 'simmers', 'simmered', 'simmering'],
-    description:
-      'Keep liquid just below a boil, with small bubbles rising gently rather than rolling vigorously.',
-  },
-  {
-    id: 'shape',
-    title: 'Shape',
-    aliases: ['shape', 'shapes', 'shaped', 'shaping'],
-    description:
-      'Form food or dough into the size and outline requested while handling it as gently as practical.',
-  },
-  {
-    id: 'shred',
-    title: 'Shred',
-    aliases: ['shred', 'shreds', 'shredded', 'shredding'],
-    description:
-      'Pull or cut cooked food into narrow strands using forks, fingers, or a grater as appropriate.',
-  },
-  {
-    id: 'slice',
-    title: 'Slice',
-    aliases: ['slice', 'slices', 'sliced', 'slicing'],
-    description:
-      'Cut an ingredient into broad, flat pieces of a consistent thickness.',
-  },
-  {
-    id: 'stir',
-    title: 'Stir',
-    aliases: ['stir', 'stirs', 'stirred', 'stirring'],
-    description:
-      'Move a spoon or utensil through a mixture to combine it and distribute heat evenly.',
-  },
+  { id: 'season', aliases: ['season', 'seasons', 'seasoned', 'seasoning'] },
+  { id: 'sear', aliases: ['sear', 'sears', 'seared', 'searing'] },
+  { id: 'simmer', aliases: ['simmer', 'simmers', 'simmered', 'simmering'] },
+  { id: 'shape', aliases: ['shape', 'shapes', 'shaped', 'shaping'] },
+  { id: 'shred', aliases: ['shred', 'shreds', 'shredded', 'shredding'] },
+  { id: 'slice', aliases: ['slice', 'slices', 'sliced', 'slicing'] },
+  { id: 'stir', aliases: ['stir', 'stirs', 'stirred', 'stirring'] },
   {
     id: 'stir-fry',
-    title: 'Stir-fry',
     aliases: ['stir-fry', 'stir-fries', 'stir-fried', 'stir-frying'],
-    description:
-      'Cook small pieces quickly over high heat while continuously moving them through a lightly oiled pan or wok.',
   },
-  {
-    id: 'toss',
-    title: 'Toss',
-    aliases: ['toss', 'tosses', 'tossed', 'tossing'],
-    description:
-      'Lift and turn ingredients together gently so a sauce or seasoning coats them evenly.',
-  },
-  {
-    id: 'warm',
-    title: 'Warm',
-    aliases: ['warm', 'warms', 'warmed', 'warming'],
-    description:
-      'Heat food gently until it is pleasantly hot without substantially cooking or browning it.',
-  },
-  {
-    id: 'whisk',
-    title: 'Whisk',
-    aliases: ['whisk', 'whisks', 'whisked', 'whisking'],
-    description:
-      'Beat ingredients rapidly to combine them, smooth lumps, or incorporate air.',
-  },
+  { id: 'toss', aliases: ['toss', 'tosses', 'tossed', 'tossing'] },
+  { id: 'warm', aliases: ['warm', 'warms', 'warmed', 'warming'] },
+  { id: 'whisk', aliases: ['whisk', 'whisks', 'whisked', 'whisking'] },
 ];
 
+/**
+ * The sections of the cooking action wiki, with each section's photo credit.
+ * Titles, descriptions, photo descriptions and license names are in the
+ * catalog under `recipes.cookingActions`.
+ */
 const cookingActionSections = [
   {
     id: 'preparation',
-    title: 'Preparation',
-    description:
-      'Knife work and ingredient preparation before heat or mixing begins.',
+    messageKey: 'preparation',
     image: {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Chopping%20vegetables%20Our%20Community%20Place%20Harrisonburg%20VA%20April%202008.jpg?width=960',
-      alt: 'A cook chopping fresh vegetables on a cutting board.',
       creator: 'Artaxerxes',
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:Chopping_vegetables_Our_Community_Place_Harrisonburg_VA_April_2008.jpg',
-      license: 'CC BY-SA 3.0',
+      license: 'ccBySa3',
       licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0',
     },
     actionIds: [
@@ -835,16 +670,13 @@ const cookingActionSections = [
   },
   {
     id: 'mixing-and-dough',
-    title: 'Mixing & dough',
-    description:
-      'Ways to combine ingredients and build batters, mixtures, and doughs.',
+    messageKey: 'mixingAndDough',
     image: {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Kids%20Cooking%20%28Team%20Nutrition%29%20%2820210820-FNS-UNC-0026%29.jpg?width=960',
-      alt: 'A close-up view of eggs being whisked in a mixing bowl.',
       creator: 'USDAgov',
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:Kids_Cooking_(Team_Nutrition)_(20210820-FNS-UNC-0026).jpg',
-      license: 'Public domain',
+      license: 'publicDomain',
       licenseUrl: 'https://commons.wikimedia.org/wiki/Commons:Public_domain',
     },
     actionIds: [
@@ -861,16 +693,13 @@ const cookingActionSections = [
   },
   {
     id: 'stovetop-cooking',
-    title: 'Stovetop cooking',
-    description:
-      'Techniques that cook food directly on the hob, usually in a pan or pot.',
+    messageKey: 'stovetopCooking',
     image: {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cooking%20with%20a%20wok%20on%20an%20outdoor%20stove%205.jpg?width=960',
-      alt: 'Tomato and eggs cooking in a wok over an outdoor stove.',
       creator: 'Mx. Granger',
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:Cooking_with_a_wok_on_an_outdoor_stove_5.jpg',
-      license: 'CC0 1.0',
+      license: 'cc0',
       licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0',
     },
     actionIds: [
@@ -893,62 +722,50 @@ const cookingActionSections = [
   },
   {
     id: 'oven-cooking',
-    title: 'Oven cooking',
-    description:
-      'Methods and setup steps for cooking with enclosed, indirect heat.',
+    messageKey: 'ovenCooking',
     image: {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/A%20man%20baking%20bread%2001.jpg?width=960',
-      alt: 'A baker placing shaped bread into an oven.',
       creator: 'Creative Gurus',
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:A_man_baking_bread_01.jpg',
-      license: 'CC BY-SA 4.0',
+      license: 'ccBySa4',
       licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
     },
     actionIds: ['bake', 'preheat', 'roast'],
   },
   {
     id: 'finishing',
-    title: 'Finishing',
-    description:
-      'Final handling, seasoning, and resting steps that complete a dish.',
+    messageKey: 'finishing',
     image: {
       src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Man%20seasoning%20fried%20seafood.jpg?width=960',
-      alt: 'A cook seasoning freshly fried seafood.',
       creator: 'Ladislau Karèn Voutcaris',
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:Man_seasoning_fried_seafood.jpg',
-      license: 'CC BY-SA 4.0',
+      license: 'ccBySa4',
       licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
     },
     actionIds: ['fluff', 'season'],
   },
 ] as const;
 
-const cookingToolDescriptions: Record<string, string> = {
-  "chef's knife":
-    'A versatile, broad-bladed knife for chopping, slicing, dicing, and mincing.',
-  'cutting board':
-    'A stable work surface that protects counters and knife edges while preparing ingredients.',
-  'dutch oven':
-    'A heavy, lidded pot that retains heat well for braising, stewing, baking, and slow cooking.',
-  'food storage container':
-    'A sealable container for safely storing prepared ingredients, leftovers, and make-ahead meals.',
-  'frying pan':
-    'A shallow, wide pan for frying, searing, browning, and reducing liquids.',
-  'mixing bowl':
-    'A deep bowl with room to combine, whisk, fold, or toss ingredients without spilling.',
-  oven: 'An enclosed appliance that cooks food with controlled, indirect heat for baking and roasting.',
-  saucepan:
-    'A deep, handled pan for boiling, simmering, reheating, and making sauces.',
-  'slow cooker':
-    'A countertop appliance that cooks food gently over several hours with minimal attention.',
-  spatula:
-    'A flat utensil for lifting, turning, folding, scraping, and spreading food.',
-  whisk:
-    'A looped-wire utensil for beating air into ingredients and combining liquids smoothly.',
-  wok: 'A deep, rounded pan that concentrates heat for fast stir-frying, tossing, steaming, and frying.',
-};
+/**
+ * The catalog keys, under `recipes.cookingTools.descriptions`, of the curated
+ * descriptions for common tools, by normalized tool name.
+ */
+const cookingToolDescriptionKeys = {
+  "chef's knife": 'chefsKnife',
+  'cutting board': 'cuttingBoard',
+  'dutch oven': 'dutchOven',
+  'food storage container': 'foodStorageContainer',
+  'frying pan': 'fryingPan',
+  'mixing bowl': 'mixingBowl',
+  oven: 'oven',
+  saucepan: 'saucepan',
+  'slow cooker': 'slowCooker',
+  spatula: 'spatula',
+  whisk: 'whisk',
+  wok: 'wok',
+} as const;
 
 const cookingToolSectionOrder = [
   'Preparation',
@@ -959,18 +776,31 @@ const cookingToolSectionOrder = [
 ] as const;
 
 /**
- * Returns the wiki description of a tool: the curated description for its
+ * Shows the wiki description of a tool: the curated description for its
  * name, else its notes, else a generic sentence naming its category.
  */
-function cookingToolDescription(tool: CookingTool): string {
-  const curatedDescription = cookingToolDescriptions[normalizeName(tool.name)];
-  if (curatedDescription) {
-    return curatedDescription;
+function CookingToolDescription({ tool }: { tool: CookingTool }) {
+  const { t } = useTranslation();
+  const normalizedName = normalizeName(tool.name);
+  if (Object.hasOwn(cookingToolDescriptionKeys, normalizedName)) {
+    const key =
+      cookingToolDescriptionKeys[
+        normalizedName as keyof typeof cookingToolDescriptionKeys
+      ];
+    return <p>{t(`recipes.cookingTools.descriptions.${key}`)}</p>;
   }
   if (tool.notes.trim()) {
-    return tool.notes;
+    return <p translate="no">{tool.notes}</p>;
   }
-  return `A ${tool.category.toLocaleLowerCase()} tool in your cooking inventory.`;
+  return (
+    <p>
+      <Trans
+        i18nKey="recipes.cookingTools.genericDescription"
+        values={{ category: tool.category.toLocaleLowerCase() }}
+        components={{ category: <span translate="no" /> }}
+      />
+    </p>
+  );
 }
 
 /** Returns the element ID of a tool's entry on the cooking tools wiki. */
@@ -983,7 +813,7 @@ function cookingToolAnchor(toolId: string): string {
  *
  * @throws `Error` if no cooking action has the ID.
  */
-function cookingActionForId(id: string): CookingAction {
+function cookingActionForId(id: CookingActionId): CookingAction {
   const action = cookingActions.find((candidate) => candidate.id === id);
   if (!action) {
     throw new Error(`Unknown cooking action: ${id}`);
@@ -1145,16 +975,17 @@ function useCookingWikiNavigation() {
  * sections, with an index.
  */
 export function CookingActionsPage() {
+  const { t } = useTranslation();
   const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
 
   return (
     <>
       <PageHeader
-        title="Cooking action wiki"
+        title={t('recipes.cookingActions.title')}
         navigationPath="/cooking-actions"
       />
       <p className={styles.cookingActionsIntro}>
-        A quick reference for the techniques linked from recipe instructions.
+        {t('recipes.cookingActions.intro')}
       </p>
       <div className={styles.cookingActionsLayout}>
         <aside className={styles.cookingActionsIndex}>
@@ -1163,14 +994,16 @@ export function CookingActionsPage() {
             open={indexOpen}
             onToggle={(event) => setIndexOpen(event.currentTarget.open)}
           >
-            <summary>Cooking action index</summary>
-            <nav aria-label="Cooking action index">
-              <h2>On this page</h2>
+            <summary>{t('recipes.cookingActions.index')}</summary>
+            <nav aria-label={t('recipes.cookingActions.index')}>
+              <h2>{t('recipes.wiki.onThisPage')}</h2>
               {cookingActionSections.map((section) => (
                 <section key={section.id}>
                   <h3>
                     <Link to={`/cooking-actions#${section.id}`}>
-                      {section.title}
+                      {t(
+                        `recipes.cookingActions.sections.${section.messageKey}.title`
+                      )}
                     </Link>
                   </h3>
                   <ul>
@@ -1179,7 +1012,9 @@ export function CookingActionsPage() {
                       return (
                         <li key={action.id}>
                           <Link to={`/cooking-actions#${action.id}`}>
-                            {action.title}
+                            {t(
+                              `recipes.cookingActions.actions.${action.id}.title`
+                            )}
                           </Link>
                         </li>
                       );
@@ -1199,33 +1034,55 @@ export function CookingActionsPage() {
               key={section.id}
               tabIndex={-1}
             >
-              <h2 id={`${section.id}-title`}>{section.title}</h2>
+              <h2 id={`${section.id}-title`}>
+                {t(
+                  `recipes.cookingActions.sections.${section.messageKey}.title`
+                )}
+              </h2>
               <p className={styles.cookingActionSectionDescription}>
-                {section.description}
+                {t(
+                  `recipes.cookingActions.sections.${section.messageKey}.description`
+                )}
               </p>
               <figure className={styles.cookingActionFigure}>
                 <img
-                  alt={section.image.alt}
+                  alt={t(
+                    `recipes.cookingActions.sections.${section.messageKey}.imageAlt`
+                  )}
                   loading="lazy"
                   src={section.image.src}
                 />
                 <figcaption>
-                  Photo by{' '}
-                  <a
-                    href={section.image.sourceUrl}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {section.image.creator}
-                  </a>{' '}
-                  via Wikimedia Commons ·{' '}
-                  <a
-                    href={section.image.licenseUrl}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {section.image.license}
-                  </a>
+                  <Trans
+                    i18nKey="recipes.cookingActions.photoCredit"
+                    values={{
+                      creator: section.image.creator,
+                      license: t(
+                        `recipes.cookingActions.licenses.${section.image.license}`
+                      ),
+                    }}
+                    components={{
+                      creatorAnchor: (
+                        <a
+                          href={section.image.sourceUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                          translate="no"
+                        >
+                          {section.image.creator}
+                        </a>
+                      ),
+                      licenseAnchor: (
+                        <a
+                          href={section.image.licenseUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {section.image.license}
+                        </a>
+                      ),
+                    }}
+                  />
                 </figcaption>
               </figure>
               <div className={styles.cookingActionItems}>
@@ -1238,9 +1095,13 @@ export function CookingActionsPage() {
                       key={action.id}
                     >
                       <h3 id={action.id} tabIndex={-1}>
-                        {action.title}
+                        {t(`recipes.cookingActions.actions.${action.id}.title`)}
                       </h3>
-                      <p>{action.description}</p>
+                      <p>
+                        {t(
+                          `recipes.cookingActions.actions.${action.id}.description`
+                        )}
+                      </p>
                     </section>
                   );
                 })}
@@ -1264,6 +1125,8 @@ interface CookingToolsWikiPageProps {
  * with an index.
  */
 export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
+  const { t } = useTranslation();
+  const formatters = useFormatters();
   const { indexOpen, setIndexOpen } = useCookingWikiNavigation();
   const sections = useMemo(() => {
     const byCategory = new Map<string, CookingTool[]>();
@@ -1284,21 +1147,24 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
         id: `tool-section-${normalizeName(title).replace(/\s+/g, '-')}`,
         title,
         tools: [...categoryTools].sort((left, right) =>
-          left.name.localeCompare(right.name)
+          formatters.compare(left.name, right.name)
         ),
       }))
       .sort(
         (left, right) =>
           sectionRank(left.title) - sectionRank(right.title) ||
-          left.title.localeCompare(right.title)
+          formatters.compare(left.title, right.title)
       );
-  }, [tools]);
+  }, [formatters, tools]);
 
   return (
     <>
-      <PageHeader title="Cooking tools wiki" navigationPath="/cooking-tools" />
+      <PageHeader
+        title={t('recipes.cookingTools.title')}
+        navigationPath="/cooking-tools"
+      />
       <p className={styles.cookingActionsIntro}>
-        A quick reference for the equipment linked from recipe instructions.
+        {t('recipes.cookingTools.intro')}
       </p>
       <div className={styles.cookingActionsLayout}>
         <aside className={styles.cookingActionsIndex}>
@@ -1307,19 +1173,19 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
             open={indexOpen}
             onToggle={(event) => setIndexOpen(event.currentTarget.open)}
           >
-            <summary>Cooking tools index</summary>
-            <nav aria-label="Cooking tools index">
-              <h2>On this page</h2>
+            <summary>{t('recipes.cookingTools.index')}</summary>
+            <nav aria-label={t('recipes.cookingTools.index')}>
+              <h2>{t('recipes.wiki.onThisPage')}</h2>
               {sections.map((section) => (
                 <section key={section.id}>
-                  <h3>
+                  <h3 translate="no">
                     <Link to={`/cooking-tools#${section.id}`}>
                       {section.title}
                     </Link>
                   </h3>
                   <ul>
                     {section.tools.map((tool) => (
-                      <li key={tool.id}>
+                      <li key={tool.id} translate="no">
                         <Link
                           to={`/cooking-tools#${cookingToolAnchor(tool.id)}`}
                         >
@@ -1342,7 +1208,9 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
               key={section.id}
               tabIndex={-1}
             >
-              <h2 id={`${section.id}-title`}>{section.title}</h2>
+              <h2 id={`${section.id}-title`} translate="no">
+                {section.title}
+              </h2>
               <div className={styles.cookingActionItems}>
                 {section.tools.map((tool) => (
                   <section
@@ -1350,10 +1218,14 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
                     className={styles.cookingAction}
                     key={tool.id}
                   >
-                    <h3 id={cookingToolAnchor(tool.id)} tabIndex={-1}>
+                    <h3
+                      id={cookingToolAnchor(tool.id)}
+                      tabIndex={-1}
+                      translate="no"
+                    >
                       {tool.name}
                     </h3>
-                    <p>{cookingToolDescription(tool)}</p>
+                    <CookingToolDescription tool={tool} />
                   </section>
                 ))}
               </div>
@@ -1366,8 +1238,10 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
 }
 
 /** Props for {@link DiscoveryPage}. */
-interface DiscoveryPageProps
-  extends Pick<RecipesPageProps, 'ingredients' | 'recipes' | 'recipeBooks'> {
+interface DiscoveryPageProps extends Pick<
+  RecipesPageProps,
+  'ingredients' | 'recipes' | 'recipeBooks'
+> {
   /** Called when the user adds an ingredient to their kitchen, with its ID. */
   onAddIngredient: (id: string) => Promise<void>;
   /** Called when the user adds a library recipe, with the recipe's ID. */
@@ -1387,12 +1261,17 @@ export function DiscoveryPage({
   onAddIngredient,
   onAddRecipe,
 }: DiscoveryPageProps) {
+  const { t } = useTranslation();
+  const successMessageId = useId();
   const [addingIngredientId, setAddingIngredientId] = useState<string>();
   const [addingRecipeId, setAddingRecipeId] = useState<string>();
   const [hiddenIngredientIds, setHiddenIngredientIds] = useState<string[]>([]);
   const [hiddenRecipeIds, setHiddenRecipeIds] = useState<string[]>([]);
   const [error, setError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState<{
+    kind: 'recipe' | 'ingredient';
+    name: string;
+  }>();
   const discoveryRecipes = useMemo(() => {
     const collectedBookIds = new Set(
       recipeBooks.filter((book) => book.inCollection).map((book) => book.id)
@@ -1428,10 +1307,12 @@ export function DiscoveryPage({
     try {
       await onAddRecipe(recipe.id);
       setHiddenRecipeIds((current) => [...current, recipe.id]);
-      setSuccessMessage(`${recipe.title} was added to your recipes.`);
+      setSuccessMessage({ kind: 'recipe', name: recipe.title });
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Unable to add the recipe.'
+        caught instanceof Error
+          ? caught.message
+          : t('recipes.discovery.addRecipeError')
       );
     } finally {
       setAddingRecipeId(undefined);
@@ -1444,12 +1325,12 @@ export function DiscoveryPage({
     try {
       await onAddIngredient(ingredient.id);
       setHiddenIngredientIds((current) => [...current, ingredient.id]);
-      setSuccessMessage(`${ingredient.name} was added to your kitchen.`);
+      setSuccessMessage({ kind: 'ingredient', name: ingredient.name });
     } catch (caught) {
       setError(
         caught instanceof Error
           ? caught.message
-          : 'Unable to add the ingredient.'
+          : t('recipes.discovery.addIngredientError')
       );
     } finally {
       setAddingIngredientId(undefined);
@@ -1458,7 +1339,10 @@ export function DiscoveryPage({
 
   return (
     <>
-      <PageHeader title="Discovery" navigationPath="/discovery" />
+      <PageHeader
+        title={t('recipes.discovery.title')}
+        navigationPath="/discovery"
+      />
       {error ? (
         <p className={styles.discoveryError} role="alert">
           {error}
@@ -1473,11 +1357,11 @@ export function DiscoveryPage({
           id="discovery-recipes-title"
         >
           <ChefHat aria-hidden="true" size={22} />
-          Recipes to discover
+          {t('recipes.discovery.recipesTitle')}
         </h2>
         {discoveryRecipes.length > 0 ? (
           <div
-            aria-label="Recipes outside your library"
+            aria-label={t('recipes.discovery.recipesLabel')}
             className={styles.discoveryScroller}
             role="region"
           >
@@ -1494,7 +1378,9 @@ export function DiscoveryPage({
                     onClick={() => void addRecipe(recipe)}
                   >
                     <Plus aria-hidden="true" size={16} />
-                    {addingRecipeId === recipe.id ? 'Adding...' : 'Add'}
+                    {addingRecipeId === recipe.id
+                      ? t('recipes.discovery.adding')
+                      : t('recipes.discovery.add')}
                   </button>
                 }
               />
@@ -1502,8 +1388,8 @@ export function DiscoveryPage({
           </div>
         ) : (
           <div className="wm-empty-state">
-            <h3>No new recipes to discover</h3>
-            <p>Your recipe library already includes every available recipe.</p>
+            <h3>{t('recipes.discovery.noRecipesTitle')}</h3>
+            <p>{t('recipes.discovery.noRecipesMessage')}</p>
           </div>
         )}
       </section>
@@ -1516,11 +1402,11 @@ export function DiscoveryPage({
           id="discovery-ingredients-title"
         >
           <CookingPot aria-hidden="true" size={22} />
-          Ingredients to discover
+          {t('recipes.discovery.ingredientsTitle')}
         </h2>
         {discoveryIngredients.length > 0 ? (
           <div
-            aria-label="Ingredients outside your kitchen"
+            aria-label={t('recipes.discovery.ingredientsLabel')}
             className={styles.discoveryScroller}
             role="region"
           >
@@ -1539,9 +1425,19 @@ export function DiscoveryPage({
                     name={ingredient.name}
                   />
                   <div>
-                    <h3>{ingredient.name}</h3>
+                    <h3 translate="no">{ingredient.name}</h3>
                     <p>
-                      {ingredient.category} · {ingredient.location}
+                      <Trans
+                        i18nKey="recipes.discovery.ingredientMetadata"
+                        values={{
+                          category: ingredient.category,
+                          location: ingredient.location,
+                        }}
+                        components={{
+                          category: <span translate="no" />,
+                          location: <span translate="no" />,
+                        }}
+                      />
                     </p>
                   </div>
                 </Link>
@@ -1552,31 +1448,43 @@ export function DiscoveryPage({
                   onClick={() => void addIngredient(ingredient)}
                 >
                   <Plus aria-hidden="true" size={16} />
-                  {addingIngredientId === ingredient.id ? 'Adding...' : 'Add'}
+                  {addingIngredientId === ingredient.id
+                    ? t('recipes.discovery.adding')
+                    : t('recipes.discovery.add')}
                 </button>
               </article>
             ))}
           </div>
         ) : (
           <div className="wm-empty-state">
-            <h3>No new ingredients to discover</h3>
-            <p>Your kitchen already includes every available ingredient.</p>
+            <h3>{t('recipes.discovery.noIngredientsTitle')}</h3>
+            <p>{t('recipes.discovery.noIngredientsMessage')}</p>
           </div>
         )}
       </section>
       {successMessage ? (
         <div
-          aria-label={successMessage}
+          aria-labelledby={successMessageId}
           aria-live="polite"
           className="wm-toast wm-toast-success wm-toast-visible"
           role="status"
         >
-          {successMessage}
+          <span id={successMessageId}>
+            <Trans
+              i18nKey={
+                successMessage.kind === 'recipe'
+                  ? 'recipes.discovery.recipeAdded'
+                  : 'recipes.discovery.ingredientAdded'
+              }
+              values={{ name: successMessage.name }}
+              components={{ name: <span translate="no" /> }}
+            />
+          </span>
           <button
-            aria-label="Dismiss notification"
+            aria-label={t('recipes.discovery.dismissNotification')}
             className="wm-toast-dismiss"
             type="button"
-            onClick={() => setSuccessMessage('')}
+            onClick={() => setSuccessMessage(undefined)}
           >
             <X aria-hidden="true" size={18} />
           </button>
@@ -1607,6 +1515,8 @@ export function RecipeDetailPage({
     recipe?.servings ?? 1
   );
   const [bookNavigationCollapsed, setBookNavigationCollapsed] = useState(false);
+  const { t } = useTranslation();
+  const formatters = useFormatters();
 
   useEffect(() => {
     setRequestedServings(recipe?.servings ?? 1);
@@ -1616,17 +1526,20 @@ export function RecipeDetailPage({
     return (
       <>
         <Breadcrumbs
-          items={[{ label: 'Recipes', to: '/recipes' }, { label: 'Not found' }]}
+          items={[
+            { label: t('recipes.common.recipes'), to: '/recipes' },
+            { label: t('recipes.common.notFound') },
+          ]}
         />
         <div className="wm-empty-state">
           <BookOpen aria-hidden="true" size={32} />
-          <h1>Recipe not found</h1>
-          <p>This recipe may have been deleted.</p>
+          <h1>{t('recipes.detail.notFoundTitle')}</h1>
+          <p>{t('recipes.detail.notFoundMessage')}</p>
           <Link
             className="btn btn-sm btn-primary-neutral"
             to="/recipes/my-recipes"
           >
-            Back to recipes
+            {t('recipes.detail.backToRecipes')}
           </Link>
         </div>
       </>
@@ -1666,24 +1579,27 @@ export function RecipeDetailPage({
   );
   const breadcrumbItems = activeBook
     ? [
-        { label: 'Recipes', to: '/recipes' },
+        { label: t('recipes.common.recipes'), to: '/recipes' },
         {
-          label: activeBook.title,
+          label: <span translate="no">{activeBook.title}</span>,
           to: `/recipe-books/${encodeURIComponent(activeBook.id)}`,
         },
         ...(activeChapter
           ? [
               {
-                label: activeChapter.title,
+                label: <span translate="no">{activeChapter.title}</span>,
                 to: `/recipe-books/${encodeURIComponent(
                   activeBook.id
                 )}/chapters/${encodeURIComponent(activeChapter.id)}`,
               },
             ]
           : []),
-        { label: recipe.title },
+        { label: <span translate="no">{recipe.title}</span> },
       ]
-    : [{ label: 'Recipes', to: '/recipes' }, { label: recipe.title }];
+    : [
+        { label: t('recipes.common.recipes'), to: '/recipes' },
+        { label: <span translate="no">{recipe.title}</span> },
+      ];
 
   return (
     <>
@@ -1705,7 +1621,7 @@ export function RecipeDetailPage({
           >
             {bookNavigationCollapsed ? (
               <button
-                aria-label="Expand cookbook navigation"
+                aria-label={t('recipes.detail.expandBookNavigation')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setBookNavigationCollapsed(false)}
@@ -1715,9 +1631,9 @@ export function RecipeDetailPage({
             ) : (
               <>
                 <div className={styles.bookRecipeSidebarHeading}>
-                  <strong>{activeBook.title}</strong>
+                  <strong translate="no">{activeBook.title}</strong>
                   <button
-                    aria-label="Collapse cookbook navigation"
+                    aria-label={t('recipes.detail.collapseBookNavigation')}
                     className="btn btn-sm btn-secondary-neutral"
                     type="button"
                     onClick={() => setBookNavigationCollapsed(true)}
@@ -1725,10 +1641,14 @@ export function RecipeDetailPage({
                     <PanelLeftClose aria-hidden="true" size={18} />
                   </button>
                 </div>
-                <nav aria-label={`${activeBook.title} chapters and recipes`}>
+                <nav
+                  aria-label={t('recipes.detail.bookNavigationLabel', {
+                    title: activeBook.title,
+                  })}
+                >
                   {activeBook.chapters.map((chapter) => (
                     <section key={chapter.id}>
-                      <h2>
+                      <h2 translate="no">
                         <Link
                           to={`/recipe-books/${encodeURIComponent(
                             activeBook.id
@@ -1755,9 +1675,11 @@ export function RecipeDetailPage({
                                   recipeId
                                 )}?book=${encodeURIComponent(activeBook.id)}`}
                               >
-                                {linkedRecipe.title}
+                                <span translate="no">{linkedRecipe.title}</span>
                                 {chapter.pageNumbers[recipeId]
-                                  ? ` (p. ${chapter.pageNumbers[recipeId]})`
+                                  ? t('recipes.detail.pageSuffix', {
+                                      page: chapter.pageNumbers[recipeId],
+                                    })
                                   : ''}
                               </Link>
                             </li>
@@ -1773,11 +1695,18 @@ export function RecipeDetailPage({
         ) : null}
         <div className={styles.bookRecipeContent}>
           <PageHeader
-            eyebrow={match.cookable ? 'Ready to cook' : 'Recipe'}
-            title={recipe.title}
+            eyebrow={
+              match.cookable
+                ? t('recipes.detail.readyToCook')
+                : t('recipes.detail.eyebrow')
+            }
+            title={<span translate="no">{recipe.title}</span>}
             description={
-              recipe.description ||
-              'Follow the steps below to prepare this recipe.'
+              recipe.description ? (
+                <span translate="no">{recipe.description}</span>
+              ) : (
+                t('recipes.detail.defaultDescription')
+              )
             }
             navigationPath="/recipes"
             action={
@@ -1787,7 +1716,7 @@ export function RecipeDetailPage({
                   to={`/meal-plan?recipe=${encodeURIComponent(recipe.id)}`}
                 >
                   <CalendarPlus aria-hidden="true" size={16} />
-                  Add to meal plan
+                  {t('recipes.detail.addToMealPlan')}
                 </Link>
                 <button
                   aria-pressed={recipe.favorite}
@@ -1802,14 +1731,16 @@ export function RecipeDetailPage({
                     fill={recipe.favorite ? 'currentColor' : 'none'}
                     size={16}
                   />
-                  {recipe.favorite ? 'Favorited' : 'Favorite'}
+                  {recipe.favorite
+                    ? t('recipes.detail.favorited')
+                    : t('recipes.detail.favorite')}
                 </button>
                 <Link
                   className="btn btn-sm btn-primary-neutral"
                   to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
                 >
                   <Pencil aria-hidden="true" size={16} />
-                  Edit recipe
+                  {t('recipes.detail.editRecipe')}
                 </Link>
                 <span
                   className={`${styles.recipeStatusBadge} ${
@@ -1822,7 +1753,9 @@ export function RecipeDetailPage({
                   ) : (
                     <XCircle aria-hidden="true" size={16} />
                   )}
-                  {match.cookable ? 'Ready to cook' : 'Not ready to cook'}
+                  {match.cookable
+                    ? t('recipes.detail.readyToCook')
+                    : t('recipes.detail.notReadyToCook')}
                 </span>
               </div>
             }
@@ -1834,19 +1767,21 @@ export function RecipeDetailPage({
               variant="detail"
             />
             <section className={`${styles.recipeMetadata} wm-card`}>
-              <h2>Recipe details</h2>
+              <h2>{t('recipes.detail.recipeDetails')}</h2>
               <dl>
                 <div>
-                  <dt>Category</dt>
-                  <dd>{recipe.category}</dd>
+                  <dt>{t('recipes.detail.category')}</dt>
+                  <dd translate="no">{recipe.category}</dd>
                 </div>
                 <div>
-                  <dt>Serves</dt>
+                  <dt>{t('recipes.detail.serves')}</dt>
                   <dd>
                     <label className={styles.servingControl}>
-                      <span className="sr-only">Servings to make</span>
+                      <span className="sr-only">
+                        {t('recipes.detail.servingsToMake')}
+                      </span>
                       <input
-                        aria-label="Servings to make"
+                        aria-label={t('recipes.detail.servingsToMake')}
                         min="1"
                         step="1"
                         type="number"
@@ -1857,32 +1792,50 @@ export function RecipeDetailPage({
                           )
                         }
                       />
-                      {requestedServings === 1 ? 'person' : 'people'}
+                      {t('recipes.detail.people', {
+                        count: requestedServings,
+                      })}
                     </label>
                   </dd>
                 </div>
                 <div>
-                  <dt>Prep time</dt>
-                  <dd>{recipe.prepTimeMinutes} min</dd>
-                </div>
-                <div>
-                  <dt>Cook time</dt>
-                  <dd>{recipe.cookTimeMinutes} min</dd>
-                </div>
-                <div>
-                  <dt>Total time</dt>
-                  <dd>{recipeTotalTimeMinutes(recipe)} min</dd>
-                </div>
-                <div>
-                  <dt>Estimated cost</dt>
+                  <dt>{t('recipes.detail.prepTime')}</dt>
                   <dd>
-                    {recipeCost(recipe, requestedServings)} (
-                    {currencyFormatter.format(recipe.estimatedCostPerServing)}{' '}
-                    per serving)
+                    {t('recipes.common.minutes', {
+                      minutes: recipe.prepTimeMinutes,
+                    })}
                   </dd>
                 </div>
                 <div>
-                  <dt>Tags</dt>
+                  <dt>{t('recipes.detail.cookTime')}</dt>
+                  <dd>
+                    {t('recipes.common.minutes', {
+                      minutes: recipe.cookTimeMinutes,
+                    })}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('recipes.detail.totalTime')}</dt>
+                  <dd>
+                    {t('recipes.common.minutes', {
+                      minutes: recipeTotalTimeMinutes(recipe),
+                    })}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('recipes.detail.estimatedCost')}</dt>
+                  <dd>
+                    {t('recipes.detail.costWithPerServing', {
+                      cost: recipeCost(formatters, recipe, requestedServings),
+                      perServing: formatters.formatNumber(
+                        recipe.estimatedCostPerServing,
+                        recipeCurrencyOptions
+                      ),
+                    })}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('recipes.detail.tags')}</dt>
                   <dd>
                     <TagLinks tags={recipe.tags} />
                   </dd>
@@ -1896,7 +1849,9 @@ export function RecipeDetailPage({
                 aria-labelledby="recipe-ingredients"
                 className={styles.requirementSection}
               >
-                <h2 id="recipe-ingredients">Ingredients</h2>
+                <h2 id="recipe-ingredients">
+                  {t('recipes.detail.ingredients')}
+                </h2>
                 <ul className={styles.requirementList}>
                   {recipeIngredients.map(({ ingredientId, optional }) => {
                     const ingredient = ingredientLookup.get(ingredientId);
@@ -1908,22 +1863,29 @@ export function RecipeDetailPage({
                           requestedServings
                         )
                       : undefined;
-                    const name = ingredient?.name ?? 'Deleted item';
+                    const name =
+                      ingredient?.name ?? t('recipes.detail.deletedItem');
                     const quantityStatus = ingredient
                       ? ingredientQuantityStatus(ingredient)
                       : 'unknown';
                     return (
                       <li
-                        aria-label={`${name} (${
-                          optional ? 'optional' : 'required'
-                        })`}
+                        aria-label={
+                          optional
+                            ? t('recipes.detail.optionalIngredientLabel', {
+                                name,
+                              })
+                            : t('recipes.detail.requiredIngredientLabel', {
+                                name,
+                              })
+                        }
                         className={`${styles.ingredientCard} wm-card`}
                         key={`${
                           optional ? 'optional' : 'required'
                         }-${ingredientId}`}
                       >
                         <div className={styles.requirementHeading}>
-                          <h3>
+                          <h3 translate={ingredient ? 'no' : undefined}>
                             {ingredient ? (
                               <Link
                                 to={`/ingredients/${encodeURIComponent(
@@ -1938,7 +1900,9 @@ export function RecipeDetailPage({
                           </h3>
                           <div className={styles.requirementBadges}>
                             <span className="wm-badge">
-                              {optional ? 'Optional' : 'Required'}
+                              {optional
+                                ? t('recipes.detail.optional')
+                                : t('recipes.detail.required')}
                             </span>
                             <span
                               className={`${styles.availabilityBadge} ${
@@ -1948,8 +1912,8 @@ export function RecipeDetailPage({
                               }`}
                             >
                               {ingredient && ingredientIsInStock(ingredient)
-                                ? 'Available'
-                                : 'Not available'}
+                                ? t('recipes.detail.available')
+                                : t('recipes.detail.notAvailable')}
                             </span>
                             {quantityStatus !== 'known' ? (
                               <span
@@ -1960,42 +1924,59 @@ export function RecipeDetailPage({
                                 }`}
                               >
                                 {quantityStatus === 'low'
-                                  ? 'Low quantity'
-                                  : 'Quantity unknown'}
+                                  ? t('recipes.detail.lowQuantity')
+                                  : t('recipes.detail.quantityUnknown')}
                               </span>
                             ) : null}
                           </div>
                         </div>
                         <dl>
                           <div>
-                            <dt>Quantity</dt>
+                            <dt>{t('recipes.detail.quantity')}</dt>
                             <dd>
-                              {scaledAmount
-                                ? `${scaledAmount.quantity} ${scaledAmount.unit}`
-                                : 'Not specified'}
+                              {scaledAmount ? (
+                                <Trans
+                                  i18nKey="recipes.detail.amount"
+                                  values={{
+                                    quantity: formatters.formatNumber(
+                                      scaledAmount.quantity
+                                    ),
+                                    unit: scaledAmount.unit,
+                                  }}
+                                  components={{ unit: <span translate="no" /> }}
+                                />
+                              ) : (
+                                t('recipes.detail.notSpecified')
+                              )}
                             </dd>
                           </div>
                           <div>
-                            <dt>Estimated cost</dt>
+                            <dt>{t('recipes.detail.estimatedCost')}</dt>
                             <dd>
                               {scaledAmount
-                                ? currencyFormatter.format(
-                                    scaledAmount.estimatedCost
+                                ? formatters.formatNumber(
+                                    scaledAmount.estimatedCost,
+                                    recipeCurrencyOptions
                                   )
-                                : 'Not specified'}
+                                : t('recipes.detail.notSpecified')}
                             </dd>
                           </div>
                         </dl>
                         {ingredient ? (
                           <Link
-                            aria-label={`Add to shopping list: ${name}`}
+                            aria-label={t(
+                              'recipes.detail.addToShoppingListLabel',
+                              {
+                                name,
+                              }
+                            )}
                             className="btn btn-sm btn-secondary-neutral"
                             to={`/meal-plan?ingredient=${encodeURIComponent(
                               ingredient.id
                             )}`}
                           >
                             <ShoppingCart aria-hidden="true" size={15} />
-                            Add to shopping list
+                            {t('recipes.detail.addToShoppingList')}
                           </Link>
                         ) : null}
                       </li>
@@ -2008,20 +1989,26 @@ export function RecipeDetailPage({
                 aria-labelledby="recipe-required-tools"
                 className={styles.requirementSection}
               >
-                <h2 id="recipe-required-tools">Required tools</h2>
+                <h2 id="recipe-required-tools">
+                  {t('recipes.detail.requiredTools')}
+                </h2>
                 {recipe.requiredToolIds.length > 0 ? (
                   <ul className={styles.requirementList}>
                     {recipe.requiredToolIds.map((toolId) => {
                       const tool = toolLookup.get(toolId);
-                      const name = tool?.name ?? 'Deleted item';
+                      const name =
+                        tool?.name ?? t('recipes.detail.deletedItem');
                       return (
                         <li
-                          aria-label={name}
+                          aria-labelledby={`recipe-tool-${toolId}`}
                           className={`${styles.toolCard} wm-card`}
                           key={toolId}
                         >
                           <div className={styles.requirementHeading}>
-                            <h3>
+                            <h3
+                              id={`recipe-tool-${toolId}`}
+                              translate={tool ? 'no' : undefined}
+                            >
                               {tool ? (
                                 <Link
                                   to={`/tools/${encodeURIComponent(tool.id)}`}
@@ -2039,7 +2026,9 @@ export function RecipeDetailPage({
                                   : styles.unavailable
                               }`}
                             >
-                              {tool?.owned ? 'Owned' : 'Not owned'}
+                              {tool?.owned
+                                ? t('recipes.detail.owned')
+                                : t('recipes.detail.notOwned')}
                             </span>
                           </div>
                         </li>
@@ -2047,15 +2036,15 @@ export function RecipeDetailPage({
                     })}
                   </ul>
                 ) : (
-                  <p>No tools required.</p>
+                  <p>{t('recipes.detail.noToolsRequired')}</p>
                 )}
               </section>
             </div>
             <section className="wm-card">
-              <h2>Instructions</h2>
+              <h2>{t('recipes.detail.instructions')}</h2>
               <ol>
                 {recipe.instructions.map((instruction, index) => (
-                  <li key={`${recipe.id}-instruction-${index}`}>
+                  <li key={`${recipe.id}-instruction-${index}`} translate="no">
                     {instructionWithLinks(
                       instruction,
                       recipe,
@@ -2110,6 +2099,7 @@ export function RecipesDashboard({
   RecipesPageProps,
   'recipes' | 'recipeBooks' | 'ingredients' | 'tools'
 >) {
+  const { t } = useTranslation();
   const recipeMatches = recipes.map((recipe) => ({
     recipe,
     match: evaluateRecipe(recipe, ingredients, tools),
@@ -2132,33 +2122,41 @@ export function RecipesDashboard({
 
   return (
     <>
-      <PageHeader title="Recipes" navigationPath="/recipes" />
-      <section aria-label="Recipes overview" className={styles.recipeDashboard}>
+      <PageHeader
+        title={t('recipes.common.recipes')}
+        navigationPath="/recipes"
+      />
+      <section
+        aria-label={t('recipes.dashboard.overviewLabel')}
+        className={styles.recipeDashboard}
+      >
         <Link
           className={`wm-card ${styles.recipeDashboardCard}`}
           to="/recipes/my-recipes"
         >
           <div className={styles.recipeDashboardCardTitle}>
             <BookOpen aria-hidden="true" size={24} />
-            <h2>My Recipes</h2>
+            <h2>{t('recipes.common.myRecipes')}</h2>
           </div>
           <span>
-            {recipes.length} total {recipes.length === 1 ? 'recipe' : 'recipes'}
+            {t('recipes.dashboard.totalRecipes', { count: recipes.length })}
           </span>
           <div className={styles.recipeDashboardDetails}>
             <span className={styles.recipeDashboardMetric}>
               <strong>{readyRecipeCount}</strong>
-              ready to cook
+              {t('recipes.dashboard.readyToCook', { count: readyRecipeCount })}
             </span>
             <span className={styles.recipeDashboardMetric}>
               <strong>{ingredientMatchCount}</strong>
               <span className={styles.recipeDashboardMetricLabel}>
-                almost ready
+                {t('recipes.dashboard.almostReady', {
+                  count: ingredientMatchCount,
+                })}
                 <span
-                  aria-label="Almost ready means at least 70% of required ingredients are in stock."
+                  aria-label={t('recipes.dashboard.almostReadyLabel')}
                   className={styles.recipeDashboardInfo}
                   role="img"
-                  title="At least 70% of required ingredients are in stock."
+                  title={t('recipes.dashboard.almostReadyHint')}
                 >
                   <Info aria-hidden="true" size={15} />
                 </span>
@@ -2166,7 +2164,7 @@ export function RecipesDashboard({
             </span>
             <span className={styles.recipeDashboardMetric}>
               <strong>{favoriteRecipeCount}</strong>
-              favorites
+              {t('recipes.dashboard.favorites', { count: favoriteRecipeCount })}
             </span>
           </div>
         </Link>
@@ -2176,12 +2174,18 @@ export function RecipesDashboard({
         >
           <div className={styles.recipeDashboardCardTitle}>
             <Library aria-hidden="true" size={24} />
-            <h2>Cookbooks</h2>
+            <h2>{t('recipes.common.cookbooks')}</h2>
           </div>
           <strong>{cookbookCount}</strong>
-          <span>{cookbookCount === 1 ? 'cookbook' : 'cookbooks'}</span>
+          <span>
+            {t('recipes.dashboard.cookbooks', { count: cookbookCount })}
+          </span>
           <div className={styles.recipeDashboardDetails}>
-            <span>{libraryBookCount} available in the library</span>
+            <span>
+              {t('recipes.dashboard.availableInLibrary', {
+                count: libraryBookCount,
+              })}
+            </span>
           </div>
         </Link>
       </section>
@@ -2189,27 +2193,33 @@ export function RecipesDashboard({
   );
 }
 
-const myRecipesPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
-  { id: 'ready', label: 'Ready to cook' },
-  { id: 'all', label: 'All recipes' },
-  { id: 'favorites', label: 'Favorites' },
+/** The tabs of the My Recipes page; labels are under `recipes.list.tabs`. */
+const myRecipesPageTabs: Array<{ id: RecipesPageTab }> = [
+  { id: 'ready' },
+  { id: 'all' },
+  { id: 'favorites' },
 ];
 
-const cookbookPageTabs: Array<{ id: RecipesPageTab; label: string }> = [
-  { id: 'cookbooks', label: 'Cookbooks' },
-  { id: 'library', label: 'Cookbook library' },
+/** The tabs of the Cookbooks page; labels are under `recipes.list.tabs`. */
+const cookbookPageTabs: Array<{ id: RecipesPageTab }> = [
+  { id: 'cookbooks' },
+  { id: 'library' },
 ];
 
 /**
  * Returns the group labels a recipe is listed under, or an empty array when
  * `groupBy` is `'none'`.
  */
-function recipeGroupLabels(recipe: Recipe, groupBy: RecipeGroupBy): string[] {
+function recipeGroupLabels(
+  recipe: Recipe,
+  groupBy: RecipeGroupBy,
+  untaggedLabel: string
+): string[] {
   if (groupBy === 'category') {
     return [recipe.category];
   }
   if (groupBy === 'tag') {
-    return recipe.tags.length > 0 ? recipe.tags : ['Untagged'];
+    return recipe.tags.length > 0 ? recipe.tags : [untaggedLabel];
   }
   return [];
 }
@@ -2234,6 +2244,9 @@ export function RecipesPage({
   onCreateBook,
   mode = 'recipes',
 }: RecipesPageProps) {
+  const { t } = useTranslation();
+  const formatters = useFormatters();
+  const untaggedLabel = t('recipes.list.untagged');
   const [query, setQuery] = useState('');
   const [timeFilter, setTimeFilter] = useState<RecipeTimeFilter>('total');
   const [maximumTime, setMaximumTime] = useState('');
@@ -2298,8 +2311,8 @@ export function RecipesPage({
     activePageTab === 'ready'
       ? readyRecipes
       : activePageTab === 'favorites'
-      ? recipes.filter((recipe) => recipe.favorite)
-      : recipes;
+        ? recipes.filter((recipe) => recipe.favorite)
+        : recipes;
   const isRecipeTab =
     activePageTab === 'ready' ||
     activePageTab === 'all' ||
@@ -2347,17 +2360,23 @@ export function RecipesPage({
               (id) => ingredientNames.get(id) ?? ''
             ),
             ...recipe.requiredToolIds.map((id) => toolNames.get(id) ?? ''),
-            `${recipe.prepTimeMinutes} min prep`,
-            `${recipe.cookTimeMinutes} min cook`,
-            `${recipeTotalTimeMinutes(recipe)} min total`,
+            t('recipes.list.searchPrepTime', {
+              minutes: recipe.prepTimeMinutes,
+            }),
+            t('recipes.list.searchCookTime', {
+              minutes: recipe.cookTimeMinutes,
+            }),
+            t('recipes.list.searchTotalTime', {
+              minutes: recipeTotalTimeMinutes(recipe),
+            }),
           ].join(' ')
         ).includes(normalizedQuery);
       const recipeTime =
         timeFilter === 'prep'
           ? recipe.prepTimeMinutes
           : timeFilter === 'cook'
-          ? recipe.cookTimeMinutes
-          : recipeTotalTimeMinutes(recipe);
+            ? recipe.cookTimeMinutes
+            : recipeTotalTimeMinutes(recipe);
       return (
         matchesQuery && (!hasMaximumTime || recipeTime <= parsedMaximumTime)
       );
@@ -2367,6 +2386,7 @@ export function RecipesPage({
     ingredientNames,
     maximumTime,
     query,
+    t,
     timeFilter,
     toolNames,
   ]);
@@ -2377,11 +2397,11 @@ export function RecipesPage({
         : [
             ...new Set(
               displayedRecipes.flatMap((recipe) =>
-                recipeGroupLabels(recipe, groupBy)
+                recipeGroupLabels(recipe, groupBy, untaggedLabel)
               )
             ),
-          ].sort((left, right) => left.localeCompare(right)),
-    [displayedRecipes, groupBy]
+          ].sort((left, right) => formatters.compare(left, right)),
+    [displayedRecipes, formatters, groupBy, untaggedLabel]
   );
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
   const recipeGroups = useMemo(() => {
@@ -2390,7 +2410,7 @@ export function RecipesPage({
         .map((label) => ({
           label,
           recipes: filteredRecipes.filter((recipe) =>
-            recipeGroupLabels(recipe, groupBy).includes(label)
+            recipeGroupLabels(recipe, groupBy, untaggedLabel).includes(label)
           ),
         }))
         .filter((group) => group.recipes.length > 0);
@@ -2404,13 +2424,22 @@ export function RecipesPage({
         {
           label: '',
           recipes: filteredRecipes.filter((recipe) =>
-            recipeGroupLabels(recipe, groupBy).includes(activeGroup)
+            recipeGroupLabels(recipe, groupBy, untaggedLabel).includes(
+              activeGroup
+            )
           ),
         },
       ];
     }
     return [{ label: '', recipes: filteredRecipes }];
-  }, [activeGroup, filteredRecipes, groupBy, groupPresentation, groupValues]);
+  }, [
+    activeGroup,
+    filteredRecipes,
+    groupBy,
+    groupPresentation,
+    groupValues,
+    untaggedLabel,
+  ]);
 
   function handleTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -2421,10 +2450,9 @@ export function RecipesPage({
     }
     const currentIndex = tabGroups.indexOf(tabGroup);
     let nextIndex: number | undefined;
-    if (event.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % tabGroups.length;
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex = (currentIndex - 1 + tabGroups.length) % tabGroups.length;
+    const step = inlineArrowStep(event.key, event.currentTarget);
+    if (step !== 0) {
+      nextIndex = (currentIndex + step + tabGroups.length) % tabGroups.length;
     } else if (event.key === 'Home') {
       nextIndex = 0;
     } else if (event.key === 'End') {
@@ -2445,24 +2473,35 @@ export function RecipesPage({
     <>
       <Breadcrumbs
         items={[
-          { label: 'Recipes', to: '/recipes' },
-          { label: mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes' },
+          { label: t('recipes.common.recipes'), to: '/recipes' },
+          {
+            label:
+              mode === 'cookbooks'
+                ? t('recipes.common.cookbooks')
+                : t('recipes.common.myRecipes'),
+          },
         ]}
       />
       <PageHeader
-        title={mode === 'cookbooks' ? 'Cookbooks' : 'My Recipes'}
+        title={
+          mode === 'cookbooks'
+            ? t('recipes.common.cookbooks')
+            : t('recipes.common.myRecipes')
+        }
         navigationPath={
           mode === 'cookbooks' ? '/recipes/cookbooks' : '/recipes/my-recipes'
         }
         action={
           mode === 'recipes' ? (
             <Link
-              aria-label="New recipe"
+              aria-label={t('recipes.list.newRecipe')}
               className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
               to="/recipes/new"
             >
               <Plus aria-hidden="true" size={18} />
-              <span className="wm-mobile-action-label">New recipe</span>
+              <span className="wm-mobile-action-label">
+                {t('recipes.list.newRecipe')}
+              </span>
             </Link>
           ) : undefined
         }
@@ -2472,17 +2511,17 @@ export function RecipesPage({
         {isRecipeTab ? (
           <label className={styles.recipeSearch}>
             <Search aria-hidden="true" size={18} />
-            <span className="sr-only">Search recipes</span>
+            <span className="sr-only">{t('recipes.list.searchRecipes')}</span>
             <input
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Search recipes"
+              placeholder={t('recipes.list.searchRecipes')}
             />
           </label>
         ) : null}
         <button
           ref={filterToggleRef}
-          aria-label="Filters"
+          aria-label={t('recipes.list.filters')}
           aria-controls="recipe-filter-controls"
           aria-expanded={filtersExpanded}
           className={`btn btn-sm btn-secondary-neutral ${styles.filterToggle}`}
@@ -2490,11 +2529,13 @@ export function RecipesPage({
           onClick={() => setFiltersExpanded((current) => !current)}
         >
           <SlidersHorizontal aria-hidden="true" size={18} />
-          <span className={styles.filterToggleLabel}>Filters</span>
+          <span className={styles.filterToggleLabel}>
+            {t('recipes.list.filters')}
+          </span>
         </button>
         {filtersExpanded ? (
           <button
-            aria-label="Dismiss filters"
+            aria-label={t('recipes.list.dismissFilters')}
             className={styles.recipeFilterScrim}
             type="button"
             onClick={() => {
@@ -2504,16 +2545,16 @@ export function RecipesPage({
           />
         ) : null}
         <aside
-          aria-label="Recipe filters"
+          aria-label={t('recipes.list.recipeFilters')}
           className={`${styles.recipeFilterControls} ${
             filtersExpanded ? styles.recipeFilterControlsOpen : ''
           }`}
           id="recipe-filter-controls"
         >
           <div className={styles.recipeFilterHeader}>
-            <strong>Filters</strong>
+            <strong>{t('recipes.list.filters')}</strong>
             <button
-              aria-label="Close filters"
+              aria-label={t('recipes.list.closeFilters')}
               className={styles.recipeFilterClose}
               type="button"
               onClick={() => {
@@ -2525,7 +2566,7 @@ export function RecipesPage({
             </button>
           </div>
           <div
-            aria-label="Recipe sections"
+            aria-label={t('recipes.list.recipeSections')}
             className={styles.pageTabs}
             role="tablist"
           >
@@ -2544,7 +2585,7 @@ export function RecipesPage({
                   setFiltersExpanded(false);
                 }}
               >
-                {tab.label}
+                {t(`recipes.list.tabs.${tab.id}`)}
                 <span aria-hidden="true" className="wm-badge">
                   {pageTabCounts[tab.id]}
                 </span>
@@ -2554,21 +2595,21 @@ export function RecipesPage({
           {isRecipeTab ? (
             <div className={styles.recipeDetailedFilters}>
               <label className={styles.groupSelect}>
-                Time
+                {t('recipes.list.time')}
                 <select
-                  aria-label="Recipe time type"
+                  aria-label={t('recipes.list.timeType')}
                   value={timeFilter}
                   onChange={(event) =>
                     setTimeFilter(event.currentTarget.value as RecipeTimeFilter)
                   }
                 >
-                  <option value="prep">Prep time</option>
-                  <option value="cook">Cook time</option>
-                  <option value="total">Total time</option>
+                  <option value="prep">{t('recipes.list.prepTime')}</option>
+                  <option value="cook">{t('recipes.list.cookTime')}</option>
+                  <option value="total">{t('recipes.list.totalTime')}</option>
                 </select>
               </label>
               <label className={styles.groupSelect}>
-                Maximum minutes
+                {t('recipes.list.maximumMinutes')}
                 <input
                   className={styles.timeLimit}
                   min="0"
@@ -2581,12 +2622,12 @@ export function RecipesPage({
                 />
               </label>
               <div
-                aria-label="Recipe view options"
+                aria-label={t('recipes.list.viewOptions')}
                 className={styles.viewOptions}
                 role="group"
               >
                 <button
-                  aria-label="Grid view"
+                  aria-label={t('recipes.list.gridView')}
                   aria-pressed={viewMode === 'tiles'}
                   className="btn btn-sm btn-secondary-neutral"
                   type="button"
@@ -2595,7 +2636,7 @@ export function RecipesPage({
                   <LayoutGrid aria-hidden="true" size={18} />
                 </button>
                 <button
-                  aria-label="List view"
+                  aria-label={t('recipes.list.listView')}
                   aria-pressed={viewMode === 'list'}
                   className="btn btn-sm btn-secondary-neutral"
                   type="button"
@@ -2606,18 +2647,24 @@ export function RecipesPage({
                 <label
                   className={`${styles.groupSelect} ${styles.groupSelectButton}`}
                 >
-                  <span className="sr-only">Group by</span>
+                  <span className="sr-only">{t('recipes.list.groupBy')}</span>
                   <select
-                    aria-label="Group by"
+                    aria-label={t('recipes.list.groupBy')}
                     value={groupBy}
                     onChange={(event) => {
                       setActiveGroup('all');
                       setGroupBy(event.currentTarget.value as RecipeGroupBy);
                     }}
                   >
-                    <option value="none">Group by: None</option>
-                    <option value="category">Group by: Category</option>
-                    <option value="tag">Group by: Tag</option>
+                    <option value="none">
+                      {t('recipes.list.groupByOptions.none')}
+                    </option>
+                    <option value="category">
+                      {t('recipes.list.groupByOptions.category')}
+                    </option>
+                    <option value="tag">
+                      {t('recipes.list.groupByOptions.tag')}
+                    </option>
                   </select>
                 </label>
                 {groupBy !== 'none' ? (
@@ -2628,7 +2675,7 @@ export function RecipesPage({
                       type="button"
                       onClick={() => setGroupPresentation('sections')}
                     >
-                      Grouped sections
+                      {t('recipes.list.groupedSections')}
                     </button>
                     <button
                       aria-pressed={groupPresentation === 'tabs'}
@@ -2639,7 +2686,7 @@ export function RecipesPage({
                         setGroupPresentation('tabs');
                       }}
                     >
-                      Tabs
+                      {t('recipes.list.tabsPresentation')}
                     </button>
                   </>
                 ) : null}
@@ -2649,7 +2696,10 @@ export function RecipesPage({
         </aside>
         {isRecipeTab ? (
           <span className={`wm-badge ${styles.recipeResultCount}`}>
-            {filteredRecipes.length} of {displayedRecipes.length} recipes
+            {t('recipes.list.resultCount', {
+              shown: filteredRecipes.length,
+              count: displayedRecipes.length,
+            })}
           </span>
         ) : null}
       </div>
@@ -2664,18 +2714,20 @@ export function RecipesPage({
         >
           <div className={styles.sectionHeading}>
             <div>
-              <p className="wm-eyebrow">Collections</p>
-              <h2 id="recipe-books-title">Cookbooks</h2>
+              <p className="wm-eyebrow">{t('recipes.list.collections')}</p>
+              <h2 id="recipe-books-title">{t('recipes.common.cookbooks')}</h2>
             </div>
             <div className={styles.headerActions}>
-              <span className="wm-badge">{collectedBooks.length} books</span>
+              <span className="wm-badge">
+                {t('recipes.list.bookCount', { count: collectedBooks.length })}
+              </span>
               <button
                 className="btn btn-sm btn-primary-neutral"
                 type="button"
                 onClick={() => setBookDialogOpen(true)}
               >
                 <Plus aria-hidden="true" size={18} />
-                Create cookbook
+                {t('recipes.list.createCookbook')}
               </button>
             </div>
           </div>
@@ -2693,33 +2745,45 @@ export function RecipesPage({
                     <PreviewImage
                       className={styles.bookCover}
                       imageUrl={book.coverImageUrl}
-                      name={`${book.title} cover`}
+                      name={t('recipes.common.coverName', {
+                        title: book.title,
+                      })}
                     />
                     <p className="wm-eyebrow">
                       {book.source === 'library'
-                        ? 'From the library'
-                        : 'Your book'}
+                        ? t('recipes.list.fromLibrary')
+                        : t('recipes.list.yourBook')}
                     </p>
-                    <h3>
+                    <h3 translate="no">
                       <Link to={`/recipe-books/${encodeURIComponent(book.id)}`}>
                         {book.title}
                       </Link>
                     </h3>
-                    <p>{book.description}</p>
-                    <p>{book.category}</p>
+                    <p translate="no">{book.description}</p>
+                    <p translate="no">{book.category}</p>
                     <TagLinks tags={book.tags} />
                     {book.publication ? (
                       <p>
-                        By {book.publication.author} · {book.publication.year}
+                        <Trans
+                          i18nKey="recipes.common.byAuthorYear"
+                          values={{
+                            author: book.publication.author,
+                            year: book.publication.year,
+                          }}
+                          components={{ author: <span translate="no" /> }}
+                        />
                       </p>
                     ) : null}
                     <div className={styles.bookBadges}>
                       <span className="wm-badge">
-                        {bookRecipes.length}{' '}
-                        {bookRecipes.length === 1 ? 'recipe' : 'recipes'}
+                        {t('recipes.common.recipeCount', {
+                          count: bookRecipes.length,
+                        })}
                       </span>
                       <span className="wm-badge">
-                        {readyRecipeCount} ready to cook
+                        {t('recipes.common.readyToCookCount', {
+                          count: readyRecipeCount,
+                        })}
                       </span>
                     </div>
                   </article>
@@ -2728,8 +2792,8 @@ export function RecipesPage({
             </div>
           ) : (
             <div className="wm-empty-state">
-              <h2>No cookbooks in your collection</h2>
-              <p>Create a cookbook or add one from the cookbook library.</p>
+              <h2>{t('recipes.list.noCookbooksTitle')}</h2>
+              <p>{t('recipes.list.noCookbooksMessage')}</p>
             </div>
           )}
         </section>
@@ -2743,10 +2807,16 @@ export function RecipesPage({
         >
           <div className={styles.sectionHeading}>
             <div>
-              <p className="wm-eyebrow">Discover collections</p>
-              <h2 id="cookbook-library-title">Cookbook library</h2>
+              <p className="wm-eyebrow">
+                {t('recipes.list.discoverCollections')}
+              </p>
+              <h2 id="cookbook-library-title">
+                {t('recipes.list.tabs.library')}
+              </h2>
             </div>
-            <span className="wm-badge">{libraryBooks.length} available</span>
+            <span className="wm-badge">
+              {t('recipes.list.availableCount', { count: libraryBooks.length })}
+            </span>
           </div>
           <div className={styles.libraryList}>
             {libraryBooks.length > 0 ? (
@@ -2755,17 +2825,27 @@ export function RecipesPage({
                   <PreviewImage
                     className={styles.libraryBookCover}
                     imageUrl={book.coverImageUrl}
-                    name={`${book.title} cover`}
+                    name={t('recipes.common.coverName', { title: book.title })}
                   />
                   <div>
-                    <h3>{book.title}</h3>
-                    <p>{book.description}</p>
-                    <p>{book.category}</p>
+                    <h3 translate="no">{book.title}</h3>
+                    <p translate="no">{book.description}</p>
+                    <p translate="no">{book.category}</p>
                     <TagLinks tags={book.tags} />
                     {book.publication ? (
                       <p>
-                        By {book.publication.author} ·{' '}
-                        {book.publication.publisher} · {book.publication.year}
+                        <Trans
+                          i18nKey="recipes.common.byAuthorPublisherYear"
+                          values={{
+                            author: book.publication.author,
+                            publisher: book.publication.publisher,
+                            year: book.publication.year,
+                          }}
+                          components={{
+                            author: <span translate="no" />,
+                            publisher: <span translate="no" />,
+                          }}
+                        />
                       </p>
                     ) : null}
                   </div>
@@ -2774,14 +2854,14 @@ export function RecipesPage({
                     type="button"
                     onClick={() => void onAddLibraryBook(book.id)}
                   >
-                    Add to collection
+                    {t('recipes.list.addToCollection')}
                   </button>
                 </article>
               ))
             ) : (
               <div className="wm-empty-state">
-                <h2>Library complete</h2>
-                <p>Every cookbook is already in your collection.</p>
+                <h2>{t('recipes.list.libraryCompleteTitle')}</h2>
+                <p>{t('recipes.list.libraryCompleteMessage')}</p>
               </div>
             )}
           </div>
@@ -2796,7 +2876,7 @@ export function RecipesPage({
         >
           {groupBy !== 'none' && groupPresentation === 'tabs' ? (
             <div
-              aria-label={`Recipe ${groupBy} groups`}
+              aria-label={t(`recipes.list.groupTabsLabel.${groupBy}`)}
               className={styles.recipeTabs}
               role="tablist"
             >
@@ -2806,7 +2886,11 @@ export function RecipesPage({
                   tabGroup === 'all'
                     ? filteredRecipes.length
                     : filteredRecipes.filter((recipe) =>
-                        recipeGroupLabels(recipe, groupBy).includes(tabGroup)
+                        recipeGroupLabels(
+                          recipe,
+                          groupBy,
+                          untaggedLabel
+                        ).includes(tabGroup)
                       ).length;
                 return (
                   <button
@@ -2820,7 +2904,19 @@ export function RecipesPage({
                     onClick={() => setActiveGroup(tabGroup)}
                     onKeyDown={(event) => handleTabKeyDown(event, tabGroup)}
                   >
-                    {tabGroup === 'all' ? 'All' : tabGroup}
+                    {tabGroup === 'all' ? (
+                      t('recipes.list.allGroups')
+                    ) : (
+                      <span
+                        translate={
+                          groupBy === 'tag' && tabGroup === untaggedLabel
+                            ? undefined
+                            : 'no'
+                        }
+                      >
+                        {tabGroup}
+                      </span>
+                    )}
                     <span aria-hidden="true" className="wm-badge">
                       {count}
                     </span>
@@ -2868,6 +2964,11 @@ export function RecipesPage({
                         /\s+/g,
                         '-'
                       )}`}
+                      translate={
+                        groupBy === 'tag' && group.label === untaggedLabel
+                          ? undefined
+                          : 'no'
+                      }
                     >
                       {group.label}
                     </h2>
@@ -2883,35 +2984,37 @@ export function RecipesPage({
                     <RecipeCard
                       key={recipe.id}
                       recipe={recipe}
-                      metadataSuffix={
-                        <>
-                          {' · '}
-                          {recipeCost(recipe)} estimated
-                          {' · '}
-                          {recipe.requiredIngredientIds.length} required
-                          ingredients
-                          {' · '}
-                          {recipe.requiredToolIds.length} required tools
-                        </>
-                      }
+                      metadataSuffix={t('recipes.list.recipeMetadataSuffix', {
+                        cost: recipeCost(formatters, recipe),
+                        ingredients: recipe.requiredIngredientIds.length,
+                        tools: recipe.requiredToolIds.length,
+                      })}
                       actions={
                         <div className={styles.listActions}>
                           <Link
                             className="btn btn-sm btn-secondary-neutral"
                             to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
                           >
-                            <Pencil aria-hidden="true" size={16} /> Edit
+                            <Pencil aria-hidden="true" size={16} />{' '}
+                            {t('recipes.common.edit')}
                           </Link>
                           <button
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() => {
-                              if (window.confirm(`Delete "${recipe.title}"?`)) {
+                              if (
+                                window.confirm(
+                                  t('recipes.common.deleteConfirm', {
+                                    title: recipe.title,
+                                  })
+                                )
+                              ) {
                                 void onDelete(recipe.id);
                               }
                             }}
                           >
-                            <Trash2 aria-hidden="true" size={16} /> Delete
+                            <Trash2 aria-hidden="true" size={16} />{' '}
+                            {t('recipes.common.delete')}
                           </button>
                         </div>
                       }
@@ -2937,17 +3040,17 @@ export function RecipesPage({
             <div className="wm-empty-state">
               <h2>
                 {query
-                  ? 'No matching recipes'
+                  ? t('recipes.list.noMatchesTitle')
                   : activePageTab === 'favorites'
-                  ? 'No favorite recipes yet'
-                  : 'No recipes are ready to cook'}
+                    ? t('recipes.list.noFavoritesTitle')
+                    : t('recipes.list.noReadyTitle')}
               </h2>
               <p>
                 {query
-                  ? 'Try another search or add a new recipe.'
+                  ? t('recipes.list.noMatchesMessage')
                   : activePageTab === 'favorites'
-                  ? 'Favorite a recipe to keep it close at hand.'
-                  : 'Add the required ingredients and tools to make a recipe ready.'}
+                    ? t('recipes.list.noFavoritesMessage')
+                    : t('recipes.list.noReadyMessage')}
               </p>
             </div>
           ) : null}
@@ -2964,11 +3067,15 @@ export function RecipesPage({
           >
             <div className={styles.modalHeader}>
               <div>
-                <p className="wm-eyebrow">Build your collection</p>
-                <h2 id="recipe-book-dialog-title">Create cookbook</h2>
+                <p className="wm-eyebrow">
+                  {t('recipes.list.buildCollection')}
+                </p>
+                <h2 id="recipe-book-dialog-title">
+                  {t('recipes.list.createCookbook')}
+                </h2>
               </div>
               <button
-                aria-label="Close cookbook dialog"
+                aria-label={t('recipes.list.closeCookbookDialog')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setBookDialogOpen(false)}
@@ -2981,6 +3088,15 @@ export function RecipesPage({
               onSubmit={(event) => {
                 event.preventDefault();
                 setBookError('');
+                const validation = validateRecipeBookDraft(bookDraft);
+                if (!validation.valid) {
+                  setBookError(
+                    validation.errors
+                      .map((code) => t(`recipes.validation.book.${code}`))
+                      .join(' ')
+                  );
+                  return;
+                }
                 void onCreateBook(bookDraft)
                   .then(() => {
                     setBookDraft(emptyRecipeBookDraft);
@@ -2990,13 +3106,13 @@ export function RecipesPage({
                     setBookError(
                       caught instanceof Error
                         ? caught.message
-                        : 'Unable to create recipe book.'
+                        : t('recipes.list.createBookError')
                     )
                   );
               }}
             >
               <label>
-                Title
+                {t('recipes.bookForm.title')}
                 <input
                   required
                   value={bookDraft.title}
@@ -3010,7 +3126,7 @@ export function RecipesPage({
                 />
               </label>
               <label>
-                Description
+                {t('recipes.bookForm.description')}
                 <textarea
                   required
                   rows={4}
@@ -3029,7 +3145,7 @@ export function RecipesPage({
                 onChange={setBookDraft}
               />
               <label>
-                Cover image URL
+                {t('recipes.bookForm.coverImageUrl')}
                 <input
                   required
                   type="url"
@@ -3041,12 +3157,12 @@ export function RecipesPage({
                       coverImageUrl: coverImageUrl || null,
                     }));
                   }}
-                  placeholder="https://example.com/book-cover.jpg"
+                  placeholder={t('recipes.bookForm.coverImagePlaceholder')}
                 />
               </label>
               {bookError ? <p role="alert">{bookError}</p> : null}
               <button className="btn btn-sm btn-primary-neutral" type="submit">
-                Create recipe book
+                {t('recipes.list.createRecipeBook')}
               </button>
             </form>
           </section>
@@ -3103,22 +3219,45 @@ export function TagExplorerPage({
   recipeBooks: RecipeBook[];
   selectedTag: string | null;
 }) {
+  const { t } = useTranslation();
+  const { compare } = useFormatters();
   const taggedItems = [
     ...ingredients.map((ingredient) => ({
       id: `ingredient-${ingredient.id}`,
       name: ingredient.name,
-      type: 'Ingredient',
-      description: `${ingredient.category} · ${ingredient.location}`,
+      type: t('recipes.tags.types.ingredient'),
+      description: (
+        <Trans
+          i18nKey="recipes.tags.ingredientDescription"
+          values={{
+            category: ingredient.category,
+            location: ingredient.location,
+          }}
+          components={{
+            category: <span translate="no" />,
+            location: <span translate="no" />,
+          }}
+        />
+      ),
       tags: ingredient.tags,
       to: `/ingredients/${encodeURIComponent(ingredient.id)}`,
     })),
     ...recipes.map((recipe) => ({
       id: `recipe-${recipe.id}`,
       name: recipe.title,
-      type: 'Recipe',
-      description: `${recipe.category} · ${recipe.prepTimeMinutes} min prep · ${
-        recipe.cookTimeMinutes
-      } min cook · ${recipeTotalTimeMinutes(recipe)} min total`,
+      type: t('recipes.tags.types.recipe'),
+      description: (
+        <Trans
+          i18nKey="recipes.tags.recipeDescription"
+          values={{
+            category: recipe.category,
+            prep: recipe.prepTimeMinutes,
+            cook: recipe.cookTimeMinutes,
+            total: recipeTotalTimeMinutes(recipe),
+          }}
+          components={{ category: <span translate="no" /> }}
+        />
+      ),
       tags: recipe.tags,
       to: `/recipes/${encodeURIComponent(recipe.id)}`,
     })),
@@ -3127,13 +3266,13 @@ export function TagExplorerPage({
       .map((book) => ({
         id: `recipe-book-${book.id}`,
         name: book.title,
-        type: 'Cookbook',
-        description: book.category,
+        type: t('recipes.tags.types.cookbook'),
+        description: <span translate="no">{book.category}</span>,
         tags: book.tags,
         to: `/recipe-books/${encodeURIComponent(book.id)}`,
       })),
   ];
-  const tagCloud = summarizeTags(taggedItems);
+  const tagCloud = summarizeTags(taggedItems, compare);
   const normalizedSelectedTag = selectedTag ? normalizeName(selectedTag) : null;
   const matchingItems = normalizedSelectedTag
     ? taggedItems.filter((item) =>
@@ -3144,22 +3283,23 @@ export function TagExplorerPage({
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Tags' }]} />
+      <Breadcrumbs items={[{ label: t('recipes.tags.title') }]} />
       <PageHeader
-        eyebrow="Explore your kitchen"
-        title="Tags"
-        description="Browse ingredients, recipes, and cookbooks by their shared tags."
+        eyebrow={t('recipes.tags.eyebrow')}
+        title={t('recipes.tags.title')}
+        description={t('recipes.tags.description')}
       />
-      <nav aria-label="Tag cloud" className={styles.tagCloud}>
+      <nav aria-label={t('recipes.tags.tagCloud')} className={styles.tagCloud}>
         {tagCloud.map(({ tag, count }) => (
           <Link
             aria-current={tag === normalizedSelectedTag ? 'page' : undefined}
-            aria-label={`${tag}, ${count} ${count === 1 ? 'item' : 'items'}`}
+            aria-label={t('recipes.tags.tagLinkLabel', { tag, count })}
             key={tag}
             style={{ fontSize: `${0.9 + (count / maxCount) * 0.9}rem` }}
             to={`/tags/${encodeURIComponent(tag)}`}
           >
-            {tag} <span aria-hidden="true">{count}</span>
+            <span translate="no">{tag}</span>{' '}
+            <span aria-hidden="true">{count}</span>
           </Link>
         ))}
       </nav>
@@ -3170,12 +3310,13 @@ export function TagExplorerPage({
         >
           <div className={styles.sectionHeading}>
             <div>
-              <p className="wm-eyebrow">Selected tag</p>
-              <h2 id="tag-results-title">{normalizedSelectedTag}</h2>
+              <p className="wm-eyebrow">{t('recipes.tags.selectedTag')}</p>
+              <h2 id="tag-results-title" translate="no">
+                {normalizedSelectedTag}
+              </h2>
             </div>
             <span className="wm-badge">
-              {matchingItems.length}{' '}
-              {matchingItems.length === 1 ? 'item' : 'items'}
+              {t('recipes.tags.itemCount', { count: matchingItems.length })}
             </span>
           </div>
           {matchingItems.length > 0 ? (
@@ -3183,7 +3324,7 @@ export function TagExplorerPage({
               {matchingItems.map((item) => (
                 <article className="wm-card" key={item.id}>
                   <span className="wm-badge">{item.type}</span>
-                  <h3>
+                  <h3 translate="no">
                     <Link to={item.to}>{item.name}</Link>
                   </h3>
                   <p>{item.description}</p>
@@ -3193,15 +3334,15 @@ export function TagExplorerPage({
             </div>
           ) : (
             <div className="wm-empty-state">
-              <h2>No tagged items</h2>
-              <p>No current items use this tag.</p>
+              <h2>{t('recipes.tags.noItemsTitle')}</h2>
+              <p>{t('recipes.tags.noItemsMessage')}</p>
             </div>
           )}
         </section>
       ) : (
         <div className="wm-empty-state">
-          <h2>Choose a tag</h2>
-          <p>Select a tag above to see every matching item.</p>
+          <h2>{t('recipes.tags.chooseTagTitle')}</h2>
+          <p>{t('recipes.tags.chooseTagMessage')}</p>
         </div>
       )}
     </>
@@ -3220,6 +3361,7 @@ export function RecipeBookDetailPage({
   onRemove,
   onSave,
 }: RecipeBookDetailPageProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<RecipeBookDraft>(() =>
@@ -3259,7 +3401,7 @@ export function RecipeBookDetailPage({
           })),
           {
             id: 'unassigned',
-            title: 'Other recipes',
+            title: t('recipes.bookDetail.otherRecipes'),
             recipes: bookRecipes
               .filter((recipe) => !chapterRecipeIds.has(recipe.id))
               .map((recipe) => ({ recipe, pageNumber: null })),
@@ -3278,14 +3420,19 @@ export function RecipeBookDetailPage({
   return (
     <>
       <Breadcrumbs
-        items={[{ label: 'Recipes', to: '/recipes' }, { label: book.title }]}
+        items={[
+          { label: t('recipes.common.recipes'), to: '/recipes' },
+          { label: <span translate="no">{book.title}</span> },
+        ]}
       />
       <PageHeader
         eyebrow={
-          book.source === 'library' ? 'Library recipe book' : 'Your recipe book'
+          book.source === 'library'
+            ? t('recipes.bookDetail.libraryEyebrow')
+            : t('recipes.bookDetail.ownEyebrow')
         }
-        title={book.title}
-        description={book.description}
+        title={<span translate="no">{book.title}</span>}
+        description={<span translate="no">{book.description}</span>}
         navigationPath="/recipes"
         action={
           <div className={styles.headerActions}>
@@ -3298,14 +3445,19 @@ export function RecipeBookDetailPage({
               }}
             >
               <Pencil aria-hidden="true" size={18} />
-              Edit cookbook
+              {t('recipes.bookDetail.editCookbook')}
             </button>
             <button
               className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => {
-                const verb = book.source === 'library' ? 'Remove' : 'Delete';
-                if (window.confirm(`${verb} "${book.title}"?`)) {
+                const confirmation =
+                  book.source === 'library'
+                    ? t('recipes.bookDetail.removeConfirm', {
+                        title: book.title,
+                      })
+                    : t('recipes.common.deleteConfirm', { title: book.title });
+                if (window.confirm(confirmation)) {
                   void onRemove(book.id).then(() =>
                     navigate('/recipes/cookbooks')
                   );
@@ -3314,8 +3466,8 @@ export function RecipeBookDetailPage({
             >
               <Trash2 aria-hidden="true" size={18} />
               {book.source === 'library'
-                ? 'Remove from collection'
-                : 'Delete book'}
+                ? t('recipes.bookDetail.removeFromCollection')
+                : t('recipes.bookDetail.deleteBook')}
             </button>
           </div>
         }
@@ -3324,16 +3476,16 @@ export function RecipeBookDetailPage({
         <PreviewImage
           className={styles.bookDetailCover}
           imageUrl={book.coverImageUrl}
-          name={`${book.title} cover`}
+          name={t('recipes.common.coverName', { title: book.title })}
           variant="detail"
         />
         <dl className={`${styles.bookMetadata} wm-card`}>
           <div>
-            <dt>Category</dt>
-            <dd>{book.category}</dd>
+            <dt>{t('recipes.bookFields.category')}</dt>
+            <dd translate="no">{book.category}</dd>
           </div>
           <div>
-            <dt>Tags</dt>
+            <dt>{t('recipes.bookFields.tags')}</dt>
             <dd>
               <TagLinks tags={book.tags} />
             </dd>
@@ -3341,15 +3493,15 @@ export function RecipeBookDetailPage({
           {book.publication ? (
             <>
               <div>
-                <dt>Author</dt>
-                <dd>{book.publication.author}</dd>
+                <dt>{t('recipes.bookFields.author')}</dt>
+                <dd translate="no">{book.publication.author}</dd>
               </div>
               <div>
-                <dt>Publisher</dt>
-                <dd>{book.publication.publisher}</dd>
+                <dt>{t('recipes.bookFields.publisher')}</dt>
+                <dd translate="no">{book.publication.publisher}</dd>
               </div>
               <div>
-                <dt>Publication year</dt>
+                <dt>{t('recipes.bookFields.publicationYear')}</dt>
                 <dd>{book.publication.year}</dd>
               </div>
             </>
@@ -3367,7 +3519,7 @@ export function RecipeBookDetailPage({
             key={section.id}
           >
             {section.title ? (
-              <h2>
+              <h2 translate={section.id === 'unassigned' ? undefined : 'no'}>
                 <Link
                   to={`/recipe-books/${encodeURIComponent(
                     book.id
@@ -3386,7 +3538,9 @@ export function RecipeBookDetailPage({
                   variant="book"
                 >
                   {pageNumber ? (
-                    <span className="wm-badge">Page {pageNumber}</span>
+                    <span className="wm-badge">
+                      {t('recipes.common.page', { page: pageNumber })}
+                    </span>
                   ) : null}
                 </RecipeCard>
               ))}
@@ -3396,8 +3550,8 @@ export function RecipeBookDetailPage({
       </div>
       {bookRecipes.length === 0 ? (
         <div className="wm-empty-state">
-          <h2>This recipe book is empty</h2>
-          <p>Edit a recipe to add it to this book.</p>
+          <h2>{t('recipes.bookDetail.emptyTitle')}</h2>
+          <p>{t('recipes.bookDetail.emptyMessage')}</p>
         </div>
       ) : null}
       {editing ? (
@@ -3409,9 +3563,11 @@ export function RecipeBookDetailPage({
             role="dialog"
           >
             <div className={styles.modalHeader}>
-              <h2 id="edit-recipe-book-dialog-title">Edit cookbook</h2>
+              <h2 id="edit-recipe-book-dialog-title">
+                {t('recipes.bookDetail.editCookbook')}
+              </h2>
               <button
-                aria-label="Close cookbook dialog"
+                aria-label={t('recipes.list.closeCookbookDialog')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setEditing(false)}
@@ -3424,19 +3580,28 @@ export function RecipeBookDetailPage({
               onSubmit={(event) => {
                 event.preventDefault();
                 setSaveError('');
+                const validation = validateRecipeBookDraft(draft);
+                if (!validation.valid) {
+                  setSaveError(
+                    validation.errors
+                      .map((code) => t(`recipes.validation.book.${code}`))
+                      .join(' ')
+                  );
+                  return;
+                }
                 void onSave(book.id, draft)
                   .then(() => setEditing(false))
                   .catch((caught: unknown) =>
                     setSaveError(
                       caught instanceof Error
                         ? caught.message
-                        : 'Unable to update recipe book.'
+                        : t('recipes.bookDetail.updateError')
                     )
                   );
               }}
             >
               <label>
-                Title
+                {t('recipes.bookForm.title')}
                 <input
                   required
                   value={draft.title}
@@ -3446,7 +3611,7 @@ export function RecipeBookDetailPage({
                 />
               </label>
               <label>
-                Description
+                {t('recipes.bookForm.description')}
                 <textarea
                   required
                   rows={4}
@@ -3461,7 +3626,7 @@ export function RecipeBookDetailPage({
               </label>
               <RecipeBookMetadataFields draft={draft} onChange={setDraft} />
               <label>
-                Cover image URL
+                {t('recipes.bookForm.coverImageUrl')}
                 <input
                   required
                   type="url"
@@ -3477,8 +3642,8 @@ export function RecipeBookDetailPage({
               <div className={styles.chapterEditor}>
                 <div className={styles.sectionHeading}>
                   <div>
-                    <h3>Chapters</h3>
-                    <p>Organize this cookbook's recipes into sections.</p>
+                    <h3>{t('recipes.bookDetail.chapters')}</h3>
+                    <p>{t('recipes.bookDetail.chaptersDescription')}</p>
                   </div>
                   <button
                     className="btn btn-sm btn-secondary-neutral"
@@ -3494,14 +3659,14 @@ export function RecipeBookDetailPage({
                     }
                   >
                     <Plus aria-hidden="true" size={16} />
-                    Add chapter
+                    {t('recipes.bookDetail.addChapter')}
                   </button>
                 </div>
                 {draft.chapters.map((chapter, chapterIndex) => (
                   <fieldset key={chapter.id ?? `new-${chapterIndex}`}>
                     <div className={styles.chapterHeading}>
                       <label>
-                        Chapter title
+                        {t('recipes.bookDetail.chapterTitle')}
                         <input
                           required
                           value={chapter.title}
@@ -3519,9 +3684,9 @@ export function RecipeBookDetailPage({
                         />
                       </label>
                       <button
-                        aria-label={`Remove chapter ${
-                          chapter.title || chapterIndex + 1
-                        }`}
+                        aria-label={t('recipes.bookDetail.removeChapter', {
+                          chapter: chapter.title || chapterIndex + 1,
+                        })}
                         className="btn btn-sm btn-secondary-neutral"
                         type="button"
                         onClick={() =>
@@ -3582,14 +3747,17 @@ export function RecipeBookDetailPage({
                                   });
                                 }}
                               />
-                              {recipe.title}
+                              <span translate="no">{recipe.title}</span>
                             </label>
                             {selected ? (
                               <div className={styles.chapterRecipeControls}>
                                 <label>
-                                  Page
+                                  {t('recipes.bookDetail.page')}
                                   <input
-                                    aria-label={`${recipe.title} page number`}
+                                    aria-label={t(
+                                      'recipes.bookDetail.pageNumberLabel',
+                                      { title: recipe.title }
+                                    )}
                                     min="1"
                                     type="number"
                                     value={chapter.pageNumbers[recipe.id] ?? ''}
@@ -3626,7 +3794,9 @@ export function RecipeBookDetailPage({
                                   />
                                 </label>
                                 <button
-                                  aria-label={`Move ${recipe.title} up`}
+                                  aria-label={t('recipes.bookDetail.moveUp', {
+                                    title: recipe.title,
+                                  })}
                                   className="btn btn-sm btn-secondary-neutral"
                                   disabled={recipeIndex === 0}
                                   type="button"
@@ -3653,7 +3823,9 @@ export function RecipeBookDetailPage({
                                   <ChevronUp aria-hidden="true" size={16} />
                                 </button>
                                 <button
-                                  aria-label={`Move ${recipe.title} down`}
+                                  aria-label={t('recipes.bookDetail.moveDown', {
+                                    title: recipe.title,
+                                  })}
                                   className="btn btn-sm btn-secondary-neutral"
                                   disabled={
                                     recipeIndex === chapter.recipeIds.length - 1
@@ -3692,7 +3864,7 @@ export function RecipeBookDetailPage({
               </div>
               {saveError ? <p role="alert">{saveError}</p> : null}
               <button className="btn btn-sm btn-primary-neutral" type="submit">
-                Save cookbook
+                {t('recipes.bookDetail.saveCookbook')}
               </button>
             </form>
           </section>
@@ -3713,6 +3885,7 @@ export function RecipeBookChapterPage({
   chapterId,
   recipes,
 }: RecipeBookChapterPageProps) {
+  const { t } = useTranslation();
   const chapter = book.chapters.find((candidate) => candidate.id === chapterId);
 
   if (!chapter) {
@@ -3720,19 +3893,29 @@ export function RecipeBookChapterPage({
       <>
         <Breadcrumbs
           items={[
-            { label: 'Recipes', to: '/recipes' },
+            { label: t('recipes.common.recipes'), to: '/recipes' },
             {
-              label: book.title,
+              label: <span translate="no">{book.title}</span>,
               to: `/recipe-books/${encodeURIComponent(book.id)}`,
             },
-            { label: 'Chapter not found' },
+            { label: t('recipes.chapter.notFoundTitle') },
           ]}
         />
         <div className="wm-empty-state">
-          <h1>Chapter not found</h1>
-          <p>This chapter is not part of {book.title}.</p>
+          <h1>{t('recipes.chapter.notFoundTitle')}</h1>
+          <p>
+            <Trans
+              i18nKey="recipes.chapter.notFoundMessage"
+              values={{ title: book.title }}
+              components={{ title: <span translate="no" /> }}
+            />
+          </p>
           <Link to={`/recipe-books/${encodeURIComponent(book.id)}`}>
-            Return to {book.title}
+            <Trans
+              i18nKey="recipes.chapter.returnToBook"
+              values={{ title: book.title }}
+              components={{ title: <span translate="no" /> }}
+            />
           </Link>
         </div>
       </>
@@ -3753,20 +3936,20 @@ export function RecipeBookChapterPage({
     <>
       <Breadcrumbs
         items={[
-          { label: 'Recipes', to: '/recipes' },
+          { label: t('recipes.common.recipes'), to: '/recipes' },
           {
-            label: book.title,
+            label: <span translate="no">{book.title}</span>,
             to: `/recipe-books/${encodeURIComponent(book.id)}`,
           },
-          { label: chapter.title },
+          { label: <span translate="no">{chapter.title}</span> },
         ]}
       />
       <PageHeader
-        eyebrow={book.title}
-        title={chapter.title}
-        description={`${chapterRecipes.length} ${
-          chapterRecipes.length === 1 ? 'recipe' : 'recipes'
-        } in this chapter.`}
+        eyebrow={<span translate="no">{book.title}</span>}
+        title={<span translate="no">{chapter.title}</span>}
+        description={t('recipes.chapter.recipeCount', {
+          count: chapterRecipes.length,
+        })}
         navigationPath="/recipes"
       />
       {chapterRecipes.length > 0 ? (
@@ -3782,7 +3965,9 @@ export function RecipeBookChapterPage({
                 variant="book"
               >
                 {pageNumber ? (
-                  <span className="wm-badge">Page {pageNumber}</span>
+                  <span className="wm-badge">
+                    {t('recipes.common.page', { page: pageNumber })}
+                  </span>
                 ) : null}
               </RecipeCard>
             );
@@ -3790,8 +3975,8 @@ export function RecipeBookChapterPage({
         </div>
       ) : (
         <div className="wm-empty-state">
-          <h2>No recipes in this chapter</h2>
-          <p>Add recipes to this chapter from the cookbook editor.</p>
+          <h2>{t('recipes.chapter.emptyTitle')}</h2>
+          <p>{t('recipes.chapter.emptyMessage')}</p>
         </div>
       )}
     </>
@@ -3856,11 +4041,14 @@ export function RecipeEditorPage({
   recipe,
   onSave,
 }: RecipeEditorPageProps) {
+  const { t } = useTranslation();
+  const formatters = useFormatters();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftForRecipe(recipe));
-  const [categoryChoice, setCategoryChoice] = useState(
-    !recipe || presetRecipeCategories.includes(recipe.category)
-      ? recipe?.category ?? 'Dinner'
+  const [categoryChoice, setCategoryChoice] = useState<string>(
+    !recipe ||
+      presetRecipeCategories.some(({ value }) => value === recipe.category)
+      ? (recipe?.category ?? 'Dinner')
       : customCategoryValue
   );
   const [tagInput, setTagInput] = useState('');
@@ -3869,14 +4057,23 @@ export function RecipeEditorPage({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setError('');
+    const validation = validateRecipeDraft(draft);
+    if (!validation.valid) {
+      setError(
+        validation.errors
+          .map((code) => t(`recipes.validation.recipe.${code}`))
+          .join(' ')
+      );
+      return;
+    }
+    setSaving(true);
     try {
       await onSave(draft, recipe?.id);
       navigate('/recipes/my-recipes');
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Unable to save recipe.'
+        caught instanceof Error ? caught.message : t('recipes.editor.saveError')
       );
     } finally {
       setSaving(false);
@@ -3919,16 +4116,16 @@ export function RecipeEditorPage({
             ? [...current.requiredIngredientIds, id]
             : current.requiredIngredientIds.filter((value) => value !== id)
           : checked
-          ? current.requiredIngredientIds.filter((value) => value !== id)
-          : current.requiredIngredientIds;
+            ? current.requiredIngredientIds.filter((value) => value !== id)
+            : current.requiredIngredientIds;
       const optionalIngredientIds =
         field === 'optionalIngredientIds'
           ? checked
             ? [...current.optionalIngredientIds, id]
             : current.optionalIngredientIds.filter((value) => value !== id)
           : checked
-          ? current.optionalIngredientIds.filter((value) => value !== id)
-          : current.optionalIngredientIds;
+            ? current.optionalIngredientIds.filter((value) => value !== id)
+            : current.optionalIngredientIds;
       const selected =
         requiredIngredientIds.includes(id) ||
         optionalIngredientIds.includes(id);
@@ -3980,36 +4177,46 @@ export function RecipeEditorPage({
     <>
       <Breadcrumbs
         items={[
-          { label: 'Recipes', to: '/recipes' },
+          { label: t('recipes.common.recipes'), to: '/recipes' },
           ...(recipe
             ? [
                 {
-                  label: recipe.title,
+                  label: <span translate="no">{recipe.title}</span>,
                   to: `/recipes/${encodeURIComponent(recipe.id)}`,
                 },
               ]
             : []),
-          { label: recipe ? 'Edit' : 'New' },
+          {
+            label: recipe
+              ? t('recipes.editor.editCrumb')
+              : t('recipes.editor.newCrumb'),
+          },
         ]}
       />
       <PageHeader
-        eyebrow="Your cookbook"
-        title={recipe ? 'Edit recipe' : 'New recipe'}
-        description="Author a recipe using the ingredients and tools in your inventory."
+        eyebrow={t('recipes.editor.eyebrow')}
+        title={
+          recipe ? t('recipes.detail.editRecipe') : t('recipes.list.newRecipe')
+        }
+        description={t('recipes.editor.description')}
         navigationPath="/recipes"
       />
 
       <form className={`${styles.editor} wm-card`} onSubmit={submit}>
         <div className={styles.editorHeading}>
           <div>
-            <h2>{recipe ? 'Edit recipe' : 'Add a recipe'}</h2>
-            <p>Required items determine whether this recipe is cookable.</p>
+            <h2>
+              {recipe
+                ? t('recipes.detail.editRecipe')
+                : t('recipes.editor.addRecipe')}
+            </h2>
+            <p>{t('recipes.editor.intro')}</p>
           </div>
           <BookOpen aria-hidden="true" size={24} />
         </div>
         <div className={`${styles.formGrid} ${styles.recipeMetrics}`}>
           <label>
-            Recipe title
+            {t('recipes.editor.recipeTitle')}
             <input
               required
               value={draft.title}
@@ -4020,11 +4227,11 @@ export function RecipeEditorPage({
                   title,
                 }));
               }}
-              placeholder="e.g. Garlic fried rice"
+              placeholder={t('recipes.editor.recipeTitlePlaceholder')}
             />
           </label>
           <label>
-            Category
+            {t('recipes.detail.category')}
             <select
               value={categoryChoice}
               onChange={(event) => {
@@ -4037,19 +4244,19 @@ export function RecipeEditorPage({
               }}
             >
               {presetRecipeCategories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
+                <option key={category.value} value={category.value}>
+                  {t(`recipes.categories.${category.label}`)}
                 </option>
               ))}
               <option value={customCategoryValue}>
-                Add a custom category...
+                {t('recipes.editor.addCustomCategory')}
               </option>
             </select>
           </label>
         </div>
         {categoryChoice === customCategoryValue ? (
           <label>
-            Custom category
+            {t('recipes.editor.customCategory')}
             <input
               required
               value={draft.category}
@@ -4057,13 +4264,13 @@ export function RecipeEditorPage({
                 const category = event.currentTarget.value;
                 setDraft((current) => ({ ...current, category }));
               }}
-              placeholder="e.g. Brunch"
+              placeholder={t('recipes.editor.customCategoryPlaceholder')}
             />
           </label>
         ) : null}
         <div className={styles.formGrid}>
           <label>
-            Serves
+            {t('recipes.detail.serves')}
             <input
               min="1"
               required
@@ -4077,7 +4284,7 @@ export function RecipeEditorPage({
             />
           </label>
           <label>
-            Prep time (minutes)
+            {t('recipes.editor.prepTime')}
             <input
               min="1"
               required
@@ -4091,7 +4298,7 @@ export function RecipeEditorPage({
             />
           </label>
           <label>
-            Cook time (minutes)
+            {t('recipes.editor.cookTime')}
             <input
               min="1"
               required
@@ -4105,7 +4312,7 @@ export function RecipeEditorPage({
             />
           </label>
           <label>
-            Estimated cost per serving (USD)
+            {t('recipes.editor.costPerServing')}
             <input
               min="0.01"
               required
@@ -4123,23 +4330,25 @@ export function RecipeEditorPage({
               }}
             />
             <span className={styles.fieldHint} role="status">
-              Estimated total for {draft.servings}{' '}
-              {draft.servings === 1 ? 'serving' : 'servings'}:{' '}
-              {currencyFormatter.format(
-                Math.round(
-                  draft.estimatedCostPerServing * draft.servings * 100
-                ) / 100
-              )}
+              {t('recipes.editor.estimatedTotal', {
+                count: draft.servings,
+                cost: formatters.formatNumber(
+                  Math.round(
+                    draft.estimatedCostPerServing * draft.servings * 100
+                  ) / 100,
+                  recipeCurrencyOptions
+                ),
+              })}
             </span>
           </label>
           <div className={styles.tagsField}>
-            <label htmlFor="recipe-tags">Tags</label>
+            <label htmlFor="recipe-tags">{t('recipes.detail.tags')}</label>
             <div className={styles.tokenInput}>
               {draft.tags.map((tag) => (
                 <span className={styles.token} key={tag}>
-                  {tag}
+                  <span translate="no">{tag}</span>
                   <button
-                    aria-label={`Remove ${tag} tag`}
+                    aria-label={t('recipes.editor.removeTag', { tag })}
                     type="button"
                     onClick={() =>
                       setDraft((current) => ({
@@ -4161,17 +4370,15 @@ export function RecipeEditorPage({
                 onChange={(event) => setTagInput(event.currentTarget.value)}
                 onKeyDown={handleTagKeyDown}
                 placeholder={
-                  draft.tags.length ? '' : 'Type a tag and press Enter'
+                  draft.tags.length ? '' : t('recipes.editor.tagPlaceholder')
                 }
               />
             </div>
-            <p className={styles.fieldHint}>
-              Press Enter or comma to add each tag.
-            </p>
+            <p className={styles.fieldHint}>{t('recipes.editor.tagHint')}</p>
           </div>
         </div>
         <label>
-          Description
+          {t('recipes.bookForm.description')}
           <textarea
             value={draft.description}
             onChange={(event) => {
@@ -4181,12 +4388,12 @@ export function RecipeEditorPage({
                 description,
               }));
             }}
-            placeholder="What makes this recipe useful?"
+            placeholder={t('recipes.editor.descriptionPlaceholder')}
             rows={2}
           />
         </label>
         <label>
-          Preview image URL
+          {t('recipes.editor.imageUrl')}
           <input
             type="url"
             value={draft.imageUrl ?? ''}
@@ -4197,11 +4404,11 @@ export function RecipeEditorPage({
                 imageUrl: imageUrl || null,
               }));
             }}
-            placeholder="https://example.com/recipe.jpg"
+            placeholder={t('recipes.editor.imageUrlPlaceholder')}
           />
         </label>
         <label>
-          Instructions
+          {t('recipes.detail.instructions')}
           <textarea
             required
             value={draft.instructions.join('\n')}
@@ -4212,16 +4419,14 @@ export function RecipeEditorPage({
                 instructions,
               }));
             }}
-            placeholder={
-              'One step per line\nPrepare ingredients\nCook and serve'
-            }
+            placeholder={t('recipes.editor.instructionsPlaceholder')}
             rows={5}
           />
         </label>
 
         <div className={styles.requirements}>
           <fieldset className={styles.picker}>
-            <legend>Recipe books</legend>
+            <legend>{t('recipes.editor.recipeBooks')}</legend>
             {recipeBooks.length > 0 ? (
               recipeBooks.map((book) => (
                 <label className={styles.checkboxLabel} key={book.id}>
@@ -4238,15 +4443,15 @@ export function RecipeEditorPage({
                       }));
                     }}
                   />
-                  <span>{book.title}</span>
+                  <span translate="no">{book.title}</span>
                 </label>
               ))
             ) : (
-              <p>Create or add a recipe book to organize this recipe.</p>
+              <p>{t('recipes.editor.noRecipeBooks')}</p>
             )}
           </fieldset>
           <IngredientRequirementPicker
-            title="Required ingredients"
+            title={t('recipes.editor.requiredIngredients')}
             items={ingredients}
             selected={draft.requiredIngredientIds}
             quantities={draft.ingredientQuantities}
@@ -4256,7 +4461,7 @@ export function RecipeEditorPage({
             onAmountChange={setIngredientAmount}
           />
           <IngredientRequirementPicker
-            title="Optional ingredients"
+            title={t('recipes.editor.optionalIngredients')}
             items={ingredients}
             selected={draft.optionalIngredientIds}
             quantities={draft.ingredientQuantities}
@@ -4266,7 +4471,7 @@ export function RecipeEditorPage({
             onAmountChange={setIngredientAmount}
           />
           <RequirementPicker
-            title="Required tools"
+            title={t('recipes.detail.requiredTools')}
             items={tools}
             selected={draft.requiredToolIds}
             onToggle={(id, checked) =>
@@ -4291,13 +4496,17 @@ export function RecipeEditorPage({
             type="submit"
             disabled={saving}
           >
-            {saving ? 'Saving...' : recipe ? 'Update recipe' : 'Save recipe'}
+            {saving
+              ? t('recipes.editor.saving')
+              : recipe
+                ? t('recipes.editor.updateRecipe')
+                : t('recipes.editor.saveRecipe')}
           </button>
           <Link
             className="btn btn-sm btn-secondary-neutral"
             to="/recipes/my-recipes"
           >
-            Cancel
+            {t('recipes.editor.cancel')}
           </Link>
         </div>
       </form>
@@ -4340,6 +4549,7 @@ export function IngredientRequirementPicker({
   onToggle,
   onAmountChange,
 }: IngredientRequirementPickerProps) {
+  const { t } = useTranslation();
   return (
     <fieldset>
       <legend>{title}</legend>
@@ -4359,14 +4569,22 @@ export function IngredientRequirementPicker({
                     onToggle(item.id, event.currentTarget.checked)
                   }
                 />
-                {item.name}
+                <span translate="no">{item.name}</span>
               </label>
               {isSelected ? (
                 <div className={styles.amountFields}>
                   <label>
-                    <span className="sr-only">{item.name} quantity</span>
+                    <span className="sr-only">
+                      <Trans
+                        i18nKey="recipes.editor.quantityText"
+                        values={{ name: item.name }}
+                        components={{ name: <span translate="no" /> }}
+                      />
+                    </span>
                     <input
-                      aria-label={`${item.name} quantity`}
+                      aria-label={t('recipes.editor.quantityLabel', {
+                        name: item.name,
+                      })}
                       min="0.01"
                       required
                       step="any"
@@ -4382,9 +4600,17 @@ export function IngredientRequirementPicker({
                     />
                   </label>
                   <label>
-                    <span className="sr-only">{item.name} unit</span>
+                    <span className="sr-only">
+                      <Trans
+                        i18nKey="recipes.editor.unitText"
+                        values={{ name: item.name }}
+                        components={{ name: <span translate="no" /> }}
+                      />
+                    </span>
                     <input
-                      aria-label={`${item.name} unit`}
+                      aria-label={t('recipes.editor.unitLabel', {
+                        name: item.name,
+                      })}
                       required
                       value={amount?.unit ?? ''}
                       onChange={(event) =>
@@ -4394,13 +4620,21 @@ export function IngredientRequirementPicker({
                           event.currentTarget.value
                         )
                       }
-                      placeholder="unit"
+                      placeholder={t('recipes.editor.unitPlaceholder')}
                     />
                   </label>
                   <label>
-                    <span className="sr-only">{item.name} estimated cost</span>
+                    <span className="sr-only">
+                      <Trans
+                        i18nKey="recipes.editor.costText"
+                        values={{ name: item.name }}
+                        components={{ name: <span translate="no" /> }}
+                      />
+                    </span>
                     <input
-                      aria-label={`${item.name} estimated cost`}
+                      aria-label={t('recipes.editor.costLabel', {
+                        name: item.name,
+                      })}
                       min="0"
                       required
                       step="0.01"
@@ -4413,7 +4647,7 @@ export function IngredientRequirementPicker({
                           event.currentTarget.value
                         )
                       }
-                      placeholder="cost"
+                      placeholder={t('recipes.editor.costPlaceholder')}
                     />
                   </label>
                 </div>
@@ -4458,7 +4692,7 @@ function RequirementPicker({
                 onToggle(item.id, event.currentTarget.checked)
               }
             />
-            {item.name}
+            <span translate="no">{item.name}</span>
           </label>
         ))}
       </div>

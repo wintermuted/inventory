@@ -357,7 +357,7 @@ locked formatter through `npm run format:check`, retaining its existing
 checked file list, triggers, and build/deployment behavior. The direct Prettier
 dependency and configuration files have been removed.
 
-CI first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). The local Playwright configuration starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5), [playwright.config.ts:27](../apps/inventory-web-e2e/playwright.config.ts#L27)).
+CI first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). A `pseudo-locale` job loads every page in the `en-XA` and `en-Arab` pseudo-locales ([ci.yml:50](../.github/workflows/ci.yml#L50)); see [Internationalization](./internationalization.md). The local Playwright configuration builds the app with `vite build --mode e2e`, which keeps the pseudo-locales that production builds leave out, and starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7), [playwright.config.ts:61](../apps/inventory-web-e2e/playwright.config.ts#L61)).
 
 Production deployment builds the app and Storybook with the app's
 `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route
@@ -452,7 +452,7 @@ resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 | Environment input | Consumer                                        | Default or producer                                                                                                                                                                             |
 | ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BASE_PATH`       | Vite base and PWA manifest                      | `/` locally; deployment workflows set repository-specific paths ([vite.config.ts:7](../apps/inventory-web/vite.config.ts#L7), [deploy-pages.yml:32](../.github/workflows/deploy-pages.yml#L32)) |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:5](../apps/inventory-web-e2e/playwright.config.ts#L5))                                                |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                                |
 
 ### Test layers
 

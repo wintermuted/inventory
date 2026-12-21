@@ -48,3 +48,16 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx nx e2e @inventory/inventory-web-e2e
+
+  pseudo-locale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check every page in the en-XA and en-Arab pseudo-locales
+        run: npx nx run @inventory/inventory-web-e2e:pseudo-locale

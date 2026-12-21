@@ -1,3 +1,4 @@
+import { useFormatters } from '@inventory/i18n';
 import { Search, type LucideIcon } from 'lucide-react';
 import {
   FormEvent,
@@ -8,6 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import styles from './ui.module.css';
 
@@ -18,10 +20,17 @@ export interface SearchItem {
   /** The record's display name, searched first. */
   title: string;
   /**
-   * The record's kind, such as `Recipe`. Suggestions are grouped by it under
-   * a heading made by adding `s` to it.
+   * The record's kind as a stable ID, such as `recipe`. Suggestions are
+   * grouped by it.
    */
   type: string;
+  /** The translated name of one record of this kind, such as "Recipe". */
+  typeLabel: string;
+  /**
+   * The translated heading for a group of records of this kind, such as
+   * "Recipes".
+   */
+  typeHeading: string;
   /** The icon shown next to the record in search suggestions. */
   icon: LucideIcon;
   /** A short description shown under the title, searched after it. */
@@ -54,7 +63,7 @@ export interface SearchMatch extends SearchItem {
 export interface SearchMatchGroup {
   /** The record type shared by the group's matches. */
   type: string;
-  /** The group's heading: the type with an `s` added. */
+  /** The group's heading: the matches' `typeHeading`. */
   heading: string;
   /** The group's matches, in ranking order. */
   matches: SearchMatch[];
@@ -84,7 +93,7 @@ interface SearchTypeaheadProps {
   formLabel: string;
   /** The accessible name of the search input. */
   inputLabel: string;
-  /** The input's placeholder. Defaults to "Search inventory". */
+  /** The input's placeholder. Defaults to the translated "Search inventory". */
   placeholder?: string;
   /**
    * The layout:
@@ -158,8 +167,8 @@ function matchText(value: string, query: string): TextMatch | null {
       contiguousIndex === 0
         ? 0
         : contiguousIndex > 0
-        ? 20 + contiguousIndex
-        : 100 + firstIndex + gapCount * 3 + (startsAtWordBoundary ? 0 : 15),
+          ? 20 + contiguousIndex
+          : 100 + firstIndex + gapCount * 3 + (startsAtWordBoundary ? 0 : 15),
   };
 }
 
@@ -169,6 +178,8 @@ function matchText(value: string, query: string): TextMatch | null {
  *
  * @param items - The items to search.
  * @param query - The text to search for. Only letters and digits count.
+ * @param compare - Compares two titles for ties, such as the active locale's
+ *   collator from `useFormatters().compare`.
  * @param limit - The most matches to return. Defaults to no limit.
  * @returns The matches sorted by score, then title. Empty when the query has
  *   no letters or digits.
@@ -176,6 +187,7 @@ function matchText(value: string, query: string): TextMatch | null {
 export function fuzzySearchItems(
   items: readonly SearchItem[],
   query: string,
+  compare: (left: string, right: string) => number,
   limit = Number.POSITIVE_INFINITY
 ): SearchMatch[] {
   if (significantCharacters(query).length === 0) {
@@ -234,7 +246,7 @@ export function fuzzySearchItems(
     })
     .sort(
       (left, right) =>
-        left.score - right.score || left.title.localeCompare(right.title)
+        left.score - right.score || compare(left.title, right.title)
     )
     .slice(0, limit);
 }
@@ -257,7 +269,7 @@ export function groupSearchMatches(
 
     groups.set(match.type, {
       type: match.type,
-      heading: `${match.type}s`,
+      heading: match.typeHeading,
       matches: [match],
     });
   });
@@ -318,15 +330,17 @@ export function SearchTypeahead({
   autoFocus = false,
   formLabel,
   inputLabel,
-  placeholder = 'Search inventory',
+  placeholder,
   variant = 'compact',
 }: SearchTypeaheadProps) {
+  const { t } = useTranslation();
+  const { compare } = useFormatters();
   const listboxId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const matches = useMemo(
-    () => fuzzySearchItems(items, value, 6),
-    [items, value]
+    () => fuzzySearchItems(items, value, compare, 6),
+    [compare, items, value]
   );
   const matchGroups = useMemo(() => groupSearchMatches(matches), [matches]);
   const hasQuery = significantCharacters(value).length > 0;
@@ -368,7 +382,7 @@ export function SearchTypeahead({
     dropdown =
       matches.length > 0 ? (
         <div
-          aria-label="Search suggestions"
+          aria-label={t('ui.search.suggestions')}
           className={`${styles.searchDropdown} ${
             variant === 'page' ? styles.pageSearchDropdown : ''
           }`}
@@ -407,16 +421,16 @@ export function SearchTypeahead({
                     >
                       <span className={styles.searchSuggestionType}>
                         <Icon aria-hidden="true" size={18} />
-                        <span className="sr-only">{match.type}</span>
+                        <span className="sr-only">{match.typeLabel}</span>
                       </span>
                       <span className={styles.searchSuggestionContent}>
-                        <strong>
+                        <strong translate="no">
                           <HighlightedSearchText
                             matches={match.titleMatches}
                             text={match.title}
                           />
                         </strong>
-                        <span>
+                        <span translate="no">
                           <HighlightedSearchText
                             matches={match.contextMatches}
                             text={match.context}
@@ -437,7 +451,7 @@ export function SearchTypeahead({
             variant === 'page' ? styles.pageSearchDropdown : ''
           }`}
         >
-          No matching items
+          {t('ui.search.noMatches')}
         </div>
       );
   }
@@ -467,7 +481,7 @@ export function SearchTypeahead({
         aria-label={inputLabel}
         autoComplete="off"
         autoFocus={autoFocus}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('ui.search.placeholder')}
         role="combobox"
         type="search"
         value={value}
@@ -480,7 +494,7 @@ export function SearchTypeahead({
       />
       {variant === 'page' ? (
         <button className="btn btn-primary-neutral" type="submit">
-          Search
+          {t('ui.search.submit')}
         </button>
       ) : null}
       {dropdown}

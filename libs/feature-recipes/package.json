@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "@inventory/domain": "*",
-    "@inventory/ui": "*"
+    "@inventory/i18n": "*",
+    "@inventory/ui": "*",
+    "react-i18next": "^18.0.3"
   }
 }

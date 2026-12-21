@@ -400,7 +400,7 @@
   display: grid;
   gap: 0.75rem;
   margin-bottom: 0;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 
 .recipeDetail ol a {
@@ -422,8 +422,8 @@
 }
 
 .cookingActionsIndex {
-  padding-right: 1.5rem;
-  border-right: 1px solid var(--wm-color-border);
+  padding-inline-end: 1.5rem;
+  border-inline-end: 1px solid var(--wm-color-border);
 }
 
 .cookingActionsIndexDetails > summary {
@@ -557,7 +557,7 @@
 
   .cookingActionsIndex {
     padding: 0 0 1rem;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--wm-color-border);
   }
 
@@ -806,7 +806,7 @@
 }
 
 .pageTabs button span {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
 }
 
 .pageTabs button[aria-selected='true'] {
@@ -1114,7 +1114,7 @@
   display: grid;
   gap: 0.35rem;
   margin: 0;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 
 .bookRecipeSidebar a[aria-current='page'] {
@@ -1224,7 +1224,7 @@
 }
 
 .recipeTabs button span {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
 }
 
 .recipeGroups,
@@ -1361,7 +1361,7 @@
 
 .mealLaneLabels {
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 3;
   display: grid;
   grid-row: 1 / -1;
@@ -1404,7 +1404,7 @@
   border-radius: inherit;
   background: transparent;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1744,7 +1744,7 @@
 .mealSupplyPopover {
   position: absolute;
   bottom: calc(100% + 0.5rem);
-  left: 0;
+  inset-inline-start: 0;
   z-index: 10;
   display: grid;
   gap: 0.65rem;
@@ -1930,7 +1930,7 @@
 
 .shoppingListPage .sidebarTabPanel {
   overflow-y: visible;
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 
 .sidebarTabs {
@@ -1944,7 +1944,7 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding-inline-end: 0.25rem;
   overscroll-behavior: contain;
 }
 
@@ -2423,8 +2423,8 @@
 
 .shoppingNeededBy {
   gap: 0.35rem !important;
-  padding-left: 0.75rem !important;
-  border-left: 2px solid var(--wm-color-border);
+  padding-inline-start: 0.75rem !important;
+  border-inline-start: 2px solid var(--wm-color-border);
 }
 
 .shoppingNeededBy li {
