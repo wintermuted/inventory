@@ -24,9 +24,46 @@ export class InventorySyncApiError extends Error {
    * @param status - The HTTP status code of the response.
    * @param error - The error body the API returned.
    */
-  constructor(readonly status: number, readonly error: SyncApiError) {
+  constructor(
+    readonly status: number,
+    readonly error: SyncApiError
+  ) {
     super(error.message);
     this.name = 'InventorySyncApiError';
+  }
+}
+
+/**
+ * Why a sync couldn't start or finish on this device:
+ *
+ * - `missing-api-url`: no Inventory API URL is set.
+ * - `missing-access-token`: no access token is set.
+ * - `account-not-connected`: no account partition is active.
+ * - `partition-closed`: the account partition was closed during a sync.
+ */
+export type InventorySyncErrorCode =
+  | 'missing-api-url'
+  | 'missing-access-token'
+  | 'account-not-connected'
+  | 'partition-closed';
+
+/**
+ * A sync failure found on this device rather than reported by the API. The
+ * message is English for developers; show a message for `code` instead.
+ */
+export class InventorySyncError extends Error {
+  /**
+   * Creates an error for a sync failure.
+   *
+   * @param code - Why the sync failed.
+   * @param message - An English description for developers.
+   */
+  constructor(
+    readonly code: InventorySyncErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = 'InventorySyncError';
   }
 }
 

@@ -426,7 +426,9 @@ describe('DiscoveryPage', () => {
     await waitFor(() =>
       expect(onAddRecipe).toHaveBeenCalledWith('available-recipe')
     );
-    expect(screen.queryByText('Available recipe')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Available recipe' })
+    ).toBeNull();
     expect(screen.getByRole('status').textContent).toContain(
       'Available recipe was added to your recipes.'
     );
@@ -441,7 +443,7 @@ describe('DiscoveryPage', () => {
     await waitFor(() =>
       expect(onAddIngredient).toHaveBeenCalledWith('ingredient-saffron')
     );
-    expect(screen.queryByText('Saffron')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Saffron' })).toBeNull();
     expect(screen.getByRole('status').textContent).toContain(
       'Saffron was added to your kitchen.'
     );

@@ -52,10 +52,10 @@ describe('validateRecipeBookDraft', () => {
     });
 
     expect(result.errors).toEqual([
-      'A recipe can only belong to one chapter in a recipe book.',
-      'Published recipe books require an author.',
-      'Published recipe books require a publisher.',
-      'Publication year must be a valid year.',
+      'recipeInMultipleChapters',
+      'authorRequired',
+      'publisherRequired',
+      'publicationYearInvalid',
     ]);
   });
 });
@@ -283,7 +283,7 @@ describe('inventory domain', () => {
           {
             mealPlanEntryId: 'meal-manual',
             recipeId: null,
-            recipeTitle: 'Shopping list',
+            recipeTitle: null,
             date: '2026-08-24',
           },
         ],
@@ -307,6 +307,25 @@ describe('inventory domain', () => {
         [ingredient('flour', false)]
       )[0]
     ).toMatchObject({ quantity: null, unit: null });
+  });
+
+  it('leaves the name of a deleted planned ingredient empty for the UI to label', () => {
+    expect(
+      buildMealPlanShoppingList(
+        [
+          {
+            id: 'meal-1',
+            date: '2026-08-24',
+            itemType: 'recipe',
+            itemId: recipe.id,
+            mealTime: 'dinner',
+            createdAt: '2026-08-22T00:00:00.000Z',
+          },
+        ],
+        [recipe],
+        []
+      )[0]
+    ).toMatchObject({ ingredientId: 'flour', name: null });
   });
 
   it('ranks partial recipe matches by available required ingredients', () => {
@@ -375,13 +394,13 @@ describe('inventory domain', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual([
-      'Recipe title is required.',
-      'Recipe category is required.',
-      'Servings must be a whole number greater than zero.',
-      'Prep time must be a whole number greater than zero.',
-      'Cook time must be a whole number greater than zero.',
-      'Estimated cost per serving must be greater than zero.',
-      'Add at least one instruction.',
+      'titleRequired',
+      'categoryRequired',
+      'servingsInvalid',
+      'prepTimeInvalid',
+      'cookTimeInvalid',
+      'costPerServingInvalid',
+      'instructionsRequired',
     ]);
   });
 
@@ -404,6 +423,6 @@ describe('inventory domain', () => {
       tags: [],
     });
 
-    expect(result.errors).toContain('Recipe books cannot contain duplicates.');
+    expect(result.errors).toContain('duplicateBooks');
   });
 });

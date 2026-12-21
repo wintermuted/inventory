@@ -415,8 +415,8 @@ export type MealPlanCandidate = {
 export interface MealPlanShoppingItem {
   /** The ingredient to buy. */
   ingredientId: IngredientId;
-  /** The ingredient's name, or `Deleted ingredient` if it no longer exists. */
-  name: string;
+  /** The ingredient's name, or `null` if it no longer exists. */
+  name: string | null;
   /** The total amount to buy, in `unit`, or `null` when unknown. */
   quantity: number | null;
   /** The unit `quantity` is measured in, or `null` when unknown. */
@@ -431,8 +431,8 @@ export interface MealPlanShoppingNeed {
   mealPlanEntryId: MealPlanEntryId;
   /** The recipe that needs it, or `null` for an ingredient added by hand. */
   recipeId: RecipeId | null;
-  /** The recipe's title, or `Shopping list` for an ingredient added by hand. */
-  recipeTitle: string;
+  /** The recipe's title, or `null` for an ingredient added by hand. */
+  recipeTitle: string | null;
   /** The date of the meal-plan entry, as `YYYY-MM-DD`. */
   date: string;
 }
@@ -546,13 +546,90 @@ export interface RecipeDraft {
   tags: string[];
 }
 
-/** The outcome of validating a draft. */
-export interface ValidationResult {
+/**
+ * The outcome of validating a draft, with one stable error code per problem.
+ * The UI maps each code to a message in the reader's language.
+ */
+export interface ValidationResult<TError extends string = string> {
   /** Whether the draft has no errors. */
   valid: boolean;
-  /** Messages to show the user, one per problem. Empty when valid. */
-  errors: string[];
+  /** One code per problem, in the order they were checked. Empty when valid. */
+  errors: TError[];
 }
+
+/**
+ * A problem that stops a recipe draft being saved.
+ *
+ * - `titleRequired`, `categoryRequired`: the field is blank.
+ * - `imageUrlProtocol`: the preview image URL doesn't use HTTP or HTTPS.
+ * - `imageUrlInvalid`: the preview image URL can't be parsed.
+ * - `servingsInvalid`, `prepTimeInvalid`, `cookTimeInvalid`: the value isn't
+ *   a whole number greater than zero.
+ * - `costPerServingInvalid`: the estimated cost per serving isn't greater
+ *   than zero.
+ * - `instructionsRequired`: there is no non-blank instruction.
+ * - `duplicateRequiredIngredients`, `duplicateOptionalIngredients`,
+ *   `duplicateBooks`, `duplicateIngredientQuantities`,
+ *   `duplicateRequiredTools`: the list repeats an ID.
+ * - `ingredientRequiredAndOptional`: an ingredient is both required and
+ *   optional.
+ * - `ingredientQuantityMissing`: a selected ingredient has no quantity, or a
+ *   quantity is for an ingredient that isn't selected.
+ * - `ingredientQuantityInvalid`: a quantity isn't greater than zero, has no
+ *   unit, or has a negative or non-finite estimated cost.
+ */
+export type RecipeValidationError =
+  | 'titleRequired'
+  | 'categoryRequired'
+  | 'imageUrlProtocol'
+  | 'imageUrlInvalid'
+  | 'servingsInvalid'
+  | 'prepTimeInvalid'
+  | 'cookTimeInvalid'
+  | 'costPerServingInvalid'
+  | 'instructionsRequired'
+  | 'duplicateRequiredIngredients'
+  | 'duplicateOptionalIngredients'
+  | 'duplicateBooks'
+  | 'ingredientRequiredAndOptional'
+  | 'duplicateIngredientQuantities'
+  | 'ingredientQuantityMissing'
+  | 'ingredientQuantityInvalid'
+  | 'duplicateRequiredTools';
+
+/**
+ * A problem that stops a recipe book draft being saved.
+ *
+ * - `titleRequired`, `descriptionRequired`, `categoryRequired`,
+ *   `coverImageRequired`: the field is blank.
+ * - `coverImageUrlProtocol`: the cover image URL doesn't use HTTP or HTTPS.
+ * - `coverImageUrlInvalid`: the cover image URL can't be parsed.
+ * - `chapterTitleRequired`: a chapter title is blank.
+ * - `duplicateChapterTitles`: two chapter titles have the same normalized
+ *   name.
+ * - `duplicateChapterIds`: two chapters have the same ID.
+ * - `recipeInMultipleChapters`: a recipe is in more than one chapter.
+ * - `chapterPageNumbersInvalid`: a page number isn't a positive whole number
+ *   or is for a recipe that isn't in its chapter.
+ * - `authorRequired`, `publisherRequired`: a published book's field is blank.
+ * - `publicationYearInvalid`: the year isn't a whole number from 1000 to the
+ *   current year.
+ */
+export type RecipeBookValidationError =
+  | 'titleRequired'
+  | 'descriptionRequired'
+  | 'categoryRequired'
+  | 'coverImageRequired'
+  | 'coverImageUrlProtocol'
+  | 'coverImageUrlInvalid'
+  | 'chapterTitleRequired'
+  | 'duplicateChapterTitles'
+  | 'duplicateChapterIds'
+  | 'recipeInMultipleChapters'
+  | 'chapterPageNumbersInvalid'
+  | 'authorRequired'
+  | 'publisherRequired'
+  | 'publicationYearInvalid';
 
 /** A tag and how many items use it. */
 export interface TagSummary {
@@ -568,9 +645,15 @@ export interface TagSummary {
  * Tags are normalized with {@link normalizeName}, blank tags are skipped and
  * each item counts at most once per tag.
  *
+ * @param items - The items whose tags to count.
+ * @param compare - Orders two tags with the same count. Defaults to
+ *   {@link compareSourceText}.
  * @returns The tags, most used first and then in alphabetical order.
  */
-export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
+export function summarizeTags(
+  items: Array<{ tags: string[] }>,
+  compare: TextComparer = compareSourceText
+): TagSummary[] {
   const counts = new Map<string, number>();
   for (const item of items) {
     for (const tag of new Set(item.tags.map(normalizeName).filter(Boolean))) {
@@ -580,8 +663,7 @@ export function summarizeTags(items: Array<{ tags: string[] }>): TagSummary[] {
   return [...counts.entries()]
     .map(([tag, count]) => ({ tag, count }))
     .sort(
-      (left, right) =>
-        right.count - left.count || left.tag.localeCompare(right.tag)
+      (left, right) => right.count - left.count || compare(left.tag, right.tag)
     );
 }
 
@@ -647,12 +729,18 @@ export function recipeTotalTimeMinutes(
  * Needs for the same ingredient and unit are merged into one item and their
  * quantities added up. Recipe quantities are not scaled.
  *
+ * @param entries - The meal-plan entries to shop for.
+ * @param recipes - Every recipe, to look up recipe entries.
+ * @param ingredients - Every ingredient, to check stock and names.
+ * @param compare - Orders two names or units. Defaults to
+ *   {@link compareSourceText}.
  * @returns The items to buy, by name and then unit.
  */
 export function buildMealPlanShoppingList(
   entries: MealPlanEntry[],
   recipes: Recipe[],
-  ingredients: Ingredient[]
+  ingredients: Ingredient[],
+  compare: TextComparer = compareSourceText
 ): MealPlanShoppingItem[] {
   const recipeLookup = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const ingredientLookup = new Map(
@@ -673,7 +761,7 @@ export function buildMealPlanShoppingList(
       const neededBy = {
         mealPlanEntryId: entry.id,
         recipeId: null,
-        recipeTitle: 'Shopping list',
+        recipeTitle: null,
         date: entry.date,
       };
       shoppingItems.set(key, {
@@ -683,8 +771,8 @@ export function buildMealPlanShoppingList(
           existing === undefined
             ? quantity
             : existing.quantity !== null && quantity !== null
-            ? existing.quantity + quantity
-            : null,
+              ? existing.quantity + quantity
+              : null,
         unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
@@ -717,13 +805,13 @@ export function buildMealPlanShoppingList(
       };
       shoppingItems.set(key, {
         ingredientId,
-        name: ingredient?.name ?? 'Deleted ingredient',
+        name: ingredient?.name ?? null,
         quantity:
           existing?.quantity !== undefined &&
           existing.quantity !== null &&
           amount
             ? existing.quantity + amount.quantity
-            : amount?.quantity ?? null,
+            : (amount?.quantity ?? null),
         unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
@@ -732,8 +820,8 @@ export function buildMealPlanShoppingList(
 
   return [...shoppingItems.values()].sort(
     (left, right) =>
-      left.name.localeCompare(right.name) ||
-      (left.unit ?? '').localeCompare(right.unit ?? '')
+      compare(left.name ?? '', right.name ?? '') ||
+      compare(left.unit ?? '', right.unit ?? '')
   );
 }
 
@@ -857,12 +945,16 @@ export function evaluateRecipe(
  * Only required ingredients count; tools are not checked. Recipes with none
  * or all of their required ingredients in stock are left out.
  *
+ * @param recipes - The recipes to rank.
+ * @param ingredients - The ingredients the household has.
+ * @param compare - Orders two titles. Defaults to {@link compareSourceText}.
  * @returns The partial matches, by most ingredients in stock and then by
  *   title.
  */
 export function rankPartiallyMatchedRecipes(
   recipes: Recipe[],
-  ingredients: Ingredient[]
+  ingredients: Ingredient[],
+  compare: TextComparer = compareSourceText
 ): PartialRecipeMatch[] {
   const presentIngredientIds = new Set(
     ingredients.filter(ingredientIsInStock).map(({ id }) => id)
@@ -889,7 +981,7 @@ export function rankPartiallyMatchedRecipes(
     .sort(
       (left, right) =>
         right.availableIngredientCount - left.availableIngredientCount ||
-        left.recipe.title.localeCompare(right.recipe.title)
+        compare(left.recipe.title, right.recipe.title)
     );
 }
 
@@ -898,69 +990,74 @@ export function rankPartiallyMatchedRecipes(
  *
  * Every selected ingredient needs exactly one quantity, an ingredient can't be
  * both required and optional, and lists can't contain duplicates.
+ *
+ * @returns Whether the draft is valid, and a {@link RecipeValidationError}
+ *   code for each problem, in a fixed order.
  */
-export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
-  const errors: string[] = [];
+export function validateRecipeDraft(
+  draft: RecipeDraft
+): ValidationResult<RecipeValidationError> {
+  const errors: RecipeValidationError[] = [];
   const instructions = draft.instructions.filter((instruction) =>
     instruction.trim()
   );
 
   if (!draft.title.trim()) {
-    errors.push('Recipe title is required.');
+    errors.push('titleRequired');
   }
 
   if (!draft.category.trim()) {
-    errors.push('Recipe category is required.');
+    errors.push('categoryRequired');
   }
   if (draft.imageUrl) {
     try {
       const imageUrl = new URL(draft.imageUrl);
       if (imageUrl.protocol !== 'http:' && imageUrl.protocol !== 'https:') {
-        errors.push('Preview image URL must use HTTP or HTTPS.');
+        errors.push('imageUrlProtocol');
       }
     } catch {
-      errors.push('Preview image URL must be a valid URL.');
+      errors.push('imageUrlInvalid');
     }
   }
   if (!Number.isInteger(draft.servings) || draft.servings <= 0) {
-    errors.push('Servings must be a whole number greater than zero.');
+    errors.push('servingsInvalid');
   }
   if (!Number.isInteger(draft.prepTimeMinutes) || draft.prepTimeMinutes <= 0) {
-    errors.push('Prep time must be a whole number greater than zero.');
+    errors.push('prepTimeInvalid');
   }
   if (!Number.isInteger(draft.cookTimeMinutes) || draft.cookTimeMinutes <= 0) {
-    errors.push('Cook time must be a whole number greater than zero.');
+    errors.push('cookTimeInvalid');
   }
   if (
     !Number.isFinite(draft.estimatedCostPerServing) ||
     draft.estimatedCostPerServing <= 0
   ) {
-    errors.push('Estimated cost per serving must be greater than zero.');
+    errors.push('costPerServingInvalid');
   }
   if (instructions.length === 0) {
-    errors.push('Add at least one instruction.');
+    errors.push('instructionsRequired');
   }
   if (
     new Set(draft.requiredIngredientIds).size !==
     draft.requiredIngredientIds.length
   ) {
-    errors.push('Required ingredients cannot contain duplicates.');
+    errors.push('duplicateRequiredIngredients');
   }
   if (
     new Set(draft.optionalIngredientIds).size !==
     draft.optionalIngredientIds.length
   ) {
-    errors.push('Optional ingredients cannot contain duplicates.');
+    errors.push('duplicateOptionalIngredients');
   }
   if (new Set(draft.bookIds).size !== draft.bookIds.length) {
-    errors.push('Recipe books cannot contain duplicates.');
+    errors.push('duplicateBooks');
   }
   if (
     draft.requiredIngredientIds.some((id) =>
       draft.optionalIngredientIds.includes(id)
     )
   ) {
-    errors.push('An ingredient cannot be both required and optional.');
+    errors.push('ingredientRequiredAndOptional');
   }
   const selectedIngredientIds = [
     ...draft.requiredIngredientIds,
@@ -970,7 +1067,7 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
     new Set(draft.ingredientQuantities.map(({ ingredientId }) => ingredientId))
       .size !== draft.ingredientQuantities.length
   ) {
-    errors.push('Ingredient quantities cannot contain duplicates.');
+    errors.push('duplicateIngredientQuantities');
   }
   if (
     selectedIngredientIds.some(
@@ -983,7 +1080,7 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
       ({ ingredientId }) => !selectedIngredientIds.includes(ingredientId)
     )
   ) {
-    errors.push('Every selected ingredient must have one quantity.');
+    errors.push('ingredientQuantityMissing');
   }
   if (
     draft.ingredientQuantities.some(
@@ -995,12 +1092,10 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
         estimatedCost < 0
     )
   ) {
-    errors.push(
-      'Ingredient quantities must be greater than zero and include a unit and non-negative estimated cost.'
-    );
+    errors.push('ingredientQuantityInvalid');
   }
   if (new Set(draft.requiredToolIds).size !== draft.requiredToolIds.length) {
-    errors.push('Required tools cannot contain duplicates.');
+    errors.push('duplicateRequiredTools');
   }
 
   return { valid: errors.length === 0, errors };
@@ -1012,48 +1107,51 @@ export function validateRecipeDraft(draft: RecipeDraft): ValidationResult {
  * A cover image is required. A recipe can be in only one chapter, and page
  * numbers must be for recipes in their chapter. A published book needs an
  * author, a publisher and a year from 1000 to the current year.
+ *
+ * @returns Whether the draft is valid, and a
+ *   {@link RecipeBookValidationError} code for each problem, in a fixed order.
  */
 export function validateRecipeBookDraft(
   draft: RecipeBookDraft
-): ValidationResult {
-  const errors: string[] = [];
+): ValidationResult<RecipeBookValidationError> {
+  const errors: RecipeBookValidationError[] = [];
   if (!draft.title.trim()) {
-    errors.push('Recipe book title is required.');
+    errors.push('titleRequired');
   }
   if (!draft.description.trim()) {
-    errors.push('Recipe book description is required.');
+    errors.push('descriptionRequired');
   }
   if (!draft.category.trim()) {
-    errors.push('Recipe book category is required.');
+    errors.push('categoryRequired');
   }
   if (!draft.coverImageUrl) {
-    errors.push('Recipe book cover image is required.');
+    errors.push('coverImageRequired');
   } else {
     try {
       const imageUrl = new URL(draft.coverImageUrl);
       if (imageUrl.protocol !== 'http:' && imageUrl.protocol !== 'https:') {
-        errors.push('Recipe book cover image URL must use HTTP or HTTPS.');
+        errors.push('coverImageUrlProtocol');
       }
     } catch {
-      errors.push('Recipe book cover image URL must be a valid URL.');
+      errors.push('coverImageUrlInvalid');
     }
   }
   const chapterTitles = draft.chapters.map(({ title }) => normalizeName(title));
   if (chapterTitles.some((title) => !title)) {
-    errors.push('Every chapter must have a title.');
+    errors.push('chapterTitleRequired');
   }
   if (new Set(chapterTitles).size !== chapterTitles.length) {
-    errors.push('Chapter titles cannot contain duplicates.');
+    errors.push('duplicateChapterTitles');
   }
   const chapterIds = draft.chapters
     .map(({ id }) => id)
     .filter((id): id is string => Boolean(id));
   if (new Set(chapterIds).size !== chapterIds.length) {
-    errors.push('Chapters cannot contain duplicate IDs.');
+    errors.push('duplicateChapterIds');
   }
   const chapterRecipeIds = draft.chapters.flatMap(({ recipeIds }) => recipeIds);
   if (new Set(chapterRecipeIds).size !== chapterRecipeIds.length) {
-    errors.push('A recipe can only belong to one chapter in a recipe book.');
+    errors.push('recipeInMultipleChapters');
   }
   if (
     draft.chapters.some((chapter) =>
@@ -1065,29 +1163,49 @@ export function validateRecipeBookDraft(
       )
     )
   ) {
-    errors.push(
-      'Chapter page numbers must be positive whole numbers for recipes in that chapter.'
-    );
+    errors.push('chapterPageNumbersInvalid');
   }
   if (draft.publication) {
     if (!draft.publication.author.trim()) {
-      errors.push('Published recipe books require an author.');
+      errors.push('authorRequired');
     }
     if (!draft.publication.publisher.trim()) {
-      errors.push('Published recipe books require a publisher.');
+      errors.push('publisherRequired');
     }
     if (
       !Number.isInteger(draft.publication.year) ||
       draft.publication.year < 1000 ||
       draft.publication.year > new Date().getFullYear()
     ) {
-      errors.push('Publication year must be a valid year.');
+      errors.push('publicationYearInvalid');
     }
   }
   return { valid: errors.length === 0, errors };
 }
 
-/** Returns a copy of the items sorted by name, without changing the input. */
-export function sortByName<T extends { name: string }>(items: T[]): T[] {
-  return [...items].sort((left, right) => left.name.localeCompare(right.name));
+/**
+ * The function that orders two pieces of text for display: negative when the
+ * first sorts before the second, positive when after and `0` when equal.
+ * The UI passes one for the reader's language, such as
+ * `Intl.Collator(language).compare`.
+ */
+export type TextComparer = (left: string, right: string) => number;
+
+/**
+ * The comparer used when no language is given: English collation, matching
+ * the app's source language.
+ */
+export const compareSourceText: TextComparer = new Intl.Collator('en').compare;
+
+/**
+ * Returns a copy of the items sorted by name, without changing the input.
+ *
+ * @param items - The items to sort.
+ * @param compare - Orders two names. Defaults to {@link compareSourceText}.
+ */
+export function sortByName<T extends { name: string }>(
+  items: T[],
+  compare: TextComparer = compareSourceText
+): T[] {
+  return [...items].sort((left, right) => compare(left.name, right.name));
 }

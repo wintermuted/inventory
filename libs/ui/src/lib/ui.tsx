@@ -31,6 +31,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useFormatters } from '@inventory/i18n';
+import { useTranslation } from 'react-i18next';
 import {
   Link,
   NavLink,
@@ -42,40 +44,95 @@ import { SearchItem, SearchTypeahead } from './search';
 import styles from './ui.module.css';
 
 const navigation = [
-  { to: '/', label: 'Home', icon: ChefHat, end: true },
-  { to: '/discovery', label: 'Discovery', icon: PackageSearch, end: true },
-  { to: '/recipes', label: 'Recipes', icon: BookOpen, end: false },
-  { to: '/meal-plan', label: 'Meal plan', icon: CalendarDays, end: false },
-  { to: '/kitchen', label: 'My Kitchen', icon: House, end: false },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false },
+  { to: '/', labelKey: 'ui.navigation.home', icon: ChefHat, end: true },
+  {
+    to: '/discovery',
+    labelKey: 'ui.navigation.discovery',
+    icon: PackageSearch,
+    end: true,
+  },
+  {
+    to: '/recipes',
+    labelKey: 'ui.navigation.recipes',
+    icon: BookOpen,
+    end: false,
+  },
+  {
+    to: '/meal-plan',
+    labelKey: 'ui.navigation.mealPlan',
+    icon: CalendarDays,
+    end: false,
+  },
+  {
+    to: '/kitchen',
+    labelKey: 'ui.navigation.kitchen',
+    icon: House,
+    end: false,
+  },
+  {
+    to: '/settings',
+    labelKey: 'ui.navigation.settings',
+    icon: Settings,
+    end: false,
+  },
 ] as const;
 
 const mealPlanNavigation = [
   {
     to: '/meal-plan/shopping-list',
-    label: 'Shopping list',
+    labelKey: 'ui.navigation.shoppingList',
     icon: ShoppingCart,
     end: true,
   },
 ] as const;
 
 const recipesNavigation = [
-  { to: '/recipes/my-recipes', label: 'My Recipes', icon: ChefHat, end: true },
-  { to: '/recipes/cookbooks', label: 'Cookbooks', icon: BookOpen, end: true },
-  { to: '/cooking-actions', label: 'Cooking wiki', icon: BookOpen, end: true },
-] as const;
-
-const kitchenNavigation = [
-  { to: '/leftovers', label: 'Leftovers', icon: Snowflake, end: false },
-  { to: '/ingredients', label: 'Ingredients', icon: CookingPot, end: false },
-  { to: '/tools', label: 'Tools', icon: Utensils, end: false },
   {
-    to: '/cooking-tools',
-    label: 'Cooking tools wiki',
+    to: '/recipes/my-recipes',
+    labelKey: 'ui.navigation.myRecipes',
+    icon: ChefHat,
+    end: true,
+  },
+  {
+    to: '/recipes/cookbooks',
+    labelKey: 'ui.navigation.cookbooks',
     icon: BookOpen,
     end: true,
   },
-  { to: '/locations', label: 'Locations', icon: MapPin, end: false },
+  {
+    to: '/cooking-actions',
+    labelKey: 'ui.navigation.cookingWiki',
+    icon: BookOpen,
+    end: true,
+  },
+] as const;
+
+const kitchenNavigation = [
+  {
+    to: '/leftovers',
+    labelKey: 'ui.navigation.leftovers',
+    icon: Snowflake,
+    end: false,
+  },
+  {
+    to: '/ingredients',
+    labelKey: 'ui.navigation.ingredients',
+    icon: CookingPot,
+    end: false,
+  },
+  { to: '/tools', labelKey: 'ui.navigation.tools', icon: Utensils, end: false },
+  {
+    to: '/cooking-tools',
+    labelKey: 'ui.navigation.cookingToolsWiki',
+    icon: BookOpen,
+    end: true,
+  },
+  {
+    to: '/locations',
+    labelKey: 'ui.navigation.locations',
+    icon: MapPin,
+    end: false,
+  },
 ] as const;
 
 /** An entry in any of the app's navigation menus. */
@@ -91,17 +148,37 @@ export type NavigationPath = NavigationItem['to'];
 /** The accent color palettes the user can choose for the app theme. */
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
-const themeFlavors: {
+const themeFlavors = [
+  {
+    id: 'neutral',
+    labelKey: 'ui.shell.flavors.neutral',
+    swatchClass: styles.flavorNeutral,
+  },
+  {
+    id: 'herb',
+    labelKey: 'ui.shell.flavors.herb',
+    swatchClass: styles.flavorHerb,
+  },
+  {
+    id: 'citrus',
+    labelKey: 'ui.shell.flavors.citrus',
+    swatchClass: styles.flavorCitrus,
+  },
+  {
+    id: 'tomato',
+    labelKey: 'ui.shell.flavors.tomato',
+    swatchClass: styles.flavorTomato,
+  },
+  {
+    id: 'oat',
+    labelKey: 'ui.shell.flavors.oat',
+    swatchClass: styles.flavorOat,
+  },
+] as const satisfies readonly {
   id: ThemeFlavor;
-  label: string;
+  labelKey: string;
   swatchClass: string;
-}[] = [
-  { id: 'neutral', label: 'Neutral', swatchClass: styles.flavorNeutral },
-  { id: 'herb', label: 'Herb', swatchClass: styles.flavorHerb },
-  { id: 'citrus', label: 'Citrus', swatchClass: styles.flavorCitrus },
-  { id: 'tomato', label: 'Tomato', swatchClass: styles.flavorTomato },
-  { id: 'oat', label: 'Oat', swatchClass: styles.flavorOat },
-];
+}[];
 
 /** Props for {@link AppShell}. */
 interface AppShellProps extends PropsWithChildren {
@@ -139,6 +216,8 @@ export function AppShell({
   onToggleTheme,
   onFlavorChange,
 }: AppShellProps) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormatters();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -229,19 +308,19 @@ export function AppShell({
     [
       '/leftovers',
       {
-        count: leftoverCount,
-        accessibleLabel: `${leftoverCount} ${
-          leftoverCount === 1 ? 'leftover' : 'leftovers'
-        }`,
+        count: formatNumber(leftoverCount),
+        accessibleLabel: t('ui.navigation.leftoverCount', {
+          count: leftoverCount,
+        }),
       },
     ],
     [
       '/recipes',
       {
-        count: readyRecipeCount,
-        accessibleLabel: `${readyRecipeCount} ready ${
-          readyRecipeCount === 1 ? 'recipe' : 'recipes'
-        }`,
+        count: formatNumber(readyRecipeCount),
+        accessibleLabel: t('ui.navigation.readyRecipeCount', {
+          count: readyRecipeCount,
+        }),
       },
     ],
   ]);
@@ -253,7 +332,7 @@ export function AppShell({
   };
 
   const renderNavLink = (
-    { to, label, icon: Icon, end }: NavigationItem,
+    { to, labelKey, icon: Icon, end }: NavigationItem,
     variant: 'bar' | 'menu'
   ) => {
     const count = navigationCounts.get(to);
@@ -274,7 +353,7 @@ export function AppShell({
         to={to}
       >
         <Icon aria-hidden="true" size={variant === 'menu' ? 18 : 15} />
-        <span>{label}</span>
+        <span>{t(labelKey)}</span>
         {count ? (
           <span aria-label={count.accessibleLabel} className="wm-badge">
             {count.count}
@@ -327,7 +406,9 @@ export function AppShell({
           }
           aria-controls={submenuId}
           aria-expanded={isOpen}
-          aria-label={`Toggle ${item.label} menu`}
+          aria-label={t('ui.navigation.toggleMenu', {
+            section: t(item.labelKey),
+          })}
           className={styles.navSubmenuToggle}
           type="button"
           onClick={() => setOpenDesktopMenu(isOpen ? null : item.to)}
@@ -336,12 +417,14 @@ export function AppShell({
         </button>
         {isOpen ? (
           <div
-            aria-label={`${item.label} pages`}
+            aria-label={t('ui.navigation.sectionPages', {
+              section: t(item.labelKey),
+            })}
             className={styles.navDropdown}
             id={submenuId}
             role="group"
           >
-            {childItems.map(({ to, label, icon: Icon }) => {
+            {childItems.map(({ to, labelKey, icon: Icon }) => {
               const count = navigationCounts.get(to);
               return (
                 <NavLink
@@ -352,7 +435,7 @@ export function AppShell({
                   to={to}
                 >
                   <Icon aria-hidden="true" size={16} />
-                  <span>{label}</span>
+                  <span>{t(labelKey)}</span>
                   {count ? (
                     <span
                       aria-label={count.accessibleLabel}
@@ -380,7 +463,7 @@ export function AppShell({
           : item.to === '/kitchen'
             ? kitchenNavigation
             : []
-      ).map(({ to, label, icon: Icon }) => {
+      ).map(({ to, labelKey, icon: Icon }) => {
         const count = navigationCounts.get(to);
         return (
           <NavLink
@@ -393,7 +476,7 @@ export function AppShell({
             to={to}
           >
             <Icon aria-hidden="true" size={16} />
-            <span>{label}</span>
+            <span>{t(labelKey)}</span>
             {count ? (
               <span aria-label={count.accessibleLabel} className="wm-badge">
                 {count.count}
@@ -412,29 +495,29 @@ export function AppShell({
           <NavLink
             className={`docs-topbar-brand ${styles.brand}`}
             to="/"
-            aria-label="Inventory home"
+            aria-label={t('ui.shell.home')}
           >
             <ChefHat aria-hidden="true" size={18} />
-            <strong>Inventory</strong>
+            <strong>{t('ui.shell.brand')}</strong>
           </NavLink>
           <nav
             className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
-            aria-label="Primary navigation"
+            aria-label={t('ui.shell.primaryNavigation')}
           >
             {navigation
               .filter(({ to }) => to !== '/settings')
               .map(renderDesktopNavigationItem)}
           </nav>
           <SearchTypeahead
-            formLabel="Global search"
-            inputLabel="Global search"
+            formLabel={t('ui.shell.globalSearch')}
+            inputLabel={t('ui.shell.globalSearch')}
             items={searchItems}
             value={searchQuery}
             onSubmit={submitSearch}
             onValueChange={setSearchQuery}
           />
           <NavLink
-            aria-label="Settings"
+            aria-label={t('ui.shell.settings')}
             className={({ isActive }) =>
               `docs-topbar-toggle ${styles.settingsButton} ${
                 isActive ? 'is-active' : ''
@@ -445,7 +528,7 @@ export function AppShell({
             <Settings aria-hidden="true" size={20} />
           </NavLink>
           <Link
-            aria-label="Search inventory"
+            aria-label={t('ui.shell.searchInventory')}
             className={`docs-topbar-toggle ${styles.mobileSearchButton}`}
             to="/search"
           >
@@ -457,7 +540,7 @@ export function AppShell({
             type="button"
             aria-expanded={isMenuOpen}
             aria-controls={menuId}
-            aria-label="Open menu"
+            aria-label={t('ui.shell.openMenu')}
             onClick={() => setIsMenuOpen((open) => !open)}
           >
             {isMenuOpen ? (
@@ -483,12 +566,12 @@ export function AppShell({
           <nav
             id={menuId}
             className={`${styles.menuPanel} ${styles.menuPanelOpen}`}
-            aria-label="Menu"
+            aria-label={t('ui.shell.menu')}
           >
             <button
               className={styles.menuClose}
               type="button"
-              aria-label="Close menu"
+              aria-label={t('ui.shell.closeMenu')}
               onClick={() => {
                 setIsMenuOpen(false);
                 menuToggleRef.current?.focus();
@@ -512,18 +595,16 @@ export function AppShell({
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerSummary}>
-            <p>
-              Cook with what you have. Your inventory stays in this browser.
-            </p>
-            <Link to="/download">Install app</Link>
+            <p>{t('ui.shell.footerSummary')}</p>
+            <Link to="/download">{t('ui.shell.installApp')}</Link>
           </div>
           <div className={styles.footerControls}>
             <div
               className={styles.flavorGroup}
               role="group"
-              aria-label="Theme flavor"
+              aria-label={t('ui.shell.themeFlavor')}
             >
-              {themeFlavors.map(({ id, label, swatchClass }) => (
+              {themeFlavors.map(({ id, labelKey, swatchClass }) => (
                 <button
                   key={id}
                   className={`docs-topbar-toggle ${styles.flavorButton} ${
@@ -531,14 +612,14 @@ export function AppShell({
                   }`}
                   type="button"
                   onClick={() => onFlavorChange(id)}
-                  aria-label={label}
+                  aria-label={t(labelKey)}
                   aria-pressed={flavor === id}
                 >
                   <span
                     className={`${styles.flavorSwatch} ${swatchClass}`}
                     aria-hidden="true"
                   />
-                  <span>{label}</span>
+                  <span>{t(labelKey)}</span>
                 </button>
               ))}
             </div>
@@ -546,10 +627,16 @@ export function AppShell({
               className="docs-topbar-toggle"
               type="button"
               onClick={onToggleTheme}
-              aria-label={`Use ${theme === 'light' ? 'dark' : 'light'} theme`}
+              aria-label={
+                theme === 'light'
+                  ? t('ui.shell.useDarkTheme')
+                  : t('ui.shell.useLightTheme')
+              }
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
-              <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
+              <span>
+                {theme === 'light' ? t('ui.shell.dark') : t('ui.shell.light')}
+              </span>
             </button>
           </div>
         </div>
@@ -558,14 +645,23 @@ export function AppShell({
   );
 }
 
-/** Props for {@link PageHeader}. */
+/**
+ * Props for {@link PageHeader}. Text props accept elements so that user data,
+ * such as a recipe name, can be wrapped in `translate="no"`.
+ */
 interface PageHeaderProps {
-  /** A short label shown above the title. When omitted, none is shown. */
-  eyebrow?: string;
-  /** The page title. */
-  title: string;
+  /**
+   * A short label shown above the title, such as a room name. When omitted,
+   * none is shown.
+   */
+  eyebrow?: ReactNode;
+  /**
+   * The page title. Wrap user data in `<span translate="no">`, or pass a
+   * `<Trans>` element for a title that mixes UI text and user data.
+   */
+  title: ReactNode;
   /** Text shown under the title. When omitted, none is shown. */
-  description?: string;
+  description?: ReactNode;
   /** Content shown beside the title, such as a button. */
   action?: ReactNode;
   /**
@@ -577,21 +673,26 @@ interface PageHeaderProps {
 
 /** A page in a breadcrumb trail. */
 interface BreadcrumbItem {
-  /** The text shown for the page. */
-  label: string;
+  /**
+   * The text shown for the page. Wrap user data, such as a recipe name, in
+   * `<span translate="no">`.
+   */
+  label: ReactNode;
   /** The page's app path. When omitted, the item is shown without a link. */
   to?: string;
 }
 
 /** Shows a breadcrumb trail with each item that has a path as a link. */
 export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+  const { t } = useTranslation();
   return (
     <SharedBreadcrumbs
-      label="Breadcrumb"
+      label={t('ui.breadcrumbs.label')}
       className={styles.breadcrumbs}
       items={items.map((item, index) => ({
-        id: `${item.label}-${index}`,
-        label: item.label,
+        id: `${item.to ?? ''}-${index}`,
+        // ui-react types labels as strings but renders them as children.
+        label: item.label as string,
         href: item.to || undefined,
       }))}
       renderLink={(item) => <Link to={item.href}>{item.label}</Link>}
@@ -617,8 +718,9 @@ export function PageHeader({
 
   return (
     <SharedPageHeader
-      title={title}
-      eyebrow={eyebrow}
+      // ui-react types these as strings but renders them as children.
+      title={title as string}
+      eyebrow={eyebrow as string | undefined}
       description={description}
       action={action}
       icon={TitleIcon ? <TitleIcon aria-hidden="true" size={24} /> : null}
@@ -653,6 +755,7 @@ export function NavigationPageIcon({
 
 /** Shows a status message while the inventory is loading. */
 export function LoadingState() {
+  const { t } = useTranslation();
   return (
     <Alert
       role="status"
@@ -660,7 +763,7 @@ export function LoadingState() {
       className={`${styles.feedback} ${styles.centered}`}
     >
       <ChefHat className={styles.pulse} aria-hidden="true" size={32} />
-      <p>Opening your kitchen inventory...</p>
+      <p>{t('ui.loading.message')}</p>
     </Alert>
   );
 }
@@ -670,12 +773,13 @@ export function LoadingState() {
  * and advice to reload.
  */
 export function ErrorState({ message }: { message: string }) {
+  const { t } = useTranslation();
   return (
     <div className="wm-card">
       <Alert role="alert" tone="danger" className={styles.feedback}>
-        <h2>Inventory unavailable</h2>
+        <h2>{t('ui.error.title')}</h2>
         <p>{message}</p>
-        <p>Your data has not been replaced. Reload to try opening it again.</p>
+        <p>{t('ui.error.recovery')}</p>
       </Alert>
     </div>
   );
@@ -703,21 +807,22 @@ export function PreviewImage({
   variant = 'card',
   className = '',
 }: PreviewImageProps) {
+  const { t } = useTranslation();
   const classes = `${styles.recipeImageBase} ${
     variant === 'detail' ? styles.recipeImageDetail : ''
   } ${className}`;
 
   return (
     <SharedPreviewImage
-      alt={`${name} preview`}
+      alt={t('ui.previewImage.alt', { name })}
       className={classes}
       src={imageUrl}
-      fallbackLabel={`${name} image placeholder`}
+      fallbackLabel={t('ui.previewImage.placeholder', { name })}
       fallbackClassName={`${classes} ${styles.recipeImagePlaceholder}`}
       fallback={
         <>
           <ChefHat aria-hidden="true" size={variant === 'detail' ? 48 : 32} />
-          <span>No preview image</span>
+          <span>{t('ui.previewImage.empty')}</span>
         </>
       }
     />

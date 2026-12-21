@@ -1,6 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "extends": ["./.oxlintrc.jsdoc.json", "./.oxlintrc.a11y.json"],
+  "extends": [
+    "./.oxlintrc.jsdoc.json",
+    "./.oxlintrc.a11y.json",
+    "./.oxlintrc.i18n.json"
+  ],
   "plugins": ["unicorn"],
   "categories": {
     "correctness": "off"
@@ -254,7 +258,11 @@
               },
               {
                 "sourceTag": "type:ui",
-                "onlyDependOnLibsWithTags": ["type:ui", "type:domain"]
+                "onlyDependOnLibsWithTags": [
+                  "type:ui",
+                  "type:domain",
+                  "type:i18n"
+                ]
               },
               {
                 "sourceTag": "type:feature",
@@ -262,8 +270,13 @@
                   "type:domain",
                   "type:data-access",
                   "type:ui",
-                  "type:feature"
+                  "type:feature",
+                  "type:i18n"
                 ]
+              },
+              {
+                "sourceTag": "type:i18n",
+                "onlyDependOnLibsWithTags": ["type:i18n"]
               },
               {
                 "sourceTag": "type:app",

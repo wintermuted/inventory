@@ -40,7 +40,46 @@
           "^build"
         ],
         "options": {
-          "command": "playwright test",
+          "command": "playwright test --project chromium --project mobile-chromium",
+          "cwd": "apps/inventory-web-e2e"
+        }
+      },
+      "pseudo-locale": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "default",
+          "^production",
+          "^{projectRoot}/tsconfig*.json",
+          {
+            "json": "{workspaceRoot}/tsconfig.json",
+            "fields": [
+              "compilerOptions",
+              "extends",
+              "files",
+              "include"
+            ]
+          },
+          {
+            "externalDependencies": [
+              "@playwright/test"
+            ]
+          },
+          {
+            "env": "CI"
+          },
+          {
+            "env": "BASE_URL"
+          }
+        ],
+        "outputs": [
+          "{projectRoot}/test-output/playwright-pseudo-locale"
+        ],
+        "dependsOn": [
+          "^build"
+        ],
+        "options": {
+          "command": "playwright test --project pseudo-locale --output test-output/playwright-pseudo-locale/output",
           "cwd": "apps/inventory-web-e2e"
         }
       }

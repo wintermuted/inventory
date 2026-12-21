@@ -81,7 +81,9 @@ import {
   PageHeader,
   type ThemeFlavor,
 } from '@inventory/ui';
+import { useFormatters } from '@inventory/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useInstallApp, type InstallAppViewModel } from './install-app';
 import { InstallAction, InstallPage } from './install-page';
@@ -141,26 +143,28 @@ function localDateKey(date: Date): string {
  * theme and flavor in local storage and applies them to the document root.
  */
 export function App() {
+  const { t } = useTranslation();
+  const formatters = useFormatters();
   const [snapshot, setSnapshot] = useState<InventorySnapshot>();
-  const [error, setError] = useState('');
+  // `message` is the thrown error's own message; without one, a translated
+  // generic message is shown.
+  const [error, setError] = useState<{ message?: string }>();
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
   const installApp = useInstallApp();
   const searchItems = useMemo(
-    () => (snapshot ? createSearchItems(snapshot) : []),
-    [snapshot]
+    () => (snapshot ? createSearchItems(snapshot, t, formatters) : []),
+    [formatters, snapshot, t]
   );
 
   const refresh = useCallback(async () => {
     try {
       setSnapshot(await loadInventory());
-      setError('');
+      setError(undefined);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'The local inventory database could not be opened.'
-      );
+      setError({
+        message: caught instanceof Error ? caught.message : undefined,
+      });
     }
   }, []);
 
@@ -201,7 +205,11 @@ export function App() {
       }
       onFlavorChange={setFlavor}
     >
-      {error ? <ErrorState message={error} /> : null}
+      {error ? (
+        <ErrorState
+          message={error.message ?? t('app.errors.databaseUnavailable')}
+        />
+      ) : null}
       {!snapshot && !error ? <LoadingState /> : null}
       {snapshot ? (
         <Routes>
@@ -648,11 +656,7 @@ export function App() {
                 installApp={installApp}
                 onReset={() =>
                   mutate(async () => {
-                    if (
-                      window.confirm(
-                        'Reset all ingredients, tools, and recipes on this device?'
-                      )
-                    ) {
+                    if (window.confirm(t('app.settings.resetConfirm'))) {
                       await resetInventory();
                     }
                   })
@@ -705,10 +709,11 @@ function RecipeBookDetailRoute({
   onRemove: (id: string, source: 'library' | 'custom') => Promise<void>;
   onSave: (id: string, draft: RecipeBookDraft) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const { recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
   if (!book?.inCollection) {
-    return <ErrorState message="Recipe book not found." />;
+    return <ErrorState message={t('app.errors.recipeBookNotFound')} />;
   }
   return (
     <RecipeBookDetailPage
@@ -725,10 +730,11 @@ function RecipeBookDetailRoute({
  * book is not in the user's collection.
  */
 function RecipeBookChapterRoute({ snapshot }: { snapshot: InventorySnapshot }) {
+  const { t } = useTranslation();
   const { chapterId, recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
   if (!book?.inCollection || !chapterId) {
-    return <ErrorState message="Recipe book chapter not found." />;
+    return <ErrorState message={t('app.errors.recipeBookChapterNotFound')} />;
   }
   return (
     <RecipeBookChapterPage
@@ -930,45 +936,37 @@ function SettingsPage({
   onReset: () => Promise<void>;
   onSyncComplete: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <PageHeader
-        eyebrow="Local-first"
-        title="Settings"
-        description="Inventory data is stored in this browser first, with optional account-backed sync when the app is configured for the API."
+        eyebrow={t('app.settings.eyebrow')}
+        title={t('app.settings.title')}
+        description={t('app.settings.description')}
         navigationPath="/settings"
       />
       <section className="wm-card settings-card">
-        <h2>About this application</h2>
-        <p>
-          Inventory uses strict matching: every required ingredient must be
-          available and every required cooking tool must be owned. Optional
-          ingredients never block a recipe.
-        </p>
-        <p>
-          Cloud synchronization is optional. Clearing site data will remove the
-          local guest inventory and any unsynced account changes on this device.
-        </p>
+        <h2>{t('app.settings.aboutHeading')}</h2>
+        <p>{t('app.settings.aboutMatching')}</p>
+        <p>{t('app.settings.aboutSync')}</p>
       </section>
       <SyncSettings onSyncComplete={onSyncComplete} />
       <section
         className="wm-card settings-card"
         aria-labelledby="install-inventory"
       >
-        <h2 id="install-inventory">Install Inventory</h2>
+        <h2 id="install-inventory">{t('app.settings.installHeading')}</h2>
         <InstallAction installApp={installApp} />
       </section>
       <section className="wm-card settings-card">
-        <h2>Reset local data</h2>
-        <p>
-          Restore the starter catalog and delete custom recipes and leftovers.
-        </p>
+        <h2>{t('app.settings.resetHeading')}</h2>
+        <p>{t('app.settings.resetDescription')}</p>
         <button
           className="btn btn-sm btn-secondary-neutral"
           type="button"
           onClick={() => void onReset()}
         >
-          Reset inventory
+          {t('app.settings.resetButton')}
         </button>
       </section>
     </>

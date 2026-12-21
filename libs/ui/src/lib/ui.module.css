@@ -91,7 +91,7 @@
   position: absolute;
   z-index: 300;
   top: calc(100% + 0.4rem);
-  right: 0;
+  inset-inline-end: 0;
   display: grid;
   width: max(100%, 22rem);
   max-height: min(24rem, 65vh);
@@ -105,8 +105,8 @@
 }
 
 .pageSearchDropdown {
-  right: auto;
-  left: 0;
+  inset-inline-end: auto;
+  inset-inline-start: 0;
   width: 100%;
 }
 
@@ -243,7 +243,7 @@
   z-index: 100;
   top: 100%;
   /* Offset the panel so its text column aligns with the parent link text. */
-  left: calc(-1.03rem - 2px);
+  inset-inline-start: calc(-1.03rem - 2px);
   display: grid;
   min-width: 11rem;
   padding: 0.4rem;
@@ -313,9 +313,9 @@
 .footer {
   position: fixed;
   z-index: 30;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   border-top: 1px solid var(--wm-color-border);
   background: var(--wm-color-bg);
   box-shadow: 0 -0.35rem 1rem rgb(0 0 0 / 8%);
@@ -444,7 +444,7 @@
 }
 
 .breadcrumbs li:not(:last-child)::after {
-  margin-left: 0.4rem;
+  margin-inline-start: 0.4rem;
   content: '/';
 }
 

@@ -1,3 +1,4 @@
+import { createFormatters } from '@inventory/i18n';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ChefHat, CookingPot } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
@@ -12,7 +13,9 @@ const searchItems: SearchItem[] = [
   {
     id: 'recipe-eggs',
     title: 'Butter-Fried Eggs',
-    type: 'Recipe',
+    type: 'recipe',
+    typeLabel: 'Recipe',
+    typeHeading: 'Recipes',
     icon: ChefHat,
     detail: 'Breakfast',
     to: '/recipes/recipe-eggs',
@@ -21,16 +24,20 @@ const searchItems: SearchItem[] = [
   {
     id: 'ingredient-butter',
     title: 'Butter',
-    type: 'Ingredient',
+    type: 'ingredient',
+    typeLabel: 'Ingredient',
+    typeHeading: 'Ingredients',
     icon: CookingPot,
     detail: 'Dairy · Fridge',
     to: '/ingredients/ingredient-butter',
   },
 ];
 
+const { compare } = createFormatters('en');
+
 describe('fuzzySearchItems', () => {
   it('ranks typo-tolerant title matches and records highlighted letters', () => {
-    const [match] = fuzzySearchItems(searchItems, 'bter frid egs');
+    const [match] = fuzzySearchItems(searchItems, 'bter frid egs', compare);
 
     expect(match.title).toBe('Butter-Fried Eggs');
     expect(
@@ -39,18 +46,20 @@ describe('fuzzySearchItems', () => {
   });
 
   it('matches visible details and searchable keywords', () => {
-    expect(fuzzySearchItems(searchItems, 'dary')[0]).toMatchObject({
+    expect(fuzzySearchItems(searchItems, 'dary', compare)[0]).toMatchObject({
       title: 'Butter',
       context: 'Dairy · Fridge',
     });
-    expect(fuzzySearchItems(searchItems, 'sklt')[0]).toMatchObject({
+    expect(fuzzySearchItems(searchItems, 'sklt', compare)[0]).toMatchObject({
       title: 'Butter-Fried Eggs',
       context: 'quick skillet meal',
     });
   });
 
   it('groups ranked matches by object type without changing their order', () => {
-    const groups = groupSearchMatches(fuzzySearchItems(searchItems, 'butter'));
+    const groups = groupSearchMatches(
+      fuzzySearchItems(searchItems, 'butter', compare)
+    );
 
     expect(groups.map((group) => group.heading)).toEqual([
       'Ingredients',

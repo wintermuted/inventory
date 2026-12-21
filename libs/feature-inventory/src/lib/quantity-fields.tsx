@@ -1,6 +1,10 @@
 import { MeasurementSystem, measurementUnits } from '@inventory/domain';
+import { useFormatters } from '@inventory/i18n';
+import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import styles from './feature-inventory.module.css';
+import type { listMessages } from './locales/list.en';
 
 export { measurementUnits };
 
@@ -11,6 +15,36 @@ const countUnits = ['units'];
 const remainingPercentageStops = [
   0, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100,
 ] as const;
+
+/** The catalog key under `inventory.units` of a built-in unit's label. */
+type UnitKey = keyof typeof listMessages.units;
+
+/** The catalog keys of the built-in quantity and capacity units, by unit code. */
+const unitKeys = new Map<string, UnitKey>([
+  ['g', 'gram'],
+  ['kg', 'kilogram'],
+  ['mL', 'milliliter'],
+  ['L', 'liter'],
+  ['oz', 'ounce'],
+  ['lb', 'pound'],
+  ['fl oz', 'fluidOunce'],
+  ['cup', 'cup'],
+  ['units', 'count'],
+]);
+
+/**
+ * Returns the label of a quantity or capacity unit in the active language.
+ *
+ * @param unit - The stored unit code, such as `g`, `fl oz` or `units`.
+ * @param t - The translate function from `useTranslation()`, without a key
+ * prefix.
+ * @returns The translated label of a built-in unit, or `unit` unchanged when
+ * it isn't one.
+ */
+export function unitLabel(unit: string, t: TFunction): string {
+  const key = unitKeys.get(unit);
+  return key ? t(`inventory.units.${key}`) : unit;
+}
 
 /** Props for {@link QuantityFields}. */
 interface QuantityFieldsProps {
@@ -80,9 +114,7 @@ function calculateRemainingQuantity(
     return '';
   }
 
-  return formatCalculatedQuantity(
-    numericQuantity * (numericPercentage / 100)
-  );
+  return formatCalculatedQuantity(numericQuantity * (numericPercentage / 100));
 }
 
 /**
@@ -136,6 +168,8 @@ export function QuantityFields({
   onQuantityChange,
   onRemainingQuantityChange,
 }: QuantityFieldsProps) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormatters();
   const [remainingQuantityMode, setRemainingQuantityMode] =
     useState<RemainingQuantityMode>('amount');
   const [remainingPercentage, setRemainingPercentage] = useState('0');
@@ -169,6 +203,13 @@ export function QuantityFields({
   const quantitySystem: QuantitySystem =
     quantityUnit === countUnits[0] ? 'count' : measurementSystem;
   const quantityUnitOptions = measurementUnits[measurementSystem];
+
+  function formatPercentage(percentage: number): string {
+    return formatNumber(percentage / 100, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    });
+  }
 
   function changeQuantitySystem(system: QuantitySystem) {
     if (system === 'count') {
@@ -210,7 +251,7 @@ export function QuantityFields({
   return (
     <div className={styles.quantityFields}>
       <fieldset className={styles.unitSystem}>
-        <legend>Quantity type</legend>
+        <legend>{t('inventory.quantity.type')}</legend>
         <div className={styles.unitSystemOptions}>
           {quantitySystems.map((system) => (
             <label className={styles.unitSystemOption} key={system}>
@@ -221,35 +262,31 @@ export function QuantityFields({
                 value={system}
                 onChange={() => changeQuantitySystem(system)}
               />
-              <span>
-                {system === 'metric'
-                  ? 'Metric'
-                  : system === 'imperial'
-                    ? 'Imperial'
-                    : 'Count'}
-              </span>
+              <span>{t(`inventory.quantity.${system}`)}</span>
             </label>
           ))}
         </div>
       </fieldset>
       {quantitySystem === 'count' ? null : (
         <label htmlFor={`${idPrefix}-unit`}>
-          Unit
+          {t('inventory.quantity.unit')}
           <select
             id={`${idPrefix}-unit`}
             value={quantityUnit}
-            onChange={(event) => onQuantityUnitChange(event.currentTarget.value)}
+            onChange={(event) =>
+              onQuantityUnitChange(event.currentTarget.value)
+            }
           >
             {quantityUnitOptions.map((unit) => (
               <option key={unit} value={unit}>
-                {unit}
+                {unitLabel(unit, t)}
               </option>
             ))}
           </select>
         </label>
       )}
       <label htmlFor={`${idPrefix}-total`}>
-        Total quantity
+        {t('inventory.quantity.total')}
         <input
           id={`${idPrefix}-total`}
           min="0"
@@ -261,7 +298,7 @@ export function QuantityFields({
         />
       </label>
       <fieldset className={styles.unitSystem}>
-        <legend>Enter remaining as</legend>
+        <legend>{t('inventory.quantity.remainingMode')}</legend>
         <div className={styles.unitSystemOptions}>
           {(['amount', 'percentage'] as const).map((mode) => (
             <label className={styles.unitSystemOption} key={mode}>
@@ -272,14 +309,14 @@ export function QuantityFields({
                 value={mode}
                 onChange={() => changeRemainingQuantityMode(mode)}
               />
-              <span>{mode === 'amount' ? 'Amount' : 'Percentage'}</span>
+              <span>{t(`inventory.quantity.${mode}`)}</span>
             </label>
           ))}
         </div>
       </fieldset>
       {remainingQuantityMode === 'amount' ? (
         <label htmlFor={`${idPrefix}-remaining`}>
-          Quantity remaining
+          {t('inventory.quantity.remaining')}
           <input
             id={`${idPrefix}-remaining`}
             min="0"
@@ -295,7 +332,7 @@ export function QuantityFields({
       ) : (
         <div className={styles.percentageField}>
           <label htmlFor={`${idPrefix}-remaining-percentage`}>
-            Percentage remaining
+            {t('inventory.quantity.percentageRemaining')}
           </label>
           <input
             aria-describedby={`${idPrefix}-remaining-estimate`}
@@ -314,7 +351,7 @@ export function QuantityFields({
           <datalist id={`${idPrefix}-remaining-stops`}>
             {remainingPercentageStops.map((stop) => (
               <option key={stop} value={stop}>
-                {stop}%
+                {formatPercentage(stop)}
               </option>
             ))}
           </datalist>
@@ -323,14 +360,17 @@ export function QuantityFields({
               className={styles.percentageValue}
               htmlFor={`${idPrefix}-remaining-percentage`}
             >
-              {remainingPercentage}%
+              {formatPercentage(Number(remainingPercentage))}
             </output>
             <span
               aria-live="polite"
               className={styles.quantityEstimate}
               id={`${idPrefix}-remaining-estimate`}
             >
-              Estimated: {estimatedRemainingQuantity} {quantityUnit}
+              {t('inventory.quantity.estimated', {
+                quantity: estimatedRemainingQuantity,
+                unit: unitLabel(quantityUnit, t),
+              })}
             </span>
           </div>
         </div>
