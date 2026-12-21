@@ -59,6 +59,9 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
   behavior changes.
 - CI runs `nx affected -t lint typecheck test build` and the full Playwright
   project.
+- Pin Node only in `.nvmrc`, as a major line such as `26`. Workflows read it
+  with `node-version-file: .nvmrc`; keep `engines.node` and the API image on the
+  same line.
 
 ## Definition of Done
 
