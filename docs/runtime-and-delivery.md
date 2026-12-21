@@ -215,8 +215,10 @@ sequenceDiagram
 flowchart TD
     Change[Push or pull request]
     CI[CI workflow]
+    Format[Format check]
     Affected[Nx affected lint typecheck test build]
     E2E[Playwright Chromium]
+    Gate[CI gate job]
     Main{Push to main}
     PR{Same-repository pull request}
     Prod[Build with repository BASE_PATH]
@@ -226,8 +228,9 @@ flowchart TD
     Combined[Production app and Storybook plus all staged previews]
 
     Change --> CI
-    CI --> Affected
-    CI --> E2E
+    CI --> Format --> Gate
+    CI --> Affected --> Gate
+    CI --> E2E --> Gate
     Change --> Main
     Change --> PR
     Main --> Prod --> Combined --> Pages
@@ -236,7 +239,7 @@ flowchart TD
     PreviewBranch --> Combined
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
+    class Change,CI,Format,Affected,E2E,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
 ```
 
 The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
@@ -356,13 +359,27 @@ The npm lockfile was freshly resolved to remove stale optional ESLint peers,
 retaining direct dependency versions while refreshing compatible transitives.
 
 Oxfmt 0.79 provides `format` and `format:check` with the previous single-quote,
-80-column, ES5-comma style and without package-property sorting. Migration does
-not reformat application sources. The infrastructure workflow invokes the
+80-column, ES5-comma style and without package-property sorting. CI checks the
+whole repository with `npm run format:check`. Oxfmt ignores files copied from
+the wintermuted standards, such as the JSDoc scope plugin and the i18n helpers,
+and the JSDoc lint fixtures, whose `// flagged` markers must stay on their
+lines. The infrastructure workflow invokes the
 locked formatter through `npm run format:check`, retaining its existing
 checked file list, triggers, and build/deployment behavior. The direct Prettier
 dependency and configuration files have been removed.
 
-CI first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml:13](../.github/workflows/ci.yml#L13)). A `pseudo-locale` job loads every page in the `en-XA` and `en-Arab` pseudo-locales ([ci.yml:50](../.github/workflows/ci.yml#L50)); see [Internationalization](./internationalization.md). The local Playwright configuration builds the app with `vite build --mode e2e`, which keeps the pseudo-locales that production builds leave out, and starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7), [playwright.config.ts:61](../apps/inventory-web-e2e/playwright.config.ts#L61)).
+CI runs on every pull request, with no `paths` filter, and on pushes to `main`. It first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, checks formatting with `npm run format:check`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml](../.github/workflows/ci.yml)). A `pseudo-locale` job loads every page in the `en-XA` and `en-Arab` pseudo-locales; see [Internationalization](./internationalization.md). The local Playwright configuration builds the app with `vite build --mode e2e`, which keeps the pseudo-locales that production builds leave out, and starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7), [playwright.config.ts:61](../apps/inventory-web-e2e/playwright.config.ts#L61)).
+
+CI follows the wintermuted
+[green builds standard](https://github.com/wintermuted/corpo/blob/main/docs/adr/0003-keep-pull-requests-and-default-branches-green.md).
+Its last job, `CI`, needs every other job in the workflow, runs even when they
+fail, and fails unless each one succeeded or was skipped, so `CI` is the one
+check the default branch's "Green builds" ruleset requires. When you add a job
+to `ci.yml`, add it to `CI`'s `needs`. The Azure deploy workflows run only after
+merge and stay out of `CI`; Azure Infra CI is an extra check selected by path.
+Workflows that run on both push and pull request put the event in their
+concurrency group and cancel in progress only for pull requests, so a new commit
+cancels its pull request's superseded run while runs on `main` aren't cancelled.
 
 Production deployment builds the app and Storybook with the app's
 `BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route

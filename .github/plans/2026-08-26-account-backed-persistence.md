@@ -143,7 +143,15 @@ Each synchronized record is represented by an envelope rather than adding accoun
 the framework-independent domain entities:
 
 ```ts
-type SyncEntityType = 'ingredient' | 'tool' | 'recipe' | 'recipeBook' | 'leftover' | 'location' | 'mealPlanEntry' | 'mealPlanCandidate';
+type SyncEntityType =
+  | 'ingredient'
+  | 'tool'
+  | 'recipe'
+  | 'recipeBook'
+  | 'leftover'
+  | 'location'
+  | 'mealPlanEntry'
+  | 'mealPlanCandidate';
 
 interface LocalMutation {
   mutationId: string;
