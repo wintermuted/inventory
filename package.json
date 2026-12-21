@@ -21,6 +21,8 @@
     "lint": "nx run-many -t lint",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
+    "lockfile:normalize": "node scripts/lockfile-registry.mjs",
+    "lockfile:check": "node scripts/lockfile-registry.mjs --check",
     "e2e": "nx e2e inventory-web-e2e"
   },
   "private": true,
