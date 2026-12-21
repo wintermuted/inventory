@@ -10,6 +10,9 @@
 - Keep application-specific composition styles in the consuming project.
 - Add Playwright coverage for user-visible behavior changes.
 - Use conventional commits.
+- After any `npm install` or dependency change, run `npm run lockfile:normalize`
+  before committing; CI rejects lockfiles that resolve packages from a private
+  registry mirror instead of the public npm registry.
 - Doc comments: see the Doc comments section in `AGENTS.md`.
 - Accessibility: see the Accessibility section in `AGENTS.md`.
 

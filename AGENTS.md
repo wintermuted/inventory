@@ -181,6 +181,9 @@ This repository records significant architecture decisions as ADRs in `docs/adr/
 - Use conventional commits such as `feat(inventory): ...`,
   `fix(pages): ...`, `test(e2e): ...`, and `docs(architecture): ...`.
 - Keep commits focused and do not include generated output or dependency folders.
+- After any `npm install` or dependency change, run `npm run lockfile:normalize`
+  before committing; CI rejects lockfiles that resolve packages from a private
+  registry mirror instead of the public npm registry.
 - Do not bypass hooks, force-push, or push directly to `main`.
 - Pull request titles should use the same conventional style.
 
