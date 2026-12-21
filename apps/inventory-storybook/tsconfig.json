@@ -16,9 +16,20 @@
     "playwright*.config.ts"
   ],
   "references": [
-    { "path": "../../libs/domain/tsconfig.lib.json" },
-    { "path": "../../libs/feature-inventory/tsconfig.lib.json" },
-    { "path": "../../libs/feature-recipes/tsconfig.lib.json" },
-    { "path": "../../libs/ui/tsconfig.lib.json" }
+    {
+      "path": "../../libs/i18n/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/domain/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/feature-inventory/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/feature-recipes/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/ui/tsconfig.lib.json"
+    }
   ]
 }

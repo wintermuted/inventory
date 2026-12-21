@@ -324,5 +324,40 @@ describe('AppShell', () => {
       );
       expect(titleIcon?.getAttribute('class')).toContain('lucide-cooking-pot');
     });
+
+    it('renders user data in the title, eyebrow and breadcrumbs untranslated', () => {
+      render(
+        <MemoryRouter>
+          <PageHeader
+            eyebrow={<span translate="no">{'Pantry'}</span>}
+            title={<span translate="no">{'Butter'}</span>}
+          />
+          <Breadcrumbs
+            items={[
+              {
+                label: <span translate="no">{'Pantry'}</span>,
+                to: '/locations/location-pantry',
+              },
+              { label: <span translate="no">{'Butter'}</span> },
+            ]}
+          />
+        </MemoryRouter>
+      );
+
+      expect(
+        screen
+          .getByRole('heading', { name: 'Butter' })
+          .querySelector('[translate="no"]')?.textContent
+      ).toBe('Butter');
+      const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(
+        within(trail)
+          .getByRole('link', { name: 'Pantry' })
+          .querySelector('[translate="no"]')
+      ).toBeTruthy();
+      expect(
+        within(trail).getByText('Butter').closest('[aria-current="page"]')
+      ).toBeTruthy();
+    });
   });
 });

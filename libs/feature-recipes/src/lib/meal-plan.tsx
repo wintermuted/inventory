@@ -14,6 +14,7 @@ import {
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
+import { useFormatters, type Formatters } from '@inventory/i18n';
 import {
   Breadcrumbs,
   PageHeader,
@@ -44,9 +45,24 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
+import {
+  Trans,
+  useTranslation,
+  type UseTranslationResponse,
+} from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
+import type { mealPlanMessages } from './locales/meal-plan.en';
+
+/** The translate function for messages under `recipes.mealPlan`. */
+type MealPlanT = UseTranslationResponse<'translation', 'recipes.mealPlan'>['t'];
+
+/** Returns the translate function for messages under `recipes.mealPlan`. */
+function useMealPlanTranslation(): MealPlanT {
+  return useTranslation(undefined, { keyPrefix: 'recipes.mealPlan' }).t;
+}
 
 /**
  * Props for {@link MealPlanPage}.
@@ -150,49 +166,82 @@ type ScheduledMealPlanEntry = Exclude<
   { itemType: 'ingredient'; itemId: string }
 >;
 
-const dayFormatter = new Intl.DateTimeFormat(undefined, {
+/** The format of a meal plan day, such as "Monday, Dec 21". */
+const dayFormat: Intl.DateTimeFormatOptions = {
   weekday: 'long',
   month: 'short',
   day: 'numeric',
-});
+};
 
-const rangeFormatter = new Intl.DateTimeFormat(undefined, {
+/** The format of each end of the visible week, such as "Dec 21, 2026". */
+const rangeFormat: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-});
+};
 
-const neededByFormatter = new Intl.DateTimeFormat(undefined, {
+/** The format of the day food is needed by, such as "Mon, Dec 21". */
+const neededByFormat: Intl.DateTimeFormatOptions = {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
-});
+};
 
-const foodDateFormatter = new Intl.DateTimeFormat(undefined, {
+/** The format of a leftover's eat-by date, such as "Dec 21". */
+const foodDateFormat: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
-});
+};
 
-const defrostByFormatter = new Intl.DateTimeFormat(undefined, {
+/** The format of the time to start defrosting, such as "Mon, Dec 21, 6:00 PM". */
+const defrostByFormat: Intl.DateTimeFormatOptions = {
   weekday: 'short',
   month: 'short',
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
-});
-const mealHourFormatter = new Intl.DateTimeFormat(undefined, {
+};
+
+/** The format of the hour a meal starts, such as "6 PM". */
+const mealHourFormat: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
-});
+};
 
-const allocationAmountFormatter = new Intl.NumberFormat(undefined, {
+/**
+ * Returns a recipe's category and cooking times, such as "Dinner · 5 min prep · 10 min cook · 15 min total".
+ *
+ * @param t - The meal plan translation function.
+ * @param recipe - The recipe to summarize.
+ */
+function recipeSummary(t: MealPlanT, recipe: Recipe) {
+  return (
+    <Trans
+      components={{ category: <span translate="no" /> }}
+      i18nKey="ideas.recipeSummary"
+      t={t}
+      values={{
+        category: recipe.category,
+        prep: recipe.prepTimeMinutes,
+        cook: recipe.cookTimeMinutes,
+        total: recipeTotalTimeMinutes(recipe),
+      }}
+    />
+  );
+}
+
+/** The format of a leftover portion amount. */
+const allocationAmountFormat: Intl.NumberFormatOptions = {
   maximumFractionDigits: 2,
-});
+};
 
-const mealTimes: Array<{ id: MealTime; label: string }> = [
-  { id: 'breakfast', label: 'Breakfast' },
-  { id: 'lunch', label: 'Lunch' },
-  { id: 'dinner', label: 'Dinner' },
-];
+/** The format of a share of a leftover's container, such as "12.5%". */
+const allocationPercentageFormat: Intl.NumberFormatOptions = {
+  style: 'percent',
+  maximumFractionDigits: 2,
+};
+
+/** The meal times, in the order their lanes are shown. */
+const mealTimes: MealTime[] = ['breakfast', 'lunch', 'dinner'];
 
 const mealTimeHours: Record<MealTime, number> = {
   breakfast: 8,
@@ -236,15 +285,88 @@ function dateFromKey(value: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** The catalog keys of the units the app offers, by unit code. */
+const unitKeys: ReadonlyMap<string, keyof (typeof mealPlanMessages)['units']> =
+  new Map([
+    ['g', 'g'],
+    ['kg', 'kg'],
+    ['mL', 'mL'],
+    ['L', 'L'],
+    ['oz', 'oz'],
+    ['lb', 'lb'],
+    ['fl oz', 'flOz'],
+    ['cup', 'cup'],
+    ['units', 'units'],
+  ]);
+
+/** Returns whether a unit was typed by the user rather than offered by the app. */
+function isEnteredUnit(unit: string): boolean {
+  return !unitKeys.has(unit);
+}
+
+/**
+ * Returns a unit as the reader sees it: the label of a unit the app offers,
+ * or the unit as the user typed it.
+ */
+function unitText(t: MealPlanT, unit: string): string {
+  const key = unitKeys.get(unit);
+  return key ? t(`units.${key}`) : unit;
+}
+
+/**
+ * Returns the element that wraps a unit inside a message, marked as not to be
+ * translated when the user typed the unit.
+ */
+function unitElement(unit: string) {
+  return isEnteredUnit(unit) ? <span translate="no" /> : <span />;
+}
+
+/**
+ * Returns an amount and its unit as text, such as "2 cup". Mark the element
+ * that shows it with `translate="no"` when {@link isEnteredUnit} is true.
+ *
+ * @param t - The meal plan translation function.
+ * @param quantity - The amount, either raw or already formatted.
+ * @param unit - The stored unit.
+ */
+function amountText(
+  t: MealPlanT,
+  quantity: number | string,
+  unit: string
+): string {
+  return t('amount', { quantity, unit: unitText(t, unit) });
+}
+
 /**
  * Returns a shopping item's quantity and unit as text, or "Quantity needed"
  * when the quantity is `null`.
  */
 function shoppingQuantity(
+  t: MealPlanT,
   quantity: number | null,
   unit: string | null
 ): string {
-  return quantity === null ? 'Quantity needed' : `${quantity} ${unit}`;
+  return quantity === null
+    ? t('shoppingList.quantityNeeded')
+    : amountText(t, quantity, unit ?? '');
+}
+
+/** Returns whether a shopping quantity shows a unit the user typed. */
+function shoppingQuantityIsEntered(
+  quantity: number | null,
+  unit: string | null
+): boolean {
+  return quantity !== null && isEnteredUnit(unit ?? '');
+}
+
+/** Returns a shopping item's name, or "Deleted ingredient" when it has none. */
+function shoppingItemName(t: MealPlanT, name: string | null): string {
+  return name ?? t('deletedIngredient');
+}
+
+/** Joins names into a list, such as "Flour, Eggs, Milk" in English. */
+function formatNameList(formatters: Formatters, names: string[]): string {
+  return formatters.formatList(names, { type: 'unit', style: 'short' });
 }
 
 /**
@@ -283,10 +405,8 @@ function quantitySystemForUnit(
  * Returns the message of a caught error, or a generic meal plan message when
  * it is not an `Error`.
  */
-function errorMessage(caught: unknown): string {
-  return caught instanceof Error
-    ? caught.message
-    : 'The meal plan could not be updated.';
+function errorMessage(t: MealPlanT, caught: unknown): string {
+  return caught instanceof Error ? caught.message : t('updateFailed');
 }
 
 /**
@@ -294,19 +414,19 @@ function errorMessage(caught: unknown): string {
  *
  * @example
  * ```ts
- * formatDuration(45); // "45 min"
- * formatDuration(90); // "1 hr 30 min"
+ * formatDuration(t, 45); // "45 min"
+ * formatDuration(t, 90); // "1 hr 30 min"
  * ```
  */
-function formatDuration(minutes: number): string {
+function formatDuration(t: MealPlanT, minutes: number): string {
   if (minutes < 60) {
-    return `${minutes} min`;
+    return t('duration.minutes', { minutes });
   }
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
   return remainingMinutes
-    ? `${hours} hr ${remainingMinutes} min`
-    : `${hours} hr`;
+    ? t('duration.hoursMinutes', { hours, minutes: remainingMinutes })
+    : t('duration.hours', { hours });
 }
 
 /**
@@ -424,8 +544,8 @@ function defrostTiming(
       leftover?.storage === 'freezer'
         ? leftover.defrostTimeMinutes
         : knownDefrostTimes.length
-        ? Math.max(...knownDefrostTimes)
-        : null,
+          ? Math.max(...knownDefrostTimes)
+          : null,
     unknownItems: [
       ...(leftover?.storage === 'freezer' &&
       leftover.defrostTimeMinutes === null
@@ -462,6 +582,8 @@ const FoodTimingGuidance = memo(function FoodTimingGuidance({
   recipe,
   ingredientsById,
 }: FoodTimingGuidanceProps) {
+  const t = useMealPlanTranslation();
+  const formatters = useFormatters();
   const { minutes: defrostTimeMinutes, unknownItems: unknownDefrostItems } =
     defrostTiming(leftover, recipe, ingredientsById);
   const mealDateTime =
@@ -489,34 +611,50 @@ const FoodTimingGuidance = memo(function FoodTimingGuidance({
             afterEatBy
               ? styles.foodTimingDanger
               : onEatBy
-              ? styles.foodTimingWarning
-              : undefined
+                ? styles.foodTimingWarning
+                : undefined
           }
         >
           <Clock3 aria-hidden="true" size={13} />
           {afterEatBy
-            ? `Scheduled after eat-by date (${foodDateFormatter.format(
-                dateFromKey(leftover.eatBy)
-              )})`
+            ? t('foodTiming.afterEatBy', {
+                date: formatters.formatDate(
+                  dateFromKey(leftover.eatBy),
+                  foodDateFormat
+                ),
+              })
             : onEatBy
-            ? 'Eat by this meal'
-            : `Eat by ${foodDateFormatter.format(dateFromKey(leftover.eatBy))}`}
+              ? t('foodTiming.eatByThisMeal')
+              : t('foodTiming.eatBy', {
+                  date: formatters.formatDate(
+                    dateFromKey(leftover.eatBy),
+                    foodDateFormat
+                  ),
+                })}
         </p>
       ) : null}
       {defrostTimeMinutes !== null ? (
         <p>
           <Snowflake aria-hidden="true" size={13} />
           {defrostBy
-            ? `Start defrosting by ${defrostByFormatter.format(
-                defrostBy
-              )} (${formatDuration(defrostTimeMinutes)})`
-            : `${formatDuration(defrostTimeMinutes)} defrost required`}
+            ? t('foodTiming.startDefrostingBy', {
+                time: formatters.formatDate(defrostBy, defrostByFormat),
+                duration: formatDuration(t, defrostTimeMinutes),
+              })
+            : t('foodTiming.defrostRequired', {
+                duration: formatDuration(t, defrostTimeMinutes),
+              })}
         </p>
       ) : null}
       {unknownDefrostItems.length > 0 ? (
         <p className={styles.foodTimingWarning}>
           <AlertCircle aria-hidden="true" size={13} />
-          Defrost time not set for {unknownDefrostItems.join(', ')}
+          <Trans
+            components={{ names: <span translate="no" /> }}
+            i18nKey="foodTiming.defrostTimeNotSet"
+            t={t}
+            values={{ names: formatNameList(formatters, unknownDefrostItems) }}
+          />
         </p>
       ) : null}
     </div>
@@ -535,6 +673,8 @@ function MealIdeaPreviewDialog({
   preview: MealIdeaPreview;
   onClose: () => void;
 }) {
+  const t = useMealPlanTranslation();
+  const formatters = useFormatters();
   const isLeftover = preview.itemType === 'leftover';
   const title = isLeftover ? preview.item.name : preview.item.title;
   const detailPath = isLeftover
@@ -563,18 +703,24 @@ function MealIdeaPreviewDialog({
       >
         <div className={styles.modalHeader}>
           <div>
-            <p>{isLeftover ? 'Leftover preview' : 'Recipe preview'}</p>
-            <h2 id="meal-idea-preview-title">{title}</h2>
+            <p>
+              {isLeftover
+                ? t('preview.leftoverHeading')
+                : t('preview.recipeHeading')}
+            </p>
+            <h2 id="meal-idea-preview-title" translate="no">
+              {title}
+            </h2>
           </div>
           <button
             autoFocus
-            aria-label="Close preview"
+            aria-label={t('preview.close')}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={onClose}
           >
             <X aria-hidden="true" size={16} />
-            Close
+            {t('close')}
           </button>
         </div>
 
@@ -588,34 +734,44 @@ function MealIdeaPreviewDialog({
             />
             <dl className={styles.mealIdeaPreviewDetails}>
               <div>
-                <dt>Quantity</dt>
-                <dd>
-                  {preview.item.quantity} {preview.item.unit}
+                <dt>{t('preview.quantity')}</dt>
+                <dd
+                  translate={
+                    isEnteredUnit(preview.item.unit) ? 'no' : undefined
+                  }
+                >
+                  {amountText(t, preview.item.quantity, preview.item.unit)}
                 </dd>
               </div>
               <div>
-                <dt>Stored in</dt>
-                <dd>{preview.item.storage}</dd>
+                <dt>{t('preview.storedIn')}</dt>
+                <dd>{t(`storage.${preview.item.storage}`)}</dd>
               </div>
               <div>
-                <dt>Cooked on</dt>
+                <dt>{t('preview.cookedOn')}</dt>
                 <dd>
-                  {neededByFormatter.format(dateFromKey(preview.item.cookedOn))}
+                  {formatters.formatDate(
+                    dateFromKey(preview.item.cookedOn),
+                    neededByFormat
+                  )}
                 </dd>
               </div>
               <div>
-                <dt>Eat by</dt>
+                <dt>{t('preview.eatBy')}</dt>
                 <dd>
-                  {neededByFormatter.format(dateFromKey(preview.item.eatBy))}
+                  {formatters.formatDate(
+                    dateFromKey(preview.item.eatBy),
+                    neededByFormat
+                  )}
                 </dd>
               </div>
               {preview.item.storage === 'freezer' ? (
                 <div>
-                  <dt>Defrost time</dt>
+                  <dt>{t('preview.defrostTime')}</dt>
                   <dd>
                     {preview.item.defrostTimeMinutes === null
-                      ? 'Not set'
-                      : formatDuration(preview.item.defrostTimeMinutes)}
+                      ? t('preview.notSet')
+                      : formatDuration(t, preview.item.defrostTimeMinutes)}
                   </dd>
                 </div>
               ) : null}
@@ -628,29 +784,31 @@ function MealIdeaPreviewDialog({
               recipe={preview.item}
               variant="detail"
             />
-            <p className={styles.mealIdeaPreviewDescription}>
+            <p className={styles.mealIdeaPreviewDescription} translate="no">
               {preview.item.description}
             </p>
             <dl className={styles.mealIdeaPreviewDetails}>
               <div>
-                <dt>Category</dt>
-                <dd>{preview.item.category}</dd>
+                <dt>{t('preview.category')}</dt>
+                <dd translate="no">{preview.item.category}</dd>
               </div>
               <div>
-                <dt>Servings</dt>
+                <dt>{t('preview.servings')}</dt>
                 <dd>{preview.item.servings}</dd>
               </div>
               <div>
-                <dt>Prep</dt>
-                <dd>{formatDuration(preview.item.prepTimeMinutes)}</dd>
+                <dt>{t('preview.prep')}</dt>
+                <dd>{formatDuration(t, preview.item.prepTimeMinutes)}</dd>
               </div>
               <div>
-                <dt>Cook</dt>
-                <dd>{formatDuration(preview.item.cookTimeMinutes)}</dd>
+                <dt>{t('preview.cook')}</dt>
+                <dd>{formatDuration(t, preview.item.cookTimeMinutes)}</dd>
               </div>
               <div>
-                <dt>Total time</dt>
-                <dd>{formatDuration(recipeTotalTimeMinutes(preview.item))}</dd>
+                <dt>{t('preview.totalTime')}</dt>
+                <dd>
+                  {formatDuration(t, recipeTotalTimeMinutes(preview.item))}
+                </dd>
               </div>
             </dl>
           </>
@@ -658,7 +816,7 @@ function MealIdeaPreviewDialog({
 
         <div className={styles.mealIdeaPreviewActions}>
           <Link className="btn btn-sm btn-primary-neutral" to={detailPath}>
-            View full {isLeftover ? 'leftover' : 'recipe'}
+            {isLeftover ? t('preview.viewLeftover') : t('preview.viewRecipe')}
           </Link>
         </div>
       </section>
@@ -682,6 +840,8 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
   missingTools: string[];
   recipeTitle: string;
 }) {
+  const t = useMealPlanTranslation();
+  const formatters = useFormatters();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverId = `meal-supplies-${entryId}`;
@@ -720,19 +880,19 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
         onClick={() => setIsOpen((current) => !current)}
       >
         <AlertCircle aria-hidden="true" size={14} />
-        Needs supplies
+        {t('supplies.needsSupplies')}
       </button>
       {isOpen ? (
         <div
-          aria-label={`Missing supplies for ${recipeTitle}`}
+          aria-label={t('supplies.popoverLabel', { recipe: recipeTitle })}
           className={styles.mealSupplyPopover}
           id={popoverId}
           role="dialog"
         >
           <div className={styles.mealSupplyPopoverHeading}>
-            <strong>Needed to cook</strong>
+            <strong>{t('supplies.neededToCook')}</strong>
             <button
-              aria-label="Close missing supplies"
+              aria-label={t('supplies.close')}
               className="btn btn-sm btn-secondary-neutral"
               type="button"
               onClick={() => setIsOpen(false)}
@@ -742,13 +902,30 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
           </div>
           {missingIngredients.length ? (
             <p>
-              <strong>Missing ingredients:</strong>{' '}
-              {missingIngredients.join(', ')}
+              <Trans
+                components={{
+                  strong: <strong />,
+                  names: <span translate="no" />,
+                }}
+                i18nKey="supplies.missingIngredients"
+                t={t}
+                values={{
+                  names: formatNameList(formatters, missingIngredients),
+                }}
+              />
             </p>
           ) : null}
           {missingTools.length ? (
             <p>
-              <strong>Missing tools:</strong> {missingTools.join(', ')}
+              <Trans
+                components={{
+                  strong: <strong />,
+                  names: <span translate="no" />,
+                }}
+                i18nKey="supplies.missingTools"
+                t={t}
+                values={{ names: formatNameList(formatters, missingTools) }}
+              />
             </p>
           ) : null}
         </div>
@@ -852,15 +1029,31 @@ export function ShoppingListContents({
   showHeading = true,
   onEditIngredientQuantity,
 }: ShoppingListContentsProps) {
+  const t = useMealPlanTranslation();
+  const formatters = useFormatters();
+  const { compare } = formatters;
   const shoppingList = useMemo(
-    () => buildMealPlanShoppingList(entries, recipes, ingredients),
-    [entries, ingredients, recipes]
+    () =>
+      buildMealPlanShoppingList(entries, recipes, ingredients).sort(
+        (left, right) =>
+          compare(
+            shoppingItemName(t, left.name),
+            shoppingItemName(t, right.name)
+          ) || compare(left.unit ?? '', right.unit ?? '')
+      ),
+    [compare, entries, ingredients, recipes, t]
   );
   const { addedIngredientGroups, dishShoppingGroups, sharedShoppingItems } =
     useMemo(
       () => buildShoppingListGroups(shoppingList, entries, recipes),
       [entries, recipes, shoppingList]
     );
+  const neededByDate = (date: string) =>
+    formatters.formatDate(dateFromKey(date), neededByFormat);
+  const quantityAttributes = (item: (typeof shoppingList)[number]) =>
+    shoppingQuantityIsEntered(item.quantity, item.unit)
+      ? ({ translate: 'no' } as const)
+      : {};
 
   return (
     <div
@@ -873,8 +1066,8 @@ export function ShoppingListContents({
         <div className={styles.shoppingListHeading}>
           <ShoppingCart aria-hidden="true" size={22} />
           <div>
-            <h2>Shopping list</h2>
-            <p>Missing recipe supplies and ingredients added for this week.</p>
+            <h2>{t('shoppingList.title')}</h2>
+            <p>{t('shoppingList.description')}</p>
           </div>
         </div>
       ) : null}
@@ -886,8 +1079,10 @@ export function ShoppingListContents({
               className={styles.shoppingGroup}
             >
               <div className={styles.shoppingGroupHeading}>
-                <h3 id="shared-shopping-ingredients">Shared ingredients</h3>
-                <p>Combined across multiple planned dishes.</p>
+                <h3 id="shared-shopping-ingredients">
+                  {t('shoppingList.sharedIngredients')}
+                </h3>
+                <p>{t('shoppingList.sharedDescription')}</p>
               </div>
               <ul>
                 {sharedShoppingItems.map((item) => (
@@ -896,15 +1091,20 @@ export function ShoppingListContents({
                     key={`${item.ingredientId}-${item.unit ?? ''}`}
                   >
                     <div className={styles.shoppingItemHeading}>
-                      <span className={styles.shoppingItemName}>
-                        {item.name}
+                      <span
+                        className={styles.shoppingItemName}
+                        translate={item.name === null ? undefined : 'no'}
+                      >
+                        {shoppingItemName(t, item.name)}
                       </span>
-                      <strong>
-                        {shoppingQuantity(item.quantity, item.unit)}
+                      <strong {...quantityAttributes(item)}>
+                        {shoppingQuantity(t, item.quantity, item.unit)}
                       </strong>
                     </div>
                     <ul
-                      aria-label={`${item.name} needed by`}
+                      aria-label={t('shoppingList.neededByLabel', {
+                        name: shoppingItemName(t, item.name),
+                      })}
                       className={styles.shoppingNeededBy}
                     >
                       {item.neededBy.map((need) => (
@@ -914,15 +1114,17 @@ export function ShoppingListContents({
                               to={`/recipes/${encodeURIComponent(
                                 need.recipeId
                               )}`}
+                              translate="no"
                             >
                               {need.recipeTitle}
                             </Link>
                           ) : (
-                            <span>Added ingredient</span>
+                            <span>{t('shoppingList.addedIngredient')}</span>
                           )}
                           <span>
-                            Needed by{' '}
-                            {neededByFormatter.format(dateFromKey(need.date))}
+                            {t('shoppingList.neededBy', {
+                              date: neededByDate(need.date),
+                            })}
                           </span>
                         </li>
                       ))}
@@ -939,12 +1141,16 @@ export function ShoppingListContents({
               key={entry.id}
             >
               <div className={styles.shoppingGroupHeading}>
-                <h3 id={`shopping-ingredient-${entry.id}`}>Added ingredient</h3>
+                <h3 id={`shopping-ingredient-${entry.id}`}>
+                  {t('shoppingList.addedIngredient')}
+                </h3>
                 <p>
-                  Needed by{' '}
-                  <time dateTime={entry.date}>
-                    {neededByFormatter.format(dateFromKey(entry.date))}
-                  </time>
+                  <Trans
+                    components={{ time: <time dateTime={entry.date} /> }}
+                    i18nKey="shoppingList.neededByTime"
+                    t={t}
+                    values={{ date: neededByDate(entry.date) }}
+                  />
                 </p>
               </div>
               <ul>
@@ -952,15 +1158,16 @@ export function ShoppingListContents({
                   <Link
                     className={styles.shoppingItemName}
                     to={`/ingredients/${encodeURIComponent(item.ingredientId)}`}
+                    translate={item.name === null ? undefined : 'no'}
                   >
-                    {item.name}
+                    {shoppingItemName(t, item.name)}
                   </Link>
                   {onEditIngredientQuantity ? (
                     <button
-                      aria-label={`${shoppingQuantity(
-                        item.quantity,
-                        item.unit
-                      )}: set purchase quantity for ${item.name}`}
+                      aria-label={t('shoppingList.setPurchaseQuantity', {
+                        quantity: shoppingQuantity(t, item.quantity, item.unit),
+                        name: shoppingItemName(t, item.name),
+                      })}
                       className={`${styles.shoppingQuantityButton} ${
                         item.quantity === null
                           ? styles.shoppingQuantityMissing
@@ -968,7 +1175,10 @@ export function ShoppingListContents({
                       }`}
                       type="button"
                       onClick={() =>
-                        onEditIngredientQuantity(entry, item.name)
+                        onEditIngredientQuantity(
+                          entry,
+                          shoppingItemName(t, item.name)
+                        )
                       }
                     >
                       {item.quantity === null ? (
@@ -976,7 +1186,9 @@ export function ShoppingListContents({
                       ) : (
                         <Pencil aria-hidden="true" size={15} />
                       )}
-                      {shoppingQuantity(item.quantity, item.unit)}
+                      <span {...quantityAttributes(item)}>
+                        {shoppingQuantity(t, item.quantity, item.unit)}
+                      </span>
                     </button>
                   ) : (
                     <strong
@@ -985,8 +1197,9 @@ export function ShoppingListContents({
                           ? styles.shoppingQuantityMissing
                           : undefined
                       }
+                      {...quantityAttributes(item)}
                     >
-                      {shoppingQuantity(item.quantity, item.unit)}
+                      {shoppingQuantity(t, item.quantity, item.unit)}
                     </strong>
                   )}
                 </li>
@@ -1001,15 +1214,20 @@ export function ShoppingListContents({
             >
               <div className={styles.shoppingGroupHeading}>
                 <h3 id={`shopping-dish-${entry.id}`}>
-                  <Link to={`/recipes/${encodeURIComponent(recipe.id)}`}>
+                  <Link
+                    to={`/recipes/${encodeURIComponent(recipe.id)}`}
+                    translate="no"
+                  >
                     {recipe.title}
                   </Link>
                 </h3>
                 <p>
-                  Needed by{' '}
-                  <time dateTime={entry.date}>
-                    {neededByFormatter.format(dateFromKey(entry.date))}
-                  </time>
+                  <Trans
+                    components={{ time: <time dateTime={entry.date} /> }}
+                    i18nKey="shoppingList.neededByTime"
+                    t={t}
+                    values={{ date: neededByDate(entry.date) }}
+                  />
                 </p>
               </div>
               <ul>
@@ -1018,9 +1236,14 @@ export function ShoppingListContents({
                     className={styles.shoppingItemHeading}
                     key={`${item.ingredientId}-${item.unit ?? ''}`}
                   >
-                    <span className={styles.shoppingItemName}>{item.name}</span>
-                    <strong>
-                      {shoppingQuantity(item.quantity, item.unit)}
+                    <span
+                      className={styles.shoppingItemName}
+                      translate={item.name === null ? undefined : 'no'}
+                    >
+                      {shoppingItemName(t, item.name)}
+                    </span>
+                    <strong {...quantityAttributes(item)}>
+                      {shoppingQuantity(t, item.quantity, item.unit)}
                     </strong>
                   </li>
                 ))}
@@ -1030,7 +1253,7 @@ export function ShoppingListContents({
         </div>
       ) : (
         <div className={styles.shoppingListEmpty}>
-          <p>Nothing to buy for the meals in this week.</p>
+          <p>{t('shoppingList.empty')}</p>
         </div>
       )}
     </div>
@@ -1074,6 +1297,8 @@ export function ShoppingListPage({
   onAddSuggestedIngredient,
   onSetIngredientQuantity,
 }: ShoppingListPageProps) {
+  const t = useMealPlanTranslation();
+  const { compare } = useFormatters();
   const quantityDialog = useRef<HTMLDialogElement>(null);
   const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
   const [addingIngredientId, setAddingIngredientId] = useState<string>();
@@ -1093,8 +1318,9 @@ export function ShoppingListPage({
     [dateKeys, entries]
   );
   const shoppingList = useMemo(
-    () => buildMealPlanShoppingList(visibleEntries, recipes, ingredients),
-    [ingredients, recipes, visibleEntries]
+    () =>
+      buildMealPlanShoppingList(visibleEntries, recipes, ingredients, compare),
+    [compare, ingredients, recipes, visibleEntries]
   );
   const suggestedIngredients = useMemo(() => {
     const listedIngredientIds = new Set(
@@ -1107,8 +1333,8 @@ export function ShoppingListPage({
           !ingredientIsInStock(ingredient) &&
           !listedIngredientIds.has(ingredient.id)
       )
-      .sort((left, right) => left.name.localeCompare(right.name));
-  }, [ingredients, shoppingList]);
+      .sort((left, right) => compare(left.name, right.name));
+  }, [compare, ingredients, shoppingList]);
 
   async function addSuggestedIngredient(ingredientId: string) {
     setAddingIngredientId(ingredientId);
@@ -1116,7 +1342,7 @@ export function ShoppingListPage({
     try {
       await onAddSuggestedIngredient(ingredientId);
     } catch (caught) {
-      setSuggestionError(errorMessage(caught));
+      setSuggestionError(errorMessage(t, caught));
     } finally {
       setAddingIngredientId(undefined);
     }
@@ -1168,7 +1394,7 @@ export function ShoppingListPage({
       await onSetIngredientQuantity(quantityTarget.entry.id, quantity, unit);
       quantityDialog.current?.close();
     } catch (caught) {
-      setQuantityError(errorMessage(caught));
+      setQuantityError(errorMessage(t, caught));
     } finally {
       setSavingQuantity(false);
     }
@@ -1178,17 +1404,17 @@ export function ShoppingListPage({
     <>
       <Breadcrumbs
         items={[
-          { label: 'Meal plan', to: '/meal-plan' },
-          { label: 'Shopping list' },
+          { label: t('title'), to: '/meal-plan' },
+          { label: t('shoppingList.title') },
         ]}
       />
       <PageHeader
-        title="Shopping list"
-        description="Missing recipe supplies and ingredients added for this week."
+        title={t('shoppingList.title')}
+        description={t('shoppingList.description')}
         navigationPath="/meal-plan"
       />
       <section
-        aria-label="Shopping list"
+        aria-label={t('shoppingList.title')}
         className={`wm-card ${styles.shoppingList} ${styles.shoppingListPage}`}
       >
         <ShoppingListContents
@@ -1205,8 +1431,10 @@ export function ShoppingListPage({
           className={`wm-card ${styles.shoppingSuggestions}`}
         >
           <div>
-            <h2 id="shopping-suggestions-title">Out-of-stock suggestions</h2>
-            <p>Add other ingredients from your library that need restocking.</p>
+            <h2 id="shopping-suggestions-title">
+              {t('shoppingList.suggestionsTitle')}
+            </h2>
+            <p>{t('shoppingList.suggestionsDescription')}</p>
           </div>
           <ul>
             {suggestedIngredients.map((ingredient) => (
@@ -1214,13 +1442,16 @@ export function ShoppingListPage({
                 <div>
                   <Link
                     to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+                    translate="no"
                   >
                     {ingredient.name}
                   </Link>
-                  <span>{ingredient.category}</span>
+                  <span translate="no">{ingredient.category}</span>
                 </div>
                 <button
-                  aria-label={`Add ${ingredient.name} to shopping list`}
+                  aria-label={t('shoppingList.addSuggestion', {
+                    name: ingredient.name,
+                  })}
                   className="btn btn-sm btn-secondary-neutral"
                   disabled={addingIngredientId !== undefined}
                   type="button"
@@ -1228,7 +1459,9 @@ export function ShoppingListPage({
                 >
                   <Plus aria-hidden="true" size={16} />
                   <span className="wm-mobile-action-label">
-                    {addingIngredientId === ingredient.id ? 'Adding…' : 'Add'}
+                    {addingIngredientId === ingredient.id
+                      ? t('shoppingList.adding')
+                      : t('add')}
                   </span>
                 </button>
               </li>
@@ -1255,11 +1488,11 @@ export function ShoppingListPage({
             event.preventDefault();
             const quantity = Number(purchaseQuantity);
             if (!Number.isFinite(quantity) || quantity <= 0) {
-              setQuantityError('Enter a quantity greater than zero.');
+              setQuantityError(t('quantityDialog.quantityRequired'));
               return;
             }
             if (!purchaseUnit.trim()) {
-              setQuantityError('Enter a unit.');
+              setQuantityError(t('quantityDialog.unitRequired'));
               return;
             }
             void saveIngredientQuantity(quantity, purchaseUnit);
@@ -1267,12 +1500,21 @@ export function ShoppingListPage({
         >
           <div>
             <h2 id="shopping-quantity-title">
-              How much {quantityTarget?.ingredientName ?? 'ingredient'}?
+              {quantityTarget ? (
+                <Trans
+                  components={{ name: <span translate="no" /> }}
+                  i18nKey="quantityDialog.title"
+                  t={t}
+                  values={{ name: quantityTarget.ingredientName }}
+                />
+              ) : (
+                t('quantityDialog.titleFallback')
+              )}
             </h2>
           </div>
           <div className={styles.shoppingQuantityFields}>
             <fieldset className={styles.shoppingQuantitySystem}>
-              <legend>Quantity type</legend>
+              <legend>{t('quantityDialog.quantityType')}</legend>
               <div className={styles.shoppingQuantitySystemOptions}>
                 {purchaseQuantitySystems.map((system) => (
                   <label
@@ -1286,20 +1528,14 @@ export function ShoppingListPage({
                       value={system}
                       onChange={() => changePurchaseQuantitySystem(system)}
                     />
-                    <span>
-                      {system === 'metric'
-                        ? 'Metric'
-                        : system === 'imperial'
-                          ? 'Imperial'
-                          : 'Count'}
-                    </span>
+                    <span>{t(`quantityDialog.${system}`)}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
             {purchaseQuantitySystem === 'count' ? null : (
               <label>
-                Unit
+                {t('quantityDialog.unit')}
                 <select
                   value={purchaseUnit}
                   onChange={(event) =>
@@ -1308,14 +1544,14 @@ export function ShoppingListPage({
                 >
                   {measurementUnits[purchaseQuantitySystem].map((unit) => (
                     <option key={unit} value={unit}>
-                      {unit}
+                      {unitText(t, unit)}
                     </option>
                   ))}
                 </select>
               </label>
             )}
             <label>
-              Quantity
+              {t('quantityDialog.quantity')}
               <input
                 autoFocus
                 min="0.01"
@@ -1341,7 +1577,7 @@ export function ShoppingListPage({
               type="button"
               onClick={() => quantityDialog.current?.close()}
             >
-              Cancel
+              {t('cancel')}
             </button>
             {quantityTarget?.entry.purchaseQuantity != null ? (
               <button
@@ -1350,7 +1586,7 @@ export function ShoppingListPage({
                 type="button"
                 onClick={() => void saveIngredientQuantity(null, null)}
               >
-                Clear quantity
+                {t('quantityDialog.clearQuantity')}
               </button>
             ) : null}
             <button
@@ -1358,7 +1594,9 @@ export function ShoppingListPage({
               disabled={savingQuantity}
               type="submit"
             >
-              {savingQuantity ? 'Saving...' : 'Save quantity'}
+              {savingQuantity
+                ? t('quantityDialog.saving')
+                : t('quantityDialog.saveQuantity')}
             </button>
           </div>
         </form>
@@ -1389,6 +1627,9 @@ export function MealPlanPage({
   onResetLeftoverAllocations,
   onScheduleCandidate,
 }: MealPlanPageProps) {
+  const t = useMealPlanTranslation();
+  const formatters = useFormatters();
+  const { compare } = formatters;
   const [searchParams] = useSearchParams();
   const [rangeStart, setRangeStart] = useState(() => startOfDay(new Date()));
   const recipeId = searchParams.get('recipe');
@@ -1407,7 +1648,7 @@ export function MealPlanPage({
       : null
   );
   const [moveStatus, setMoveStatus] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [mealIdeaPreview, setMealIdeaPreview] =
     useState<MealIdeaPreview | null>(null);
   const [leftoverPortionTarget, setLeftoverPortionTarget] =
@@ -1492,8 +1733,9 @@ export function MealPlanPage({
     [visibleEntries]
   );
   const shoppingList = useMemo(
-    () => buildMealPlanShoppingList(visibleEntries, recipes, ingredients),
-    [visibleEntries, recipes, ingredients]
+    () =>
+      buildMealPlanShoppingList(visibleEntries, recipes, ingredients, compare),
+    [compare, visibleEntries, recipes, ingredients]
   );
   const recipesById = useMemo(
     () => new Map(recipes.map((recipe) => [recipe.id, recipe])),
@@ -1531,17 +1773,18 @@ export function MealPlanPage({
             {
               missingIngredients:
                 match?.missingIngredientIds.map(
-                  (id) => ingredientsById.get(id)?.name ?? 'Deleted ingredient'
+                  (id) =>
+                    ingredientsById.get(id)?.name ?? t('deletedIngredient')
                 ) ?? [],
               missingTools:
                 match?.missingToolIds.map(
-                  (id) => toolsById.get(id)?.name ?? 'Deleted tool'
+                  (id) => toolsById.get(id)?.name ?? t('deletedTool')
                 ) ?? [],
             },
           ] as const;
         })
       ),
-    [recipes, recipeMatchesById, ingredientsById, toolsById]
+    [recipes, recipeMatchesById, ingredientsById, toolsById, t]
   );
   const readyRecipeIds = useMemo(
     () =>
@@ -1603,7 +1846,7 @@ export function MealPlanPage({
       (allocatedLeftoverQuantities.get(leftoverId) ?? 0) -
       (excludedCandidate?.itemType === 'leftover' &&
       excludedCandidate.itemId === leftoverId
-        ? excludedCandidate.portionQuantity ?? 0
+        ? (excludedCandidate.portionQuantity ?? 0)
         : 0)
     );
   };
@@ -1741,10 +1984,13 @@ export function MealPlanPage({
         )
         .sort(
           (left, right) =>
-            left.eatBy.localeCompare(right.eatBy) ||
-            left.name.localeCompare(right.name)
+            (left.eatBy < right.eatBy
+              ? -1
+              : left.eatBy > right.eatBy
+                ? 1
+                : 0) || compare(left.name, right.name)
         ),
-    [leftovers, normalizedChooserQuery]
+    [compare, leftovers, normalizedChooserQuery]
   );
   const availableLeftovers = useMemo(
     () =>
@@ -1804,21 +2050,31 @@ export function MealPlanPage({
       ),
     [ingredients, normalizedChooserQuery]
   );
-  const mealIdeaSections = useMemo(
-    () => [
+  const mealIdeaSections = useMemo(() => {
+    return [
       {
         id: 'available-leftovers',
         openKey: 'available' as const,
-        title: 'Available leftovers',
+        title: t('ideas.availableLeftovers'),
         items: availableLeftovers.map((leftover) => ({
           id: leftover.id,
           itemType: 'leftover' as const,
           title: leftover.name,
-          description: `${
-            remainingLeftoverQuantities.get(leftover.id) ?? leftover.quantity
-          } of ${leftover.quantity} ${leftover.unit} unallocated · ${
-            leftover.storage
-          }`,
+          description: (
+            <Trans
+              components={{ unit: unitElement(leftover.unit) }}
+              i18nKey="ideas.leftoverRemaining"
+              t={t}
+              values={{
+                remaining:
+                  remainingLeftoverQuantities.get(leftover.id) ??
+                  leftover.quantity,
+                total: leftover.quantity,
+                unit: unitText(t, leftover.unit),
+                storage: t(`storage.${leftover.storage}`),
+              }}
+            />
+          ),
           fullyAllocated: false,
           leftover,
         })),
@@ -1826,12 +2082,22 @@ export function MealPlanPage({
       {
         id: 'planned-leftovers',
         openKey: 'planned' as const,
-        title: 'Planned for use',
+        title: t('ideas.plannedForUse'),
         items: plannedLeftovers.map((leftover) => ({
           id: leftover.id,
           itemType: 'leftover' as const,
           title: leftover.name,
-          description: `${leftover.quantity} ${leftover.unit} planned for use`,
+          description: (
+            <Trans
+              components={{ unit: unitElement(leftover.unit) }}
+              i18nKey="ideas.leftoverPlanned"
+              t={t}
+              values={{
+                quantity: leftover.quantity,
+                unit: unitText(t, leftover.unit),
+              }}
+            />
+          ),
           fullyAllocated: true,
           leftover,
         })),
@@ -1839,48 +2105,40 @@ export function MealPlanPage({
       {
         id: 'ready-recipes',
         openKey: 'ready' as const,
-        title: 'Ready recipes',
+        title: t('ideas.readyRecipes'),
         items: recipes
           .filter((recipe) => readyRecipeIds.has(recipe.id))
           .map((recipe) => ({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: `${recipe.category} · ${
-              recipe.prepTimeMinutes
-            } min prep · ${
-              recipe.cookTimeMinutes
-            } min cook · ${recipeTotalTimeMinutes(recipe)} min total`,
+            description: recipeSummary(t, recipe),
             recipe,
           })),
       },
       {
         id: 'recipe-library',
         openKey: 'library' as const,
-        title: 'Recipe library',
+        title: t('ideas.recipeLibrary'),
         items: recipes
           .filter((recipe) => !readyRecipeIds.has(recipe.id))
           .map((recipe) => ({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: `${recipe.category} · ${
-              recipe.prepTimeMinutes
-            } min prep · ${
-              recipe.cookTimeMinutes
-            } min cook · ${recipeTotalTimeMinutes(recipe)} min total`,
+            description: recipeSummary(t, recipe),
             recipe,
           })),
       },
-    ],
-    [
-      availableLeftovers,
-      plannedLeftovers,
-      recipes,
-      readyRecipeIds,
-      remainingLeftoverQuantities,
-    ]
-  );
+    ];
+  }, [
+    availableLeftovers,
+    plannedLeftovers,
+    recipes,
+    readyRecipeIds,
+    remainingLeftoverQuantities,
+    t,
+  ]);
   const mealIdeaCount = leftovers.length + recipes.length;
 
   async function addItemToPlan(
@@ -1900,7 +2158,7 @@ export function MealPlanPage({
       setError('');
       return true;
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
       return false;
     }
   }
@@ -1946,13 +2204,13 @@ export function MealPlanPage({
 
   async function addEntry(itemType: MealPlanEntry['itemType'], itemId: string) {
     if (!addTarget) {
-      setError('Choose a meal time before adding an item.');
+      setError(t('errors.chooseMealTime'));
       return;
     }
     if (itemType === 'leftover') {
       const leftover = leftoversById.get(itemId);
       if (!leftover) {
-        setError('Leftover not found.');
+        setError(t('errors.leftoverNotFound'));
         return;
       }
       requestLeftoverPortions(leftover, addTarget.date, addTarget.mealTime);
@@ -1969,19 +2227,17 @@ export function MealPlanPage({
   }
 
   async function moveEntry(id: string, date: string, mealTime: MealTime) {
-    const mealTimeLabel =
-      mealTimes.find((candidate) => candidate.id === mealTime)?.label ??
-      mealTime;
     try {
       await onMove(id, date, mealTime);
       setMoveStatus(
-        `Meal moved to ${mealTimeLabel} on ${dayFormatter.format(
-          dateFromKey(date)
-        )}.`
+        t('status.mealMoved', {
+          mealTime: t(`mealTimes.${mealTime}`),
+          date: formatters.formatDate(dateFromKey(date), dayFormat),
+        })
       );
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -1991,10 +2247,10 @@ export function MealPlanPage({
   ) {
     try {
       await onAddCandidate(itemType, itemId);
-      setMoveStatus('Meal added to candidates.');
+      setMoveStatus(t('status.addedToCandidates'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -2004,20 +2260,18 @@ export function MealPlanPage({
     mealTime: MealTime,
     portionQuantity?: number
   ) {
-    const mealTimeLabel =
-      mealTimes.find((candidate) => candidate.id === mealTime)?.label ??
-      mealTime;
     try {
       await onScheduleCandidate(id, date, mealTime, portionQuantity);
       setMoveStatus(
-        `Candidate scheduled for ${mealTimeLabel} on ${dayFormatter.format(
-          dateFromKey(date)
-        )}.`
+        t('status.candidateScheduled', {
+          mealTime: t(`mealTimes.${mealTime}`),
+          date: formatters.formatDate(dateFromKey(date), dayFormat),
+        })
       );
       setError('');
       return true;
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
       return false;
     }
   }
@@ -2033,7 +2287,17 @@ export function MealPlanPage({
       portionQuantity > leftoverPortionTarget.maximumQuantity
     ) {
       setError(
-        `Choose an amount greater than zero and no more than ${leftoverPortionTarget.maximumQuantity} ${leftoverPortionTarget.leftover.unit}.`
+        <Trans
+          components={{
+            unit: unitElement(leftoverPortionTarget.leftover.unit),
+          }}
+          i18nKey="errors.portionOutOfRange"
+          t={t}
+          values={{
+            maximum: leftoverPortionTarget.maximumQuantity,
+            unit: unitText(t, leftoverPortionTarget.leftover.unit),
+          }}
+        />
       );
       return;
     }
@@ -2063,10 +2327,10 @@ export function MealPlanPage({
   async function moveEntryToCandidates(id: string) {
     try {
       await onMoveToCandidates(id);
-      setMoveStatus('Meal moved to candidates.');
+      setMoveStatus(t('status.movedToCandidates'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -2075,7 +2339,7 @@ export function MealPlanPage({
       await onDelete(id);
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -2084,7 +2348,7 @@ export function MealPlanPage({
       await onDeleteCandidate(id);
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -2092,10 +2356,10 @@ export function MealPlanPage({
     try {
       await onResetLeftoverAllocations(leftoverId);
       setAllocationEditorLeftover(null);
-      setMoveStatus('Leftover allocations reset.');
+      setMoveStatus(t('status.allocationsReset'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(t, caught));
     }
   }
 
@@ -2125,6 +2389,10 @@ export function MealPlanPage({
   const selectedContainerAmount = portionContainerCapacity
     ? (selectedContainerPercentage / 100) * portionContainerCapacity.amount
     : 0;
+  const portionUnit = leftoverPortionTarget?.leftover.unit ?? '';
+  const portionUnitAttributes = isEnteredUnit(portionUnit)
+    ? ({ translate: 'no' } as const)
+    : {};
   const maximumContainerPercentage = leftoverPortionTarget
     ? (leftoverPortionTarget.maximumQuantity /
         leftoverPortionTarget.leftover.quantity) *
@@ -2133,12 +2401,12 @@ export function MealPlanPage({
 
   return (
     <>
-      <PageHeader title="Meal plan" navigationPath="/meal-plan" />
+      <PageHeader title={t('title')} navigationPath="/meal-plan" />
 
       <div className={styles.mealPlanToolbar}>
         <div className={styles.weekControls}>
           <button
-            aria-label="Previous week"
+            aria-label={t('week.previous')}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setRangeStart((current) => addDays(current, -7))}
@@ -2150,10 +2418,10 @@ export function MealPlanPage({
             type="button"
             onClick={() => setRangeStart(startOfDay(new Date()))}
           >
-            Today
+            {t('week.today')}
           </button>
           <button
-            aria-label="Next week"
+            aria-label={t('week.next')}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
             onClick={() => setRangeStart((current) => addDays(current, 7))}
@@ -2164,8 +2432,10 @@ export function MealPlanPage({
         <p aria-live="polite">
           <CalendarDays aria-hidden="true" size={18} />
           <strong>
-            {rangeFormatter.format(days[0])} -{' '}
-            {rangeFormatter.format(days[days.length - 1])}
+            {t('week.range', {
+              start: formatters.formatDate(days[0], rangeFormat),
+              end: formatters.formatDate(days[days.length - 1], rangeFormat),
+            })}
           </strong>
         </p>
       </div>
@@ -2182,12 +2452,12 @@ export function MealPlanPage({
       <div className={styles.mealPlanLayout} ref={mealPlanLayoutRef}>
         <div className={styles.mealPlanMain}>
           <section
-            aria-label="Seven day meal calendar"
+            aria-label={t('calendar.label')}
             className={styles.mealCalendar}
             style={{
               gridTemplateRows: `auto ${mealTimes
                 .map((mealTime) =>
-                  collapsedMealTimes.has(mealTime.id)
+                  collapsedMealTimes.has(mealTime)
                     ? 'minmax(4rem, auto)'
                     : 'minmax(15rem, auto)'
                 )
@@ -2195,27 +2465,33 @@ export function MealPlanPage({
             }}
           >
             <div className={styles.mealLaneLabels}>
-              <div className={styles.mealLaneLabelSpacer}>Meal</div>
+              <div className={styles.mealLaneLabelSpacer}>
+                {t('calendar.meal')}
+              </div>
               {mealTimes.map((mealTime) => {
-                const isExpanded = !collapsedMealTimes.has(mealTime.id);
-                const mealHour = mealHourFormatter.format(
-                  new Date(2026, 0, 1, mealTimeHours[mealTime.id])
+                const isExpanded = !collapsedMealTimes.has(mealTime);
+                const mealHour = formatters.formatDate(
+                  new Date(2026, 0, 1, mealTimeHours[mealTime]),
+                  mealHourFormat
                 );
                 return (
-                  <div className={styles.mealLaneLabel} key={mealTime.id}>
+                  <div className={styles.mealLaneLabel} key={mealTime}>
                     <button
                       aria-expanded={isExpanded}
-                      aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${
-                        mealTime.label
-                      } ${mealHour} swim lane`}
+                      aria-label={t(
+                        isExpanded
+                          ? 'calendar.collapseLane'
+                          : 'calendar.expandLane',
+                        { mealTime: t(`mealTimes.${mealTime}`), hour: mealHour }
+                      )}
                       type="button"
                       onClick={() =>
                         setCollapsedMealTimes((current) => {
                           const next = new Set(current);
                           if (isExpanded) {
-                            next.add(mealTime.id);
+                            next.add(mealTime);
                           } else {
-                            next.delete(mealTime.id);
+                            next.delete(mealTime);
                           }
                           return next;
                         })
@@ -2229,7 +2505,7 @@ export function MealPlanPage({
                         size={15}
                       />
                       <span>
-                        <strong>{mealTime.label}</strong>{' '}
+                        <strong>{t(`mealTimes.${mealTime}`)}</strong>{' '}
                         <small>{mealHour}</small>
                       </span>
                     </button>
@@ -2243,7 +2519,7 @@ export function MealPlanPage({
                 <article className={`wm-card ${styles.mealDay}`} key={date}>
                   <div className={styles.mealDayHeading}>
                     <div>
-                      <h2>{dayFormatter.format(day)}</h2>
+                      <h2>{formatters.formatDate(day, dayFormat)}</h2>
                       <time dateTime={date}>{date}</time>
                     </div>
                     <span className="wm-badge">
@@ -2252,25 +2528,26 @@ export function MealPlanPage({
                   </div>
 
                   {mealTimes.map((mealTime) => {
-                    const laneKey = `${date}:${mealTime.id}`;
+                    const laneKey = `${date}:${mealTime}`;
                     const laneEntries = mealEntriesByLane.get(laneKey) ?? [];
                     const laneReminders = remindersByLane.get(laneKey) ?? [];
                     const lanePreparationReminders =
                       preparationRemindersByLane.get(laneKey) ?? [];
-                    const isExpanded = !collapsedMealTimes.has(mealTime.id);
+                    const isExpanded = !collapsedMealTimes.has(mealTime);
                     return (
                       <section
-                        aria-label={`${mealTime.label} on ${dayFormatter.format(
-                          day
-                        )}`}
+                        aria-label={t('calendar.laneLabel', {
+                          mealTime: t(`mealTimes.${mealTime}`),
+                          date: formatters.formatDate(day, dayFormat),
+                        })}
                         className={`${styles.mealLane} ${
                           isExpanded ? '' : styles.mealLaneCollapsed
                         }`}
-                        key={mealTime.id}
+                        key={mealTime}
                         onDragEnter={(event) => {
                           setCollapsedMealTimes((current) => {
                             const next = new Set(current);
-                            next.delete(mealTime.id);
+                            next.delete(mealTime);
                             return next;
                           });
                           event.currentTarget.classList.add(
@@ -2319,10 +2596,10 @@ export function MealPlanPage({
                                 requestLeftoverPortions(
                                   leftover,
                                   date,
-                                  mealTime.id
+                                  mealTime
                                 );
                               } else {
-                                setError('Leftover not found.');
+                                setError(t('errors.leftoverNotFound'));
                               }
                               return;
                             }
@@ -2330,7 +2607,7 @@ export function MealPlanPage({
                               itemType,
                               itemId,
                               date,
-                              mealTime.id,
+                              mealTime,
                               false
                             );
                             return;
@@ -2356,25 +2633,21 @@ export function MealPlanPage({
                                 requestLeftoverPortions(
                                   leftover,
                                   date,
-                                  mealTime.id,
+                                  mealTime,
                                   candidate
                                 );
                               } else {
-                                setError('Leftover not found.');
+                                setError(t('errors.leftoverNotFound'));
                               }
                               return;
                             }
-                            void scheduleCandidate(
-                              candidateId,
-                              date,
-                              mealTime.id
-                            );
+                            void scheduleCandidate(candidateId, date, mealTime);
                             return;
                           }
                           const entryId =
                             transferredId || draggingEntryId.current;
                           if (entryId) {
-                            void moveEntry(entryId, date, mealTime.id);
+                            void moveEntry(entryId, date, mealTime);
                           }
                         }}
                       >
@@ -2385,7 +2658,9 @@ export function MealPlanPage({
                           <>
                             {laneReminders.length ? (
                               <ul
-                                aria-label={`${mealTime.label} defrost reminders`}
+                                aria-label={t('calendar.defrostReminders', {
+                                  mealTime: t(`mealTimes.${mealTime}`),
+                                })}
                                 className={styles.defrostReminders}
                               >
                                 {laneReminders.map((reminder) => (
@@ -2395,23 +2670,31 @@ export function MealPlanPage({
                                     <Snowflake aria-hidden="true" size={16} />
                                     <div>
                                       <strong>
-                                        Defrost {reminder.itemTitle} for{' '}
-                                        {
-                                          mealTimes.find(
-                                            ({ id }) =>
-                                              id === reminder.plannedMealTime
-                                          )?.label
-                                        }
+                                        <Trans
+                                          components={{
+                                            item: <span translate="no" />,
+                                          }}
+                                          i18nKey="calendar.defrostReminder"
+                                          t={t}
+                                          values={{
+                                            item: reminder.itemTitle,
+                                            mealTime: t(
+                                              `mealTimes.${reminder.plannedMealTime}`
+                                            ),
+                                          }}
+                                        />
                                       </strong>
                                       <span>
-                                        Start by{' '}
-                                        {defrostByFormatter.format(
-                                          reminder.startAt
-                                        )}{' '}
-                                        ·{' '}
-                                        {formatDuration(
-                                          reminder.durationMinutes
-                                        )}
+                                        {t('calendar.defrostStartBy', {
+                                          time: formatters.formatDate(
+                                            reminder.startAt,
+                                            defrostByFormat
+                                          ),
+                                          duration: formatDuration(
+                                            t,
+                                            reminder.durationMinutes
+                                          ),
+                                        })}
                                       </span>
                                     </div>
                                   </li>
@@ -2420,7 +2703,9 @@ export function MealPlanPage({
                             ) : null}
                             {lanePreparationReminders.length ? (
                               <ul
-                                aria-label={`${mealTime.label} preparation reminders`}
+                                aria-label={t('calendar.preparationReminders', {
+                                  mealTime: t(`mealTimes.${mealTime}`),
+                                })}
                                 className={`${styles.defrostReminders} ${styles.preparationReminders}`}
                               >
                                 {lanePreparationReminders.map((reminder) => (
@@ -2430,28 +2715,35 @@ export function MealPlanPage({
                                     <Clock3 aria-hidden="true" size={16} />
                                     <div>
                                       <strong>
-                                        Start {reminder.recipeTitle} for{' '}
-                                        {
-                                          mealTimes.find(
-                                            ({ id }) =>
-                                              id === reminder.plannedMealTime
-                                          )?.label
-                                        }
+                                        <Trans
+                                          components={{
+                                            item: <span translate="no" />,
+                                          }}
+                                          i18nKey="calendar.preparationReminder"
+                                          t={t}
+                                          values={{
+                                            item: reminder.recipeTitle,
+                                            mealTime: t(
+                                              `mealTimes.${reminder.plannedMealTime}`
+                                            ),
+                                          }}
+                                        />
                                       </strong>
                                       <span>
-                                        Start by{' '}
-                                        {defrostByFormatter.format(
-                                          reminder.startAt
-                                        )}{' '}
-                                        ·{' '}
-                                        {formatDuration(
-                                          reminder.prepTimeMinutes
-                                        )}{' '}
-                                        prep ·{' '}
-                                        {formatDuration(
-                                          reminder.cookTimeMinutes
-                                        )}{' '}
-                                        cook
+                                        {t('calendar.preparationStartBy', {
+                                          time: formatters.formatDate(
+                                            reminder.startAt,
+                                            defrostByFormat
+                                          ),
+                                          prep: formatDuration(
+                                            t,
+                                            reminder.prepTimeMinutes
+                                          ),
+                                          cook: formatDuration(
+                                            t,
+                                            reminder.cookTimeMinutes
+                                          ),
+                                        })}
                                       </span>
                                     </div>
                                   </li>
@@ -2488,7 +2780,7 @@ export function MealPlanPage({
                                     <li
                                       draggable
                                       key={entry.id}
-                                      title="Drag to another meal time or day"
+                                      title={t('calendar.dragEntry')}
                                       onDragEnd={(event) => {
                                         draggingEntryId.current = null;
                                         event.currentTarget.classList.remove(
@@ -2510,22 +2802,36 @@ export function MealPlanPage({
                                     >
                                       <div>
                                         <span className={styles.mealType}>
-                                          {entry.itemType}
+                                          {t(`itemTypes.${entry.itemType}`)}
                                         </span>
                                         {item ? (
-                                          <Link draggable={false} to={path}>
+                                          <Link
+                                            draggable={false}
+                                            to={path}
+                                            translate="no"
+                                          >
                                             {'title' in item
                                               ? item.title
                                               : item.name}
                                           </Link>
                                         ) : (
-                                          <span>Deleted item</span>
+                                          <span>{t('deletedItem')}</span>
                                         )}
                                         {entry.itemType === 'leftover' &&
                                         leftover ? (
-                                          <span className={styles.mealPortion}>
-                                            {entry.portionQuantity}{' '}
-                                            {leftover.unit}
+                                          <span
+                                            className={styles.mealPortion}
+                                            translate={
+                                              isEnteredUnit(leftover.unit)
+                                                ? 'no'
+                                                : undefined
+                                            }
+                                          >
+                                            {amountText(
+                                              t,
+                                              entry.portionQuantity,
+                                              leftover.unit
+                                            )}
                                           </span>
                                         ) : null}
                                         {match ? (
@@ -2540,7 +2846,7 @@ export function MealPlanPage({
                                                   aria-hidden="true"
                                                   size={14}
                                                 />
-                                                Ready to cook
+                                                {t('calendar.readyToCook')}
                                               </span>
                                             </div>
                                           ) : (
@@ -2555,7 +2861,8 @@ export function MealPlanPage({
                                                 []
                                               }
                                               recipeTitle={
-                                                recipe?.title ?? 'recipe'
+                                                recipe?.title ??
+                                                t('recipeFallback')
                                               }
                                             />
                                           )
@@ -2569,15 +2876,18 @@ export function MealPlanPage({
                                         />
                                       </div>
                                       <button
-                                        aria-label={`Remove ${
-                                          item
+                                        aria-label={t('calendar.removeEntry', {
+                                          name: item
                                             ? 'title' in item
                                               ? item.title
                                               : item.name
-                                            : 'deleted item'
-                                        } from ${
-                                          mealTime.label
-                                        } on ${dayFormatter.format(day)}`}
+                                            : t('deletedItemLower'),
+                                          mealTime: t(`mealTimes.${mealTime}`),
+                                          date: formatters.formatDate(
+                                            day,
+                                            dayFormat
+                                          ),
+                                        })}
                                         className="btn btn-sm btn-secondary-neutral"
                                         type="button"
                                         onClick={() =>
@@ -2592,7 +2902,7 @@ export function MealPlanPage({
                               </ul>
                             ) : (
                               <p className={styles.mealDayEmpty}>
-                                No {mealTime.label.toLocaleLowerCase()} planned.
+                                {t(`calendar.emptyLane.${mealTime}`)}
                               </p>
                             )}
                             <button
@@ -2601,11 +2911,11 @@ export function MealPlanPage({
                               onClick={() => {
                                 setChooserQuery('');
                                 setError('');
-                                setAddTarget({ date, mealTime: mealTime.id });
+                                setAddTarget({ date, mealTime });
                               }}
                             >
                               <Plus aria-hidden="true" size={16} />
-                              Add
+                              {t('add')}
                             </button>
                           </>
                         ) : null}
@@ -2664,11 +2974,8 @@ export function MealPlanPage({
           >
             <div className={styles.mealPlanCandidatesHeading}>
               <div>
-                <h2 id="meal-plan-candidates-title">Meal plan candidates</h2>
-                <p>
-                  Drop meals here when you want them this week but have not
-                  chosen a day or meal time.
-                </p>
+                <h2 id="meal-plan-candidates-title">{t('candidates.title')}</h2>
+                <p>{t('candidates.description')}</p>
               </div>
               <span className="wm-badge">{candidates.length}</span>
             </div>
@@ -2688,7 +2995,7 @@ export function MealPlanPage({
                     ? 'title' in item
                       ? item.title
                       : item.name
-                    : 'Deleted item';
+                    : t('deletedItem');
                   const path =
                     candidate.itemType === 'recipe'
                       ? `/recipes/${encodeURIComponent(candidate.itemId)}`
@@ -2700,7 +3007,7 @@ export function MealPlanPage({
                     <li
                       draggable
                       key={candidate.id}
-                      title="Drag into a meal time"
+                      title={t('candidates.dragCandidate')}
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move';
                         event.dataTransfer.setData(
@@ -2715,10 +3022,10 @@ export function MealPlanPage({
                     >
                       <div>
                         <span className={styles.mealType}>
-                          {candidate.itemType}
+                          {t(`itemTypes.${candidate.itemType}`)}
                         </span>
                         {item ? (
-                          <Link draggable={false} to={path}>
+                          <Link draggable={false} to={path} translate="no">
                             {title}
                           </Link>
                         ) : (
@@ -2727,13 +3034,22 @@ export function MealPlanPage({
                         {candidate.itemType === 'leftover' &&
                         candidate.portionQuantity !== null &&
                         leftover ? (
-                          <span className={styles.mealPortion}>
-                            {candidate.portionQuantity} {leftover.unit}
+                          <span
+                            className={styles.mealPortion}
+                            translate={
+                              isEnteredUnit(leftover.unit) ? 'no' : undefined
+                            }
+                          >
+                            {amountText(
+                              t,
+                              candidate.portionQuantity,
+                              leftover.unit
+                            )}
                           </span>
                         ) : null}
                         {fullyAllocated ? (
                           <span className={styles.fullyAllocatedBadge}>
-                            Fully allocated
+                            {t('candidates.fullyAllocated')}
                           </span>
                         ) : null}
                         <FoodTimingGuidance
@@ -2745,7 +3061,9 @@ export function MealPlanPage({
                       <div className={styles.candidateActions}>
                         {fullyAllocated && leftover ? (
                           <button
-                            aria-label={`Edit allocations for ${leftover.name}`}
+                            aria-label={t('candidates.editAllocations', {
+                              name: leftover.name,
+                            })}
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() =>
@@ -2756,7 +3074,7 @@ export function MealPlanPage({
                           </button>
                         ) : null}
                         <button
-                          aria-label={`Remove ${title} from meal plan candidates`}
+                          aria-label={t('candidates.remove', { name: title })}
                           className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => void removeCandidate(candidate.id)}
@@ -2770,7 +3088,7 @@ export function MealPlanPage({
               </ul>
             ) : (
               <p className={styles.mealPlanCandidatesEmpty}>
-                Drag a leftover or recipe from Meal ideas here.
+                {t('candidates.empty')}
               </p>
             )}
           </section>
@@ -2778,7 +3096,7 @@ export function MealPlanPage({
 
         <aside className={`wm-card ${styles.shoppingList}`}>
           <div
-            aria-label="Meal plan sidebar"
+            aria-label={t('sidebar.label')}
             className={styles.sidebarTabs}
             role="tablist"
           >
@@ -2791,11 +3109,11 @@ export function MealPlanPage({
               type="button"
               onClick={() => setSidebarTab('ideas')}
             >
-              <span>Meal ideas</span>
+              <span>{t('sidebar.mealIdeas')}</span>
               <span
-                aria-label={`${mealIdeaCount} meal ${
-                  mealIdeaCount === 1 ? 'idea' : 'ideas'
-                }`}
+                aria-label={t('sidebar.mealIdeaCount', {
+                  count: mealIdeaCount,
+                })}
                 className="wm-badge"
               >
                 {mealIdeaCount}
@@ -2810,11 +3128,11 @@ export function MealPlanPage({
               type="button"
               onClick={() => setSidebarTab('shopping')}
             >
-              <span>Shopping list</span>
+              <span>{t('sidebar.shoppingList')}</span>
               <span
-                aria-label={`${shoppingList.length} shopping list ${
-                  shoppingList.length === 1 ? 'item' : 'items'
-                }`}
+                aria-label={t('sidebar.shoppingItemCount', {
+                  count: shoppingList.length,
+                })}
                 className="wm-badge"
               >
                 {shoppingList.length}
@@ -2839,8 +3157,8 @@ export function MealPlanPage({
               <div className={styles.shoppingListHeading}>
                 <CalendarDays aria-hidden="true" size={22} />
                 <div>
-                  <h2>Meal ideas</h2>
-                  <p>Drag an item into any breakfast, lunch, or dinner lane.</p>
+                  <h2>{t('ideas.title')}</h2>
+                  <p>{t('ideas.description')}</p>
                 </div>
               </div>
               <div className={styles.mealIdeaSections}>
@@ -2871,8 +3189,8 @@ export function MealPlanPage({
                             key={`${item.itemType}-${item.id}`}
                             title={
                               'fullyAllocated' in item && item.fullyAllocated
-                                ? 'Planned for use'
-                                : 'Drag into the meal calendar'
+                                ? t('ideas.plannedForUse')
+                                : t('ideas.dragIdea')
                             }
                             onDragStart={(event) => {
                               if (
@@ -2892,6 +3210,7 @@ export function MealPlanPage({
                             <Link
                               className={styles.mealIdeaTitle}
                               draggable={false}
+                              translate="no"
                               to={
                                 item.itemType === 'leftover'
                                   ? `/leftovers/${encodeURIComponent(item.id)}`
@@ -2943,13 +3262,13 @@ export function MealPlanPage({
                                   setAllocationEditorLeftover(item.leftover)
                                 }
                               >
-                                Edit allocations
+                                {t('ideas.editAllocations')}
                               </button>
                             ) : null}
                           </article>
                         ))}
                         {section.items.length === 0 ? (
-                          <p>No items available.</p>
+                          <p>{t('ideas.empty')}</p>
                         ) : null}
                       </div>
                     ) : null}
@@ -2976,25 +3295,41 @@ export function MealPlanPage({
           >
             <div className={styles.modalHeader}>
               <div>
-                <p>Leftover allocation</p>
+                <p>{t('allocations.heading')}</p>
                 <h2 id="allocation-editor-title">
-                  Edit allocations for {allocationEditorLeftover.name}
+                  <Trans
+                    components={{ name: <span translate="no" /> }}
+                    i18nKey="allocations.title"
+                    t={t}
+                    values={{ name: allocationEditorLeftover.name }}
+                  />
                 </h2>
               </div>
               <button
-                aria-label="Close allocation editor"
+                aria-label={t('allocations.close')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setAllocationEditorLeftover(null)}
               >
                 <X aria-hidden="true" size={16} />
-                Close
+                {t('close')}
               </button>
             </div>
             <p>
-              {allocatedLeftoverQuantity(allocationEditorLeftover.id)} of{' '}
-              {allocationEditorLeftover.quantity}{' '}
-              {allocationEditorLeftover.unit} allocated.
+              <Trans
+                components={{
+                  unit: unitElement(allocationEditorLeftover.unit),
+                }}
+                i18nKey="allocations.allocated"
+                t={t}
+                values={{
+                  allocated: allocatedLeftoverQuantity(
+                    allocationEditorLeftover.id
+                  ),
+                  total: allocationEditorLeftover.quantity,
+                  unit: unitText(t, allocationEditorLeftover.unit),
+                }}
+              />
             </p>
             <ul className={styles.allocationList}>
               {entries
@@ -3007,14 +3342,26 @@ export function MealPlanPage({
                   entry.itemType === 'leftover' ? (
                     <li key={entry.id}>
                       <span>
-                        {dayFormatter.format(dateFromKey(entry.date))} ·{' '}
-                        {
-                          mealTimes.find(({ id }) => id === entry.mealTime)
-                            ?.label
-                        }
+                        {t('allocations.scheduled', {
+                          date: formatters.formatDate(
+                            dateFromKey(entry.date),
+                            dayFormat
+                          ),
+                          mealTime: t(`mealTimes.${entry.mealTime}`),
+                        })}
                       </span>
-                      <strong>
-                        {entry.portionQuantity} {allocationEditorLeftover.unit}
+                      <strong
+                        translate={
+                          isEnteredUnit(allocationEditorLeftover.unit)
+                            ? 'no'
+                            : undefined
+                        }
+                      >
+                        {amountText(
+                          t,
+                          entry.portionQuantity,
+                          allocationEditorLeftover.unit
+                        )}
                       </strong>
                     </li>
                   ) : null
@@ -3028,12 +3375,21 @@ export function MealPlanPage({
                 )
                 .map((candidate) => (
                   <li key={candidate.id}>
-                    <span>Meal plan candidate</span>
-                    <strong>
-                      {candidate.itemType === 'leftover'
-                        ? candidate.portionQuantity
-                        : 0}{' '}
-                      {allocationEditorLeftover.unit}
+                    <span>{t('allocations.candidate')}</span>
+                    <strong
+                      translate={
+                        isEnteredUnit(allocationEditorLeftover.unit)
+                          ? 'no'
+                          : undefined
+                      }
+                    >
+                      {amountText(
+                        t,
+                        candidate.itemType === 'leftover'
+                          ? (candidate.portionQuantity ?? 0)
+                          : 0,
+                        allocationEditorLeftover.unit
+                      )}
                     </strong>
                   </li>
                 ))}
@@ -3049,7 +3405,7 @@ export function MealPlanPage({
                 type="button"
                 onClick={() => setAllocationEditorLeftover(null)}
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 className="btn btn-sm btn-primary-neutral"
@@ -3058,7 +3414,7 @@ export function MealPlanPage({
                   void resetLeftoverAllocations(allocationEditorLeftover.id)
                 }
               >
-                Reset allocations
+                {t('allocations.reset')}
               </button>
             </div>
           </section>
@@ -3074,29 +3430,35 @@ export function MealPlanPage({
           >
             <div className={styles.modalHeader}>
               <div>
-                <p>Plan leftover portions</p>
-                <h2 id="leftover-portions-title">
+                <p>{t('portions.heading')}</p>
+                <h2 id="leftover-portions-title" translate="no">
                   {leftoverPortionTarget.leftover.name}
                 </h2>
               </div>
               <button
-                aria-label="Close portion chooser"
+                aria-label={t('portions.close')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setLeftoverPortionTarget(null)}
               >
                 <X aria-hidden="true" size={16} />
-                Close
+                {t('close')}
               </button>
             </div>
             <p>
-              Choose how many {leftoverPortionTarget.leftover.unit} to use for{' '}
-              {
-                mealTimes.find(
-                  ({ id }) => id === leftoverPortionTarget.mealTime
-                )?.label
-              }{' '}
-              on {dayFormatter.format(dateFromKey(leftoverPortionTarget.date))}.
+              <Trans
+                components={{ unit: unitElement(portionUnit) }}
+                i18nKey="portions.instructions"
+                t={t}
+                values={{
+                  unit: unitText(t, portionUnit),
+                  mealTime: t(`mealTimes.${leftoverPortionTarget.mealTime}`),
+                  date: formatters.formatDate(
+                    dateFromKey(leftoverPortionTarget.date),
+                    dayFormat
+                  ),
+                }}
+              />
             </p>
             <form
               className={styles.leftoverPortionForm}
@@ -3106,7 +3468,7 @@ export function MealPlanPage({
               }}
             >
               <fieldset className={styles.leftoverAllocationMode}>
-                <legend>Allocate by</legend>
+                <legend>{t('portions.allocateBy')}</legend>
                 <div>
                   <button
                     aria-pressed={leftoverAllocationMode === 'percentage'}
@@ -3115,7 +3477,7 @@ export function MealPlanPage({
                     type="button"
                     onClick={() => setLeftoverAllocationMode('percentage')}
                   >
-                    Container %
+                    {t('portions.containerPercentageMode')}
                   </button>
                   <button
                     aria-pressed={leftoverAllocationMode === 'portions'}
@@ -3123,7 +3485,7 @@ export function MealPlanPage({
                     type="button"
                     onClick={() => setLeftoverAllocationMode('portions')}
                   >
-                    Portions
+                    {t('portions.portionsMode')}
                   </button>
                 </div>
               </fieldset>
@@ -3131,16 +3493,16 @@ export function MealPlanPage({
               portionContainerCapacity ? (
                 <label className={styles.leftoverAllocationSlider}>
                   <span>
-                    Container percentage
+                    {t('portions.containerPercentage')}
                     <output>
-                      {allocationAmountFormatter.format(
-                        selectedContainerPercentage
+                      {formatters.formatNumber(
+                        selectedContainerPercentage / 100,
+                        allocationPercentageFormat
                       )}
-                      %
                     </output>
                   </span>
                   <input
-                    aria-label="Container percentage"
+                    aria-label={t('portions.containerPercentage')}
                     autoFocus
                     max={maximumContainerPercentage}
                     min="0.1"
@@ -3162,7 +3524,14 @@ export function MealPlanPage({
               ) : (
                 <>
                   <label>
-                    <span>{leftoverPortionTarget.leftover.unit} to use</span>
+                    <span>
+                      <Trans
+                        components={{ unit: unitElement(portionUnit) }}
+                        i18nKey="portions.unitToUse"
+                        t={t}
+                        values={{ unit: unitText(t, portionUnit) }}
+                      />
+                    </span>
                     <input
                       autoFocus
                       max={leftoverPortionTarget.maximumQuantity}
@@ -3178,16 +3547,20 @@ export function MealPlanPage({
                   </label>
                   <label className={styles.leftoverAllocationSlider}>
                     <span>
-                      Portion slider
-                      <output>
-                        {allocationAmountFormatter.format(
-                          selectedPortionQuantity
-                        )}{' '}
-                        {leftoverPortionTarget.leftover.unit}
+                      {t('portions.portionSlider')}
+                      <output {...portionUnitAttributes}>
+                        {amountText(
+                          t,
+                          formatters.formatNumber(
+                            selectedPortionQuantity,
+                            allocationAmountFormat
+                          ),
+                          portionUnit
+                        )}
                       </output>
                     </span>
                     <input
-                      aria-label="Portion allocation slider"
+                      aria-label={t('portions.portionSliderLabel')}
                       max={leftoverPortionTarget.maximumQuantity}
                       min="0.01"
                       step="0.01"
@@ -3204,33 +3577,57 @@ export function MealPlanPage({
                 aria-live="polite"
                 className={styles.leftoverAllocationEquivalent}
               >
-                <strong>
-                  {allocationAmountFormatter.format(selectedPortionQuantity)}{' '}
-                  {leftoverPortionTarget.leftover.unit}
+                <strong {...portionUnitAttributes}>
+                  {amountText(
+                    t,
+                    formatters.formatNumber(
+                      selectedPortionQuantity,
+                      allocationAmountFormat
+                    ),
+                    portionUnit
+                  )}
                 </strong>
                 {portionContainerCapacity ? (
                   <span>
-                    {allocationAmountFormatter.format(
-                      selectedContainerPercentage
-                    )}
-                    % of {portionContainerCapacity.name} ={' '}
-                    {allocationAmountFormatter.format(selectedContainerAmount)}{' '}
-                    {portionContainerCapacity.unit} of{' '}
-                    {allocationAmountFormatter.format(
-                      portionContainerCapacity.amount
-                    )}{' '}
-                    {portionContainerCapacity.unit}
+                    <Trans
+                      components={{
+                        container: <span translate="no" />,
+                        unit: unitElement(portionContainerCapacity.unit),
+                      }}
+                      i18nKey="portions.containerEquivalent"
+                      t={t}
+                      values={{
+                        percentage: formatters.formatNumber(
+                          selectedContainerPercentage / 100,
+                          allocationPercentageFormat
+                        ),
+                        container: portionContainerCapacity.name,
+                        amount: formatters.formatNumber(
+                          selectedContainerAmount,
+                          allocationAmountFormat
+                        ),
+                        unit: unitText(t, portionContainerCapacity.unit),
+                        capacity: formatters.formatNumber(
+                          portionContainerCapacity.amount,
+                          allocationAmountFormat
+                        ),
+                      }}
+                    />
                   </span>
                 ) : (
-                  <span>
-                    Container measurement unavailable. Assign a container with
-                    capacity to use percentage allocation.
-                  </span>
+                  <span>{t('portions.containerUnavailable')}</span>
                 )}
               </div>
               <p>
-                {leftoverPortionTarget.maximumQuantity}{' '}
-                {leftoverPortionTarget.leftover.unit} available to allocate.
+                <Trans
+                  components={{ unit: unitElement(portionUnit) }}
+                  i18nKey="portions.available"
+                  t={t}
+                  values={{
+                    maximum: leftoverPortionTarget.maximumQuantity,
+                    unit: unitText(t, portionUnit),
+                  }}
+                />
               </p>
               {error ? (
                 <p className={styles.error} role="alert">
@@ -3243,14 +3640,14 @@ export function MealPlanPage({
                   type="button"
                   onClick={() => setLeftoverPortionTarget(null)}
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   className="btn btn-sm btn-primary-neutral"
                   disabled={leftoverPortionTarget.maximumQuantity <= 0}
                   type="submit"
                 >
-                  Add to meal plan
+                  {t('portions.addToMealPlan')}
                 </button>
               </div>
             </form>
@@ -3268,26 +3665,32 @@ export function MealPlanPage({
             <div className={styles.modalHeader}>
               <div>
                 <h2 id="add-meal-title">
-                  Add to{' '}
-                  {mealTimes.find(({ id }) => id === addTarget.mealTime)?.label}
+                  {t('chooser.title', {
+                    mealTime: t(`mealTimes.${addTarget.mealTime}`),
+                  })}
                 </h2>
-                <p>{dayFormatter.format(dateFromKey(addTarget.date))}</p>
+                <p>
+                  {formatters.formatDate(
+                    dateFromKey(addTarget.date),
+                    dayFormat
+                  )}
+                </p>
               </div>
               <button
-                aria-label="Close meal chooser"
+                aria-label={t('chooser.close')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
                 onClick={() => setAddTarget(null)}
               >
-                Close
+                {t('close')}
               </button>
             </div>
             <label className={styles.mealChooserSearch}>
-              <span className="sr-only">Search meal choices</span>
+              <span className="sr-only">{t('chooser.searchLabel')}</span>
               <Search aria-hidden="true" size={18} />
               <input
                 autoFocus
-                placeholder="Search leftovers and recipes"
+                placeholder={t('chooser.searchPlaceholder')}
                 type="search"
                 value={chooserQuery}
                 onChange={(event) => setChooserQuery(event.currentTarget.value)}
@@ -3311,7 +3714,7 @@ export function MealPlanPage({
                 }}
               >
                 <summary>
-                  <span>Leftovers</span>
+                  <span>{t('chooser.leftovers')}</span>
                   <span className="wm-badge">{filteredLeftovers.length}</span>
                 </summary>
                 {openChooserSections.leftovers ? (
@@ -3319,11 +3722,19 @@ export function MealPlanPage({
                     {filteredLeftovers.map((leftover) => (
                       <article key={leftover.id}>
                         <div>
-                          <h3>{leftover.name}</h3>
+                          <h3 translate="no">{leftover.name}</h3>
                           <p>
-                            {remainingLeftoverQuantity(leftover)} of{' '}
-                            {leftover.quantity} {leftover.unit} unallocated ·{' '}
-                            {leftover.storage}
+                            <Trans
+                              components={{ unit: unitElement(leftover.unit) }}
+                              i18nKey="ideas.leftoverRemaining"
+                              t={t}
+                              values={{
+                                remaining: remainingLeftoverQuantity(leftover),
+                                total: leftover.quantity,
+                                unit: unitText(t, leftover.unit),
+                                storage: t(`storage.${leftover.storage}`),
+                              }}
+                            />
                           </p>
                           <FoodTimingGuidance
                             date={addTarget.date}
@@ -3333,20 +3744,22 @@ export function MealPlanPage({
                           />
                         </div>
                         <button
-                          aria-label={`Add ${leftover.name}`}
+                          aria-label={t('chooser.addItem', {
+                            name: leftover.name,
+                          })}
                           className="btn btn-sm btn-primary-neutral"
                           disabled={remainingLeftoverQuantity(leftover) <= 0}
                           type="button"
                           onClick={() => void addEntry('leftover', leftover.id)}
                         >
                           <Plus aria-hidden="true" size={16} />
-                          Add
+                          {t('add')}
                         </button>
                       </article>
                     ))}
                     {filteredLeftovers.length === 0 ? (
                       <p className={styles.mealChooserEmpty}>
-                        No matching leftovers.
+                        {t('chooser.noLeftovers')}
                       </p>
                     ) : null}
                   </div>
@@ -3364,7 +3777,7 @@ export function MealPlanPage({
                 }}
               >
                 <summary>
-                  <span>Ready recipes</span>
+                  <span>{t('chooser.readyRecipes')}</span>
                   <span className="wm-badge">
                     {filteredReadyRecipes.length}
                   </span>
@@ -3373,12 +3786,8 @@ export function MealPlanPage({
                   {filteredReadyRecipes.map((recipe) => (
                     <article key={recipe.id}>
                       <div>
-                        <h3>{recipe.title}</h3>
-                        <p>
-                          {recipe.category} · {recipe.prepTimeMinutes} min prep
-                          · {recipe.cookTimeMinutes} min cook ·{' '}
-                          {recipeTotalTimeMinutes(recipe)} min total
-                        </p>
+                        <h3 translate="no">{recipe.title}</h3>
+                        <p>{recipeSummary(t, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
                           ingredientsById={ingredientsById}
@@ -3387,19 +3796,21 @@ export function MealPlanPage({
                         />
                       </div>
                       <button
-                        aria-label={`Add ${recipe.title}`}
+                        aria-label={t('chooser.addItem', {
+                          name: recipe.title,
+                        })}
                         className="btn btn-sm btn-primary-neutral"
                         type="button"
                         onClick={() => void addEntry('recipe', recipe.id)}
                       >
                         <Plus aria-hidden="true" size={16} />
-                        Add
+                        {t('add')}
                       </button>
                     </article>
                   ))}
                   {filteredReadyRecipes.length === 0 ? (
                     <p className={styles.mealChooserEmpty}>
-                      No matching ready recipes.
+                      {t('chooser.noReadyRecipes')}
                     </p>
                   ) : null}
                 </div>
@@ -3416,7 +3827,7 @@ export function MealPlanPage({
                 }}
               >
                 <summary>
-                  <span>Recipe library</span>
+                  <span>{t('chooser.recipeLibrary')}</span>
                   <span className="wm-badge">
                     {filteredLibraryRecipes.length}
                   </span>
@@ -3425,12 +3836,8 @@ export function MealPlanPage({
                   {filteredLibraryRecipes.map((recipe) => (
                     <article key={recipe.id}>
                       <div>
-                        <h3>{recipe.title}</h3>
-                        <p>
-                          {recipe.category} · {recipe.prepTimeMinutes} min prep
-                          · {recipe.cookTimeMinutes} min cook ·{' '}
-                          {recipeTotalTimeMinutes(recipe)} min total
-                        </p>
+                        <h3 translate="no">{recipe.title}</h3>
+                        <p>{recipeSummary(t, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
                           ingredientsById={ingredientsById}
@@ -3439,19 +3846,21 @@ export function MealPlanPage({
                         />
                       </div>
                       <button
-                        aria-label={`Add ${recipe.title}`}
+                        aria-label={t('chooser.addItem', {
+                          name: recipe.title,
+                        })}
                         className="btn btn-sm btn-primary-neutral"
                         type="button"
                         onClick={() => void addEntry('recipe', recipe.id)}
                       >
                         <Plus aria-hidden="true" size={16} />
-                        Add
+                        {t('add')}
                       </button>
                     </article>
                   ))}
                   {filteredLibraryRecipes.length === 0 ? (
                     <p className={styles.mealChooserEmpty}>
-                      No matching library recipes.
+                      {t('chooser.noLibraryRecipes')}
                     </p>
                   ) : null}
                 </div>
@@ -3468,7 +3877,7 @@ export function MealPlanPage({
                 }}
               >
                 <summary>
-                  <span>Shopping ingredients</span>
+                  <span>{t('chooser.shoppingIngredients')}</span>
                   <span className="wm-badge">
                     {filteredShoppingIngredients.length}
                   </span>
@@ -3478,13 +3887,15 @@ export function MealPlanPage({
                     {filteredShoppingIngredients.map((ingredient) => (
                       <article key={ingredient.id}>
                         <div>
-                          <h3>{ingredient.name}</h3>
-                          <p>
+                          <h3 translate="no">{ingredient.name}</h3>
+                          <p translate="no">
                             {ingredient.category} · {ingredient.location}
                           </p>
                         </div>
                         <button
-                          aria-label={`Add ${ingredient.name}`}
+                          aria-label={t('chooser.addItem', {
+                            name: ingredient.name,
+                          })}
                           className="btn btn-sm btn-primary-neutral"
                           type="button"
                           onClick={() =>
@@ -3492,13 +3903,13 @@ export function MealPlanPage({
                           }
                         >
                           <Plus aria-hidden="true" size={16} />
-                          Add
+                          {t('add')}
                         </button>
                       </article>
                     ))}
                     {filteredShoppingIngredients.length === 0 ? (
                       <p className={styles.mealChooserEmpty}>
-                        No matching shopping ingredients.
+                        {t('chooser.noIngredients')}
                       </p>
                     ) : null}
                   </div>

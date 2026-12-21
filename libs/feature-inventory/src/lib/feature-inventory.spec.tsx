@@ -114,7 +114,13 @@ describe('KitchenDashboard', () => {
     expect(screen.getByRole('link', { name: 'Vegetable soup' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Butter' })).toBeTruthy();
     expect(screen.getByText(/Eat today/)).toBeTruthy();
-    expect(screen.getByText(/Unavailable · Fridge/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent === 'Unavailable · Fridge'
+      )
+    ).toBeTruthy();
   });
 });
 
@@ -173,7 +179,9 @@ describe('IngredientDetailPage', () => {
       screen.getByRole('button', { name: 'Added to shopping list' })
     ).toHaveProperty('disabled', true);
     const dialogElement = document.querySelector('dialog') as HTMLDialogElement;
-    dialogElement.showModal = vi.fn(() => dialogElement.setAttribute('open', ''));
+    dialogElement.showModal = vi.fn(() =>
+      dialogElement.setAttribute('open', '')
+    );
     dialogElement.close = vi.fn(() => dialogElement.removeAttribute('open'));
     fireEvent.click(screen.getByRole('button', { name: 'Update quantity' }));
     const quantityDialog = screen.getByRole('dialog', {

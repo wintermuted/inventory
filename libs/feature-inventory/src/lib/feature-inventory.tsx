@@ -8,6 +8,7 @@ import {
   ingredientQuantityStatus,
   normalizeName,
 } from '@inventory/domain';
+import { inlineArrowStep, useFormatters } from '@inventory/i18n';
 import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
   CircleOff,
@@ -19,13 +20,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import {
-  FormEvent,
-  KeyboardEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { FormEvent, KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import styles from './feature-inventory.module.css';
 import {
@@ -34,7 +30,7 @@ import {
   requiresDefrost,
 } from './defrost-time';
 import { FilterPanel } from './filter-panel';
-import { QuantityFields, measurementUnits } from './quantity-fields';
+import { QuantityFields, measurementUnits, unitLabel } from './quantity-fields';
 
 /** Props for {@link IngredientInventory}. */
 interface IngredientInventoryProps {
@@ -286,6 +282,9 @@ function CatalogPage({
   onEditQuantity,
   onEditCapacity,
 }: CatalogPageProps) {
+  const { t } = useTranslation();
+  const { compare } = useFormatters();
+  const unassigned = t('inventory.catalog.unassigned');
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
   const [sortBy, setSortBy] = useState<CatalogSort>('name');
@@ -362,24 +361,27 @@ function CatalogPage({
     };
 
     return [...filteredItems].sort((left, right) => {
-      const comparison = valueFor(left).localeCompare(valueFor(right));
+      const comparison = compare(valueFor(left), valueFor(right));
       if (comparison !== 0) {
         return sortDirection === 'ascending' ? comparison : -comparison;
       }
-      return normalizeName(left.name).localeCompare(normalizeName(right.name));
+      return compare(normalizeName(left.name), normalizeName(right.name));
     });
-  }, [filteredItems, pendingSelections, sortBy, sortDirection]);
+  }, [compare, filteredItems, pendingSelections, sortBy, sortDirection]);
   const availableCatalogItems = items.filter(
-    (item) =>
-      item.inKitchen === false &&
-      !(pendingSelections[item.id] ?? false)
+    (item) => item.inKitchen === false && !(pendingSelections[item.id] ?? false)
   );
   const categories = useMemo(
     () =>
-      [...new Set([...presetCategories[noun], ...items.map((item) => item.category)])]
+      [
+        ...new Set([
+          ...presetCategories[noun],
+          ...items.map((item) => item.category),
+        ]),
+      ]
         .filter(Boolean)
-        .sort((left, right) => left.localeCompare(right)),
-    [items, noun]
+        .sort(compare),
+    [compare, items, noun]
   );
   const locations = useMemo(
     () =>
@@ -388,10 +390,12 @@ function CatalogPage({
           ...locationOptions,
           ...items
             .map((item) => item.location)
-            .filter((itemLocation): itemLocation is string => Boolean(itemLocation)),
+            .filter((itemLocation): itemLocation is string =>
+              Boolean(itemLocation)
+            ),
         ]),
-      ].sort((left, right) => left.localeCompare(right)),
-    [items, locationOptions]
+      ].sort(compare),
+    [compare, items, locationOptions]
   );
   const groupValues = useMemo(() => {
     if (groupBy === 'none') {
@@ -400,60 +404,60 @@ function CatalogPage({
     return [
       ...new Set(
         kitchenItems.map((item) =>
-          groupBy === 'category'
-            ? item.category
-            : item.location || 'Unassigned'
+          groupBy === 'category' ? item.category : item.location || unassigned
         )
       ),
     ]
       .filter(Boolean)
-      .sort((left, right) => left.localeCompare(right));
-  }, [groupBy, kitchenItems]);
+      .sort(compare);
+  }, [compare, groupBy, kitchenItems, unassigned]);
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
-  const itemGroups = useMemo(
-    () => {
-      if (groupBy !== 'none' && groupPresentation === 'sections') {
-        return [
-          ...new Set(
-            sortedItems.map((item) =>
-              groupBy === 'category'
+  const itemGroups = useMemo(() => {
+    if (groupBy !== 'none' && groupPresentation === 'sections') {
+      return [
+        ...new Set(
+          sortedItems.map((item) =>
+            groupBy === 'category' ? item.category : item.location || unassigned
+          )
+        ),
+      ]
+        .sort(compare)
+        .map((groupLabel) => ({
+          label: groupLabel,
+          items: sortedItems.filter(
+            (item) =>
+              (groupBy === 'category'
                 ? item.category
-                : item.location || 'Unassigned'
-            )
+                : item.location || unassigned) === groupLabel
           ),
-        ]
-          .sort((left, right) => left.localeCompare(right))
-          .map((groupLabel) => ({
-            label: groupLabel,
-            items: sortedItems.filter(
-              (item) =>
-                (groupBy === 'category'
-                  ? item.category
-                  : item.location || 'Unassigned') === groupLabel
-            ),
-          }));
-      }
-      if (
-        groupBy !== 'none' &&
-        groupPresentation === 'tabs' &&
-        activeGroup !== 'all'
-      ) {
-        return [
-          {
-            label: '',
-            items: sortedItems.filter(
-              (item) =>
-                (groupBy === 'category'
-                  ? item.category
-                  : item.location || 'Unassigned') === activeGroup
-            ),
-          },
-        ];
-      }
-      return [{ label: '', items: sortedItems }];
-    },
-    [activeGroup, groupBy, groupPresentation, sortedItems]
-  );
+        }));
+    }
+    if (
+      groupBy !== 'none' &&
+      groupPresentation === 'tabs' &&
+      activeGroup !== 'all'
+    ) {
+      return [
+        {
+          label: '',
+          items: sortedItems.filter(
+            (item) =>
+              (groupBy === 'category'
+                ? item.category
+                : item.location || unassigned) === activeGroup
+          ),
+        },
+      ];
+    }
+    return [{ label: '', items: sortedItems }];
+  }, [
+    activeGroup,
+    compare,
+    groupBy,
+    groupPresentation,
+    sortedItems,
+    unassigned,
+  ]);
 
   function handleGroupTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -465,11 +469,9 @@ function CatalogPage({
     const currentIndex = tabGroups.indexOf(tabGroup);
     let nextIndex: number | undefined;
 
-    if (event.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % tabGroups.length;
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex =
-        (currentIndex - 1 + tabGroups.length) % tabGroups.length;
+    const step = inlineArrowStep(event.key, event.currentTarget);
+    if (step !== 0) {
+      nextIndex = (currentIndex + step + tabGroups.length) % tabGroups.length;
     } else if (event.key === 'Home') {
       nextIndex = 0;
     } else if (event.key === 'End') {
@@ -548,7 +550,9 @@ function CatalogPage({
       addDialog.current?.close();
     } catch (caught) {
       setAddError(
-        caught instanceof Error ? caught.message : `Unable to add ${noun}.`
+        caught instanceof Error
+          ? caught.message
+          : t(`inventory.catalog.${noun}.addError`)
       );
     } finally {
       setSaving(false);
@@ -565,7 +569,7 @@ function CatalogPage({
   async function submitImage(event: FormEvent) {
     event.preventDefault();
     if (!imageItem) {
-      setImageError(`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} not found.`);
+      setImageError(t(`inventory.catalog.${noun}.notFound`));
       return;
     }
     setSavingImage(true);
@@ -575,7 +579,9 @@ function CatalogPage({
       imageDialog.current?.close();
     } catch (caught) {
       setImageError(
-        caught instanceof Error ? caught.message : `Unable to update ${noun} image.`
+        caught instanceof Error
+          ? caught.message
+          : t(`inventory.catalog.${noun}.imageError`)
       );
     } finally {
       setSavingImage(false);
@@ -591,7 +597,7 @@ function CatalogPage({
       setToggleError(
         caught instanceof Error
           ? caught.message
-          : `Unable to update ${noun} inventory.`
+          : t(`inventory.catalog.${noun}.toggleError`)
       );
     } finally {
       setPendingSelections((current) => {
@@ -608,14 +614,14 @@ function CatalogPage({
     setPendingSelections((current) => ({ ...current, [id]: true }));
     try {
       if (!onAddExisting) {
-        throw new Error('Adding existing ingredients is not configured.');
+        throw new Error(t('inventory.catalog.addingFromCatalogNotConfigured'));
       }
       await onAddExisting(id);
     } catch (caught) {
       setAddError(
         caught instanceof Error
           ? caught.message
-          : 'Unable to add ingredient to your kitchen.'
+          : t('inventory.catalog.addFromCatalogError')
       );
     } finally {
       setAddingCatalogItemId(undefined);
@@ -630,13 +636,13 @@ function CatalogPage({
   return (
     <>
       <PageHeader
-        eyebrow="Kitchen inventory"
+        eyebrow={t('inventory.catalog.eyebrow')}
         title={title}
         description={description}
         navigationPath={noun === 'ingredient' ? '/ingredients' : '/tools'}
         action={
           <button
-            aria-label={`Add ${noun}`}
+            aria-label={t(`inventory.catalog.${noun}.add`)}
             className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => {
@@ -646,7 +652,9 @@ function CatalogPage({
             }}
           >
             <Plus aria-hidden="true" size={18} />
-            <span className="wm-mobile-action-label">Add {noun}</span>
+            <span className="wm-mobile-action-label">
+              {t(`inventory.catalog.${noun}.add`)}
+            </span>
           </button>
         }
       />
@@ -656,35 +664,34 @@ function CatalogPage({
           <label className={styles.search}>
             <Search aria-hidden="true" size={18} />
             <span className="sr-only">
-              Search {title.toLocaleLowerCase()}
+              {t(`inventory.catalog.${noun}.search`)}
             </span>
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${title.toLocaleLowerCase()}`}
+              placeholder={t(`inventory.catalog.${noun}.search`)}
             />
           </label>
         }
         summary={
           <span className="wm-badge">
-            {
-              kitchenItems.filter(
+            {t(`inventory.catalog.${noun}.stockSummary`, {
+              selected: kitchenItems.filter(
                 (item) => pendingSelections[item.id] ?? item.selected
-              ).length
-            }{' '}
-            of {kitchenItems.length}{' '}
-            {noun === 'ingredient' ? 'in stock' : 'owned'}
+              ).length,
+              total: kitchenItems.length,
+            })}
           </span>
         }
       >
         {viewOptions ? (
           <div
-            aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} view options`}
+            aria-label={t(`inventory.catalog.${noun}.viewOptions`)}
             className={styles.viewOptions}
             role="group"
           >
             <button
-              aria-label="Grid view"
+              aria-label={t('inventory.views.grid')}
               aria-pressed={viewMode === 'tiles'}
               className="btn btn-sm btn-secondary-neutral"
               type="button"
@@ -693,7 +700,7 @@ function CatalogPage({
               <LayoutGrid aria-hidden="true" size={18} />
             </button>
             <button
-              aria-label="List view"
+              aria-label={t('inventory.views.list')}
               aria-pressed={viewMode === 'list'}
               className="btn btn-sm btn-secondary-neutral"
               type="button"
@@ -704,46 +711,55 @@ function CatalogPage({
             <label
               className={`${styles.groupSelect} ${styles.groupSelectButton}`}
             >
-              <span className="sr-only">Sort by</span>
+              <span className="sr-only">{t('inventory.catalog.sortBy')}</span>
               <select
-                aria-label="Sort by"
+                aria-label={t('inventory.catalog.sortBy')}
                 value={sortBy}
                 onChange={(event) =>
                   setSortBy(event.currentTarget.value as CatalogSort)
                 }
               >
-                <option value="name">Sort by: Name</option>
-                <option value="category">Sort by: Category</option>
-                <option value="location">Sort by: Location</option>
+                <option value="name">
+                  {t('inventory.catalog.sortByName')}
+                </option>
+                <option value="category">
+                  {t('inventory.catalog.sortByCategory')}
+                </option>
+                <option value="location">
+                  {t('inventory.catalog.sortByLocation')}
+                </option>
                 <option value="status">
-                  Sort by:{' '}
-                  {noun === 'ingredient' ? 'Stock status' : 'Ownership status'}
+                  {t(`inventory.catalog.${noun}.sortByStatus`)}
                 </option>
               </select>
             </label>
             <label
               className={`${styles.groupSelect} ${styles.groupSelectButton}`}
             >
-              <span className="sr-only">Sort direction</span>
+              <span className="sr-only">
+                {t('inventory.catalog.sortDirection')}
+              </span>
               <select
-                aria-label="Sort direction"
+                aria-label={t('inventory.catalog.sortDirection')}
                 value={sortDirection}
                 onChange={(event) =>
-                  setSortDirection(
-                    event.currentTarget.value as SortDirection
-                  )
+                  setSortDirection(event.currentTarget.value as SortDirection)
                 }
               >
-                <option value="ascending">Ascending</option>
-                <option value="descending">Descending</option>
+                <option value="ascending">
+                  {t('inventory.catalog.ascending')}
+                </option>
+                <option value="descending">
+                  {t('inventory.catalog.descending')}
+                </option>
               </select>
             </label>
             <label
               className={`${styles.groupSelect} ${styles.groupSelectButton}`}
             >
-              <span className="sr-only">Group by</span>
+              <span className="sr-only">{t('inventory.catalog.groupBy')}</span>
               <select
-                aria-label="Group by"
+                aria-label={t('inventory.catalog.groupBy')}
                 value={groupBy}
                 onChange={(event) => {
                   setActiveGroup('all');
@@ -755,9 +771,15 @@ function CatalogPage({
                   );
                 }}
               >
-                <option value="none">Group by: None</option>
-                <option value="category">Group by: Category</option>
-                <option value="location">Group by: Location</option>
+                <option value="none">
+                  {t('inventory.catalog.groupByNone')}
+                </option>
+                <option value="category">
+                  {t('inventory.catalog.groupByCategory')}
+                </option>
+                <option value="location">
+                  {t('inventory.catalog.groupByLocation')}
+                </option>
               </select>
             </label>
             {groupBy !== 'none' ? (
@@ -768,7 +790,7 @@ function CatalogPage({
                   type="button"
                   onClick={() => setGroupPresentation('sections')}
                 >
-                  Grouped sections
+                  {t('inventory.catalog.groupedSections')}
                 </button>
                 <button
                   aria-pressed={groupPresentation === 'tabs'}
@@ -779,7 +801,7 @@ function CatalogPage({
                     setGroupPresentation('tabs');
                   }}
                 >
-                  Tabs
+                  {t('inventory.catalog.tabs')}
                 </button>
               </>
             ) : null}
@@ -820,18 +842,14 @@ function CatalogPage({
       >
         <div>
           <h2 id={`add-${noun}-title`}>
-            {noun === 'ingredient' ? 'Add ingredient' : 'Add a custom tool'}
+            {t(`inventory.catalog.${noun}.dialogTitle`)}
           </h2>
-          <p>
-            {noun === 'ingredient'
-              ? 'Choose an ingredient from the catalog or define your own.'
-              : 'Custom items stay on this device with the rest of your inventory.'}
-          </p>
+          <p>{t(`inventory.catalog.${noun}.dialogDescription`)}</p>
         </div>
         {noun === 'ingredient' ? (
           <>
             <div
-              aria-label="Add ingredient options"
+              aria-label={t('inventory.catalog.addOptions')}
               className={styles.addTabs}
               role="tablist"
             >
@@ -847,7 +865,7 @@ function CatalogPage({
                   setAddTab('catalog');
                 }}
               >
-                Ingredient catalog
+                {t('inventory.catalog.catalogTab')}
               </button>
               <button
                 aria-controls="custom-ingredient-panel"
@@ -864,7 +882,7 @@ function CatalogPage({
                   );
                 }}
               >
-                Custom ingredient
+                {t('inventory.catalog.customTab')}
               </button>
             </div>
             <section
@@ -881,31 +899,36 @@ function CatalogPage({
                       <div>
                         <strong>
                           <Link
+                            translate="no"
                             to={`/ingredients/${encodeURIComponent(item.id)}`}
                           >
                             {item.name}
                           </Link>
                         </strong>
-                        <span>
+                        <span translate="no">
                           {item.category} · {item.location}
                         </span>
                       </div>
                       <button
-                        aria-label={`Add ${item.name} to kitchen`}
+                        aria-label={t('inventory.catalog.addToKitchen', {
+                          name: item.name,
+                        })}
                         className="btn btn-sm btn-primary-neutral"
                         disabled={addingCatalogItemId === item.id}
                         type="button"
                         onClick={() => void addCatalogItem(item.id)}
                       >
                         <Plus aria-hidden="true" size={16} />
-                        {addingCatalogItemId === item.id ? 'Adding...' : 'Add'}
+                        {addingCatalogItemId === item.id
+                          ? t('inventory.actions.adding')
+                          : t('inventory.catalog.addFromCatalog')}
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <div className="wm-empty-state">
-                  <p>Every catalog ingredient is already in your kitchen.</p>
+                  <p>{t('inventory.catalog.allInKitchen')}</p>
                 </div>
               )}
               {addError ? (
@@ -919,7 +942,7 @@ function CatalogPage({
                   type="button"
                   onClick={() => addDialog.current?.close()}
                 >
-                  Done
+                  {t('inventory.catalog.done')}
                 </button>
               </div>
             </section>
@@ -935,79 +958,83 @@ function CatalogPage({
           onSubmit={submit}
         >
           <div>
-            <h3>Define a custom {noun}</h3>
-            <p>Custom items stay on this device with the rest of your inventory.</p>
+            <h3>{t(`inventory.catalog.${noun}.defineCustom`)}</h3>
+            <p>{t('inventory.catalog.customDescription')}</p>
           </div>
           <label>
-            Name
+            {t('inventory.catalog.name')}
             <input
               autoFocus={noun === 'tool'}
               id={`custom-${noun}-name`}
               required
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder={noun === 'ingredient' ? 'e.g. Gochujang' : 'e.g. Wok'}
+              placeholder={t(`inventory.catalog.${noun}.namePlaceholder`)}
             />
           </label>
           <label>
-            Category
+            {t('inventory.catalog.category')}
             <select
               required
               value={category}
               onChange={(event) => setCategory(event.target.value)}
             >
               {categories.map((option) => (
-                <option key={option} value={option}>
+                <option key={option} translate="no" value={option}>
                   {option}
                 </option>
               ))}
-              <option value={customCategoryValue}>Add a custom category...</option>
+              <option value={customCategoryValue}>
+                {t('inventory.catalog.addCustomCategory')}
+              </option>
             </select>
           </label>
           {category === customCategoryValue ? (
             <label>
-              Custom category
+              {t('inventory.catalog.customCategory')}
               <input
                 required
                 value={customCategory}
                 onChange={(event) => setCustomCategory(event.target.value)}
-                placeholder="e.g. Fermented"
+                placeholder={t('inventory.catalog.customCategoryPlaceholder')}
               />
             </label>
           ) : null}
           <label>
-            Location
+            {t('inventory.catalog.location')}
             <select
               required
               value={location}
               onChange={(event) => setLocation(event.target.value)}
             >
               {locations.map((option) => (
-                <option key={option} value={option}>
+                <option key={option} translate="no" value={option}>
                   {option}
                 </option>
               ))}
-              <option value={customLocationValue}>Add a custom location...</option>
+              <option value={customLocationValue}>
+                {t('inventory.catalog.addCustomLocation')}
+              </option>
             </select>
           </label>
           {location === customLocationValue ? (
             <label>
-              Custom location
+              {t('inventory.catalog.customLocation')}
               <input
                 required
                 value={customLocation}
                 onChange={(event) => setCustomLocation(event.target.value)}
-                placeholder="e.g. Garage shelf"
+                placeholder={t('inventory.catalog.customLocationPlaceholder')}
               />
             </label>
           ) : null}
           <label>
-            Preview image URL
+            {t('inventory.catalog.imageUrl')}
             <input
               type="url"
               value={imageUrl}
               onChange={(event) => setImageUrl(event.currentTarget.value)}
-              placeholder="https://example.com/item.jpg"
+              placeholder={t('inventory.catalog.imageUrlPlaceholder')}
             />
           </label>
           {noun === 'tool' && normalizeName(category) === 'containers' ? (
@@ -1051,13 +1078,15 @@ function CatalogPage({
           ) : null}
           {noun === 'ingredient' ? (
             <div>
-              <label htmlFor="ingredient-tags">Tags</label>
+              <label htmlFor="ingredient-tags">
+                {t('inventory.catalog.tags')}
+              </label>
               <div className={styles.tokenInput}>
                 {tags.map((tag) => (
                   <span className={styles.token} key={tag}>
-                    {tag}
+                    <span translate="no">{tag}</span>
                     <button
-                      aria-label={`Remove ${tag} tag`}
+                      aria-label={t('inventory.catalog.removeTag', { tag })}
                       type="button"
                       onClick={() =>
                         setTags((current) =>
@@ -1075,10 +1104,12 @@ function CatalogPage({
                   onBlur={() => addTag(tagInput)}
                   onChange={(event) => setTagInput(event.target.value)}
                   onKeyDown={handleTagKeyDown}
-                  placeholder={tags.length ? '' : 'Type a tag and press Enter'}
+                  placeholder={
+                    tags.length ? '' : t('inventory.catalog.tagPlaceholder')
+                  }
                 />
               </div>
-              <p>Press Enter or comma to add each tag.</p>
+              <p>{t('inventory.catalog.tagHelp')}</p>
             </div>
           ) : null}
           {addError ? (
@@ -1092,11 +1123,17 @@ function CatalogPage({
               type="button"
               onClick={() => addDialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" type="submit" disabled={saving}>
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              type="submit"
+              disabled={saving}
+            >
               <Plus aria-hidden="true" size={18} />
-              {saving ? 'Adding...' : `Add ${noun}`}
+              {saving
+                ? t('inventory.actions.adding')
+                : t(`inventory.catalog.${noun}.add`)}
             </button>
           </div>
         </form>
@@ -1114,20 +1151,26 @@ function CatalogPage({
         <form onSubmit={submitImage}>
           <div>
             <h2 id="catalog-image-editor-title">
-              Edit {imageItem?.name ?? noun} preview image
+              {imageItem ? (
+                <Trans
+                  i18nKey="inventory.catalog.imageEditorTitle"
+                  values={{ name: imageItem.name }}
+                  components={{ name: <span translate="no" /> }}
+                />
+              ) : (
+                t(`inventory.catalog.${noun}.imageEditorTitle`)
+              )}
             </h2>
-            <p>Leave the URL empty to use the placeholder.</p>
+            <p>{t('inventory.catalog.imageHelp')}</p>
           </div>
           <label>
-            Preview image URL
+            {t('inventory.catalog.imageUrl')}
             <input
               autoFocus
               type="url"
               value={editedImageUrl}
-              onChange={(event) =>
-                setEditedImageUrl(event.currentTarget.value)
-              }
-              placeholder="https://example.com/item.jpg"
+              onChange={(event) => setEditedImageUrl(event.currentTarget.value)}
+              placeholder={t('inventory.catalog.imageUrlPlaceholder')}
             />
           </label>
           {imageError ? (
@@ -1141,10 +1184,16 @@ function CatalogPage({
               type="button"
               onClick={() => imageDialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" disabled={savingImage} type="submit">
-              {savingImage ? 'Saving...' : 'Save image'}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingImage}
+              type="submit"
+            >
+              {savingImage
+                ? t('inventory.actions.saving')
+                : t('inventory.catalog.saveImage')}
             </button>
           </div>
         </form>
@@ -1152,7 +1201,7 @@ function CatalogPage({
 
       {groupBy !== 'none' && groupPresentation === 'tabs' ? (
         <div
-          aria-label={`${noun === 'ingredient' ? 'Ingredient' : 'Tool'} ${groupBy} groups`}
+          aria-label={t(`inventory.catalog.${noun}.${groupBy}Groups`)}
           className={styles.categoryTabs}
           role="tablist"
         >
@@ -1166,7 +1215,7 @@ function CatalogPage({
                     (item) =>
                       (groupBy === 'category'
                         ? item.category
-                        : item.location || 'Unassigned') === tabGroup
+                        : item.location || unassigned) === tabGroup
                   ).length;
             return (
               <button
@@ -1178,11 +1227,21 @@ function CatalogPage({
                 role="tab"
                 type="button"
                 onClick={() => setActiveGroup(tabGroup)}
-                onKeyDown={(event) =>
-                  handleGroupTabKeyDown(event, tabGroup)
-                }
+                onKeyDown={(event) => handleGroupTabKeyDown(event, tabGroup)}
               >
-                {tabGroup === 'all' ? 'All' : tabGroup}
+                {tabGroup === 'all' ? (
+                  t('inventory.catalog.allGroups')
+                ) : (
+                  <span
+                    translate={
+                      groupBy === 'location' && tabGroup === unassigned
+                        ? undefined
+                        : 'no'
+                    }
+                  >
+                    {tabGroup}
+                  </span>
+                )}
                 <span aria-hidden="true" className="wm-badge">
                   {count}
                 </span>
@@ -1226,6 +1285,11 @@ function CatalogPage({
             {group.label ? (
               <div className={styles.groupHeading}>
                 <h2
+                  translate={
+                    groupBy === 'location' && group.label === unassigned
+                      ? undefined
+                      : 'no'
+                  }
                   id={`${noun}-group-${normalizeName(group.label).replace(
                     /\s+/g,
                     '-'
@@ -1241,8 +1305,8 @@ function CatalogPage({
                 viewMode === 'list'
                   ? styles.catalogList
                   : noun === 'ingredient'
-                  ? styles.ingredientCatalogTiles
-                  : ''
+                    ? styles.ingredientCatalogTiles
+                    : ''
               }`}
             >
               {group.items.map((item) => {
@@ -1261,9 +1325,13 @@ function CatalogPage({
                 const remainingQuantity =
                   item.remainingQuantity == null
                     ? null
-                    : `${item.remainingQuantity} ${item.quantityUnit ?? ''}`.trim();
-                const selected =
-                  pendingSelections[item.id] ?? item.selected;
+                    : item.quantityUnit
+                      ? t('inventory.catalog.amount', {
+                          quantity: item.remainingQuantity,
+                          unit: unitLabel(item.quantityUnit, t),
+                        })
+                      : String(item.remainingQuantity);
+                const selected = pendingSelections[item.id] ?? item.selected;
                 const outOfStock = noun === 'ingredient' && !selected;
                 return (
                   <article
@@ -1271,146 +1339,183 @@ function CatalogPage({
                       stockStatus === 'low'
                         ? styles.itemLowQuantity
                         : stockStatus === 'unknown'
-                        ? styles.itemUnknownQuantity
-                        : ''
+                          ? styles.itemUnknownQuantity
+                          : ''
                     } ${outOfStock ? styles.itemOutOfStock : ''}`}
                     key={item.id}
                   >
-                  <PreviewImage
-                    className={styles.catalogImage}
-                    imageUrl={item.imageUrl ?? null}
-                    name={item.name}
-                  />
-                  {noun === 'ingredient' && onEditQuantity ? (
-                    <button
-                      aria-label={`Set ${item.name} quantity, currently ${
-                        outOfStock
-                          ? 'out of stock'
-                          : remainingQuantity ?? 'unknown'
-                      }`}
-                      className={styles.mobileQuantityBadge}
-                      type="button"
-                      onClick={() => onEditQuantity(item)}
-                    >
-                      {outOfStock ? (
-                        <CircleOff aria-hidden="true" size={18} />
-                      ) : (
-                        remainingQuantity ?? '?'
-                      )}
-                    </button>
-                  ) : null}
-                  <div className={styles.itemCardContent}>
-                    <div className={styles.item}>
-                      <input
-                        aria-label={item.name}
-                        type="checkbox"
-                        checked={selected}
-                        onChange={(event) =>
-                          void toggle(item.id, event.currentTarget.checked)
-                        }
-                      />
-                      <span>
-                        <strong>
-                          <Link
-                            className={styles.itemNameLink}
-                            to={itemDetailPath(noun, item.id)}
-                          >
-                            {item.name}
-                          </Link>
-                        </strong>
-                        <small className={styles.itemCategory}>
-                          {item.category}
-                          {item.source === 'custom' ? ' · custom' : ''}
-                        </small>
-                        {item.location ? (
-                          <small className={styles.itemLocation}>
-                            {managedLocation ? (
-                              <Link
-                                to={`/locations/${encodeURIComponent(
-                                  managedLocation.id
-                                )}`}
-                              >
-                                {item.location}
-                              </Link>
-                            ) : (
-                              item.location
-                            )}
-                          </small>
-                        ) : null}
-                        {item.tags?.length ? (
-                          <small className={styles.itemTags}>
-                            {item.tags.join(' · ')}
-                          </small>
-                        ) : null}
-                        {item.quantity !== undefined ? (
-                          <>
-                            <small className={styles.itemQuantity}>
-                              {item.quantity === null ||
-                              item.remainingQuantity === null
-                                ? 'Quantity not set'
-                                : `${item.remainingQuantity} of ${item.quantity} ${item.quantityUnit} remaining`}
-                            </small>
-                            {stockStatus !== 'known' ? (
-                              <small
-                                className={`${styles.stockBadge} ${
-                                  stockStatus === 'low'
-                                    ? styles.stockLow
-                                    : styles.stockUnknown
-                                }`}
-                              >
-                                {stockStatus === 'low'
-                                  ? 'Low quantity'
-                                  : 'Quantity unknown'}
-                              </small>
-                            ) : null}
-                            {noun === 'ingredient' &&
-                            requiresDefrost(item.location ?? '') ? (
-                              <small className={styles.itemQuantity}>
-                                Defrost time:{' '}
-                                {formatDefrostTime(item.defrostTimeMinutes ?? null)}
-                              </small>
-                            ) : null}
-                          </>
-                        ) : null}
-                        {item.capacity !== undefined &&
-                        item.capacity !== null ? (
-                          <small className={styles.itemQuantity}>
-                            Capacity: {item.capacity} {item.capacityUnit}
-                          </small>
-                        ) : null}
-                      </span>
-                    </div>
-                    <div className={styles.itemCardActions}>
+                    <PreviewImage
+                      className={styles.catalogImage}
+                      imageUrl={item.imageUrl ?? null}
+                      name={item.name}
+                    />
+                    {noun === 'ingredient' && onEditQuantity ? (
                       <button
-                        aria-label={`Edit image for ${item.name}`}
-                        className={`${styles.imageEditButton} btn btn-sm btn-secondary-neutral`}
+                        aria-label={
+                          outOfStock
+                            ? t('inventory.catalog.setQuantityOutOfStock', {
+                                name: item.name,
+                              })
+                            : remainingQuantity === null
+                              ? t('inventory.catalog.setQuantityUnknown', {
+                                  name: item.name,
+                                })
+                              : t('inventory.catalog.setQuantity', {
+                                  name: item.name,
+                                  quantity: remainingQuantity,
+                                })
+                        }
+                        className={styles.mobileQuantityBadge}
                         type="button"
-                        onClick={() => openImageEditor(item)}
+                        onClick={() => onEditQuantity(item)}
                       >
-                        <ImageIcon aria-hidden="true" size={16} />
+                        {outOfStock ? (
+                          <CircleOff aria-hidden="true" size={18} />
+                        ) : (
+                          (remainingQuantity ??
+                          t('inventory.catalog.unknownQuantityBadge'))
+                        )}
                       </button>
-                      {onEditQuantity ? (
+                    ) : null}
+                    <div className={styles.itemCardContent}>
+                      <div className={styles.item}>
+                        <input
+                          aria-label={item.name}
+                          translate="no"
+                          type="checkbox"
+                          checked={selected}
+                          onChange={(event) =>
+                            void toggle(item.id, event.currentTarget.checked)
+                          }
+                        />
+                        <span>
+                          <strong>
+                            <Link
+                              className={styles.itemNameLink}
+                              translate="no"
+                              to={itemDetailPath(noun, item.id)}
+                            >
+                              {item.name}
+                            </Link>
+                          </strong>
+                          <small className={styles.itemCategory}>
+                            <span translate="no">{item.category}</span>
+                            {item.source === 'custom'
+                              ? t('inventory.catalog.customSource')
+                              : ''}
+                          </small>
+                          {item.location ? (
+                            <small
+                              className={styles.itemLocation}
+                              translate="no"
+                            >
+                              {managedLocation ? (
+                                <Link
+                                  to={`/locations/${encodeURIComponent(
+                                    managedLocation.id
+                                  )}`}
+                                >
+                                  {item.location}
+                                </Link>
+                              ) : (
+                                item.location
+                              )}
+                            </small>
+                          ) : null}
+                          {item.tags?.length ? (
+                            <small className={styles.itemTags} translate="no">
+                              {item.tags.join(' · ')}
+                            </small>
+                          ) : null}
+                          {item.quantity !== undefined ? (
+                            <>
+                              <small className={styles.itemQuantity}>
+                                {item.quantity === null ||
+                                item.remainingQuantity === null
+                                  ? t('inventory.catalog.quantityNotSet')
+                                  : t('inventory.catalog.quantityRemaining', {
+                                      remaining: item.remainingQuantity,
+                                      total: item.quantity,
+                                      unit: unitLabel(
+                                        item.quantityUnit ?? '',
+                                        t
+                                      ),
+                                    })}
+                              </small>
+                              {stockStatus !== 'known' ? (
+                                <small
+                                  className={`${styles.stockBadge} ${
+                                    stockStatus === 'low'
+                                      ? styles.stockLow
+                                      : styles.stockUnknown
+                                  }`}
+                                >
+                                  {stockStatus === 'low'
+                                    ? t('inventory.catalog.lowQuantity')
+                                    : t('inventory.catalog.quantityUnknown')}
+                                </small>
+                              ) : null}
+                              {noun === 'ingredient' &&
+                              requiresDefrost(item.location ?? '') ? (
+                                <small className={styles.itemQuantity}>
+                                  {t('inventory.defrost.summary', {
+                                    time: formatDefrostTime(
+                                      item.defrostTimeMinutes ?? null,
+                                      t
+                                    ),
+                                  })}
+                                </small>
+                              ) : null}
+                            </>
+                          ) : null}
+                          {item.capacity !== undefined &&
+                          item.capacity !== null ? (
+                            <small className={styles.itemQuantity}>
+                              {t('inventory.catalog.capacitySummary', {
+                                capacity: item.capacity,
+                                unit: unitLabel(item.capacityUnit ?? '', t),
+                              })}
+                            </small>
+                          ) : null}
+                        </span>
+                      </div>
+                      <div className={styles.itemCardActions}>
                         <button
-                          aria-label={`Edit quantity for ${item.name}`}
-                          className="btn btn-sm btn-secondary-neutral"
+                          aria-label={t('inventory.catalog.editImage', {
+                            name: item.name,
+                          })}
+                          className={`${styles.imageEditButton} btn btn-sm btn-secondary-neutral`}
                           type="button"
-                          onClick={() => onEditQuantity(item)}
+                          onClick={() => openImageEditor(item)}
                         >
-                          <Pencil aria-hidden="true" size={16} />
+                          <ImageIcon aria-hidden="true" size={16} />
                         </button>
-                      ) : null}
-                      {onEditCapacity && item.category === 'Containers' ? (
-                        <button
-                          aria-label={`Edit capacity for ${item.name}`}
-                          className="btn btn-sm btn-secondary-neutral"
-                          type="button"
-                          onClick={() => onEditCapacity(item)}
-                        >
-                          <Pencil aria-hidden="true" size={16} />
-                        </button>
-                      ) : null}
+                        {onEditQuantity ? (
+                          <button
+                            aria-label={t('inventory.catalog.editQuantity', {
+                              name: item.name,
+                            })}
+                            className="btn btn-sm btn-secondary-neutral"
+                            type="button"
+                            onClick={() => onEditQuantity(item)}
+                          >
+                            <Pencil aria-hidden="true" size={16} />
+                          </button>
+                        ) : null}
+                        {onEditCapacity && item.category === 'Containers' ? (
+                          <button
+                            aria-label={t('inventory.catalog.editCapacity', {
+                              name: item.name,
+                            })}
+                            className="btn btn-sm btn-secondary-neutral"
+                            type="button"
+                            onClick={() => onEditCapacity(item)}
+                          >
+                            <Pencil aria-hidden="true" size={16} />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
                   </article>
                 );
               })}
@@ -1421,8 +1526,8 @@ function CatalogPage({
 
       {filteredItems.length === 0 ? (
         <div className="wm-empty-state">
-          <h2>No matching {title.toLocaleLowerCase()}</h2>
-          <p>Try another search or add a custom item.</p>
+          <h2>{t(`inventory.catalog.${noun}.noMatches`)}</h2>
+          <p>{t('inventory.catalog.noMatchesHelp')}</p>
         </div>
       ) : null}
     </>
@@ -1457,11 +1562,12 @@ function CapacityFields({
   onCapacityUnitChange,
   onCapacityChange,
 }: CapacityFieldsProps) {
+  const { t } = useTranslation();
   return (
     <fieldset className={styles.quantityFields}>
-      <legend>Container capacity</legend>
+      <legend>{t('inventory.capacity.legend')}</legend>
       <label htmlFor={`${idPrefix}-system`}>
-        Unit system
+        {t('inventory.capacity.unitSystem')}
         <select
           id={`${idPrefix}-system`}
           value={measurementSystem}
@@ -1471,12 +1577,12 @@ function CapacityFields({
             )
           }
         >
-          <option value="metric">Metric</option>
-          <option value="imperial">Imperial</option>
+          <option value="metric">{t('inventory.capacity.metric')}</option>
+          <option value="imperial">{t('inventory.capacity.imperial')}</option>
         </select>
       </label>
       <label htmlFor={`${idPrefix}-unit`}>
-        Capacity unit
+        {t('inventory.capacity.unit')}
         <select
           id={`${idPrefix}-unit`}
           value={capacityUnit}
@@ -1484,13 +1590,13 @@ function CapacityFields({
         >
           {capacityUnits[measurementSystem].map((unit) => (
             <option key={unit} value={unit}>
-              {unit}
+              {unitLabel(unit, t)}
             </option>
           ))}
         </select>
       </label>
       <label htmlFor={`${idPrefix}-capacity`}>
-        Capacity
+        {t('inventory.capacity.capacity')}
         <input
           id={`${idPrefix}-capacity`}
           min="0.01"
@@ -1518,6 +1624,7 @@ export function IngredientInventory({
   onSetQuantity,
   onToggle,
 }: IngredientInventoryProps) {
+  const { t } = useTranslation();
   const quantityDialog = useRef<HTMLDialogElement>(null);
   const [quantityIngredient, setQuantityIngredient] = useState<Ingredient>();
   const [measurementSystem, setMeasurementSystem] =
@@ -1531,7 +1638,7 @@ export function IngredientInventory({
   function openQuantityEditor(item: CatalogItem) {
     const ingredient = ingredients.find(({ id }) => id === item.id);
     if (!ingredient) {
-      setQuantityError('Ingredient not found.');
+      setQuantityError(t('inventory.catalog.ingredient.notFound'));
       return;
     }
     setQuantityIngredient(ingredient);
@@ -1546,7 +1653,7 @@ export function IngredientInventory({
   async function submitQuantity(event: FormEvent) {
     event.preventDefault();
     if (!quantityIngredient) {
-      setQuantityError('Ingredient not found.');
+      setQuantityError(t('inventory.catalog.ingredient.notFound'));
       return;
     }
     setSavingQuantity(true);
@@ -1562,7 +1669,9 @@ export function IngredientInventory({
       quantityDialog.current?.close();
     } catch (caught) {
       setQuantityError(
-        caught instanceof Error ? caught.message : 'Unable to update quantity.'
+        caught instanceof Error
+          ? caught.message
+          : t('inventory.catalog.ingredient.quantityError')
       );
     } finally {
       setSavingQuantity(false);
@@ -1574,8 +1683,8 @@ export function IngredientInventory({
       <CatalogPage
         noun="ingredient"
         viewOptions
-        title="Ingredients"
-        description="Manage your ingredient library and mark what is currently in stock."
+        title={t('inventory.catalog.ingredient.title')}
+        description={t('inventory.catalog.ingredient.description')}
         managedLocations={locations}
         locationOptions={locations.map((location) => location.name)}
         items={ingredients.map((ingredient) => ({
@@ -1601,7 +1710,15 @@ export function IngredientInventory({
         <form onSubmit={submitQuantity}>
           <div>
             <h2 id="edit-quantity-title">
-              Edit {quantityIngredient?.name ?? 'ingredient'} quantity
+              {quantityIngredient ? (
+                <Trans
+                  i18nKey="inventory.catalog.ingredient.quantityEditorTitle"
+                  values={{ name: quantityIngredient.name }}
+                  components={{ name: <span translate="no" /> }}
+                />
+              ) : (
+                t('inventory.catalog.ingredient.quantityEditorFallbackTitle')
+              )}
             </h2>
           </div>
           <QuantityFields
@@ -1629,10 +1746,16 @@ export function IngredientInventory({
               type="button"
               onClick={() => quantityDialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" disabled={savingQuantity} type="submit">
-              {savingQuantity ? 'Saving...' : 'Save quantity'}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingQuantity}
+              type="submit"
+            >
+              {savingQuantity
+                ? t('inventory.actions.saving')
+                : t('inventory.catalog.ingredient.saveQuantity')}
             </button>
           </div>
         </form>
@@ -1653,6 +1776,7 @@ export function ToolInventory({
   onSetCapacity,
   onToggle,
 }: ToolInventoryProps) {
+  const { t } = useTranslation();
   const capacityDialog = useRef<HTMLDialogElement>(null);
   const [capacityTool, setCapacityTool] = useState<CookingTool>();
   const [measurementSystem, setMeasurementSystem] =
@@ -1665,7 +1789,7 @@ export function ToolInventory({
   function openCapacityEditor(item: CatalogItem) {
     const tool = tools.find(({ id }) => id === item.id);
     if (!tool) {
-      setCapacityError('Tool not found.');
+      setCapacityError(t('inventory.catalog.tool.notFound'));
       return;
     }
     setCapacityTool(tool);
@@ -1679,7 +1803,7 @@ export function ToolInventory({
   async function submitCapacity(event: FormEvent) {
     event.preventDefault();
     if (!capacityTool) {
-      setCapacityError('Tool not found.');
+      setCapacityError(t('inventory.catalog.tool.notFound'));
       return;
     }
     setSavingCapacity(true);
@@ -1694,7 +1818,9 @@ export function ToolInventory({
       capacityDialog.current?.close();
     } catch (caught) {
       setCapacityError(
-        caught instanceof Error ? caught.message : 'Unable to update capacity.'
+        caught instanceof Error
+          ? caught.message
+          : t('inventory.catalog.tool.capacityError')
       );
     } finally {
       setSavingCapacity(false);
@@ -1705,8 +1831,8 @@ export function ToolInventory({
     <>
       <CatalogPage
         noun="tool"
-        title="Cooking tools"
-        description="Track the cookware, utensils, and appliances your recipes can rely on."
+        title={t('inventory.catalog.tool.title')}
+        description={t('inventory.catalog.tool.description')}
         managedLocations={locations}
         locationOptions={locations.map((location) => location.name)}
         items={tools.map((tool) => ({ ...tool, selected: tool.owned }))}
@@ -1734,7 +1860,9 @@ export function ToolInventory({
             normalizeName(category) === 'containers'
               ? containerMeasurementSystem
               : null,
-            normalizeName(category) === 'containers' ? containerCapacityUnit : null,
+            normalizeName(category) === 'containers'
+              ? containerCapacityUnit
+              : null,
             normalizeName(category) === 'containers' ? containerCapacity : null
           )
         }
@@ -1754,9 +1882,17 @@ export function ToolInventory({
         <form onSubmit={submitCapacity}>
           <div>
             <h2 id="edit-capacity-title">
-              Edit {capacityTool?.name ?? 'container'} capacity
+              {capacityTool ? (
+                <Trans
+                  i18nKey="inventory.catalog.tool.capacityEditorTitle"
+                  values={{ name: capacityTool.name }}
+                  components={{ name: <span translate="no" /> }}
+                />
+              ) : (
+                t('inventory.catalog.tool.capacityEditorFallbackTitle')
+              )}
             </h2>
-            <p>Record how much this container can hold.</p>
+            <p>{t('inventory.catalog.tool.capacityEditorDescription')}</p>
           </div>
           <CapacityFields
             idPrefix="edit-container"
@@ -1781,10 +1917,16 @@ export function ToolInventory({
               type="button"
               onClick={() => capacityDialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" disabled={savingCapacity} type="submit">
-              {savingCapacity ? 'Saving...' : 'Save capacity'}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={savingCapacity}
+              type="submit"
+            >
+              {savingCapacity
+                ? t('inventory.actions.saving')
+                : t('inventory.catalog.tool.saveCapacity')}
             </button>
           </div>
         </form>
