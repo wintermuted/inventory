@@ -22,12 +22,12 @@
 
 .search svg {
   position: absolute;
-  left: 0.75rem;
+  inset-inline-start: 0.75rem;
   pointer-events: none;
 }
 
 .search input {
-  padding-left: 2.5rem;
+  padding-inline-start: 2.5rem;
 }
 
 .storageSection,

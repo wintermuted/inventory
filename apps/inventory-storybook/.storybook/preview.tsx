@@ -1,7 +1,26 @@
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+// The theme styles load before the libraries' CSS modules, which override them.
 import './preview.css';
+import { setupI18n, syncDocumentLanguage } from '@inventory/i18n';
+import { inventoryMessages } from '@inventory/feature-inventory';
+import { recipesMessages } from '@inventory/feature-recipes';
+import { uiMessages } from '@inventory/ui';
+
+syncDocumentLanguage(
+  setupI18n({
+    resources: {
+      en: {
+        translation: {
+          ui: uiMessages,
+          inventory: inventoryMessages,
+          recipes: recipesMessages,
+        },
+      },
+    },
+  })
+);
 
 function ProductTheme({
   theme,

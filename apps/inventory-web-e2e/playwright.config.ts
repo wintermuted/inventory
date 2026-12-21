@@ -1,9 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
-// For CI, you may want to set BASE_URL to the deployed application.
-const baseURL = process.env['BASE_URL'] || 'http://localhost:4300';
+// For CI, you may want to set BASE_URL to the deployed application. The
+// pseudo-locale checks need a non-production build, so they can't run against
+// a production deployment.
+const configuredBaseUrl = process.env['BASE_URL'] || 'http://localhost:4300/';
+// A trailing slash keeps the base path when a test opens a relative route.
+const baseURL = configuredBaseUrl.endsWith('/')
+  ? configuredBaseUrl
+  : `${configuredBaseUrl}/`;
 const useExistingBaseUrl = Boolean(process.env['BASE_URL']);
+// Production builds leave out the pseudo-locales, so the tests run against an
+// `e2e` mode build. It goes under node_modules so it never replaces the
+// production build in apps/inventory-web/dist.
+const e2eOutDir = '../../node_modules/.cache/inventory-web-e2e';
 
 /**
  * Read environment variables from file.
@@ -51,21 +61,27 @@ export default defineConfig({
   webServer: useExistingBaseUrl
     ? undefined
     : {
-        command: 'npx nx run @inventory/inventory-web:preview',
+        command: `npx vite build --mode e2e --outDir ${e2eOutDir} --emptyOutDir && npx vite preview --outDir ${e2eOutDir} --port 4300 --strictPort`,
         url: 'http://localhost:4300',
-        reuseExistingServer: true,
-        cwd: workspaceRoot,
+        reuseExistingServer: !process.env['CI'],
+        cwd: `${workspaceRoot}/apps/inventory-web`,
+        timeout: 240_000,
       },
   projects: [
     {
       name: 'chromium',
-      testIgnore: /mobile-ux\.spec\.ts/,
+      testIgnore: /(mobile-ux|pseudo-locale)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'mobile-chromium',
       testMatch: /mobile-ux\.spec\.ts/,
       use: { ...devices['Pixel 5'] },
+    },
+    {
+      name: 'pseudo-locale',
+      testMatch: /pseudo-locale\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });

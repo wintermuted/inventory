@@ -201,7 +201,9 @@ describe('sync entity payload validation', () => {
       })
     ).toEqual({
       valid: false,
-      errors: ['payload is not a valid mealPlanEntry record'],
+      errors: [
+        { code: 'invalid_payload', path: '', expected: 'mealPlanEntry' },
+      ],
     });
     expect(
       validateSyncEntityPayload('mealPlanEntry', {
@@ -210,7 +212,9 @@ describe('sync entity payload validation', () => {
       })
     ).toEqual({
       valid: false,
-      errors: ['payload is not a valid mealPlanEntry record'],
+      errors: [
+        { code: 'invalid_payload', path: '', expected: 'mealPlanEntry' },
+      ],
     });
   });
 
@@ -221,7 +225,7 @@ describe('sync entity payload validation', () => {
 
       expect(validateSyncEntityPayload(entityType, payload)).toEqual({
         valid: false,
-        errors: [`payload is not a valid ${entityType} record`],
+        errors: [{ code: 'invalid_payload', path: '', expected: entityType }],
       });
     }
   );
@@ -265,8 +269,12 @@ describe('local mutation validation', () => {
     expect(validateLocalMutation(mutation)).toEqual({
       valid: false,
       errors: [
-        `schemaVersion must be ${CURRENT_SYNC_SCHEMA_VERSION.toString()}`,
-        'entityId must match payload.id',
+        {
+          code: 'unsupported_schema_version',
+          path: 'schemaVersion',
+          expected: CURRENT_SYNC_SCHEMA_VERSION,
+        },
+        { code: 'entity_id_mismatch', path: 'entityId' },
       ],
     });
   });
@@ -279,7 +287,7 @@ describe('local mutation validation', () => {
 
     expect(validateLocalMutation(mutation)).toEqual({
       valid: false,
-      errors: ['delete mutations must have a null payload'],
+      errors: [{ code: 'null_payload_required', path: 'payload' }],
     });
   });
 });
@@ -340,8 +348,11 @@ describe('batch and remote record validation', () => {
       ).toEqual({
         valid: false,
         errors: [
-          'deviceId must be a non-empty string',
-          'localCounts.ingredient must be a non-negative safe integer',
+          { code: 'non_empty_string_required', path: 'deviceId' },
+          {
+            code: 'non_negative_integer_required',
+            path: 'localCounts.ingredient',
+          },
         ],
       });
       expect(
@@ -351,7 +362,7 @@ describe('batch and remote record validation', () => {
         })
       ).toEqual({
         valid: false,
-        errors: ['mutations[0]: deviceId must match the request'],
+        errors: [{ code: 'device_id_mismatch', path: 'mutations[0].deviceId' }],
       });
     });
 
@@ -364,7 +375,9 @@ describe('batch and remote record validation', () => {
       });
       expect(validateDeleteAccountRequest({ confirmationToken: '' })).toEqual({
         valid: false,
-        errors: ['confirmationToken must be a non-empty string'],
+        errors: [
+          { code: 'non_empty_string_required', path: 'confirmationToken' },
+        ],
       });
     });
   });
@@ -375,8 +388,8 @@ describe('batch and remote record validation', () => {
     ).toEqual({
       valid: false,
       errors: [
-        'deviceId must be a non-empty string',
-        'displayName must be a non-empty string when provided',
+        { code: 'non_empty_string_required', path: 'deviceId' },
+        { code: 'non_empty_string_required', path: 'displayName' },
       ],
     });
     expect(
@@ -384,8 +397,8 @@ describe('batch and remote record validation', () => {
     ).toEqual({
       valid: false,
       errors: [
-        'cursor must be a string or null',
-        'limit must be a positive safe integer when provided',
+        { code: 'string_or_null_required', path: 'cursor' },
+        { code: 'positive_integer_required', path: 'limit' },
       ],
     });
   });
@@ -410,7 +423,7 @@ describe('batch and remote record validation', () => {
 
     expect(validatePushRequest(request)).toEqual({
       valid: false,
-      errors: ['mutations[0]: deviceId must match the request'],
+      errors: [{ code: 'device_id_mismatch', path: 'mutations[0].deviceId' }],
     });
   });
 
@@ -460,8 +473,8 @@ describe('batch and remote record validation', () => {
     expect(validateRemoteRecord(record)).toEqual({
       valid: false,
       errors: [
-        'serverVersion must be a positive integer string',
-        'deleted records must have a null payload',
+        { code: 'positive_integer_string_required', path: 'serverVersion' },
+        { code: 'null_payload_required', path: 'payload' },
       ],
     });
   });

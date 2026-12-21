@@ -5,6 +5,7 @@ import {
   KitchenLocationDraft,
   normalizeName,
 } from '@inventory/domain';
+import { useFormatters } from '@inventory/i18n';
 import { PageHeader } from '@inventory/ui';
 import {
   LayoutGrid,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { FilterPanel } from './filter-panel';
 import styles from './locations.module.css';
@@ -33,10 +35,7 @@ interface LocationsPageProps {
    * editing, the id of the location to update. A rejection's message is shown
    * in the editor.
    */
-  onSave: (
-    draft: KitchenLocationDraft,
-    existingId?: string
-  ) => Promise<void>;
+  onSave: (draft: KitchenLocationDraft, existingId?: string) => Promise<void>;
   /**
    * Called with a location's id when the user confirms deleting it. A
    * rejection's message is shown above the locations.
@@ -65,6 +64,8 @@ export function LocationsPage({
   onSave,
   onDelete,
 }: LocationsPageProps) {
+  const { t } = useTranslation();
+  const { compare } = useFormatters();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<KitchenLocation>();
   const [name, setName] = useState('');
@@ -102,14 +103,14 @@ export function LocationsPage({
   const roomGroups = useMemo(
     () =>
       [...new Set(filteredLocations.map((location) => location.room))]
-        .sort((left, right) => left.localeCompare(right))
+        .sort(compare)
         .map((roomName) => ({
           room: roomName,
           locations: filteredLocations.filter(
             (location) => location.room === roomName
           ),
         })),
-    [filteredLocations]
+    [compare, filteredLocations]
   );
 
   function openEditor(location?: KitchenLocation) {
@@ -118,8 +119,8 @@ export function LocationsPage({
       : true;
     setEditing(location);
     setName(location?.name ?? '');
-    setRoom(usesPresetRoom ? location?.room ?? 'Kitchen' : customRoomValue);
-    setCustomRoom(usesPresetRoom ? '' : location?.room ?? '');
+    setRoom(usesPresetRoom ? (location?.room ?? 'Kitchen') : customRoomValue);
+    setCustomRoom(usesPresetRoom ? '' : (location?.room ?? ''));
     setError('');
     dialog.current?.showModal();
   }
@@ -139,7 +140,9 @@ export function LocationsPage({
       dialog.current?.close();
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Unable to save location.'
+        caught instanceof Error
+          ? caught.message
+          : t('inventory.locations.saveError')
       );
     } finally {
       setSaving(false);
@@ -147,7 +150,11 @@ export function LocationsPage({
   }
 
   async function remove(location: KitchenLocation) {
-    if (!window.confirm(`Delete "${location.name}"?`)) {
+    if (
+      !window.confirm(
+        t('inventory.locations.confirmDelete', { name: location.name })
+      )
+    ) {
       return;
     }
     setActionError('');
@@ -155,7 +162,9 @@ export function LocationsPage({
       await onDelete(location.id);
     } catch (caught) {
       setActionError(
-        caught instanceof Error ? caught.message : 'Unable to delete location.'
+        caught instanceof Error
+          ? caught.message
+          : t('inventory.locations.deleteError')
       );
     }
   }
@@ -163,21 +172,21 @@ export function LocationsPage({
   return (
     <>
       <PageHeader
-        eyebrow="Kitchen organization"
-        title="Locations"
-        description={
-          'Manage storage locations, classify their rooms, and see what is stored in each one.'
-        }
+        eyebrow={t('inventory.locations.eyebrow')}
+        title={t('inventory.locations.title')}
+        description={t('inventory.locations.description')}
         navigationPath="/locations"
         action={
           <button
-            aria-label="Add location"
+            aria-label={t('inventory.locations.add')}
             className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => openEditor()}
           >
             <Plus aria-hidden="true" size={18} />
-            <span className="wm-mobile-action-label">Add location</span>
+            <span className="wm-mobile-action-label">
+              {t('inventory.locations.add')}
+            </span>
           </button>
         }
       />
@@ -187,22 +196,22 @@ export function LocationsPage({
           <label className={styles.search}>
             <Search aria-hidden="true" size={18} />
             <input
-              aria-label="Search locations"
+              aria-label={t('inventory.locations.search')}
               type="search"
               value={searchQuery}
-              placeholder="Search locations, rooms, or stored items"
+              placeholder={t('inventory.locations.searchPlaceholder')}
               onChange={(event) => setSearchQuery(event.currentTarget.value)}
             />
           </label>
         }
       >
         <div
-          aria-label="Location view options"
+          aria-label={t('inventory.locations.viewOptions')}
           className={styles.viewOptions}
           role="group"
         >
           <button
-            aria-label="Grid view"
+            aria-label={t('inventory.views.grid')}
             aria-pressed={viewMode === 'tiles'}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
@@ -211,7 +220,7 @@ export function LocationsPage({
             <LayoutGrid aria-hidden="true" size={18} />
           </button>
           <button
-            aria-label="List view"
+            aria-label={t('inventory.views.list')}
             aria-pressed={viewMode === 'list'}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
@@ -241,6 +250,7 @@ export function LocationsPage({
             >
               <div className={styles.groupHeading}>
                 <h2
+                  translate="no"
                   id={`room-${normalizeName(group.room).replace(/\s+/g, '-')}`}
                 >
                   {group.room}
@@ -263,27 +273,34 @@ export function LocationsPage({
                       normalizeName(tool.location) === location.normalizedName
                   );
                   return (
-                    <article className={`${styles.locationCard} wm-card`} key={location.id}>
+                    <article
+                      className={`${styles.locationCard} wm-card`}
+                      key={location.id}
+                    >
                       <div className={styles.cardHeading}>
                         <div>
                           <h3>
                             <Link
                               className={styles.locationLink}
+                              translate="no"
                               to={`/locations/${encodeURIComponent(location.id)}`}
                             >
                               {location.name}
                             </Link>
                           </h3>
                           <p>
-                            {locationIngredients.length + locationTools.length}{' '}
-                            {locationIngredients.length + locationTools.length === 1
-                              ? 'item'
-                              : 'items'}
+                            {t('inventory.locations.itemCount', {
+                              count:
+                                locationIngredients.length +
+                                locationTools.length,
+                            })}
                           </p>
                         </div>
                         <div className={styles.actions}>
                           <button
-                            aria-label={`Edit ${location.name}`}
+                            aria-label={t('inventory.locations.edit', {
+                              name: location.name,
+                            })}
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() => openEditor(location)}
@@ -291,7 +308,9 @@ export function LocationsPage({
                             <Pencil aria-hidden="true" size={16} />
                           </button>
                           <button
-                            aria-label={`Delete ${location.name}`}
+                            aria-label={t('inventory.locations.delete', {
+                              name: location.name,
+                            })}
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
                             onClick={() => void remove(location)}
@@ -302,12 +321,17 @@ export function LocationsPage({
                       </div>
                       <div className={styles.itemColumns}>
                         <div>
-                          <h4>Ingredients ({locationIngredients.length})</h4>
+                          <h4>
+                            {t('inventory.locations.ingredients', {
+                              count: locationIngredients.length,
+                            })}
+                          </h4>
                           {locationIngredients.length > 0 ? (
                             <ul>
                               {locationIngredients.map((ingredient) => (
                                 <li key={ingredient.id}>
                                   <Link
+                                    translate="no"
                                     to={`/ingredients/${encodeURIComponent(
                                       ingredient.id
                                     )}`}
@@ -318,16 +342,21 @@ export function LocationsPage({
                               ))}
                             </ul>
                           ) : (
-                            <p>None</p>
+                            <p>{t('inventory.locations.none')}</p>
                           )}
                         </div>
                         <div>
-                          <h4>Tools ({locationTools.length})</h4>
+                          <h4>
+                            {t('inventory.locations.tools', {
+                              count: locationTools.length,
+                            })}
+                          </h4>
                           {locationTools.length > 0 ? (
                             <ul>
                               {locationTools.map((tool) => (
                                 <li key={tool.id}>
                                   <Link
+                                    translate="no"
                                     to={`/tools/${encodeURIComponent(tool.id)}`}
                                   >
                                     {tool.name}
@@ -336,7 +365,7 @@ export function LocationsPage({
                               ))}
                             </ul>
                           ) : (
-                            <p>None</p>
+                            <p>{t('inventory.locations.none')}</p>
                           )}
                         </div>
                       </div>
@@ -350,11 +379,15 @@ export function LocationsPage({
       ) : (
         <div className="wm-empty-state">
           <MapPin aria-hidden="true" size={28} />
-          <h2>{locations.length > 0 ? 'No matching locations' : 'No locations yet'}</h2>
+          <h2>
+            {locations.length > 0
+              ? t('inventory.locations.noMatches')
+              : t('inventory.locations.empty')}
+          </h2>
           <p>
             {locations.length > 0
-              ? 'Try a different location, room, ingredient, or tool.'
-              : 'Add a location to start organizing your kitchen inventory.'}
+              ? t('inventory.locations.noMatchesHelp')
+              : t('inventory.locations.emptyHelp')}
           </p>
         </div>
       )}
@@ -371,42 +404,46 @@ export function LocationsPage({
         <form onSubmit={submit}>
           <div>
             <h2 id="location-editor-title">
-              {editing ? 'Edit location' : 'Add location'}
+              {editing
+                ? t('inventory.locations.editTitle')
+                : t('inventory.locations.addTitle')}
             </h2>
-            <p>Name the storage location and identify which room contains it.</p>
+            <p>{t('inventory.locations.dialogDescription')}</p>
           </div>
           <label>
-            Location name
+            {t('inventory.locations.name')}
             <input
               autoFocus
               required
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
-              placeholder="e.g. Baking cabinet"
+              placeholder={t('inventory.locations.namePlaceholder')}
             />
           </label>
           <label>
-            Room
+            {t('inventory.locations.room')}
             <select
               value={room}
               onChange={(event) => setRoom(event.currentTarget.value)}
             >
               {presetRooms.map((presetRoom) => (
-                <option key={presetRoom} value={presetRoom}>
+                <option key={presetRoom} translate="no" value={presetRoom}>
                   {presetRoom}
                 </option>
               ))}
-              <option value={customRoomValue}>Add a custom room...</option>
+              <option value={customRoomValue}>
+                {t('inventory.locations.addCustomRoom')}
+              </option>
             </select>
           </label>
           {room === customRoomValue ? (
             <label>
-              Custom room
+              {t('inventory.locations.customRoom')}
               <input
                 required
                 value={customRoom}
                 onChange={(event) => setCustomRoom(event.currentTarget.value)}
-                placeholder="e.g. Mudroom"
+                placeholder={t('inventory.locations.customRoomPlaceholder')}
               />
             </label>
           ) : null}
@@ -421,10 +458,16 @@ export function LocationsPage({
               type="button"
               onClick={() => dialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" disabled={saving} type="submit">
-              {saving ? 'Saving...' : 'Save location'}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={saving}
+              type="submit"
+            >
+              {saving
+                ? t('inventory.actions.saving')
+                : t('inventory.locations.save')}
             </button>
           </div>
         </form>

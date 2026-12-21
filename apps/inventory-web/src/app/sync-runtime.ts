@@ -18,6 +18,7 @@ import type {
   RegisterDeviceResponse,
   SyncEntityCounts,
 } from '@inventory/sync-contracts';
+import { InventorySyncError } from './sync-client';
 
 /**
  * The Inventory API operations that the sync runtime needs, implemented by
@@ -129,8 +130,8 @@ export async function registerAccountDevice(
  * Changes beyond `pushLimit` stay queued for the next sync. `pushLimit`
  * defaults to `100` and `pullLimit`, the page size for each pull, to `500`.
  *
- * @throws `Error` if no account partition is active, or if it is closed
- *   during the sync.
+ * @throws `InventorySyncError` if no account partition is active, or if it
+ *   is closed during the sync.
  */
 export async function synchronizeInventory(
   client: InventorySyncRuntimeClient,
@@ -138,7 +139,10 @@ export async function synchronizeInventory(
 ): Promise<InventorySyncResult> {
   const metadata = await getSyncMetadata();
   if (!metadata) {
-    throw new Error('Connect an account before syncing inventory.');
+    throw new InventorySyncError(
+      'account-not-connected',
+      'Connect an account before syncing inventory.'
+    );
   }
 
   const pushLimit = options.pushLimit ?? 100;
@@ -154,7 +158,10 @@ export async function synchronizeInventory(
 
   const latestMetadata = await getSyncMetadata();
   if (!latestMetadata) {
-    throw new Error('The account partition was closed during sync.');
+    throw new InventorySyncError(
+      'partition-closed',
+      'The account partition was closed during sync.'
+    );
   }
 
   let cursor = latestMetadata.pullCursor;

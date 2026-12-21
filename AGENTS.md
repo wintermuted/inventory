@@ -16,6 +16,7 @@ npm run format:check   # Check formatting with Oxfmt
 npm run format         # Format with Oxfmt; pass paths to limit changes
 npm test               # Run all Vitest suites
 npm run e2e            # Run Playwright critical flows in Chromium
+npm run pseudo-locale  # Check every page in the en-XA and en-Arab pseudo-locales
 npm run graph          # Open the Nx project graph
 ```
 
@@ -27,7 +28,9 @@ npx nx test @inventory/data-access
 npx nx test @inventory/feature-inventory
 npx nx test @inventory/feature-recipes
 npx nx test @inventory/inventory-web
+npx nx test @inventory/i18n
 npx nx e2e @inventory/inventory-web-e2e
+npx nx run @inventory/inventory-web-e2e:pseudo-locale
 ```
 
 ## Task Routing
@@ -83,6 +86,7 @@ libs/backend-data-access/ Backend transaction ports and in-memory test adapter
 libs/feature-inventory/   Ingredient, tool, location, and leftover experiences
 libs/feature-recipes/     Discovery, recipes, books, tags, and meal planning
 libs/ui/                  Shared application shell and presentation primitives
+libs/i18n/                Shared i18next setup, formatters, and pseudo-locales
 docs/                     Architecture and delivery documentation
 ```
 
@@ -147,6 +151,21 @@ This repo follows the wintermuted accessibility standard: WCAG 2.2 Level AA, des
 - Passing the automated checks doesn't prove a page is accessible. Before a public release, still check keyboard-only use, a screen reader, 200% zoom and 320px reflow, reduced motion, and contrast in every theme.
 
 [docs/accessibility.md](docs/accessibility.md) lists what this repo checks, how to run the checks and the known gaps.
+
+## Internationalization
+
+This repo follows the wintermuted internationalization standard, described in `i18n/STANDARD.md` in wintermuted/corpo. The app is ready to translate: English is the source locale, and every language is a catalog.
+
+- Put all user-facing text in the i18next catalog and render it with `t()` or `<Trans>`. That includes text in JSX, the `alt`, `aria-*`, `label`, `placeholder` and `title` attributes, the page title, toasts and error messages. Use interpolation (`"Signed in as {{name}}"`), never concatenation, and plural keys (`_one`, `_other`) with `count`.
+- Add every new key to the English catalog. Give every other language the same keys and the plural forms `Intl.PluralRules` lists for it.
+- Format dates, times, numbers, currency, units, lists and relative times with `Intl` and the active locale. Never call `toLocale*String()` without a locale or hard-code `en-US`, and label a place's time with its time zone. Use locale-independent formats, such as `toISOString()`, for CSV, URLs, APIs and logs.
+- Use CSS logical properties (`margin-inline-start`, `inset-inline-end`) instead of `left` and `right`, and mirror icons that point in a direction when `dir` is `rtl`. Don't give text containers fixed widths.
+- APIs return error codes, and the UI turns each one into a message.
+- Keep the copied files unchanged: `.oxlintrc.i18n.json` (or `eslint.i18n.config.js`), `pseudo-locale.ts`, `catalog-check.ts` and `pseudo-locale-page.ts`. Don't turn off `react/jsx-no-literals`, skip a pseudo-locale page check, or add text to the helper's `allow` list to make CI pass. Translate the text, or add the narrowest exception, with a reason and a link to an issue labeled `i18n`. Mark text that's never translated, such as a product name or user input, with `translate="no"`.
+- Detect the language from `?lng=`, then the reader's saved pick, then the browser's language. Save a language only from the app's language picker; keep the detector's `caches: []`. Keep `<html lang>` and `dir` in step with the language the app shows.
+- Give every new page a Playwright check in both pseudo-locales, `en-XA` and `en-Arab`. Look at new UI with `?lng=en-XA` and `?lng=en-Arab` for clipped text and layouts that don't mirror.
+
+[docs/internationalization.md](docs/internationalization.md) lists what this repo checks, how to run the checks and the known gaps.
 
 ## Domain Invariants
 

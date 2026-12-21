@@ -6,8 +6,11 @@ import {
   ingredientIsInStock,
   ingredientQuantityStatus,
 } from '@inventory/domain';
+import { useFormatters } from '@inventory/i18n';
 import { PageHeader } from '@inventory/ui';
+import type { TFunction } from 'i18next';
 import { AlertCircle, Clock3 } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import styles from './kitchen-dashboard.module.css';
 
@@ -23,11 +26,6 @@ interface KitchenDashboardProps {
   tools: CookingTool[];
 }
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-});
-
 /** Parses a `YYYY-MM-DD` date key as midnight local time. */
 function dateFromKey(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
@@ -40,26 +38,28 @@ function startOfDay(date: Date): Date {
 }
 
 /**
- * Describes how soon a leftover must be eaten, such as `Eat today`,
- * `Eat in 3 days` or `2 days past eat-by`.
+ * Describes how soon a leftover must be eaten in the active language, such as
+ * `Eat today`, `Eat in 3 days` or `2 days past eat-by` in English.
  *
  * @param value - The eat-by date as a `YYYY-MM-DD` key.
  * @param today - Midnight local time today.
+ * @param t - The translate function from `useTranslation()`, without a key
+ * prefix.
  */
-function eatByStatus(value: string, today: Date): string {
+function eatByStatus(value: string, today: Date, t: TFunction): string {
   const days = Math.round(
     (dateFromKey(value).getTime() - today.getTime()) / 86_400_000
   );
   if (days < 0) {
-    return `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'} past eat-by`;
+    return t('inventory.dashboard.pastEatBy', { count: Math.abs(days) });
   }
   if (days === 0) {
-    return 'Eat today';
+    return t('inventory.dashboard.eatToday');
   }
   if (days === 1) {
-    return 'Eat tomorrow';
+    return t('inventory.dashboard.eatTomorrow');
   }
-  return `Eat in ${days} days`;
+  return t('inventory.dashboard.eatInDays', { count: days });
 }
 
 /**
@@ -73,12 +73,13 @@ export function KitchenDashboard({
   locations,
   tools,
 }: KitchenDashboardProps) {
+  const { t } = useTranslation();
+  const { compare, formatDate } = useFormatters();
   const kitchenIngredients = ingredients.filter(
     (ingredient) => ingredient.inKitchen
   );
-  const availableIngredientCount = kitchenIngredients.filter(
-    ingredientIsInStock
-  ).length;
+  const availableIngredientCount =
+    kitchenIngredients.filter(ingredientIsInStock).length;
   const ownedToolCount = tools.filter((tool) => tool.owned).length;
   const today = startOfDay(new Date());
   const useSoonCutoff = new Date(
@@ -99,37 +100,53 @@ export function KitchenDashboard({
         !ingredientIsInStock(ingredient) ||
         ingredientQuantityStatus(ingredient) === 'low'
     )
-    .sort((left, right) => left.name.localeCompare(right.name))
+    .sort((left, right) => compare(left.name, right.name))
     .slice(0, 6);
+  const countComponents = { strong: <strong />, span: <span /> };
 
   return (
     <>
       <PageHeader
-        eyebrow="Inventory overview"
-        title="My Kitchen"
-        description="See what is available, what needs attention, and where everything is stored."
+        eyebrow={t('inventory.dashboard.eyebrow')}
+        title={t('inventory.dashboard.title')}
+        description={t('inventory.dashboard.description')}
         navigationPath="/kitchen"
       />
 
-      <section aria-label="Kitchen summary" className={styles.summary}>
+      <section
+        aria-label={t('inventory.dashboard.summary')}
+        className={styles.summary}
+      >
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/leftovers">
-          <strong>{leftovers.length}</strong>{' '}
-          <span>leftovers stored</span>
+          <Trans
+            i18nKey="inventory.dashboard.leftoversStored"
+            count={leftovers.length}
+            components={countComponents}
+          />
         </Link>
         <Link
           className={`${styles.summaryCard} wm-stat-card`}
           to="/ingredients"
         >
-          <strong>{availableIngredientCount}</strong>{' '}
-          <span>ingredients available</span>
+          <Trans
+            i18nKey="inventory.dashboard.ingredientsAvailable"
+            count={availableIngredientCount}
+            components={countComponents}
+          />
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/tools">
-          <strong>{ownedToolCount}</strong>{' '}
-          <span>tools owned</span>
+          <Trans
+            i18nKey="inventory.dashboard.toolsOwned"
+            count={ownedToolCount}
+            components={countComponents}
+          />
         </Link>
         <Link className={`${styles.summaryCard} wm-stat-card`} to="/locations">
-          <strong>{locations.length}</strong>{' '}
-          <span>storage locations</span>
+          <Trans
+            i18nKey="inventory.dashboard.storageLocations"
+            count={locations.length}
+            components={countComponents}
+          />
         </Link>
       </section>
 
@@ -138,29 +155,39 @@ export function KitchenDashboard({
           <div className={styles.sectionHeading}>
             <Clock3 aria-hidden="true" size={20} />
             <div>
-              <h2 id="kitchen-use-soon">Use soon</h2>
-              <p>Leftovers closest to their eat-by date.</p>
+              <h2 id="kitchen-use-soon">{t('inventory.dashboard.useSoon')}</h2>
+              <p>{t('inventory.dashboard.useSoonDescription')}</p>
             </div>
           </div>
           {leftoversToUseSoon.length ? (
             <ul className={styles.highlightList}>
               {leftoversToUseSoon.map((leftover) => (
                 <li key={leftover.id}>
-                  <Link to={`/leftovers/${encodeURIComponent(leftover.id)}`}>
+                  <Link
+                    translate="no"
+                    to={`/leftovers/${encodeURIComponent(leftover.id)}`}
+                  >
                     {leftover.name}
                   </Link>
                   <span>
-                    {eatByStatus(leftover.eatBy, today)} ·{' '}
-                    {dateFormatter.format(dateFromKey(leftover.eatBy))}
+                    {t('inventory.dashboard.eatByDetail', {
+                      status: eatByStatus(leftover.eatBy, today, t),
+                      date: formatDate(dateFromKey(leftover.eatBy), {
+                        month: 'short',
+                        day: 'numeric',
+                      }),
+                    })}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className={styles.empty}>No leftovers need using soon.</p>
+            <p className={styles.empty}>
+              {t('inventory.dashboard.noLeftoversSoon')}
+            </p>
           )}
           <Link className={styles.sectionLink} to="/leftovers">
-            View all leftovers
+            {t('inventory.dashboard.viewAllLeftovers')}
           </Link>
         </section>
 
@@ -168,8 +195,10 @@ export function KitchenDashboard({
           <div className={styles.sectionHeading}>
             <AlertCircle aria-hidden="true" size={20} />
             <div>
-              <h2 id="kitchen-needs-attention">Needs attention</h2>
-              <p>Unavailable or low-stock kitchen ingredients.</p>
+              <h2 id="kitchen-needs-attention">
+                {t('inventory.dashboard.needsAttention')}
+              </h2>
+              <p>{t('inventory.dashboard.needsAttentionDescription')}</p>
             </div>
           </div>
           {ingredientsNeedingAttention.length ? (
@@ -177,25 +206,31 @@ export function KitchenDashboard({
               {ingredientsNeedingAttention.map((ingredient) => (
                 <li key={ingredient.id}>
                   <Link
+                    translate="no"
                     to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
                   >
                     {ingredient.name}
                   </Link>
                   <span>
-                    {!ingredientIsInStock(ingredient)
-                      ? 'Unavailable'
-                      : 'Low quantity'}{' '}
-                    ·{' '}
-                    {ingredient.location}
+                    <Trans
+                      i18nKey="inventory.dashboard.attentionDetail"
+                      values={{
+                        status: !ingredientIsInStock(ingredient)
+                          ? t('inventory.dashboard.unavailable')
+                          : t('inventory.dashboard.lowQuantity'),
+                        location: ingredient.location,
+                      }}
+                      components={{ location: <span translate="no" /> }}
+                    />
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className={styles.empty}>Your ingredients are in good shape.</p>
+            <p className={styles.empty}>{t('inventory.dashboard.allGood')}</p>
           )}
           <Link className={styles.sectionLink} to="/ingredients">
-            View all ingredients
+            {t('inventory.dashboard.viewAllIngredients')}
           </Link>
         </section>
       </div>

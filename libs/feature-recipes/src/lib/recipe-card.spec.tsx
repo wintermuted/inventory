@@ -64,7 +64,12 @@ describe('RecipeCard', () => {
     const action = screen.getByRole('button', { name: 'Adding...' });
     expect(links[0].contains(action)).toBe(false);
     expect(action.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Lunch · 15 min')).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'P' && element.textContent === 'Lunch · 15 min'
+      )
+    ).toBeTruthy();
   });
 
   it('preserves flat book markup, chapter headings, and book context links', () => {

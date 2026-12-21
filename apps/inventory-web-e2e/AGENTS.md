@@ -7,21 +7,28 @@ Run commands from the repository root:
 ```powershell
 npx nx e2e @inventory/inventory-web-e2e
 npm run e2e
+npm run pseudo-locale   # Every page in the en-XA and en-Arab pseudo-locales
 ```
 
 The root `AGENTS.md` still applies. This file adds rules for
 `apps/inventory-web-e2e/`.
 
-By default, Playwright starts the Vite preview server at
-`http://localhost:4300`. Set `BASE_URL` to test an already deployed application.
-Two browser projects are configured: `chromium` (desktop) runs every spec except
-`mobile-ux.spec.ts`, and `mobile-chromium` (Pixel 5) runs only `mobile-ux.spec.ts`.
+By default, Playwright builds the app with `vite build --mode e2e`, which keeps
+the pseudo-locales, and serves it with the Vite preview server at
+`http://localhost:4300`. Set `BASE_URL` to test an already deployed application;
+the pseudo-locale project needs a non-production build. Three browser projects
+are configured: `chromium` (desktop) runs every spec except `mobile-ux.spec.ts`
+and `pseudo-locale.spec.ts`, `mobile-chromium` (Pixel 5) runs only
+`mobile-ux.spec.ts`, and `pseudo-locale` runs only `pseudo-locale.spec.ts`.
 
 ## Structure
 
 ```text
 playwright.config.ts       Base URL, preview server, tracing, and browser projects
 src/accessibility.spec.ts  axe WCAG 2.2 AA scans of every page in every theme
+src/routes.ts              Every page reachable without signing in, shared by page checks
+src/pseudo-locale.spec.ts  Every page in both pseudo-locales
+src/pseudo-locale-page.ts  Corpo's pseudo-locale page check; copy, don't edit
 src/inventory.spec.ts      Critical inventory, recipe, meal-plan, and layout flows
 src/mobile-ux.spec.ts      Mobile navigation, layout, dialog, and touch-target flows
 ```
