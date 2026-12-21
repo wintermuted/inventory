@@ -57,8 +57,18 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
 - Before committing, run the targeted tests plus typecheck and lint for affected
   projects. Run the full relevant suite when shared domain or persistence
   behavior changes.
-- CI runs `nx affected -t lint typecheck test build` and the full Playwright
-  project.
+- CI runs on every pull request and on pushes to `main`. Its `validate` job runs
+  `npm run format:check` and `nx affected -t lint typecheck test build`, and
+  separate jobs run the full Playwright project and the pseudo-locale pages.
+- Keep the `CI` job in `.github/workflows/ci.yml` running on every pull request:
+  no workflow-level `paths` filter, and every other job in that workflow listed
+  in its `needs`. It's the default branch's one required check, following the
+  wintermuted
+  [green builds standard](https://github.com/wintermuted/corpo/blob/main/docs/adr/0003-keep-pull-requests-and-default-branches-green.md).
+  Keep the Azure deploy workflows out of it.
+- Pin Node only in `.nvmrc`, as a major line such as `26`. Workflows read it
+  with `node-version-file: .nvmrc`; keep `engines.node` and the API image on the
+  same line.
 
 ## Definition of Done
 

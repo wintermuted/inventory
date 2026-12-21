@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 
 async function openInventory(page: import('@playwright/test').Page) {
   await page.goto('./');
-  await expect(
-    page.getByRole('heading', { name: "Let's eat!" })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 }
 
 test('uses one captured browser prompt from the download page and Settings', async ({

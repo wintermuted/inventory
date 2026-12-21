@@ -24,15 +24,13 @@ interface BaseInventoryServerConfig {
 }
 
 /** Server settings for local development. */
-export interface DevelopmentInventoryServerConfig
-  extends BaseInventoryServerConfig {
+export interface DevelopmentInventoryServerConfig extends BaseInventoryServerConfig {
   /** Always `development`. */
   mode: 'development';
 }
 
 /** Server settings for production. */
-export interface ProductionInventoryServerConfig
-  extends BaseInventoryServerConfig {
+export interface ProductionInventoryServerConfig extends BaseInventoryServerConfig {
   /** Always `production`. */
   mode: 'production';
   /**
@@ -222,8 +220,8 @@ export function parseInventoryServerConfig(
     readOrigins(env['INVENTORY_API_ALLOWED_ORIGINS']).length > 0
       ? readOrigins(env['INVENTORY_API_ALLOWED_ORIGINS'])
       : mode === 'development'
-      ? DEFAULT_DEV_ORIGINS
-      : [];
+        ? DEFAULT_DEV_ORIGINS
+        : [];
 
   if (mode === 'development') {
     return {
