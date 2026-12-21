@@ -78,10 +78,16 @@ lint cache inputs.
 The page check skips text inside `translate="no"`, but an attribute such as
 `aria-label="Add Butter to shopping list"` can't mark the name inside it. So
 [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts)
-allows two things on each page: the exact values the page itself marks
-`translate="no"`, and the month, weekday and AM/PM names `Intl` writes in
-dates. Pseudo-locales have no `Intl` data of their own, so dates fall back
-to English; a real language gets its own from `Intl`.
+allows two things on each page, as narrowly as it can:
+
+- A value the page itself marks `translate="no"`, only as a whole word inside
+  a pseudo-localized message. The same word as bare UI text still fails.
+  Elements whose whole label is user data carry `translate="no"` themselves.
+- Dates and times as `Intl` writes them, such as "Friday, Dec 25" or "8 AM".
+  `Intl` treats the pseudo-locales as English, so their dates are English; a
+  real language gets its own. A month or weekday name that isn't part of a
+  date still fails.
+
 The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
 Playwright serves. Production builds don't contain them.

@@ -2000,12 +2000,15 @@ export function RecipeDetailPage({
                         tool?.name ?? t('recipes.detail.deletedItem');
                       return (
                         <li
-                          aria-label={name}
+                          aria-labelledby={`recipe-tool-${toolId}`}
                           className={`${styles.toolCard} wm-card`}
                           key={toolId}
                         >
                           <div className={styles.requirementHeading}>
-                            <h3 translate={tool ? 'no' : undefined}>
+                            <h3
+                              id={`recipe-tool-${toolId}`}
+                              translate={tool ? 'no' : undefined}
+                            >
                               {tool ? (
                                 <Link
                                   to={`/tools/${encodeURIComponent(tool.id)}`}
