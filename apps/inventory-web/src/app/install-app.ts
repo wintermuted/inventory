@@ -148,8 +148,8 @@ export function useInstallApp(): InstallAppViewModel {
       currentStatus === 'installed'
         ? currentStatus
         : choice.outcome === 'accepted'
-        ? 'installing'
-        : detectInstallAppStatus()
+          ? 'installing'
+          : detectInstallAppStatus()
     );
   }, [deferredPrompt]);
 
