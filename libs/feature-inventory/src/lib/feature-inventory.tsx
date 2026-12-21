@@ -1381,6 +1381,7 @@ function CatalogPage({
                       <div className={styles.item}>
                         <input
                           aria-label={item.name}
+                          translate="no"
                           type="checkbox"
                           checked={selected}
                           onChange={(event) =>
