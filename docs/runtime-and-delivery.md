@@ -250,7 +250,18 @@ web/infrastructure workflows read it with `actions/setup-node`'s
 (`>=26`), and the API Docker stages use `node:26-alpine`. Don't add Volta pins,
 `.node-version` files, or hard-coded `node-version` values. Each year, move to
 the new LTS line between its LTS date in late October and January 31 by
-changing `.nvmrc`, the engine range, and the image together.
+changing `.nvmrc`, the engine range, the image, and the `@types/node` major
+(`^26`) together, following corpo's
+[Node 26 upgrade notes](https://github.com/wintermuted/corpo/blob/main/docs/engineering/build-engineering.md#node-26-upgrade-notes).
+
+Dependency install scripts are reviewed in `allowScripts` in the root
+`package.json`, and `.npmrc` sets `strict-allow-scripts=true`, so `npm ci`
+fails when a new dependency brings an unreviewed script. The build tools
+`esbuild`, `nx`, and `@swc/core` are approved by name, so updates stay
+approved; `@scarf/scarf`, which only reports install analytics, is denied.
+Review a new script with `npm install-scripts ls`, then
+`npm install-scripts approve --no-allow-scripts-pin <name>` or
+`npm install-scripts deny <name>`.
 
 Dependency updates use npm to regenerate `package-lock.json`, followed by
 `npm ci` to reproduce the locked install. A successful install is not a

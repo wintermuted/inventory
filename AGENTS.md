@@ -67,8 +67,12 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
   [green builds standard](https://github.com/wintermuted/corpo/blob/main/docs/adr/0003-keep-pull-requests-and-default-branches-green.md).
   Keep the Azure deploy workflows out of it.
 - Pin Node only in `.nvmrc`, as a major line such as `26`. Workflows read it
-  with `node-version-file: .nvmrc`; keep `engines.node` and the API image on the
-  same line.
+  with `node-version-file: .nvmrc`; keep `engines.node`, the API image and the
+  `@types/node` major on the same line.
+- `.npmrc` sets `strict-allow-scripts=true`. Review a new dependency's install
+  script in `allowScripts` (approve build tools by name with
+  `npm install-scripts approve --no-allow-scripts-pin <name>`) instead of
+  turning the setting off.
 
 ## Definition of Done
 
