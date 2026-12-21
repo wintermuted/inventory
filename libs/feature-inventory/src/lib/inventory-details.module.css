@@ -186,7 +186,7 @@
 }
 
 .categoryTabs button[aria-selected='true'] {
-  color: var(--wm-color-accent-contrast, white);
+  color: var(--wm-color-accent-contrast, var(--wm-color-bg));
   background: var(--wm-color-accent);
   border-color: var(--wm-color-accent);
 }

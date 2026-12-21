@@ -473,7 +473,10 @@ export function AppShell({
           a containing block for fixed-position descendants. */}
       {isMenuOpen ? (
         <>
+          {/* Pointer-only backdrop: keyboard users close the menu with Escape
+              or the Close menu button. */}
           <div
+            aria-hidden="true"
             className={styles.menuScrim}
             onClick={() => setIsMenuOpen(false)}
           />
@@ -528,6 +531,7 @@ export function AppShell({
                   }`}
                   type="button"
                   onClick={() => onFlavorChange(id)}
+                  aria-label={label}
                   aria-pressed={flavor === id}
                 >
                   <span

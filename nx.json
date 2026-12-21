@@ -82,7 +82,8 @@
         "^default",
         "{workspaceRoot}/.oxlintrc.json",
         "{workspaceRoot}/tools/oxlint-boundaries-plugin.cjs",
-        "{workspaceRoot}/nx.json"
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/.oxlintrc.a11y.json"
       ],
       "options": {
         "command": "oxlint {projectRoot}"

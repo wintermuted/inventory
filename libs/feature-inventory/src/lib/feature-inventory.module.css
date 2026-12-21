@@ -33,7 +33,7 @@
 }
 
 .viewOptions button[aria-pressed='true'] {
-  color: var(--wm-color-text-on-accent, white);
+  color: var(--wm-color-text-on-accent, var(--wm-color-bg));
   background: var(--wm-color-accent);
 }
 
@@ -50,7 +50,7 @@
 }
 
 .categoryTabs button[aria-selected='true'] {
-  color: var(--wm-color-text-on-accent, white);
+  color: var(--wm-color-text-on-accent, var(--wm-color-bg));
   background: var(--wm-color-accent);
 }
 
@@ -498,7 +498,7 @@
   font-weight: 800;
 }
 
-.stockLow {
+.stockBadge.stockLow {
   color: var(--wm-color-warning, #9a6700);
   background: color-mix(
     in srgb,
@@ -507,8 +507,8 @@
   );
 }
 
-.stockUnknown {
-  color: var(--wm-color-text-muted);
+.stockBadge.stockUnknown {
+  color: var(--wm-color-text);
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 

@@ -347,7 +347,7 @@
 }
 
 .quantityUnknown {
-  color: var(--wm-color-text-muted);
+  color: var(--wm-color-text);
   background: color-mix(in srgb, var(--wm-color-text-muted) 12%, transparent);
 }
 
@@ -810,7 +810,7 @@
 }
 
 .pageTabs button[aria-selected='true'] {
-  color: var(--wm-color-accent-contrast, white);
+  color: var(--wm-color-accent-contrast, var(--wm-color-bg));
   background: var(--wm-color-accent);
   border-color: var(--wm-color-accent);
 }

@@ -1136,7 +1136,7 @@ test('favorites recipes and adds recipes or ingredients to the meal plan', async
     .getByRole('link', { name: 'Butter-Fried Eggs', exact: true })
     .click();
   await ingredients
-    .getByRole('link', { name: 'Add Butter to shopping list' })
+    .getByRole('link', { name: 'Add to shopping list: Butter' })
     .click();
   mealDialog = page.getByRole('dialog', { name: 'Add to Dinner' });
   await expect(
@@ -1282,21 +1282,21 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   const lunchLane = firstDay.getByRole('region', { name: 'Lunch' });
   const dinnerLane = firstDay.getByRole('region', { name: 'Dinner' });
   const breakfastLaneToggle = calendar.getByRole('button', {
-    name: 'Collapse Breakfast swim lane',
+    name: /^Collapse Breakfast .+ swim lane$/,
   });
   await expect(breakfastLaneToggle).toBeVisible();
   await expect(
-    calendar.getByRole('button', { name: 'Collapse Lunch swim lane' })
+    calendar.getByRole('button', { name: /^Collapse Lunch .+ swim lane$/ })
   ).toBeVisible();
   await expect(
-    calendar.getByRole('button', { name: 'Collapse Dinner swim lane' })
+    calendar.getByRole('button', { name: /^Collapse Dinner .+ swim lane$/ })
   ).toBeVisible();
   await expect(
-    firstDay.getByRole('button', { name: /Breakfast swim lane/ })
+    firstDay.getByRole('button', { name: /Breakfast .*swim lane/ })
   ).toHaveCount(0);
   await breakfastLaneToggle.click();
   await expect(
-    calendar.getByRole('button', { name: 'Expand Breakfast swim lane' })
+    calendar.getByRole('button', { name: /^Expand Breakfast .+ swim lane$/ })
   ).toBeVisible();
   await expect(
     calendar.getByRole('region', { name: 'Breakfast' }).getByRole('button', {
@@ -1304,7 +1304,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     })
   ).toHaveCount(0);
   await calendar
-    .getByRole('button', { name: 'Expand Breakfast swim lane' })
+    .getByRole('button', { name: /^Expand Breakfast .+ swim lane$/ })
     .click();
   const firstDayBounds = await firstDay.boundingBox();
   const secondDay = calendar.getByRole('article').nth(1);
@@ -1691,13 +1691,13 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
 
   await page.reload();
   await expect(
-    calendar.getByRole('button', { name: 'Collapse Breakfast swim lane' })
+    calendar.getByRole('button', { name: /^Collapse Breakfast .+ swim lane$/ })
   ).toBeVisible();
   await expect(
-    calendar.getByRole('button', { name: 'Collapse Lunch swim lane' })
+    calendar.getByRole('button', { name: /^Collapse Lunch .+ swim lane$/ })
   ).toBeVisible();
   await expect(
-    calendar.getByRole('button', { name: 'Collapse Dinner swim lane' })
+    calendar.getByRole('button', { name: /^Collapse Dinner .+ swim lane$/ })
   ).toBeVisible();
   await expect(
     lunchLane.getByRole('link', { name: 'Fluffy Milk Pancakes', exact: true })

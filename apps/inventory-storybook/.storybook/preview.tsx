@@ -51,6 +51,11 @@ const preview: Preview = {
   },
   parameters: {
     layout: 'padded',
+    a11y: {
+      // Fail the Storybook tests on any axe violation. See
+      // tests/accessibility.spec.ts.
+      test: 'error',
+    },
     docs: {
       story: { inline: false },
     },
