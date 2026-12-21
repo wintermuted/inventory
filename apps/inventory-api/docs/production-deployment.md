@@ -7,7 +7,7 @@ process.
 
 ## Runtime contract
 
-- Node.js version: 24, at least 24.15.0; the container uses 24.22.3.
+- Node.js version: 26, the line in `.nvmrc`; the container uses `node:26-alpine`.
 - Start command: `npx vite-node apps/inventory-api/src/server.ts`.
 - Migration command: `npm run db:migrate`.
 - Container build command:

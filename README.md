@@ -46,8 +46,11 @@ removed by clearing its site data.
 
 This repository is an npm-based Nx TypeScript monorepo.
 
-Use Node.js 24 (at least 24.15.0). CI and the API container use 24.22.3;
-install the locked dependencies with `npm ci` under a supported Node version.
+Use Node.js 26, the line in `.nvmrc`, then install the locked dependencies with
+`npm ci`. The repository follows the wintermuted
+[Node version policy](https://github.com/wintermuted/corpo/blob/main/docs/adr/0002-node-version-policy.md):
+`.nvmrc` holds the major line and is the only pin, CI reads it, the root engine
+range starts at it (`>=26`), and the API container uses `node:26-alpine`.
 
 See the [architecture documentation](docs/README.md) for the system boundaries,
 domain and persistence model, runtime flows, and delivery pipeline.

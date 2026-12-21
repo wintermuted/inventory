@@ -239,10 +239,15 @@ flowchart TD
     class Change,CI,Affected,E2E,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
 ```
 
-CI and the API container use Node.js 24.22.3. Local development requires
-Node.js 24, at least 24.15.0, as declared in the root package's engine range.
-Keep CI, Pages/preview, Azure web/infrastructure workflows, the API Docker
-stages, and the root Node types aligned when updating the runtime.
+The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
+[Node version policy](https://github.com/wintermuted/corpo/blob/main/docs/adr/0002-node-version-policy.md).
+`.nvmrc` holds the major line and is the only pin: CI, Pages/preview, and Azure
+web/infrastructure workflows read it with `actions/setup-node`'s
+`node-version-file: .nvmrc`, the root package's engine range starts at it
+(`>=26`), and the API Docker stages use `node:26-alpine`. Don't add Volta pins,
+`.node-version` files, or hard-coded `node-version` values. Each year, move to
+the new LTS line between its LTS date in late October and January 31 by
+changing `.nvmrc`, the engine range, and the image together.
 
 Dependency updates use npm to regenerate `package-lock.json`, followed by
 `npm ci` to reproduce the locked install. A successful install is not a
@@ -306,7 +311,7 @@ behavior and include all source files in V8 coverage, including uncovered
 ones. Existing test environments, file selections, report paths, PWA
 registration/update options, serve ports, and deployment base paths remain.
 
-DOM-based unit suites use jsdom 31, whose Node 24 engine minimum is 24.15.0.
+DOM-based unit suites use jsdom 31, which supports Node 26.
 Its canvas backend is optional and is not installed directly by this workspace;
 browser layout and rendering coverage remains in Playwright.
 
