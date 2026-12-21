@@ -438,7 +438,7 @@
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  padding-right: 4.5rem;
+  padding-inline-end: 4.5rem;
 }
 
 .item {
@@ -519,7 +519,7 @@
 .itemCardActions {
   position: absolute;
   top: 0.65rem;
-  right: 0.65rem;
+  inset-inline-end: 0.65rem;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -548,7 +548,7 @@
     gap: 0.25rem;
     padding: 0;
     top: 0.4rem;
-    right: 0.4rem;
+    inset-inline-end: 0.4rem;
   }
 
   .itemCardActions button,
@@ -564,7 +564,7 @@
   }
 
   .itemCardContent {
-    padding-right: 6rem;
+    padding-inline-end: 6rem;
   }
 }
 
@@ -633,7 +633,7 @@
   .ingredientCatalogTiles .mobileQuantityBadge {
     position: absolute;
     top: 0.5rem;
-    right: 0.5rem;
+    inset-inline-end: 0.5rem;
     z-index: 1;
     display: inline-flex;
     align-items: center;
@@ -688,7 +688,7 @@
   }
 
   .catalogList .itemCardContent {
-    padding-right: 3rem;
+    padding-inline-end: 3rem;
   }
 
   .catalogList .catalogImage svg {

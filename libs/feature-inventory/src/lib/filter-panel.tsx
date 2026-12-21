@@ -1,6 +1,7 @@
 import { SlidersHorizontal, X } from 'lucide-react';
 import { FilterPanel as SharedFilterPanel } from '@wintermuted/ui-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import styles from './filter-panel.module.css';
 
 /** Props for {@link FilterPanel}. */
@@ -18,16 +19,17 @@ interface FilterPanelProps {
  * using the shared filter panel with inventory labels, icons and styles.
  */
 export function FilterPanel({ children, search, summary }: FilterPanelProps) {
+  const { t } = useTranslation();
   return (
     <SharedFilterPanel
       search={search}
       summary={summary}
       labels={{
-        toggle: 'Filters',
-        panel: 'Filter controls',
-        title: 'Filters',
-        dismiss: 'Dismiss filters',
-        close: 'Close filters',
+        toggle: t('inventory.filters.toggle'),
+        panel: t('inventory.filters.panel'),
+        title: t('inventory.filters.title'),
+        dismiss: t('inventory.filters.dismiss'),
+        close: t('inventory.filters.close'),
       }}
       toggleIcon={<SlidersHorizontal aria-hidden="true" size={18} />}
       closeIcon={<X aria-hidden="true" size={20} />}

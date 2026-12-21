@@ -38,9 +38,10 @@ flowchart LR
     Deployment --> AzurePlan[Azure IaC plan]
     Start --> Decisions[Decision records]
     Start --> Accessibility[Accessibility]
+    Start --> I18n[Internationalization]
 
     classDef doc fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Start,Agents,System,Domain,Runtime,Deployment,AzurePlan,Decisions,Accessibility doc
+    class Start,Agents,System,Domain,Runtime,Deployment,AzurePlan,Decisions,Accessibility,I18n doc
 ```
 
 | Page                                                        | Question it answers                                                                | Primary evidence                                                                                                                                                                                                                                            |
@@ -52,6 +53,7 @@ flowchart LR
 | [Deployment options](./deployment-options.md)               | Where can the backend architecture be hosted, and what should it cost?             | Production API configuration in [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts), the API [`Dockerfile`](../apps/inventory-api/Dockerfile), and the deployment runbook                                                                  |
 | [Azure IaC deployment plan](./azure-iac-deployment-plan.md) | How should the Azure reference stack be provisioned with Bicep?                    | The Azure path in [Deployment options](./deployment-options.md), the API [`Dockerfile`](../apps/inventory-api/Dockerfile), and production API configuration in [`server-config.ts`](../apps/inventory-api/src/lib/server-config.ts)                         |
 | [Architecture decisions](./adr/README.md)                   | Which persistence, runtime, infrastructure, and delivery constraints are accepted? | Accepted records for offline authority, conflict ordering, identity scoping, provider-neutral boundaries, Azure IaC, and deployment lifecycles                                                                                                              |
+| [Internationalization](./internationalization.md)           | How is the app ready to translate, what is checked, and what isn't?                | The shared setup in [`libs/i18n`](../libs/i18n/src/index.ts), the app [`config.ts`](../apps/inventory-web/src/i18n/config.ts), and the page checks in [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts)                        |
 | [Accessibility](./accessibility.md)                         | What is checked against WCAG 2.2 AA, how do I run it, and what does it miss?       | The shared lint config [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), Storybook [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx), and the page scans in [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts) |
 
 ## Architecture at a glance
@@ -109,6 +111,7 @@ The browser boundary is deliberate. The PWA manifest uses the configured base pa
 - Read [Runtime and delivery](./runtime-and-delivery.md) before changing routing, PWA behavior, test execution, base paths, or GitHub Pages workflows.
 - Read [Architecture decisions](./adr/README.md) before implementing account persistence or synchronization.
 - Read [Accessibility](./accessibility.md) before adding a page, a component or a theme.
+- Read [Internationalization](./internationalization.md) before adding user-facing text, a page, or a date, number or sorted list.
 - Use the root [README](../README.md) for installation commands and current product scope.
 
 ## References

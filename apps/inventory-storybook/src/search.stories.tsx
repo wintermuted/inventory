@@ -9,7 +9,9 @@ const items: SearchItem[] = [
   {
     id: 'ingredient-chickpeas',
     title: 'Chickpeas',
-    type: 'Ingredient',
+    type: 'ingredient',
+    typeLabel: 'Ingredient',
+    typeHeading: 'Ingredients',
     icon: CookingPot,
     detail: 'Available in pantry',
     to: '/ingredients/ingredient-chickpeas',
@@ -17,7 +19,9 @@ const items: SearchItem[] = [
   {
     id: 'recipe-chickpea-salad',
     title: 'Chickpea salad',
-    type: 'Recipe',
+    type: 'recipe',
+    typeLabel: 'Recipe',
+    typeHeading: 'Recipes',
     icon: BookOpen,
     detail: 'Ready to cook',
     to: '/recipes/recipe-chickpea-salad',

@@ -6,6 +6,7 @@ import {
   LeftoverStorage,
   normalizeName,
 } from '@inventory/domain';
+import { useFormatters } from '@inventory/i18n';
 import { PageHeader, PreviewImage } from '@inventory/ui';
 import {
   LayoutGrid,
@@ -17,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   DefrostTimeField,
@@ -25,6 +27,7 @@ import {
 } from './defrost-time';
 import { FilterPanel } from './filter-panel';
 import styles from './leftovers.module.css';
+import { unitLabel } from './quantity-fields';
 
 /** Props for {@link LeftoversPage}. */
 interface LeftoversPageProps {
@@ -47,13 +50,15 @@ interface LeftoversPageProps {
   onDelete: (id: string) => Promise<void>;
 }
 
-const quantityUnits = ['servings', 'portions', 'containers', 'cups'];
+const quantityUnits = ['servings', 'portions', 'containers', 'cups'] as const;
 
-const leftoverDateFormatter = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
+/** A unit the leftover editor offers. */
+type LeftoverUnit = (typeof quantityUnits)[number];
+
+/** Returns whether a stored leftover unit is one the editor offers. */
+function isLeftoverUnit(unit: string): unit is LeftoverUnit {
+  return (quantityUnits as readonly string[]).includes(unit);
+}
 
 /** Formats a date as a local `YYYY-MM-DD` value for a date input. */
 function dateInputValue(date: Date): string {
@@ -69,9 +74,9 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/** Formats a `YYYY-MM-DD` date for display, such as `Jan 5, 2026`. */
-function displayDate(date: string): string {
-  return leftoverDateFormatter.format(new Date(`${date}T00:00:00`));
+/** Parses a `YYYY-MM-DD` date as midnight local time. */
+function dateFromKey(date: string): Date {
+  return new Date(`${date}T00:00:00`);
 }
 
 /**
@@ -85,6 +90,8 @@ export function LeftoversPage({
   onSave,
   onDelete,
 }: LeftoversPageProps) {
+  const { t } = useTranslation();
+  const { formatDate } = useFormatters();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<Leftover>();
   const [name, setName] = useState('');
@@ -94,7 +101,9 @@ export function LeftoversPage({
   const [unit, setUnit] = useState('servings');
   const [containerToolId, setContainerToolId] = useState('');
   const [cookedOn, setCookedOn] = useState(() => dateInputValue(new Date()));
-  const [eatBy, setEatBy] = useState(() => dateInputValue(addDays(new Date(), 4)));
+  const [eatBy, setEatBy] = useState(() =>
+    dateInputValue(addDays(new Date(), 4))
+  );
   const [defrostTimeMinutes, setDefrostTimeMinutes] = useState('480');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -109,7 +118,7 @@ export function LeftoversPage({
   const filteredLeftovers = normalizedQuery
     ? leftovers.filter((leftover) => {
         const containerName = leftover.containerToolId
-          ? containerNames.get(leftover.containerToolId)?.name ?? ''
+          ? (containerNames.get(leftover.containerToolId)?.name ?? '')
           : '';
         return [
           leftover.name,
@@ -122,6 +131,52 @@ export function LeftoversPage({
       })
     : leftovers;
 
+  function displayDate(date: string): string {
+    return formatDate(dateFromKey(date), {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+
+  function containerSummary(containerToolId: string) {
+    const container = containerNames.get(containerToolId);
+    if (!container) {
+      return t('inventory.leftovers.unavailableContainer');
+    }
+    return typeof container.capacity === 'number' ? (
+      <Trans
+        i18nKey="inventory.leftovers.containerWithCapacity"
+        values={{
+          name: container.name,
+          capacity: container.capacity,
+          unit: unitLabel(container.capacityUnit ?? '', t),
+        }}
+        components={{ name: <span translate="no" /> }}
+      />
+    ) : (
+      <Trans
+        i18nKey="inventory.leftovers.container"
+        values={{ name: container.name }}
+        components={{ name: <span translate="no" /> }}
+      />
+    );
+  }
+
+  function amount(leftover: Leftover) {
+    return isLeftoverUnit(leftover.unit) ? (
+      t(`inventory.leftovers.amounts.${leftover.unit}`, {
+        count: leftover.quantity,
+      })
+    ) : (
+      <Trans
+        i18nKey="inventory.leftovers.customAmount"
+        values={{ quantity: leftover.quantity, unit: leftover.unit }}
+        components={{ unit: <span translate="no" /> }}
+      />
+    );
+  }
+
   function openEditor(leftover?: Leftover) {
     setEditing(leftover);
     setName(leftover?.name ?? '');
@@ -131,9 +186,7 @@ export function LeftoversPage({
     setUnit(leftover?.unit ?? 'servings');
     setContainerToolId(leftover?.containerToolId ?? '');
     setCookedOn(leftover?.cookedOn ?? dateInputValue(new Date()));
-    setEatBy(
-      leftover?.eatBy ?? dateInputValue(addDays(new Date(), 4))
-    );
+    setEatBy(leftover?.eatBy ?? dateInputValue(addDays(new Date(), 4)));
     setDefrostTimeMinutes(
       leftover?.defrostTimeMinutes === null ||
         leftover?.defrostTimeMinutes === undefined
@@ -168,7 +221,9 @@ export function LeftoversPage({
       dialog.current?.close();
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : 'Unable to save leftovers.'
+        caught instanceof Error
+          ? caught.message
+          : t('inventory.leftovers.saveError')
       );
     } finally {
       setSaving(false);
@@ -178,19 +233,21 @@ export function LeftoversPage({
   return (
     <>
       <PageHeader
-        eyebrow="Prepared food"
-        title="Leftovers"
-        description="Track prepared dishes stored in your fridge or freezer."
+        eyebrow={t('inventory.leftovers.eyebrow')}
+        title={t('inventory.leftovers.title')}
+        description={t('inventory.leftovers.description')}
         navigationPath="/leftovers"
         action={
           <button
-            aria-label="Add leftovers"
+            aria-label={t('inventory.leftovers.add')}
             className="btn btn-sm btn-primary-neutral wm-mobile-icon-action"
             type="button"
             onClick={() => openEditor()}
           >
             <Plus aria-hidden="true" size={18} />
-            <span className="wm-mobile-action-label">Add leftovers</span>
+            <span className="wm-mobile-action-label">
+              {t('inventory.leftovers.add')}
+            </span>
           </button>
         }
       />
@@ -200,22 +257,22 @@ export function LeftoversPage({
           <label className={styles.search}>
             <Search aria-hidden="true" size={18} />
             <input
-              aria-label="Search leftovers"
+              aria-label={t('inventory.leftovers.search')}
               type="search"
               value={searchQuery}
-              placeholder="Search dishes, storage, units, or containers"
+              placeholder={t('inventory.leftovers.searchPlaceholder')}
               onChange={(event) => setSearchQuery(event.currentTarget.value)}
             />
           </label>
         }
       >
         <div
-          aria-label="Leftover view options"
+          aria-label={t('inventory.leftovers.viewOptions')}
           className={styles.viewOptions}
           role="group"
         >
           <button
-            aria-label="Grid view"
+            aria-label={t('inventory.views.grid')}
             aria-pressed={viewMode === 'grid'}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
@@ -224,7 +281,7 @@ export function LeftoversPage({
             <LayoutGrid aria-hidden="true" size={18} />
           </button>
           <button
-            aria-label="List view"
+            aria-label={t('inventory.views.list')}
             aria-pressed={viewMode === 'list'}
             className="btn btn-sm btn-secondary-neutral"
             type="button"
@@ -245,7 +302,9 @@ export function LeftoversPage({
             (leftover) => leftover.storage === storageArea
           );
           const title =
-            storageArea === 'fridge' ? 'In the fridge' : 'In the freezer';
+            storageArea === 'fridge'
+              ? t('inventory.leftovers.inFridge')
+              : t('inventory.leftovers.inFreezer');
           const managedLocation = locations.find(
             (location) => location.normalizedName === normalizeName(storageArea)
           );
@@ -288,39 +347,38 @@ export function LeftoversPage({
                         <h3>
                           <Link
                             className={styles.leftoverLink}
+                            translate="no"
                             to={`/leftovers/${encodeURIComponent(leftover.id)}`}
                           >
                             {leftover.name}
                           </Link>
                         </h3>
+                        <p>{amount(leftover)}</p>
                         <p>
-                          {leftover.quantity} {leftover.unit}
-                        </p>
-                        <p>
-                          Cooked {displayDate(leftover.cookedOn)} · Eat by{' '}
-                          {displayDate(leftover.eatBy)}
+                          {t('inventory.leftovers.dates', {
+                            cookedOn: displayDate(leftover.cookedOn),
+                            eatBy: displayDate(leftover.eatBy),
+                          })}
                         </p>
                         {requiresDefrost(leftover.storage) ? (
                           <p>
-                            Defrost time:{' '}
-                            {formatDefrostTime(leftover.defrostTimeMinutes)}
+                            {t('inventory.defrost.summary', {
+                              time: formatDefrostTime(
+                                leftover.defrostTimeMinutes,
+                                t
+                              ),
+                            })}
                           </p>
                         ) : null}
                         {leftover.containerToolId ? (
-                          <p>
-                            Container:{' '}
-                            {containerNames.get(leftover.containerToolId)?.name ??
-                              'Unavailable container'}
-                            {typeof containerNames.get(leftover.containerToolId)
-                              ?.capacity === 'number'
-                              ? ` (${containerNames.get(leftover.containerToolId)?.capacity} ${containerNames.get(leftover.containerToolId)?.capacityUnit})`
-                              : ''}
-                          </p>
+                          <p>{containerSummary(leftover.containerToolId)}</p>
                         ) : null}
                       </div>
                       <div className={styles.actions}>
                         <button
-                          aria-label={`Edit ${leftover.name}`}
+                          aria-label={t('inventory.leftovers.edit', {
+                            name: leftover.name,
+                          })}
                           className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => openEditor(leftover)}
@@ -328,12 +386,18 @@ export function LeftoversPage({
                           <Pencil aria-hidden="true" size={16} />
                         </button>
                         <button
-                          aria-label={`Delete ${leftover.name}`}
+                          aria-label={t('inventory.leftovers.delete', {
+                            name: leftover.name,
+                          })}
                           className="btn btn-sm btn-secondary-neutral"
                           type="button"
                           onClick={() => {
                             if (
-                              window.confirm(`Delete "${leftover.name}"?`)
+                              window.confirm(
+                                t('inventory.leftovers.confirmDelete', {
+                                  name: leftover.name,
+                                })
+                              )
                             ) {
                               void onDelete(leftover.id);
                             }
@@ -352,15 +416,15 @@ export function LeftoversPage({
                     {leftovers.some(
                       (leftover) => leftover.storage === storageArea
                     )
-                      ? 'No matching leftovers'
-                      : 'No leftovers here'}
+                      ? t('inventory.leftovers.noMatches')
+                      : t('inventory.leftovers.empty')}
                   </h3>
                   <p>
                     {leftovers.some(
                       (leftover) => leftover.storage === storageArea
                     )
-                      ? 'Try a different dish, storage area, unit, or container.'
-                      : 'Add a prepared dish when you store it.'}
+                      ? t('inventory.leftovers.noMatchesHelp')
+                      : t('inventory.leftovers.emptyHelp')}
                   </p>
                 </div>
               )}
@@ -381,37 +445,41 @@ export function LeftoversPage({
         <form onSubmit={submit}>
           <div>
             <h2 id="leftover-editor-title">
-              {editing ? 'Edit leftovers' : 'Add leftovers'}
+              {editing
+                ? t('inventory.leftovers.editTitle')
+                : t('inventory.leftovers.addTitle')}
             </h2>
-            <p>Record the prepared dish, storage location, and amount.</p>
+            <p>{t('inventory.leftovers.dialogDescription')}</p>
           </div>
           <label>
-            Dish name
+            {t('inventory.leftovers.dishName')}
             <input
               autoFocus
               required
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
-              placeholder="e.g. Vegetable curry"
+              placeholder={t('inventory.leftovers.dishNamePlaceholder')}
             />
           </label>
           <label>
-            Stored in
+            {t('inventory.leftovers.storedIn')}
             <select
               value={storage}
               onChange={(event) =>
                 setStorage(event.currentTarget.value as LeftoverStorage)
               }
             >
-              <option value="fridge">Fridge</option>
-              <option value="freezer">Freezer</option>
+              <option value="fridge">{t('inventory.leftovers.fridge')}</option>
+              <option value="freezer">
+                {t('inventory.leftovers.freezer')}
+              </option>
             </select>
           </label>
           <label>
-            Preview image URL
+            {t('inventory.leftovers.imageUrl')}
             <input
               inputMode="url"
-              placeholder="https://example.com/dish.jpg"
+              placeholder={t('inventory.leftovers.imageUrlPlaceholder')}
               type="url"
               value={imageUrl}
               onChange={(event) => setImageUrl(event.currentTarget.value)}
@@ -419,7 +487,7 @@ export function LeftoversPage({
           </label>
           <div className={styles.quantityFields}>
             <label>
-              Quantity
+              {t('inventory.leftovers.quantity')}
               <input
                 min="0.01"
                 required
@@ -430,14 +498,14 @@ export function LeftoversPage({
               />
             </label>
             <label>
-              Unit
+              {t('inventory.leftovers.unit')}
               <select
                 value={unit}
                 onChange={(event) => setUnit(event.currentTarget.value)}
               >
                 {quantityUnits.map((quantityUnit) => (
                   <option key={quantityUnit} value={quantityUnit}>
-                    {quantityUnit}
+                    {t(`inventory.leftovers.unitOptions.${quantityUnit}`)}
                   </option>
                 ))}
               </select>
@@ -445,7 +513,7 @@ export function LeftoversPage({
           </div>
           <div className={styles.quantityFields}>
             <label>
-              Cooked on
+              {t('inventory.leftovers.cookedOn')}
               <input
                 max={eatBy}
                 required
@@ -455,7 +523,7 @@ export function LeftoversPage({
               />
             </label>
             <label>
-              Eat by
+              {t('inventory.leftovers.eatBy')}
               <input
                 min={cookedOn}
                 required
@@ -472,28 +540,29 @@ export function LeftoversPage({
             />
           ) : null}
           <label>
-            Container
+            {t('inventory.leftovers.containerLabel')}
             <select
               value={containerToolId}
               onChange={(event) =>
                 setContainerToolId(event.currentTarget.value)
               }
             >
-              <option value="">No container selected</option>
+              <option value="">{t('inventory.leftovers.noContainer')}</option>
               {containers.map((container) => (
-                <option key={container.id} value={container.id}>
-                  {container.name}
+                <option key={container.id} translate="no" value={container.id}>
                   {typeof container.capacity === 'number'
-                    ? ` - ${container.capacity} ${container.capacityUnit}`
-                    : ''}
+                    ? t('inventory.leftovers.containerOption', {
+                        name: container.name,
+                        capacity: container.capacity,
+                        unit: unitLabel(container.capacityUnit ?? '', t),
+                      })
+                    : container.name}
                 </option>
               ))}
             </select>
           </label>
           {containers.length === 0 ? (
-            <p>
-              Mark a Containers-category tool as owned to assign it here.
-            </p>
+            <p>{t('inventory.leftovers.noContainersHelp')}</p>
           ) : null}
           {error ? (
             <p className={styles.error} role="alert">
@@ -506,10 +575,18 @@ export function LeftoversPage({
               type="button"
               onClick={() => dialog.current?.close()}
             >
-              Cancel
+              {t('inventory.actions.cancel')}
             </button>
-            <button className="btn btn-sm btn-primary-neutral" disabled={saving} type="submit">
-              {saving ? 'Saving...' : editing ? 'Update' : 'Add leftovers'}
+            <button
+              className="btn btn-sm btn-primary-neutral"
+              disabled={saving}
+              type="submit"
+            >
+              {saving
+                ? t('inventory.actions.saving')
+                : editing
+                  ? t('inventory.leftovers.update')
+                  : t('inventory.leftovers.addTitle')}
             </button>
           </div>
         </form>

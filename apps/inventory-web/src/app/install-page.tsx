@@ -1,4 +1,5 @@
 import { PageHeader } from '@inventory/ui';
+import { Trans, useTranslation } from 'react-i18next';
 import type { InstallAppViewModel } from './install-app';
 
 /**
@@ -10,50 +11,42 @@ export function InstallAction({
 }: {
   installApp: InstallAppViewModel;
 }) {
+  const { t } = useTranslation();
+  const strong = { strong: <strong /> };
   switch (installApp.status) {
     case 'installed':
-      return <p role="status">Inventory is installed on this device.</p>;
+      return <p role="status">{t('app.install.installed')}</p>;
     case 'installing':
-      return (
-        <p role="status">
-          Installation requested. Inventory will confirm when it is installed.
-        </p>
-      );
+      return <p role="status">{t('app.install.installing')}</p>;
     case 'prompt-available':
       return (
         <>
-          <p>
-            Install Inventory in its own window for quick access from your
-            taskbar or Dock.
-          </p>
+          <p>{t('app.install.promptDescription')}</p>
           <button
             className="btn btn-sm btn-primary-neutral"
             type="button"
             onClick={() => void installApp.promptInstall()}
           >
-            Install Inventory
+            {t('app.install.installButton')}
           </button>
         </>
       );
     case 'ios-manual':
       return (
         <p>
-          In Safari, tap <strong>Share</strong>, then{' '}
-          <strong>Add to Home Screen</strong>.
+          <Trans i18nKey="app.install.iosManual" components={strong} />
         </p>
       );
     case 'mac-safari-manual':
       return (
         <p>
-          In Safari, choose <strong>File</strong>, then{' '}
-          <strong>Add to Dock</strong>.
+          <Trans i18nKey="app.install.macSafariManual" components={strong} />
         </p>
       );
     case 'browser-manual':
       return (
         <p>
-          Open your browser menu and choose <strong>Install Inventory</strong>{' '}
-          or <strong>Add to Home Screen</strong>.
+          <Trans i18nKey="app.install.browserManual" components={strong} />
         </p>
       );
   }
@@ -68,54 +61,49 @@ export function InstallPage({
 }: {
   installApp: InstallAppViewModel;
 }) {
+  const { t } = useTranslation();
+  const strong = { strong: <strong /> };
   return (
     <>
       <PageHeader
-        eyebrow="Use it anywhere"
-        title="Install Inventory"
-        description="Keep using Inventory on the web, or install it for quicker access in its own window."
+        eyebrow={t('app.install.eyebrow')}
+        title={t('app.install.title')}
+        description={t('app.install.description')}
       />
 
       <section
         className="wm-card settings-card"
         aria-labelledby="install-status"
       >
-        <h2 id="install-status">Install on this device</h2>
+        <h2 id="install-status">{t('app.install.statusHeading')}</h2>
         <InstallAction installApp={installApp} />
       </section>
 
       <div className="install-platform-grid">
         <section className="wm-card">
-          <h2>Windows</h2>
+          <h2>{t('app.install.platforms.windowsHeading')}</h2>
           <p>
-            Open Inventory in Microsoft Edge or Google Chrome, then use{' '}
-            <strong>Install Inventory</strong> on this page or in the browser
-            menu. You can pin the installed app to the taskbar.
+            <Trans
+              i18nKey="app.install.platforms.windows"
+              components={strong}
+            />
           </p>
         </section>
         <section className="wm-card">
-          <h2>macOS</h2>
+          <h2>{t('app.install.platforms.macosHeading')}</h2>
           <p>
-            In Safari, choose <strong>File &gt; Add to Dock</strong>. In Chrome
-            or Edge, choose <strong>Install Inventory</strong> from the browser
-            menu.
+            <Trans i18nKey="app.install.platforms.macos" components={strong} />
           </p>
         </section>
         <section className="wm-card">
-          <h2>iPhone and iPad</h2>
+          <h2>{t('app.install.platforms.iosHeading')}</h2>
           <p>
-            Open Inventory in Safari, tap <strong>Share</strong>, then tap{' '}
-            <strong>Add to Home Screen</strong>. Inventory will launch from its
-            own home-screen icon.
+            <Trans i18nKey="app.install.platforms.ios" components={strong} />
           </p>
         </section>
       </div>
 
-      <p className="install-data-note">
-        Inventory is local-first. Data saved without account sync belongs to
-        this browser or installed app and can be removed by clearing its site
-        data.
-      </p>
+      <p className="install-data-note">{t('app.install.dataNote')}</p>
     </>
   );
 }

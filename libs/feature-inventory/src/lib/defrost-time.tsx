@@ -1,4 +1,6 @@
 import { normalizeName } from '@inventory/domain';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 
 /** Props for {@link DefrostTimeField}. */
 interface DefrostTimeFieldProps {
@@ -17,34 +19,40 @@ export function requiresDefrost(storageLocation: string): boolean {
 }
 
 /**
- * Formats a defrost time for display, such as `45 min`, `2 hr` or
- * `1 hr 30 min`.
+ * Formats a defrost time for display in the active language, such as
+ * `45 min`, `2 hr` or `1 hr 30 min` in English.
  *
  * @param minutes - The defrost time in minutes, or `null` when none is set.
+ * @param t - The translate function from `useTranslation()`, without a key
+ * prefix.
  * @returns The formatted time, or `Not set` when `minutes` is `null`.
  */
-export function formatDefrostTime(minutes: number | null): string {
+export function formatDefrostTime(
+  minutes: number | null,
+  t: TFunction
+): string {
   if (minutes === null) {
-    return 'Not set';
+    return t('inventory.defrost.notSet');
   }
   if (minutes < 60) {
-    return `${minutes} min`;
+    return t('inventory.defrost.minutes', { minutes });
   }
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
   return remainingMinutes === 0
-    ? `${hours} hr`
-    : `${hours} hr ${remainingMinutes} min`;
+    ? t('inventory.defrost.hours', { hours })
+    : t('inventory.defrost.hoursAndMinutes', {
+        hours,
+        minutes: remainingMinutes,
+      });
 }
 
 /** Lets the user enter the required defrost time in whole minutes. */
-export function DefrostTimeField({
-  value,
-  onChange,
-}: DefrostTimeFieldProps) {
+export function DefrostTimeField({ value, onChange }: DefrostTimeFieldProps) {
+  const { t } = useTranslation();
   return (
     <label>
-      Defrost time required (minutes)
+      {t('inventory.defrost.field')}
       <input
         min="1"
         required

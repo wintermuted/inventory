@@ -1,4 +1,5 @@
 import type {
+  ContractValidationError,
   LocalMutation,
   MutationAcknowledgement,
   RemoteRecord,
@@ -466,12 +467,12 @@ function canonicalStringify(value: unknown): string {
  * Checks that every ID referenced by a non-deleted record points to another
  * non-deleted record, such as a recipe's ingredients, tools and books.
  *
- * @returns A message for each missing reference, without duplicates, or an
- * empty array if all references resolve.
+ * @returns A `missing_reference` problem for each missing reference, without
+ * duplicates, or an empty array if all references resolve.
  */
 export function validateAccountRecordReferences(
   records: RemoteRecord[]
-): string[] {
+): ContractValidationError[] {
   const current = new Map(
     records
       .filter((record) => !record.deleted)
@@ -479,7 +480,7 @@ export function validateAccountRecordReferences(
   );
   const has = (entityType: SyncEntityType, entityId: string): boolean =>
     current.has(recordKey(entityType, entityId));
-  const errors: string[] = [];
+  const errors = new Map<string, ContractValidationError>();
   const requireReference = (
     owner: RemoteRecord,
     entityType: SyncEntityType,
@@ -487,9 +488,12 @@ export function validateAccountRecordReferences(
     field: string
   ): void => {
     if (!has(entityType, entityId)) {
-      errors.push(
-        `${owner.entityType} ${owner.entityId} ${field} references missing ${entityType} ${entityId}`
-      );
+      const error: ContractValidationError = {
+        code: 'missing_reference',
+        path: `${owner.entityType}:${owner.entityId}.${field}`,
+        expected: `${entityType}:${entityId}`,
+      };
+      errors.set(`${error.path} ${String(error.expected)}`, error);
     }
   };
 
@@ -564,5 +568,5 @@ export function validateAccountRecordReferences(
         break;
     }
   }
-  return [...new Set(errors)];
+  return [...errors.values()];
 }
