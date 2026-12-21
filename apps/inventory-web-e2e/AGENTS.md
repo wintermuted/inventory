@@ -20,9 +20,10 @@ Two browser projects are configured: `chromium` (desktop) runs every spec except
 ## Structure
 
 ```text
-playwright.config.ts   Base URL, preview server, tracing, and browser projects
-src/inventory.spec.ts  Critical inventory, recipe, meal-plan, and layout flows
-src/mobile-ux.spec.ts  Mobile navigation, layout, dialog, and touch-target flows
+playwright.config.ts       Base URL, preview server, tracing, and browser projects
+src/accessibility.spec.ts  axe WCAG 2.2 AA scans of every page in every theme
+src/inventory.spec.ts      Critical inventory, recipe, meal-plan, and layout flows
+src/mobile-ux.spec.ts      Mobile navigation, layout, dialog, and touch-target flows
 ```
 
 ## Test Conventions
@@ -45,13 +46,13 @@ src/mobile-ux.spec.ts  Mobile navigation, layout, dialog, and touch-target flows
 
 ## Change Checklist
 
-| Product change               | E2E expectation                                                          |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| New or changed route         | Navigate through the user-visible entry point and assert the destination |
-| Inventory or recipe mutation | Assert the persisted result after the app refreshes                      |
-| Navigation badge or summary  | Assert both the source data change and visible aggregate                 |
-| Responsive layout            | Exercise relevant desktop and mobile viewport sizes                      |
-| PWA base-path behavior       | Test through `BASE_URL` or the deployment preview as appropriate         |
+| Product change               | E2E expectation                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| New or changed route         | Navigate through the user-visible entry point and assert the destination; add the page to `src/accessibility.spec.ts` |
+| Inventory or recipe mutation | Assert the persisted result after the app refreshes                                                                   |
+| Navigation badge or summary  | Assert both the source data change and visible aggregate                                                              |
+| Responsive layout            | Exercise relevant desktop and mobile viewport sizes                                                                   |
+| PWA base-path behavior       | Test through `BASE_URL` or the deployment preview as appropriate                                                      |
 
 ## Boundaries
 

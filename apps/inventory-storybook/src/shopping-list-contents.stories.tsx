@@ -53,7 +53,7 @@ export const AddedIngredient: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole('button', {
-        name: 'Set purchase quantity for Chickpeas',
+        name: /set purchase quantity for Chickpeas$/,
       })
     );
     await expect(editQuantity).toHaveBeenCalledWith(

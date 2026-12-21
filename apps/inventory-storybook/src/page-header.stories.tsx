@@ -28,7 +28,7 @@ export const Default: Story = {};
 export const WithAction: Story = {
   args: {
     action: (
-      <button className="wm-button wm-button-primary" onClick={fn()}>
+      <button className="btn btn-sm btn-primary-neutral" onClick={fn()}>
         Add ingredient
       </button>
     ),
