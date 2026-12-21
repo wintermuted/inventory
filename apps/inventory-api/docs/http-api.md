@@ -107,7 +107,15 @@ The OpenAPI file in [openapi.yaml](./openapi.yaml) mirrors the shared sync contr
   mutations: Array<{
     mutationId: string;
     deviceId: string;
-    entityType: 'ingredient' | 'tool' | 'recipe' | 'recipeBook' | 'leftover' | 'location' | 'mealPlanEntry' | 'mealPlanCandidate';
+    entityType:
+      | 'ingredient'
+      | 'tool'
+      | 'recipe'
+      | 'recipeBook'
+      | 'leftover'
+      | 'location'
+      | 'mealPlanEntry'
+      | 'mealPlanCandidate';
     entityId: string;
     clientSequence: number;
     schemaVersion: number;

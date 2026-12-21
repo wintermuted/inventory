@@ -61,7 +61,7 @@ jobs:
             if (!result.current) core.notice('Preview head or lifecycle changed; skipping its checks and comment update.');
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.22.3
+          node-version-file: .nvmrc
           cache: npm
       - uses: actions/configure-pages@v5
       - run: npm ci

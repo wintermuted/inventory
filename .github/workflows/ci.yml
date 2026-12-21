@@ -2,13 +2,16 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
 permissions:
   actions: read
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -19,11 +22,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.22.3
+          node-version-file: .nvmrc
           cache: npm
       - name: Check lockfile registry URLs
         run: npm run lockfile:check
       - run: npm ci
+      - name: Check formatting
+        run: npm run format:check
       - name: Test Pages workflow helpers
         run: |
           node --test .github/scripts/pages-preview.spec.cjs
@@ -43,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.22.3
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -55,9 +60,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.22.3
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Check every page in the en-XA and en-Arab pseudo-locales
         run: npx nx run @inventory/inventory-web-e2e:pseudo-locale
+
+  # The one check the default branch requires. List every other job in `needs`;
+  # a skipped job still passes. It reads the results with the runner's jq, so it
+  # needs no checkout or Node setup.
+  ci:
+    name: CI
+    if: always()
+    needs: [validate, e2e, pseudo-locale]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed or be skipped
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<< "$RESULTS")"
+          if [ -n "$failed" ]; then
+            echo "$failed"
+            exit 1
+          fi

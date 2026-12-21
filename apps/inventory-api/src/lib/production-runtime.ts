@@ -51,8 +51,7 @@ export interface ProductionInventoryRuntimeDependencies {
 }
 
 /** A running production API server. */
-export interface StartedProductionInventoryServer
-  extends StartedInventoryServer {
+export interface StartedProductionInventoryServer extends StartedInventoryServer {
   /** Removes the `SIGINT` and `SIGTERM` handlers that stop the server. */
   unregisterShutdownHandlers: () => void;
 }
