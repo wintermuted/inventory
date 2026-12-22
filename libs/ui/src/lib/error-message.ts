@@ -49,13 +49,19 @@ export function useErrorMessage(): ErrorMessage {
         'code' in caught &&
         isErrorMessageCode(caught.code)
       ) {
-        const values =
+        const values: Record<string, unknown> =
           'values' in caught &&
           typeof caught.values === 'object' &&
           caught.values !== null
-            ? caught.values
+            ? { ...caught.values }
             : {};
-        return t(`ui.errors.${caught.code}`, values);
+        // Codes with plural forms have no bare key, so the typed overloads of
+        // `t` reject the key; i18next resolves `_one` and `_other` from `count`.
+        const translate = t as unknown as (
+          key: string,
+          options: Record<string, unknown>
+        ) => string;
+        return translate(`ui.errors.${caught.code}`, values);
       }
       return fallback;
     },
