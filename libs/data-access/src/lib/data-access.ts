@@ -53,7 +53,8 @@ export type InventoryPartition =
  * - `not-started`: no import has been attempted.
  * - `previewing`: an import preview is being reviewed.
  * - `confirmed`: the guest records are queued in the account's sync outbox.
- * - `complete`: the import has finished.
+ * - `complete`: the API confirmed the import. Imported records still queued
+ *   are sent by ordinary pushes.
  */
 export type SyncImportState =
   | 'not-started'
@@ -1838,8 +1839,13 @@ export async function setSyncImportState(
  * Copies every guest record into an account's inventory and queues them for
  * upload, then leaves the account partition active.
  *
- * The import state becomes `confirmed`. Does nothing if the account's import
- * is already `confirmed` or `complete`, so calling it twice is safe.
+ * The records are queued so that every prefix of the queue refers only to
+ * records earlier in it, because the API checks references after each pushed
+ * batch: ingredients, tools and locations first, then recipe books without
+ * their chapters, recipes, the books again with their chapters, leftovers and
+ * meal plans. The import state becomes `confirmed`. Does nothing if the
+ * account's import is already `confirmed` or `complete`, so calling it twice
+ * is safe.
  *
  * @throws `Error` if an account partition is active, unless it is this
  *   account's and its import is already `confirmed` or `complete`.
@@ -1874,55 +1880,34 @@ export async function confirmGuestInventoryImport(
   ) {
     return;
   }
+  const put = <K extends SyncEntityType>(
+    entityType: K,
+    record: SyncEntityPayloadMap[K]
+  ): PendingLocalMutation =>
+    ({
+      entityType,
+      entityId: record.id,
+      operation: 'put',
+      payload: record,
+    }) as PendingLocalMutation;
   const mutations: PendingLocalMutation[] = [
-    ...guestSnapshot.ingredients.map((record): PendingLocalMutation => ({
-      entityType: 'ingredient',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.tools.map((record): PendingLocalMutation => ({
-      entityType: 'tool',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.recipes.map((record): PendingLocalMutation => ({
-      entityType: 'recipe',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.recipeBooks.map((record): PendingLocalMutation => ({
-      entityType: 'recipeBook',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.leftovers.map((record): PendingLocalMutation => ({
-      entityType: 'leftover',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.locations.map((record): PendingLocalMutation => ({
-      entityType: 'location',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.mealPlanEntries.map((record): PendingLocalMutation => ({
-      entityType: 'mealPlanEntry',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
-    ...guestSnapshot.mealPlanCandidates.map((record): PendingLocalMutation => ({
-      entityType: 'mealPlanCandidate',
-      entityId: record.id,
-      operation: 'put',
-      payload: record,
-    })),
+    ...guestSnapshot.ingredients.map((record) => put('ingredient', record)),
+    ...guestSnapshot.tools.map((record) => put('tool', record)),
+    ...guestSnapshot.locations.map((record) => put('location', record)),
+    ...guestSnapshot.recipeBooks.map((record) =>
+      put('recipeBook', { ...record, chapters: [] })
+    ),
+    ...guestSnapshot.recipes.map((record) => put('recipe', record)),
+    ...guestSnapshot.recipeBooks
+      .filter((record) => record.chapters.length > 0)
+      .map((record) => put('recipeBook', record)),
+    ...guestSnapshot.leftovers.map((record) => put('leftover', record)),
+    ...guestSnapshot.mealPlanEntries.map((record) =>
+      put('mealPlanEntry', record)
+    ),
+    ...guestSnapshot.mealPlanCandidates.map((record) =>
+      put('mealPlanCandidate', record)
+    ),
   ];
   const database = await getDatabase();
   await commitLocalMutations(database, mutations, 'confirmed');

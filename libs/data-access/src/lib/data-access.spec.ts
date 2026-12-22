@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 
 import type { Ingredient, KitchenLocation } from '@inventory/domain';
-import type { RemoteRecord } from '@inventory/sync-contracts';
+import type { LocalMutation, RemoteRecord } from '@inventory/sync-contracts';
 import { openDB } from 'idb';
 import {
   acknowledgeSyncMutations,
@@ -167,6 +167,45 @@ async function reopenGuestWithStoredLeftovers(
   await database.delete('metadata', 'leftover-repair-version');
   database.close();
   await useGuestInventoryPartition();
+}
+
+/**
+ * Returns the records a queued put refers to, as `entityType:entityId`, using
+ * the relationships the API checks after each pushed batch.
+ */
+function referencesOf(mutation: LocalMutation): string[] {
+  if (mutation.operation !== 'put') {
+    return [];
+  }
+  switch (mutation.entityType) {
+    case 'recipe': {
+      const recipe = mutation.payload;
+      return [
+        ...[
+          ...recipe.requiredIngredientIds,
+          ...recipe.optionalIngredientIds,
+          ...recipe.ingredientQuantities.map(
+            ({ ingredientId }) => ingredientId
+          ),
+        ].map((id) => `ingredient:${id}`),
+        ...recipe.requiredToolIds.map((id) => `tool:${id}`),
+        ...recipe.bookIds.map((id) => `recipeBook:${id}`),
+      ];
+    }
+    case 'recipeBook':
+      return mutation.payload.chapters.flatMap((chapter) =>
+        chapter.recipeIds.map((id) => `recipe:${id}`)
+      );
+    case 'leftover':
+      return mutation.payload.containerToolId
+        ? [`tool:${mutation.payload.containerToolId}`]
+        : [];
+    case 'mealPlanEntry':
+    case 'mealPlanCandidate':
+      return [`${mutation.payload.itemType}:${mutation.payload.itemId}`];
+    default:
+      return [];
+  }
 }
 
 describe('data access contract', () => {
@@ -409,7 +448,9 @@ describe('data access contract', () => {
       Object.values(guestSnapshot).reduce(
         (total, records) => total + records.length,
         0
-      )
+      ) +
+        guestSnapshot.recipeBooks.filter((book) => book.chapters.length > 0)
+          .length
     );
     expect(await readSyncOutbox(1_000)).toEqual(firstOutbox);
     expect(await getSyncMetadata()).toMatchObject({
@@ -418,6 +459,35 @@ describe('data access contract', () => {
     });
 
     await useGuestInventoryPartition();
+    expect(await loadInventory()).toEqual(guestSnapshot);
+  });
+
+  it('queues an import so every prefix refers only to records before it', async () => {
+    await resetInventory();
+    const guestSnapshot = await loadInventory();
+
+    await confirmGuestInventoryImport(
+      `account-${crypto.randomUUID()}`,
+      'device-import-order'
+    );
+    const queued = await readSyncOutbox(1_000);
+    const sent = new Set<string>();
+    const unresolved: string[] = [];
+    for (const mutation of queued) {
+      for (const reference of referencesOf(mutation)) {
+        if (!sent.has(reference)) {
+          unresolved.push(
+            `${mutation.entityType}:${mutation.entityId} -> ${reference}`
+          );
+        }
+      }
+      sent.add(`${mutation.entityType}:${mutation.entityId}`);
+    }
+
+    expect(
+      guestSnapshot.recipes.some((recipe) => recipe.bookIds.length > 0)
+    ).toBe(true);
+    expect(unresolved).toEqual([]);
     expect(await loadInventory()).toEqual(guestSnapshot);
   });
 
