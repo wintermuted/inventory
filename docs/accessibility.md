@@ -14,11 +14,18 @@ go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
 
 Three automated checks run in CI. Each one fails the build on any finding.
 
-| Check             | What it covers                                                                                                                                                                                                                                                                            | Where                                                                                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static lint       | 27 `jsx-a11y` rules at `error` in every linted project, such as missing labels, alt text, invalid ARIA and click handlers without keyboard support.                                                                                                                                       | [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                            |
-| Storybook stories | The Storybook a11y addon runs axe after every story renders. `parameters.a11y.test` is `error`, and a Playwright test opens every story and fails if the addon reports a violation or the story fails to render.                                                                          | [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx), [`tests/accessibility.spec.ts`](../apps/inventory-storybook/tests/accessibility.spec.ts) |
-| Page scans        | `@axe-core/playwright` scans every route with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page is scanned in all 10 themes (light and dark, each with the Neutral, Herb, Citrus, Tomato and Oat flavors) and at 320 CSS pixels wide. The open mobile menu is scanned in all 10 themes. | [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)                                                                                |
+| Check             | What it covers                                                                                                                                                                                                                                                                                                                                                                                 | Where                                                                                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint       | 27 `jsx-a11y` rules at `error` in every linted project, such as missing labels, alt text, invalid ARIA and click handlers without keyboard support.                                                                                                                                                                                                                                            | [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                                                      |
+| Storybook stories | The Storybook a11y addon runs axe after every story renders. `parameters.a11y.test` is `error`, and a Playwright test opens every story and fails if the addon reports a violation or the story fails to render. A second test switches each story through all 10 themes on desktop and checks every one. The pseudo-locale test fails on the addon's violations in `en-XA` and `en-Arab` too. | [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx), [`tests/accessibility.spec.ts`](../apps/inventory-storybook/tests/accessibility.spec.ts), [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts) |
+| Page scans        | `@axe-core/playwright` scans every route with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page is scanned in all 10 themes (light and dark, each with the Neutral, Herb, Citrus, Tomato and Oat flavors) and at 320 CSS pixels wide. The open mobile menu, and the interactive states below, are scanned in all 10 themes.                                                                  | [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)                                                                                                                                                                          |
+
+The interactive states are every dialog and popover once it's open, the
+global search typeahead with results, validation errors from the ingredient
+quantity, location and recipe forms, and pages after a saved quantity or
+ingredient edit. Each state opens from a fresh browser with the color scheme
+saved, then switches flavor on `<html>`, because an open modal makes the
+footer's flavor buttons inert.
 
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
@@ -77,14 +84,15 @@ a person:
 
 ## Known gaps
 
-- The page scans check each page as it first loads. They don't open dialogs,
-  popovers, the search typeahead or form validation errors, and they don't
-  check pages after edits. Only the open mobile menu is scanned in an open
-  state.
+- Validation the browser handles itself, such as a missing required field or
+  a number below its `min`, shows a native message the scans can't see. The
+  scans reach only the errors the app renders.
+- The interactive states are scanned at desktop width only, not at 320 CSS
+  pixels.
 - The page scans run only the WCAG rules, not axe's best-practice rules such as
   `region` and `heading-order`.
-- The Storybook check runs each story in the default light Neutral theme only,
-  and uses the addon's defaults, which turn off the `region` rule because
+- The Storybook theme check runs at desktop size only, and both Storybook
+  checks use the addon's defaults, which turn off the `region` rule because
   stories render outside the app's landmarks.
 - The static lint checks only JSX. It can't see props passed through wrapper
   components unless the wrappers are mapped in `settings.jsx-a11y`.
