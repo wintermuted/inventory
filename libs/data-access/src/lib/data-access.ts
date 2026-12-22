@@ -3,6 +3,7 @@ import {
   Ingredient,
   InventorySnapshot,
   IngredientUpdateDraft,
+  InventoryError,
   KitchenLocation,
   KitchenLocationDraft,
   Leftover,
@@ -2806,18 +2807,29 @@ export async function loadInventory(): Promise<InventorySnapshot> {
   };
 }
 
+/** The English names of the date fields, for developer error messages. */
+const dateFieldLabels = {
+  mealPlanDateInvalid: 'Meal plan date',
+  cookedOnInvalid: 'Cooked date',
+  eatByInvalid: 'Eat-by date',
+} as const;
+
 /**
  * Checks that a date is a real calendar date in `YYYY-MM-DD` format.
  *
  * @param date - The date to check.
- * @param label - The name of the field in error messages. Defaults to
- *   `Meal plan date`.
- * @throws `Error` if `date` is not in `YYYY-MM-DD` format.
- * @throws `Error` if `date` is not a real date, such as `2024-02-30`.
+ * @param code - The error code for the field. Defaults to
+ *   `mealPlanDateInvalid`.
+ * @throws `InventoryError` if `date` is not in `YYYY-MM-DD` format, or is not
+ *   a real date, such as `2024-02-30`.
  */
-function validateDateOnly(date: string, label = 'Meal plan date'): void {
+function validateDateOnly(
+  date: string,
+  code: keyof typeof dateFieldLabels = 'mealPlanDateInvalid'
+): void {
+  const label = dateFieldLabels[code];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    throw new Error(`${label} must use YYYY-MM-DD format.`);
+    throw new InventoryError(code, `${label} must use YYYY-MM-DD format.`);
   }
   const parsedDate = new Date(`${date}T00:00:00`);
   const [year, month, day] = date.split('-').map(Number);
@@ -2827,14 +2839,14 @@ function validateDateOnly(date: string, label = 'Meal plan date'): void {
     parsedDate.getMonth() + 1 !== month ||
     parsedDate.getDate() !== day
   ) {
-    throw new Error(`${label} is invalid.`);
+    throw new InventoryError(code, `${label} is invalid.`);
   }
 }
 
 /**
  * Returns a leftover portion count after checking that it is positive.
  *
- * @throws `Error` if `portionQuantity` is missing, not finite, or not above
+ * @throws `InventoryError` if `portionQuantity` is missing, not finite, or not above
  *   zero.
  */
 function validatePortionQuantity(portionQuantity: number | undefined): number {
@@ -2843,7 +2855,10 @@ function validatePortionQuantity(portionQuantity: number | undefined): number {
     !Number.isFinite(portionQuantity) ||
     portionQuantity <= 0
   ) {
-    throw new Error('Leftover portions must be greater than zero.');
+    throw new InventoryError(
+      'leftoverPortionsInvalid',
+      'Leftover portions must be greater than zero.'
+    );
   }
   return portionQuantity;
 }
@@ -2858,7 +2873,7 @@ function validatePortionQuantity(portionQuantity: number | undefined): number {
  *   existing allocations still fit.
  * @param excludedCandidateId - A candidate whose allocation isn't counted,
  *   such as the one being scheduled. Defaults to counting every candidate.
- * @throws `Error` if the allocation would exceed the leftover's quantity.
+ * @throws `InventoryError` if the allocation would exceed the leftover's quantity.
  */
 async function validateLeftoverAllocation(
   database: IDBPDatabase<InventoryDatabase>,
@@ -2888,10 +2903,11 @@ async function validateLeftoverAllocation(
       0
     );
   if (allocatedQuantity + portionQuantity > leftover.quantity) {
-    throw new Error(
-      `Only ${Math.max(leftover.quantity - allocatedQuantity, 0)} ${
-        leftover.unit
-      } remain unallocated.`
+    const remaining = Math.max(leftover.quantity - allocatedQuantity, 0);
+    throw new InventoryError(
+      'leftoverPortionsUnavailable',
+      `Only ${remaining} ${leftover.unit} remain unallocated.`,
+      { count: remaining }
     );
   }
 }
@@ -2907,9 +2923,9 @@ async function validateLeftoverAllocation(
  *   for ingredients.
  * @param portionQuantity - The leftover portions to allocate. Required for
  *   leftovers and ignored otherwise.
- * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
- * @throws `Error` if the item doesn't exist.
- * @throws `Error` if a leftover's `portionQuantity` is missing or not
+ * @throws `InventoryError` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `InventoryError` if the item doesn't exist.
+ * @throws `InventoryError` if a leftover's `portionQuantity` is missing or not
  *   positive, or more than its unallocated portions.
  */
 export async function addMealPlanEntry(
@@ -2928,13 +2944,11 @@ export async function addMealPlanEntry(
         ? await database.get('leftovers', itemId)
         : await database.get('ingredients', itemId);
   if (!item) {
-    throw new Error(
-      itemType === 'recipe'
-        ? 'Recipe not found.'
-        : itemType === 'leftover'
-          ? 'Leftover not found.'
-          : 'Ingredient not found.'
-    );
+    throw itemType === 'recipe'
+      ? new InventoryError('recipeNotFound', 'Recipe not found.')
+      : itemType === 'leftover'
+        ? new InventoryError('leftoverNotFound', 'Leftover not found.')
+        : new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
   const id = createId('meal-plan');
   const createdAt = now();
@@ -3010,9 +3024,9 @@ export async function addMealPlanEntry(
  * @param purchaseQuantity - The amount to buy, or `null` to clear it.
  * @param purchaseUnit - The unit of `purchaseQuantity`, or `null` to clear
  *   it. Surrounding whitespace is trimmed and a blank unit counts as `null`.
- * @throws `Error` if the entry doesn't exist or isn't a shopping list item.
- * @throws `Error` if `purchaseQuantity` is not a positive number.
- * @throws `Error` if only one of the quantity and unit is set.
+ * @throws `InventoryError` if the entry doesn't exist or isn't a shopping list item.
+ * @throws `InventoryError` if `purchaseQuantity` is not a positive number.
+ * @throws `InventoryError` if only one of the quantity and unit is set.
  */
 export async function setShoppingListItemQuantity(
   id: string,
@@ -3022,20 +3036,29 @@ export async function setShoppingListItemQuantity(
   const database = await getDatabase();
   const entry = await database.get('mealPlanEntries', id);
   if (!entry || entry.itemType !== 'ingredient') {
-    throw new Error('Shopping list ingredient not found.');
+    throw new InventoryError(
+      'ingredientNotFound',
+      'Shopping list ingredient not found.'
+    );
   }
   if (
     purchaseQuantity !== null &&
     (!Number.isFinite(purchaseQuantity) || purchaseQuantity <= 0)
   ) {
-    throw new Error('Purchase quantity must be greater than zero.');
+    throw new InventoryError(
+      'purchaseQuantityInvalid',
+      'Purchase quantity must be greater than zero.'
+    );
   }
   const normalizedUnit = purchaseUnit?.trim() || null;
   if (
     (purchaseQuantity === null && normalizedUnit !== null) ||
     (purchaseQuantity !== null && normalizedUnit === null)
   ) {
-    throw new Error('Purchase quantity and unit must be provided together.');
+    throw new InventoryError(
+      'purchaseUnitMismatch',
+      'Purchase quantity and unit must be provided together.'
+    );
   }
   const updatedEntry: MealPlanEntry = {
     ...entry,
@@ -3075,8 +3098,8 @@ export async function deleteMealPlanEntry(id: string): Promise<void> {
  * @param id - The ID of the planned meal.
  * @param date - The new date, in `YYYY-MM-DD` format.
  * @param mealTime - The new meal time.
- * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
- * @throws `Error` if the planned meal doesn't exist or is a shopping list
+ * @throws `InventoryError` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `InventoryError` if the planned meal doesn't exist or is a shopping list
  *   item.
  */
 export async function moveMealPlanEntry(
@@ -3088,7 +3111,10 @@ export async function moveMealPlanEntry(
   const database = await getDatabase();
   const entry = await database.get('mealPlanEntries', id);
   if (!entry || entry.itemType === 'ingredient') {
-    throw new Error('Planned meal not found.');
+    throw new InventoryError(
+      'mealPlanEntryNotFound',
+      'Planned meal not found.'
+    );
   }
   const updatedEntry = { ...entry, date, mealTime };
   await commitLocalMutations(database, [
@@ -3106,7 +3132,7 @@ export async function moveMealPlanEntry(
  * saves it to IndexedDB. Leftover candidates start with no portions
  * allocated.
  *
- * @throws `Error` if the recipe or leftover doesn't exist.
+ * @throws `InventoryError` if the recipe or leftover doesn't exist.
  */
 export async function addMealPlanCandidate(
   itemType: MealPlanCandidate['itemType'],
@@ -3118,9 +3144,9 @@ export async function addMealPlanCandidate(
       ? await database.get('recipes', itemId)
       : await database.get('leftovers', itemId);
   if (!item) {
-    throw new Error(
-      itemType === 'recipe' ? 'Recipe not found.' : 'Leftover not found.'
-    );
+    throw itemType === 'recipe'
+      ? new InventoryError('recipeNotFound', 'Recipe not found.')
+      : new InventoryError('leftoverNotFound', 'Leftover not found.');
   }
   const candidateId = createId('meal-plan');
   const createdAt = now();
@@ -3158,9 +3184,9 @@ export async function addMealPlanCandidate(
  * @param mealTime - The meal to plan it for.
  * @param portionQuantity - The leftover portions to allocate. Required for
  *   leftovers and ignored for recipes.
- * @throws `Error` if `date` is not a valid `YYYY-MM-DD` date.
- * @throws `Error` if the candidate or its leftover doesn't exist.
- * @throws `Error` if a leftover's `portionQuantity` is missing or not
+ * @throws `InventoryError` if `date` is not a valid `YYYY-MM-DD` date.
+ * @throws `InventoryError` if the candidate or its leftover doesn't exist.
+ * @throws `InventoryError` if a leftover's `portionQuantity` is missing or not
  *   positive, or more than its unallocated portions.
  */
 export async function scheduleMealPlanCandidate(
@@ -3173,7 +3199,10 @@ export async function scheduleMealPlanCandidate(
   const database = await getDatabase();
   const candidate = await database.get('mealPlanCandidates', id);
   if (!candidate) {
-    throw new Error('Meal plan candidate not found.');
+    throw new InventoryError(
+      'mealPlanCandidateNotFound',
+      'Meal plan candidate not found.'
+    );
   }
   const scheduledEntry: MealPlanEntry =
     candidate.itemType === 'leftover'
@@ -3191,7 +3220,7 @@ export async function scheduleMealPlanCandidate(
   if (candidate.itemType === 'leftover') {
     const leftover = await database.get('leftovers', candidate.itemId);
     if (!leftover) {
-      throw new Error('Leftover not found.');
+      throw new InventoryError('leftoverNotFound', 'Leftover not found.');
     }
     await validateLeftoverAllocation(
       database,
@@ -3222,14 +3251,17 @@ export async function scheduleMealPlanCandidate(
  * Turns a planned meal back into an unscheduled candidate, keeping its ID and
  * any leftover portions, in one IndexedDB transaction.
  *
- * @throws `Error` if the planned meal doesn't exist or is a shopping list
+ * @throws `InventoryError` if the planned meal doesn't exist or is a shopping list
  *   item.
  */
 export async function moveMealPlanEntryToCandidates(id: string): Promise<void> {
   const database = await getDatabase();
   const entry = await database.get('mealPlanEntries', id);
   if (!entry || entry.itemType === 'ingredient') {
-    throw new Error('Planned meal not found.');
+    throw new InventoryError(
+      'mealPlanEntryNotFound',
+      'Planned meal not found.'
+    );
   }
   const candidate: MealPlanCandidate =
     entry.itemType === 'leftover'
@@ -3285,7 +3317,7 @@ export async function deleteMealPlanCandidate(id: string): Promise<void> {
  * Deletes the leftover's planned meals and clears the portions of its
  * candidates, which stay in the candidate list.
  *
- * @throws `Error` if the leftover doesn't exist.
+ * @throws `InventoryError` if the leftover doesn't exist.
  */
 export async function resetLeftoverMealPlanAllocations(
   leftoverId: string
@@ -3293,7 +3325,7 @@ export async function resetLeftoverMealPlanAllocations(
   const database = await getDatabase();
   const leftover = await database.get('leftovers', leftoverId);
   if (!leftover) {
-    throw new Error('Leftover not found.');
+    throw new InventoryError('leftoverNotFound', 'Leftover not found.');
   }
   const [entries, candidates] = await Promise.all([
     database.getAll('mealPlanEntries'),
@@ -3375,8 +3407,8 @@ async function ensureLocation(
  * HTTPS URL.
  *
  * @returns The trimmed URL, or `null` if `imageUrl` is `null` or blank.
- * @throws `Error` if the URL doesn't use HTTP or HTTPS.
- * @throws `Error` if the value is not a valid URL.
+ * @throws `InventoryError` if the URL doesn't use HTTP or HTTPS.
+ * @throws `InventoryError` if the value is not a valid URL.
  */
 function validateImageUrl(imageUrl: string | null): string | null {
   const value = imageUrl?.trim();
@@ -3386,7 +3418,10 @@ function validateImageUrl(imageUrl: string | null): string | null {
   try {
     const parsedUrl = new URL(value);
     if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-      throw new Error('Preview image URL must use HTTP or HTTPS.');
+      throw new InventoryError(
+        'imageUrlProtocol',
+        'Preview image URL must use HTTP or HTTPS.'
+      );
     }
   } catch (caught) {
     if (
@@ -3395,7 +3430,10 @@ function validateImageUrl(imageUrl: string | null): string | null {
     ) {
       throw caught;
     }
-    throw new Error('Preview image URL must be a valid URL.');
+    throw new InventoryError(
+      'imageUrlInvalid',
+      'Preview image URL must be a valid URL.'
+    );
   }
   return value;
 }
@@ -3418,10 +3456,10 @@ function validateImageUrl(imageUrl: string | null): string | null {
  * @param remainingQuantity - The quantity left, from zero to `quantity`.
  * @param defrostTimeMinutes - The defrost time, in minutes. Required and
  *   positive when the location is `Freezer`; otherwise stored as `null`.
- * @throws `Error` if the name is blank or already used.
- * @throws `Error` if the quantities or unit are invalid.
- * @throws `Error` if a freezer item has no positive defrost time.
- * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the name is blank or already used.
+ * @throws `InventoryError` if the quantities or unit are invalid.
+ * @throws `InventoryError` if a freezer item has no positive defrost time.
+ * @throws `InventoryError` if `imageUrl` is not a valid HTTP or HTTPS URL.
  */
 export async function addIngredient(
   name: string,
@@ -3438,7 +3476,10 @@ export async function addIngredient(
   const database = await getDatabase();
   const normalizedName = normalizeName(name);
   if (!normalizedName) {
-    throw new Error('Ingredient name is required.');
+    throw new InventoryError(
+      'ingredientNameRequired',
+      'Ingredient name is required.'
+    );
   }
   if (
     await database.getFromIndex(
@@ -3447,7 +3488,10 @@ export async function addIngredient(
       normalizedName
     )
   ) {
-    throw new Error('An ingredient with this name already exists.');
+    throw new InventoryError(
+      'ingredientNameTaken',
+      'An ingredient with this name already exists.'
+    );
   }
   validateQuantity(quantity, remainingQuantity, quantityUnit);
   const resolvedLocation = await ensureLocation(database, location);
@@ -3489,9 +3533,9 @@ export async function addIngredient(
 /**
  * Checks an ingredient's total and remaining quantities and their unit.
  *
- * @throws `Error` if either quantity is negative or not finite.
- * @throws `Error` if `remainingQuantity` is more than `quantity`.
- * @throws `Error` if `quantityUnit` is blank.
+ * @throws `InventoryError` if either quantity is negative or not finite.
+ * @throws `InventoryError` if `remainingQuantity` is more than `quantity`.
+ * @throws `InventoryError` if `quantityUnit` is blank.
  */
 function validateQuantity(
   quantity: number,
@@ -3499,16 +3543,28 @@ function validateQuantity(
   quantityUnit: string
 ): void {
   if (!Number.isFinite(quantity) || quantity < 0) {
-    throw new Error('Quantity must be zero or greater.');
+    throw new InventoryError(
+      'quantityNegative',
+      'Quantity must be zero or greater.'
+    );
   }
   if (!Number.isFinite(remainingQuantity) || remainingQuantity < 0) {
-    throw new Error('Quantity remaining must be zero or greater.');
+    throw new InventoryError(
+      'remainingQuantityNegative',
+      'Quantity remaining must be zero or greater.'
+    );
   }
   if (remainingQuantity > quantity) {
-    throw new Error('Quantity remaining cannot exceed the total quantity.');
+    throw new InventoryError(
+      'remainingQuantityExceedsTotal',
+      'Quantity remaining cannot exceed the total quantity.'
+    );
   }
   if (!quantityUnit.trim()) {
-    throw new Error('Quantity unit is required.');
+    throw new InventoryError(
+      'quantityUnitRequired',
+      'Quantity unit is required.'
+    );
   }
 }
 
@@ -3516,10 +3572,10 @@ function validateQuantity(
  * Sets an ingredient's quantities and unit, and saves it to IndexedDB. The
  * ingredient is present when `remainingQuantity` is above zero.
  *
- * @throws `Error` if either quantity is negative or not finite, or
+ * @throws `InventoryError` if either quantity is negative or not finite, or
  *   `remainingQuantity` is more than `quantity`.
- * @throws `Error` if `quantityUnit` is blank.
- * @throws `Error` if the ingredient doesn't exist.
+ * @throws `InventoryError` if `quantityUnit` is blank.
+ * @throws `InventoryError` if the ingredient doesn't exist.
  */
 export async function setIngredientQuantity(
   id: string,
@@ -3532,7 +3588,7 @@ export async function setIngredientQuantity(
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
   if (!ingredient) {
-    throw new Error('Ingredient not found.');
+    throw new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
 
   const updatedIngredient: Ingredient = {
@@ -3561,7 +3617,7 @@ export async function setIngredientQuantity(
  * remaining quantity to `0`, and marking it present refills an empty one to
  * its total quantity. An ingredient whose total is `0` stays absent.
  *
- * @throws `Error` if the ingredient doesn't exist.
+ * @throws `InventoryError` if the ingredient doesn't exist.
  */
 export async function setIngredientPresent(
   id: string,
@@ -3570,7 +3626,7 @@ export async function setIngredientPresent(
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
   if (!ingredient) {
-    throw new Error('Ingredient not found.');
+    throw new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
 
   let nextPresent = present;
@@ -3603,13 +3659,13 @@ export async function setIngredientPresent(
  * Adds a catalog ingredient to the kitchen and marks it present, saving it to
  * IndexedDB. Its quantities are left unchanged.
  *
- * @throws `Error` if the ingredient doesn't exist.
+ * @throws `InventoryError` if the ingredient doesn't exist.
  */
 export async function addIngredientToKitchen(id: string): Promise<void> {
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
   if (!ingredient) {
-    throw new Error('Ingredient not found.');
+    throw new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
   const updatedIngredient: Ingredient = {
     ...ingredient,
@@ -3632,8 +3688,8 @@ export async function addIngredientToKitchen(id: string): Promise<void> {
  *
  * @param id - The ingredient ID.
  * @param imageUrl - An HTTP or HTTPS URL, or `null` or blank to clear it.
- * @throws `Error` if the ingredient doesn't exist.
- * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the ingredient doesn't exist.
+ * @throws `InventoryError` if `imageUrl` is not a valid HTTP or HTTPS URL.
  */
 export async function setIngredientImage(
   id: string,
@@ -3642,7 +3698,7 @@ export async function setIngredientImage(
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
   if (!ingredient) {
-    throw new Error('Ingredient not found.');
+    throw new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
   const updatedIngredient: Ingredient = {
     ...ingredient,
@@ -3668,12 +3724,12 @@ export async function setIngredientImage(
  * remaining quantity is above zero; otherwise its presence is unchanged.
  * Creates the location if it doesn't exist yet.
  *
- * @throws `Error` if the ingredient doesn't exist.
- * @throws `Error` if the name is blank or used by another ingredient.
- * @throws `Error` if only one quantity is set, or the quantities or unit are
+ * @throws `InventoryError` if the ingredient doesn't exist.
+ * @throws `InventoryError` if the name is blank or used by another ingredient.
+ * @throws `InventoryError` if only one quantity is set, or the quantities or unit are
  *   invalid.
- * @throws `Error` if a freezer item has no positive defrost time.
- * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if a freezer item has no positive defrost time.
+ * @throws `InventoryError` if the image URL is not a valid HTTP or HTTPS URL.
  */
 export async function updateIngredient(
   id: string,
@@ -3682,12 +3738,15 @@ export async function updateIngredient(
   const database = await getDatabase();
   const ingredient = await database.get('ingredients', id);
   if (!ingredient) {
-    throw new Error('Ingredient not found.');
+    throw new InventoryError('ingredientNotFound', 'Ingredient not found.');
   }
   const name = draft.name.trim();
   const normalizedName = normalizeName(name);
   if (!normalizedName) {
-    throw new Error('Ingredient name is required.');
+    throw new InventoryError(
+      'ingredientNameRequired',
+      'Ingredient name is required.'
+    );
   }
   const duplicate = await database.getFromIndex(
     'ingredients',
@@ -3695,11 +3754,15 @@ export async function updateIngredient(
     normalizedName
   );
   if (duplicate && duplicate.id !== id) {
-    throw new Error('An ingredient with this name already exists.');
+    throw new InventoryError(
+      'ingredientNameTaken',
+      'An ingredient with this name already exists.'
+    );
   }
   if (draft.quantity === null || draft.remainingQuantity === null) {
     if (draft.quantity !== null || draft.remainingQuantity !== null) {
-      throw new Error(
+      throw new InventoryError(
+        'quantityIncomplete',
         'Set both total and remaining quantity or leave both empty.'
       );
     }
@@ -3761,9 +3824,9 @@ export async function updateIngredient(
  * @param capacityUnit - The capacity unit, such as `L`. Required for
  *   containers.
  * @param capacity - The capacity. Required and positive for containers.
- * @throws `Error` if the name is blank or already used.
- * @throws `Error` if a container has no positive capacity or no unit.
- * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the name is blank or already used.
+ * @throws `InventoryError` if a container has no positive capacity or no unit.
+ * @throws `InventoryError` if `imageUrl` is not a valid HTTP or HTTPS URL.
  */
 export async function addTool(
   name: string,
@@ -3777,12 +3840,15 @@ export async function addTool(
   const database = await getDatabase();
   const normalizedName = normalizeName(name);
   if (!normalizedName) {
-    throw new Error('Tool name is required.');
+    throw new InventoryError('toolNameRequired', 'Tool name is required.');
   }
   if (
     await database.getFromIndex('tools', 'by-normalized-name', normalizedName)
   ) {
-    throw new Error('A tool with this name already exists.');
+    throw new InventoryError(
+      'toolNameTaken',
+      'A tool with this name already exists.'
+    );
   }
   const isContainer = normalizeName(category) === 'containers';
   if (isContainer) {
@@ -3821,27 +3887,33 @@ export async function addTool(
 /**
  * Checks a container's capacity and unit.
  *
- * @throws `Error` if `capacity` is `null`, not finite or not above zero.
- * @throws `Error` if `capacityUnit` is `null` or blank.
+ * @throws `InventoryError` if `capacity` is `null`, not finite or not above zero.
+ * @throws `InventoryError` if `capacityUnit` is `null` or blank.
  */
 function validateCapacity(
   capacity: number | null,
   capacityUnit: string | null
 ): void {
   if (capacity === null || !Number.isFinite(capacity) || capacity <= 0) {
-    throw new Error('Container capacity must be greater than zero.');
+    throw new InventoryError(
+      'capacityInvalid',
+      'Container capacity must be greater than zero.'
+    );
   }
   if (!capacityUnit?.trim()) {
-    throw new Error('Container capacity unit is required.');
+    throw new InventoryError(
+      'capacityUnitRequired',
+      'Container capacity unit is required.'
+    );
   }
 }
 
 /**
  * Sets a container tool's capacity, and saves it to IndexedDB.
  *
- * @throws `Error` if `capacity` is not positive or `capacityUnit` is blank.
- * @throws `Error` if the tool doesn't exist.
- * @throws `Error` if the tool is not in the `Containers` category.
+ * @throws `InventoryError` if `capacity` is not positive or `capacityUnit` is blank.
+ * @throws `InventoryError` if the tool doesn't exist.
+ * @throws `InventoryError` if the tool is not in the `Containers` category.
  */
 export async function setToolCapacity(
   id: string,
@@ -3853,10 +3925,13 @@ export async function setToolCapacity(
   const database = await getDatabase();
   const tool = await database.get('tools', id);
   if (!tool) {
-    throw new Error('Tool not found.');
+    throw new InventoryError('toolNotFound', 'Tool not found.');
   }
   if (normalizeName(tool.category) !== 'containers') {
-    throw new Error('Only container tools can have a capacity.');
+    throw new InventoryError(
+      'capacityContainersOnly',
+      'Only container tools can have a capacity.'
+    );
   }
 
   const updatedTool: CookingTool = {
@@ -3879,13 +3954,13 @@ export async function setToolCapacity(
 /**
  * Sets whether the user owns a tool, and saves it to IndexedDB.
  *
- * @throws `Error` if the tool doesn't exist.
+ * @throws `InventoryError` if the tool doesn't exist.
  */
 export async function setToolOwned(id: string, owned: boolean): Promise<void> {
   const database = await getDatabase();
   const tool = await database.get('tools', id);
   if (!tool) {
-    throw new Error('Tool not found.');
+    throw new InventoryError('toolNotFound', 'Tool not found.');
   }
   const updatedTool: CookingTool = { ...tool, owned, updatedAt: now() };
   await commitLocalMutations(database, [
@@ -3903,8 +3978,8 @@ export async function setToolOwned(id: string, owned: boolean): Promise<void> {
  *
  * @param id - The tool ID.
  * @param imageUrl - An HTTP or HTTPS URL, or `null` or blank to clear it.
- * @throws `Error` if the tool doesn't exist.
- * @throws `Error` if `imageUrl` is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the tool doesn't exist.
+ * @throws `InventoryError` if `imageUrl` is not a valid HTTP or HTTPS URL.
  */
 export async function setToolImage(
   id: string,
@@ -3913,7 +3988,7 @@ export async function setToolImage(
   const database = await getDatabase();
   const tool = await database.get('tools', id);
   if (!tool) {
-    throw new Error('Tool not found.');
+    throw new InventoryError('toolNotFound', 'Tool not found.');
   }
   const updatedTool: CookingTool = {
     ...tool,
@@ -3936,10 +4011,10 @@ export async function setToolImage(
  * Only tools in the `Containers` category keep a capacity; it is cleared for
  * other categories. Creates the location if it doesn't exist yet.
  *
- * @throws `Error` if the tool doesn't exist.
- * @throws `Error` if the name is blank or used by another tool.
- * @throws `Error` if a container has no positive capacity or no unit.
- * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the tool doesn't exist.
+ * @throws `InventoryError` if the name is blank or used by another tool.
+ * @throws `InventoryError` if a container has no positive capacity or no unit.
+ * @throws `InventoryError` if the image URL is not a valid HTTP or HTTPS URL.
  */
 export async function updateTool(
   id: string,
@@ -3948,12 +4023,12 @@ export async function updateTool(
   const database = await getDatabase();
   const tool = await database.get('tools', id);
   if (!tool) {
-    throw new Error('Tool not found.');
+    throw new InventoryError('toolNotFound', 'Tool not found.');
   }
   const name = draft.name.trim();
   const normalizedName = normalizeName(name);
   if (!normalizedName) {
-    throw new Error('Tool name is required.');
+    throw new InventoryError('toolNameRequired', 'Tool name is required.');
   }
   const duplicate = await database.getFromIndex(
     'tools',
@@ -3961,7 +4036,10 @@ export async function updateTool(
     normalizedName
   );
   if (duplicate && duplicate.id !== id) {
-    throw new Error('A tool with this name already exists.');
+    throw new InventoryError(
+      'toolNameTaken',
+      'A tool with this name already exists.'
+    );
   }
   const category = draft.category.trim() || 'Other';
   const isContainer = normalizeName(category) === 'containers';
@@ -4004,8 +4082,8 @@ export async function updateTool(
  * @param draft - The recipe details.
  * @param existingId - The ID of the recipe to update. When left out, or when
  *   no recipe has this ID, a new recipe is created.
- * @throws `Error` if the draft is invalid.
- * @throws `Error` if a selected recipe book is missing or not in the
+ * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if a selected recipe book is missing or not in the
  *   collection.
  */
 export async function saveRecipe(
@@ -4014,7 +4092,7 @@ export async function saveRecipe(
 ): Promise<void> {
   const validation = validateRecipeDraft(draft);
   if (!validation.valid) {
-    throw new Error(validation.errors.join(' '));
+    throw new InventoryError('recipeInvalid', validation.errors.join(' '));
   }
 
   const database = await getDatabase();
@@ -4025,7 +4103,10 @@ export async function saveRecipe(
     draft.bookIds.map((id) => database.get('recipeBooks', id))
   );
   if (selectedBooks.some((book) => !book?.inCollection)) {
-    throw new Error('Every selected recipe book must be in your collection.');
+    throw new InventoryError(
+      'recipeBooksNotInCollection',
+      'Every selected recipe book must be in your collection.'
+    );
   }
   const timestamp = now();
   const recipeRecord: Recipe = {
@@ -4107,14 +4188,14 @@ export async function saveRecipe(
  * Creates a custom recipe book in the collection, and saves it to IndexedDB.
  * Chapters without an ID get a new one.
  *
- * @throws `Error` if the draft is invalid.
- * @throws `Error` if the cover image URL is not a valid HTTP or HTTPS URL.
- * @throws `Error` if another book has the same normalized title.
+ * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if the cover image URL is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if another book has the same normalized title.
  */
 export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
   const validation = validateRecipeBookDraft(draft);
   if (!validation.valid) {
-    throw new Error(validation.errors.join(' '));
+    throw new InventoryError('recipeBookInvalid', validation.errors.join(' '));
   }
   const title = draft.title.trim();
   const description = draft.description.trim();
@@ -4129,7 +4210,10 @@ export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
       normalizedTitle
     )
   ) {
-    throw new Error('A recipe book with this title already exists.');
+    throw new InventoryError(
+      'recipeBookTitleTaken',
+      'A recipe book with this title already exists.'
+    );
   }
   const timestamp = now();
   const book: RecipeBook = {
@@ -4174,11 +4258,11 @@ export async function saveRecipeBook(draft: RecipeBookDraft): Promise<void> {
  * Updates a recipe book's details and chapters from a form draft, and saves
  * it to IndexedDB. Chapters without an ID get a new one.
  *
- * @throws `Error` if the draft is invalid.
- * @throws `Error` if the book doesn't exist.
- * @throws `Error` if another book has the same normalized title.
- * @throws `Error` if a chapter includes a recipe that isn't in the book.
- * @throws `Error` if the cover image URL is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if the book doesn't exist.
+ * @throws `InventoryError` if another book has the same normalized title.
+ * @throws `InventoryError` if a chapter includes a recipe that isn't in the book.
+ * @throws `InventoryError` if the cover image URL is not a valid HTTP or HTTPS URL.
  */
 export async function updateRecipeBook(
   id: string,
@@ -4186,7 +4270,7 @@ export async function updateRecipeBook(
 ): Promise<void> {
   const validation = validateRecipeBookDraft(draft);
   if (!validation.valid) {
-    throw new Error(validation.errors.join(' '));
+    throw new InventoryError('recipeBookInvalid', validation.errors.join(' '));
   }
   const database = await getDatabase();
   const [book, recipes] = await Promise.all([
@@ -4194,7 +4278,7 @@ export async function updateRecipeBook(
     database.getAll('recipes'),
   ]);
   if (!book) {
-    throw new Error('Recipe book not found.');
+    throw new InventoryError('recipeBookNotFound', 'Recipe book not found.');
   }
   const normalizedTitle = normalizeName(draft.title);
   const matchingTitle = await database.getFromIndex(
@@ -4203,7 +4287,10 @@ export async function updateRecipeBook(
     normalizedTitle
   );
   if (matchingTitle && matchingTitle.id !== id) {
-    throw new Error('A recipe book with this title already exists.');
+    throw new InventoryError(
+      'recipeBookTitleTaken',
+      'A recipe book with this title already exists.'
+    );
   }
   const bookRecipeIds = new Set(
     recipes
@@ -4215,7 +4302,10 @@ export async function updateRecipeBook(
       chapter.recipeIds.some((recipeId) => !bookRecipeIds.has(recipeId))
     )
   ) {
-    throw new Error('Chapters can only include recipes from this recipe book.');
+    throw new InventoryError(
+      'chapterRecipesOutsideBook',
+      'Chapters can only include recipes from this recipe book.'
+    );
   }
   const updatedBook: RecipeBook = {
     ...book,
@@ -4255,13 +4345,13 @@ export async function updateRecipeBook(
 /**
  * Adds a recipe book to the user's collection, and saves it to IndexedDB.
  *
- * @throws `Error` if the book doesn't exist.
+ * @throws `InventoryError` if the book doesn't exist.
  */
 export async function addRecipeBookToCollection(id: string): Promise<void> {
   const database = await getDatabase();
   const book = await database.get('recipeBooks', id);
   if (!book) {
-    throw new Error('Recipe book not found.');
+    throw new InventoryError('recipeBookNotFound', 'Recipe book not found.');
   }
   const updatedBook: RecipeBook = {
     ...book,
@@ -4281,13 +4371,13 @@ export async function addRecipeBookToCollection(id: string): Promise<void> {
 /**
  * Adds a recipe to the user's collection, and saves it to IndexedDB.
  *
- * @throws `Error` if the recipe doesn't exist.
+ * @throws `InventoryError` if the recipe doesn't exist.
  */
 export async function addRecipeToCollection(id: string): Promise<void> {
   const database = await getDatabase();
   const recipe = await database.get('recipes', id);
   if (!recipe) {
-    throw new Error('Recipe not found.');
+    throw new InventoryError('recipeNotFound', 'Recipe not found.');
   }
   const updatedRecipe: Recipe = {
     ...recipe,
@@ -4308,8 +4398,8 @@ export async function addRecipeToCollection(id: string): Promise<void> {
  * Removes a library recipe book from the user's collection, and saves it to
  * IndexedDB. The book and its recipes are kept.
  *
- * @throws `Error` if the book doesn't exist.
- * @throws `Error` if the book is a custom book, which must be deleted instead.
+ * @throws `InventoryError` if the book doesn't exist.
+ * @throws `InventoryError` if the book is a custom book, which must be deleted instead.
  */
 export async function removeRecipeBookFromCollection(
   id: string
@@ -4317,10 +4407,13 @@ export async function removeRecipeBookFromCollection(
   const database = await getDatabase();
   const book = await database.get('recipeBooks', id);
   if (!book) {
-    throw new Error('Recipe book not found.');
+    throw new InventoryError('recipeBookNotFound', 'Recipe book not found.');
   }
   if (book.source !== 'library') {
-    throw new Error('Custom recipe books must be deleted instead.');
+    throw new InventoryError(
+      'customRecipeBookRemove',
+      'Custom recipe books must be deleted instead.'
+    );
   }
   const updatedBook: RecipeBook = {
     ...book,
@@ -4341,18 +4434,19 @@ export async function removeRecipeBookFromCollection(
  * Deletes a custom recipe book and removes it from its recipes, in one
  * IndexedDB transaction. The recipes are kept.
  *
- * @throws `Error` if the book doesn't exist.
- * @throws `Error` if the book is a library book, which can only be removed
+ * @throws `InventoryError` if the book doesn't exist.
+ * @throws `InventoryError` if the book is a library book, which can only be removed
  *   from the collection.
  */
 export async function deleteRecipeBook(id: string): Promise<void> {
   const database = await getDatabase();
   const book = await database.get('recipeBooks', id);
   if (!book) {
-    throw new Error('Recipe book not found.');
+    throw new InventoryError('recipeBookNotFound', 'Recipe book not found.');
   }
   if (book.source !== 'custom') {
-    throw new Error(
+    throw new InventoryError(
+      'libraryRecipeBookDelete',
       'Library recipe books can only be removed from your collection.'
     );
   }
@@ -4385,7 +4479,7 @@ export async function deleteRecipeBook(id: string): Promise<void> {
 /**
  * Sets whether a recipe is a favorite, and saves it to IndexedDB.
  *
- * @throws `Error` if the recipe doesn't exist.
+ * @throws `InventoryError` if the recipe doesn't exist.
  */
 export async function setRecipeFavorite(
   id: string,
@@ -4394,7 +4488,7 @@ export async function setRecipeFavorite(
   const database = await getDatabase();
   const recipe = await database.get('recipes', id);
   if (!recipe) {
-    throw new Error('Recipe not found.');
+    throw new InventoryError('recipeNotFound', 'Recipe not found.');
   }
   const updatedRecipe: Recipe = {
     ...recipe,
@@ -4477,26 +4571,35 @@ export async function deleteRecipe(id: string): Promise<void> {
 /**
  * Checks a leftover draft.
  *
- * @throws `Error` if the name or unit is blank.
- * @throws `Error` if the quantity is not above zero.
- * @throws `Error` if the cooked or eat-by date is not a valid `YYYY-MM-DD`
+ * @throws `InventoryError` if the name or unit is blank.
+ * @throws `InventoryError` if the quantity is not above zero.
+ * @throws `InventoryError` if the cooked or eat-by date is not a valid `YYYY-MM-DD`
  *   date, or the eat-by date is before the cooked date.
- * @throws `Error` if a frozen leftover has no positive defrost time.
+ * @throws `InventoryError` if a frozen leftover has no positive defrost time.
  */
 function validateLeftoverDraft(draft: LeftoverDraft): void {
   if (!draft.name.trim()) {
-    throw new Error('Dish name is required.');
+    throw new InventoryError('leftoverNameRequired', 'Dish name is required.');
   }
   if (!Number.isFinite(draft.quantity) || draft.quantity <= 0) {
-    throw new Error('Quantity must be greater than zero.');
+    throw new InventoryError(
+      'leftoverQuantityInvalid',
+      'Quantity must be greater than zero.'
+    );
   }
   if (!draft.unit.trim()) {
-    throw new Error('Quantity unit is required.');
+    throw new InventoryError(
+      'quantityUnitRequired',
+      'Quantity unit is required.'
+    );
   }
-  validateDateOnly(draft.cookedOn, 'Cooked date');
-  validateDateOnly(draft.eatBy, 'Eat-by date');
+  validateDateOnly(draft.cookedOn, 'cookedOnInvalid');
+  validateDateOnly(draft.eatBy, 'eatByInvalid');
   if (draft.eatBy < draft.cookedOn) {
-    throw new Error('Eat-by date cannot be before the cooked date.');
+    throw new InventoryError(
+      'eatByBeforeCookedOn',
+      'Eat-by date cannot be before the cooked date.'
+    );
   }
   validateDefrostTime(draft.storage, draft.defrostTimeMinutes);
 }
@@ -4509,7 +4612,7 @@ function validateLeftoverDraft(draft: LeftoverDraft): void {
  *   matched by normalized name, needs a defrost time.
  * @param defrostTimeMinutes - The defrost time, in minutes.
  * @returns `defrostTimeMinutes` for freezer items, otherwise `null`.
- * @throws `Error` if a freezer item's defrost time is `null` or not
+ * @throws `InventoryError` if a freezer item's defrost time is `null` or not
  *   positive.
  */
 function validateDefrostTime(
@@ -4524,7 +4627,8 @@ function validateDefrostTime(
     !Number.isFinite(defrostTimeMinutes) ||
     defrostTimeMinutes <= 0
   ) {
-    throw new Error(
+    throw new InventoryError(
+      'defrostTimeInvalid',
       'Defrost time must be greater than zero for freezer items.'
     );
   }
@@ -4537,12 +4641,12 @@ function validateDefrostTime(
  * @param draft - The leftover details.
  * @param existingId - The ID of the leftover to update. When left out, or
  *   when no leftover has this ID, a new leftover is created.
- * @throws `Error` if the draft is invalid.
- * @throws `Error` if the selected container doesn't exist or isn't in the
+ * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if the selected container doesn't exist or isn't in the
  *   `Containers` category.
- * @throws `Error` if an updated quantity is less than the portions already
+ * @throws `InventoryError` if an updated quantity is less than the portions already
  *   allocated in the meal plan.
- * @throws `Error` if the image URL is not a valid HTTP or HTTPS URL.
+ * @throws `InventoryError` if the image URL is not a valid HTTP or HTTPS URL.
  */
 export async function saveLeftover(
   draft: LeftoverDraft,
@@ -4557,7 +4661,10 @@ export async function saveLeftover(
   if (draft.containerToolId) {
     const container = await database.get('tools', draft.containerToolId);
     if (!container || normalizeName(container.category) !== 'containers') {
-      throw new Error('Selected container was not found.');
+      throw new InventoryError(
+        'containerNotFound',
+        'Selected container was not found.'
+      );
     }
   }
   if (existing) {
@@ -4648,9 +4755,9 @@ export async function deleteLeftover(id: string): Promise<void> {
  * @param draft - The location details.
  * @param existingId - The ID of the location to update. When left out, a new
  *   custom location is created.
- * @throws `Error` if the name or room is blank.
- * @throws `Error` if `existingId` is given but no location has it.
- * @throws `Error` if another location has the same normalized name.
+ * @throws `InventoryError` if the name or room is blank.
+ * @throws `InventoryError` if `existingId` is given but no location has it.
+ * @throws `InventoryError` if another location has the same normalized name.
  */
 export async function saveLocation(
   draft: KitchenLocationDraft,
@@ -4659,10 +4766,13 @@ export async function saveLocation(
   const name = draft.name.trim();
   const room = draft.room.trim();
   if (!name) {
-    throw new Error('Location name is required.');
+    throw new InventoryError(
+      'locationNameRequired',
+      'Location name is required.'
+    );
   }
   if (!room) {
-    throw new Error('Room is required.');
+    throw new InventoryError('locationRoomRequired', 'Room is required.');
   }
 
   const database = await getDatabase();
@@ -4670,7 +4780,7 @@ export async function saveLocation(
     ? await database.get('locations', existingId)
     : undefined;
   if (existingId && !existing) {
-    throw new Error('Location not found.');
+    throw new InventoryError('locationNotFound', 'Location not found.');
   }
   const normalizedName = normalizeName(name);
   const duplicate = await database.getFromIndex(
@@ -4679,7 +4789,10 @@ export async function saveLocation(
     normalizedName
   );
   if (duplicate && duplicate.id !== existingId) {
-    throw new Error('A location with this name already exists.');
+    throw new InventoryError(
+      'locationNameTaken',
+      'A location with this name already exists.'
+    );
   }
 
   const timestamp = now();
@@ -4743,8 +4856,8 @@ export async function saveLocation(
 /**
  * Deletes a kitchen location from IndexedDB.
  *
- * @throws `Error` if the location doesn't exist.
- * @throws `Error` if any ingredient or tool is still stored there.
+ * @throws `InventoryError` if the location doesn't exist.
+ * @throws `InventoryError` if any ingredient or tool is still stored there.
  */
 export async function deleteLocation(id: string): Promise<void> {
   const database = await getDatabase();
@@ -4754,7 +4867,7 @@ export async function deleteLocation(id: string): Promise<void> {
   );
   const location = await transaction.objectStore('locations').get(id);
   if (!location) {
-    throw new Error('Location not found.');
+    throw new InventoryError('locationNotFound', 'Location not found.');
   }
   const [ingredients, tools] = await Promise.all([
     transaction.objectStore('ingredients').getAll(),
@@ -4769,10 +4882,12 @@ export async function deleteLocation(id: string): Promise<void> {
       (tool) => normalizeName(tool.location) === location.normalizedName
     ).length;
   if (assignedItemCount > 0) {
-    throw new Error(
+    throw new InventoryError(
+      'locationInUse',
       `Move ${assignedItemCount} assigned ${
         assignedItemCount === 1 ? 'item' : 'items'
-      } before deleting this location.`
+      } before deleting this location.`,
+      { count: assignedItemCount }
     );
   }
   await transaction.done;

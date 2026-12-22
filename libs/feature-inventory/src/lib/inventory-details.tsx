@@ -17,7 +17,12 @@ import {
   useFormatters,
   type Formatters,
 } from '@inventory/i18n';
-import { Breadcrumbs, PageHeader, PreviewImage } from '@inventory/ui';
+import {
+  Breadcrumbs,
+  PageHeader,
+  PreviewImage,
+  useErrorMessage,
+} from '@inventory/ui';
 import type { TFunction } from 'i18next';
 import {
   CookingPot,
@@ -225,6 +230,7 @@ export function IngredientDetailPage({
   onSetQuantity,
 }: IngredientDetailPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const { formatNumber } = useFormatters();
   const quantityDialog = useRef<HTMLDialogElement>(null);
   const [measurementSystem, setMeasurementSystem] =
@@ -310,9 +316,10 @@ export function IngredientDetailPage({
       await onAddToKitchen(resolvedIngredient.id);
     } catch (caught) {
       setActionError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.ingredient.addToKitchenError')
+        errorMessage(
+          caught,
+          t('inventory.details.ingredient.addToKitchenError')
+        )
       );
     } finally {
       setAddingToKitchen(false);
@@ -327,9 +334,10 @@ export function IngredientDetailPage({
       setAddedToShoppingList(true);
     } catch (caught) {
       setActionError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.ingredient.addToShoppingListError')
+        errorMessage(
+          caught,
+          t('inventory.details.ingredient.addToShoppingListError')
+        )
       );
     } finally {
       setAddingToShoppingList(false);
@@ -351,9 +359,10 @@ export function IngredientDetailPage({
       quantityDialog.current?.close();
     } catch (caught) {
       setActionError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.ingredient.updateQuantityError')
+        errorMessage(
+          caught,
+          t('inventory.details.ingredient.updateQuantityError')
+        )
       );
     } finally {
       setSavingQuantity(false);
@@ -672,6 +681,7 @@ function EditableLeftoverDetail({
 }: Required<Pick<LeftoverDetailPageProps, 'leftover'>> &
   Omit<LeftoverDetailPageProps, 'leftover'>) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const { formatDate, formatNumber } = useFormatters();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(leftover.name);
@@ -749,11 +759,7 @@ function EditableLeftoverDetail({
       );
       setIsEditing(false);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.leftover.saveError')
-      );
+      setError(errorMessage(caught, t('inventory.details.leftover.saveError')));
     } finally {
       setSaving(false);
     }
@@ -1334,6 +1340,7 @@ export function IngredientEditPage({
   onSave,
 }: IngredientEditPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const navigate = useNavigate();
   const [name, setName] = useState(ingredient?.name ?? '');
   const [category, setCategory] = useState(ingredient?.category ?? '');
@@ -1394,9 +1401,7 @@ export function IngredientEditPage({
       navigate(`/ingredients/${encodeURIComponent(ingredientId)}`);
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.ingredientEdit.error')
+        errorMessage(caught, t('inventory.details.ingredientEdit.error'))
       );
     } finally {
       setSaving(false);
@@ -1566,6 +1571,7 @@ interface ToolEditPageProps {
 /** Lets the user edit a cooking tool's details, keeping its id. */
 export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const navigate = useNavigate();
   const [name, setName] = useState(tool?.name ?? '');
   const [category, setCategory] = useState(tool?.category ?? '');
@@ -1606,11 +1612,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
       });
       navigate(`/tools/${encodeURIComponent(toolId)}`);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.toolEdit.error')
-      );
+      setError(errorMessage(caught, t('inventory.details.toolEdit.error')));
     } finally {
       setSaving(false);
     }
@@ -1757,6 +1759,7 @@ interface LocationEditPageProps {
 /** Lets the user edit a storage location's name and room, keeping its id. */
 export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const navigate = useNavigate();
   const [name, setName] = useState(location?.name ?? '');
   const [room, setRoom] = useState(location?.room ?? '');
@@ -1776,11 +1779,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
       await onSave({ name, room }, locationId);
       navigate(`/locations/${encodeURIComponent(locationId)}`);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.details.locationEdit.error')
-      );
+      setError(errorMessage(caught, t('inventory.details.locationEdit.error')));
     } finally {
       setSaving(false);
     }

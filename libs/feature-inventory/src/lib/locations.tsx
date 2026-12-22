@@ -6,7 +6,7 @@ import {
   normalizeName,
 } from '@inventory/domain';
 import { useFormatters } from '@inventory/i18n';
-import { PageHeader } from '@inventory/ui';
+import { PageHeader, useErrorMessage } from '@inventory/ui';
 import {
   LayoutGrid,
   List,
@@ -65,6 +65,7 @@ export function LocationsPage({
   onDelete,
 }: LocationsPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<KitchenLocation>();
@@ -139,11 +140,7 @@ export function LocationsPage({
       );
       dialog.current?.close();
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.locations.saveError')
-      );
+      setError(errorMessage(caught, t('inventory.locations.saveError')));
     } finally {
       setSaving(false);
     }
@@ -162,9 +159,7 @@ export function LocationsPage({
       await onDelete(location.id);
     } catch (caught) {
       setActionError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.locations.deleteError')
+        errorMessage(caught, t('inventory.locations.deleteError'))
       );
     }
   }
