@@ -153,3 +153,500 @@ for (const scheme of colorSchemes) {
     }
   });
 }
+
+/**
+ * A state a page reaches only after interaction, such as an open dialog, and
+ * how to reach it from a fresh browser.
+ */
+interface InteractiveState {
+  /** The name shown in test titles. */
+  name: string;
+  /** Opens the state and waits until it shows. */
+  open: (page: Page) => Promise<void>;
+}
+
+/** The time the meal-plan states use, matching the meal-plan flow tests. */
+const MEAL_PLAN_TIME = new Date('2026-04-02T15:30:00');
+
+/** Opens a page from a fresh browser and waits for its heading. */
+async function openPage(page: Page, path: string, heading: string) {
+  await page.goto(path);
+  await expectHeading(page, heading);
+}
+
+/** Opens the meal plan at {@link MEAL_PLAN_TIME}. */
+async function openMealPlan(page: Page): Promise<void> {
+  await page.clock.setFixedTime(MEAL_PLAN_TIME);
+  await openPage(page, 'meal-plan', 'Meal plan');
+}
+
+/** Opens the meal chooser for the first day's breakfast. */
+async function openMealChooser(page: Page) {
+  await openMealPlan(page);
+  await page
+    .getByRole('region', { name: 'Seven day meal calendar' })
+    .getByRole('article')
+    .first()
+    .getByRole('region', { name: 'Breakfast' })
+    .getByRole('button', { name: 'Add' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add to Breakfast' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Chooses a leftover in the meal chooser and returns its portion dialog. */
+async function openPortionDialog(page: Page, leftover: string) {
+  const chooser = await openMealChooser(page);
+  await chooser.getByPlaceholder('Search leftovers and recipes').fill(leftover);
+  await chooser.getByRole('button', { name: `Add ${leftover}` }).click();
+  const dialog = page.getByRole('dialog', { name: leftover });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Opens the out-of-stock Eggs purchase quantity dialog. */
+async function openShoppingQuantity(page: Page) {
+  await openPage(page, 'meal-plan/shopping-list', 'Shopping list');
+  const addEggs = page
+    .getByRole('region', { name: 'Out-of-stock suggestions' })
+    .getByRole('button', { name: 'Add Eggs to shopping list' });
+  if (await addEggs.isVisible()) {
+    await addEggs.click();
+  }
+  await page
+    .getByRole('region', { name: 'Shopping list' })
+    .getByRole('button', { name: 'Set purchase quantity for Eggs' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'How much Eggs?' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Opens a button's dialog on a page and waits for it. */
+async function openDialog(
+  page: Page,
+  path: string,
+  heading: string,
+  button: string,
+  dialog: string
+) {
+  await openPage(page, path, heading);
+  await page.getByRole('button', { name: button, exact: true }).click();
+  const opened = page.getByRole('dialog', { name: dialog });
+  await expect(opened).toBeVisible();
+  return opened;
+}
+
+/** Opens the Butter quantity dialog on the ingredients page. */
+function openButterQuantity(page: Page) {
+  return openDialog(
+    page,
+    'ingredients',
+    'Ingredients',
+    'Edit quantity for Butter',
+    'Edit Butter quantity'
+  );
+}
+
+/**
+ * Dialogs, popovers, the search typeahead, validation errors and saved edits:
+ * every state the page scans can't reach on load.
+ */
+const interactiveStates: InteractiveState[] = [
+  {
+    name: 'global search typeahead',
+    open: async (page) => {
+      await openPage(page, './', "Let's eat!");
+      await page
+        .getByRole('search', { name: 'Global search' })
+        .getByRole('combobox', { name: 'Global search' })
+        .fill('Butter');
+      await expect(
+        page.getByRole('listbox', { name: 'Search suggestions' })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'add ingredient dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'ingredients',
+        'Ingredients',
+        'Add ingredient',
+        'Add ingredient'
+      );
+    },
+  },
+  {
+    name: 'custom ingredient form',
+    open: async (page) => {
+      const dialog = await openDialog(
+        page,
+        'ingredients',
+        'Ingredients',
+        'Add ingredient',
+        'Add ingredient'
+      );
+      await dialog.getByRole('tab', { name: 'Custom ingredient' }).click();
+      await expect(dialog.getByLabel('Name')).toBeVisible();
+    },
+  },
+  {
+    name: 'ingredient quantity dialog',
+    open: async (page) => {
+      await openButterQuantity(page);
+    },
+  },
+  {
+    name: 'ingredient quantity validation error',
+    open: async (page) => {
+      const dialog = await openButterQuantity(page);
+      await dialog.getByLabel('Total quantity').fill('1');
+      await dialog.getByLabel('Quantity remaining').fill('5');
+      await dialog.getByRole('button', { name: 'Save quantity' }).click();
+      await expect(dialog.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'ingredients after a saved quantity',
+    open: async (page) => {
+      const dialog = await openButterQuantity(page);
+      await dialog.getByLabel('Total quantity').fill('4');
+      await dialog.getByLabel('Quantity remaining').fill('3');
+      await dialog.getByRole('button', { name: 'Save quantity' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        page.getByRole('checkbox', { name: /^Butter/ }).locator('..')
+      ).toContainText('3 of 4');
+    },
+  },
+  {
+    name: 'preview image dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'ingredients',
+        'Ingredients',
+        'Edit image for Butter',
+        'Edit Butter preview image'
+      );
+    },
+  },
+  {
+    name: 'add tool dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'tools',
+        'Cooking tools',
+        'Add tool',
+        'Add a custom tool'
+      );
+    },
+  },
+  {
+    name: 'tool capacity dialog',
+    open: async (page) => {
+      await openPage(page, 'tools', 'Cooking tools');
+      await page
+        .getByRole('checkbox', { name: 'Food storage container', exact: true })
+        .check();
+      await page
+        .getByRole('button', {
+          name: 'Edit capacity for Food storage container',
+        })
+        .click();
+      await expect(
+        page.getByRole('dialog', {
+          name: 'Edit Food storage container capacity',
+        })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'ingredient detail quantity dialog',
+    open: async (page) => {
+      await openPage(page, 'ingredients', 'Ingredients');
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Butter', exact: true })
+        .first()
+        .click();
+      await expectHeading(page, 'Butter');
+      await page.getByRole('button', { name: 'Update quantity' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Update Butter quantity' })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'ingredient detail after a saved edit',
+    open: async (page) => {
+      await openPage(page, 'ingredients', 'Ingredients');
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Butter', exact: true })
+        .first()
+        .click();
+      await expectHeading(page, 'Butter');
+      await page.getByRole('link', { name: 'Edit', exact: true }).click();
+      await page.getByLabel('Tags').fill('dairy, favorite');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expectHeading(page, 'Butter');
+      await expect(page.getByText('dairy, favorite')).toBeVisible();
+    },
+  },
+  {
+    name: 'add location dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'locations',
+        'Locations',
+        'Add location',
+        'Add location'
+      );
+    },
+  },
+  {
+    name: 'location validation error',
+    open: async (page) => {
+      const dialog = await openDialog(
+        page,
+        'locations',
+        'Locations',
+        'Add location',
+        'Add location'
+      );
+      await dialog.getByLabel('Location name').fill('Pantry');
+      await dialog.getByRole('button', { name: 'Save location' }).click();
+      await expect(dialog.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'edit location dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'locations',
+        'Locations',
+        'Edit Pantry',
+        'Edit location'
+      );
+    },
+  },
+  {
+    name: 'add leftovers dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'leftovers',
+        'Leftovers',
+        'Add leftovers',
+        'Add leftovers'
+      );
+    },
+  },
+  {
+    name: 'edit leftovers dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'leftovers',
+        'Leftovers',
+        'Edit Garlic Butter Rice',
+        'Edit leftovers'
+      );
+    },
+  },
+  {
+    name: 'meal chooser dialog',
+    open: async (page) => {
+      await openMealChooser(page);
+    },
+  },
+  {
+    name: 'missing supplies popover',
+    open: async (page) => {
+      const chooser = await openMealChooser(page);
+      await chooser
+        .getByPlaceholder('Search leftovers and recipes')
+        .fill('Fluffy Milk Pancakes');
+      await chooser
+        .getByRole('button', { name: 'Add Fluffy Milk Pancakes' })
+        .click();
+      await expect(chooser).toBeHidden();
+      await page
+        .getByRole('region', { name: 'Seven day meal calendar' })
+        .getByRole('listitem')
+        .filter({ hasText: 'Fluffy Milk Pancakes' })
+        .getByRole('button', { name: 'Needs supplies' })
+        .first()
+        .click();
+      await expect(
+        page.getByRole('dialog', {
+          name: 'Missing supplies for Fluffy Milk Pancakes',
+        })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'meal idea preview dialog',
+    open: async (page) => {
+      await openMealPlan(page);
+      await page
+        .getByRole('complementary')
+        .getByRole('tabpanel', { name: 'Meal ideas' })
+        .getByRole('link', { name: 'Vegetable Soup', exact: true })
+        .click();
+      await expect(
+        page.getByRole('dialog', { name: 'Vegetable Soup' })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'leftover portion dialog',
+    open: async (page) => {
+      await openPortionDialog(page, 'Vegetable Soup');
+    },
+  },
+  {
+    name: 'leftover allocation dialog',
+    open: async (page) => {
+      // Leftovers move between candidates and meals by dragging, as in the
+      // meal-plan flow test, and the editor opens on a fully allocated one.
+      await page.setViewportSize({ width: 1280, height: 1400 });
+      await openMealPlan(page);
+      const candidates = page.getByRole('region', {
+        name: 'Meal plan candidates',
+      });
+      const lunch = page
+        .getByRole('region', { name: 'Seven day meal calendar' })
+        .getByRole('article')
+        .first()
+        .getByRole('region', { name: 'Lunch' });
+      await page
+        .getByRole('complementary')
+        .getByRole('tabpanel', { name: 'Meal ideas' })
+        .locator('details')
+        .filter({ hasText: 'Available leftovers' })
+        .locator('[draggable="true"]')
+        .filter({ hasText: 'Easy Butter Cookies' })
+        .dragTo(candidates);
+      await candidates
+        .getByRole('listitem')
+        .filter({ hasText: 'Easy Butter Cookies' })
+        .dragTo(lunch);
+      const portions = page.getByRole('dialog', {
+        name: 'Easy Butter Cookies',
+      });
+      const amount = portions.getByLabel('portions to use');
+      await amount.fill((await amount.getAttribute('max')) ?? '6');
+      await portions.getByRole('button', { name: 'Add to meal plan' }).click();
+      await lunch
+        .getByRole('listitem')
+        .filter({ hasText: 'Easy Butter Cookies' })
+        .dragTo(candidates);
+      await candidates
+        .getByRole('button', {
+          name: 'Edit allocations for Easy Butter Cookies',
+        })
+        .click();
+      await expect(
+        page.getByRole('dialog', {
+          name: 'Edit allocations for Easy Butter Cookies',
+        })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'shopping quantity dialog',
+    open: async (page) => {
+      await openShoppingQuantity(page);
+    },
+  },
+  {
+    name: 'create cookbook dialog',
+    open: async (page) => {
+      await openDialog(
+        page,
+        'recipes/cookbooks',
+        'Cookbooks',
+        'Create cookbook',
+        'Create cookbook'
+      );
+    },
+  },
+  {
+    name: 'edit cookbook dialog',
+    open: async (page) => {
+      const create = await openDialog(
+        page,
+        'recipes/cookbooks',
+        'Cookbooks',
+        'Create cookbook',
+        'Create cookbook'
+      );
+      await create.getByLabel('Title').fill('Weeknight Wins');
+      await create
+        .getByLabel('Description')
+        .fill('Favorite recipes for busy weeknights.');
+      await create
+        .getByLabel('Cover image URL')
+        .fill('https://example.com/weeknight-wins.png');
+      await create.getByLabel('Category').fill('Dinner');
+      await create.getByRole('button', { name: 'Create recipe book' }).click();
+      await expect(create).toBeHidden();
+      await page.getByRole('link', { name: 'Weeknight Wins' }).first().click();
+      await expectHeading(page, 'Weeknight Wins');
+      await page.getByRole('button', { name: 'Edit cookbook' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Edit cookbook' })
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'recipe validation error',
+    open: async (page) => {
+      await openPage(page, 'recipes/new', 'New recipe');
+      await page.getByRole('textbox', { name: 'Recipe title' }).fill('Toast');
+      await page.getByLabel('Instructions').fill('Toast the bread.');
+      // The app accepts only http and https image URLs.
+      await page
+        .getByLabel('Preview image URL')
+        .fill('ftp://example.com/toast.png');
+      await page.getByRole('button', { name: 'Save recipe' }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+];
+
+for (const state of interactiveStates) {
+  for (const scheme of colorSchemes) {
+    test(`${state.name} has no WCAG 2.2 AA violations in ${scheme} themes`, async ({
+      page,
+    }) => {
+      // One full axe scan per flavor; the meal plan states take over 30
+      // seconds on an idle machine.
+      test.setTimeout(180_000);
+      await page.addInitScript(
+        (saved) => localStorage.setItem('inventory-theme', saved),
+        scheme
+      );
+      await state.open(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      for (const flavor of flavors) {
+        // A modal dialog makes the footer's flavor buttons inert, and the app
+        // applies a flavor only as this attribute, so set it directly.
+        await page.evaluate((id) => {
+          document.documentElement.dataset.flavor = id;
+        }, flavor.id);
+        expect
+          .soft(await scan(page), `${scheme} ${flavor.id} theme`)
+          .toEqual([]);
+      }
+    });
+  }
+}
