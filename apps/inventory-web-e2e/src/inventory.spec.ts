@@ -677,10 +677,28 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(newRecipe).toHaveClass(/btn-primary-neutral/);
 });
 
-test('previews and confirms guest inventory import from settings', async ({
-  page,
-}) => {
-  let importedMutationCount = 0;
+/** The requests a fake Inventory API received during a scenario. */
+interface FakeInventoryApiCalls {
+  /** The number of mutations in each import confirmation. */
+  confirmed: number[];
+  /** The number of mutations in each push, including failed ones. */
+  pushed: number[];
+}
+
+/**
+ * Routes `https://inventory-api.test` to a fake Inventory API with an empty
+ * account. Like the real API, it accepts a repeated confirmation only if it
+ * carries mutations the completed import already holds. The first
+ * `failedPushes` pushes fail as unavailable; the rest are acknowledged.
+ */
+async function routeFakeInventoryApi(
+  page: Page,
+  { failedPushes = 0 } = {}
+): Promise<FakeInventoryApiCalls> {
+  const calls: FakeInventoryApiCalls = { confirmed: [], pushed: [] };
+  const imported = new Set<string>();
+  let remainingFailures = failedPushes;
+  let serverVersion = 0;
   await page.route('https://inventory-api.test/**', async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') {
@@ -700,6 +718,31 @@ test('previews and confirms guest inventory import from settings', async ({
       'access-control-allow-origin': '*',
       'content-type': 'application/json',
     };
+    const fulfillError = (status: number, code: string) =>
+      route.fulfill({
+        status,
+        headers,
+        body: JSON.stringify({ code, message: code }),
+      });
+    const acknowledge = (
+      mutations: Array<{
+        mutationId: string;
+        entityType: string;
+        entityId: string;
+      }>
+    ) => ({
+      acknowledgements: mutations.map((mutation) => {
+        serverVersion += 1;
+        return {
+          mutationId: mutation.mutationId,
+          entityType: mutation.entityType,
+          entityId: mutation.entityId,
+          serverVersion: serverVersion.toString(),
+        };
+      }),
+      cursor: `v1:${serverVersion.toString()}`,
+    });
+
     if (url.pathname === '/v1/devices/register') {
       await route.fulfill({
         status: 200,
@@ -739,30 +782,43 @@ test('previews and confirms guest inventory import from settings', async ({
       return;
     }
     if (url.pathname === '/v1/imports/import-e2e/confirm') {
-      const body = request.postDataJSON() as {
-        mutations: Array<{
-          mutationId: string;
-          entityType: string;
-          entityId: string;
-        }>;
+      const { mutations } = request.postDataJSON() as {
+        mutations: Parameters<typeof acknowledge>[0];
       };
-      importedMutationCount = body.mutations.length;
+      calls.confirmed.push(mutations.length);
+      if (
+        imported.size > 0 &&
+        mutations.some(({ mutationId }) => !imported.has(mutationId))
+      ) {
+        await fulfillError(400, 'validation_failed');
+        return;
+      }
+      mutations.forEach(({ mutationId }) => imported.add(mutationId));
       await route.fulfill({
         status: 200,
         headers,
         body: JSON.stringify({
           importId: 'import-e2e',
           status: 'complete',
-          push: {
-            acknowledgements: body.mutations.map((mutation, index) => ({
-              mutationId: mutation.mutationId,
-              entityType: mutation.entityType,
-              entityId: mutation.entityId,
-              serverVersion: (index + 1).toString(),
-            })),
-            cursor: 'v1:1',
-          },
+          push: acknowledge(mutations),
         }),
+      });
+      return;
+    }
+    if (url.pathname === '/v1/sync/push') {
+      const { mutations } = request.postDataJSON() as {
+        mutations: Parameters<typeof acknowledge>[0];
+      };
+      calls.pushed.push(mutations.length);
+      if (remainingFailures > 0) {
+        remainingFailures -= 1;
+        await fulfillError(503, 'service_unavailable');
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify(acknowledge(mutations)),
       });
       return;
     }
@@ -772,7 +828,7 @@ test('previews and confirms guest inventory import from settings', async ({
         headers,
         body: JSON.stringify({
           records: [],
-          nextCursor: 'v1:1',
+          nextCursor: `v1:${serverVersion.toString()}`,
           hasMore: false,
         }),
       });
@@ -781,7 +837,11 @@ test('previews and confirms guest inventory import from settings', async ({
 
     await route.fulfill({ status: 404, headers, body: '{}' });
   });
+  return calls;
+}
 
+/** Opens Settings and previews importing the guest inventory. */
+async function previewGuestImport(page: Page) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByLabel('API base URL').fill('https://inventory-api.test');
   await page.getByLabel('Access token').fill('dev:e2e-user');
@@ -791,11 +851,50 @@ test('previews and confirms guest inventory import from settings', async ({
   await expect(
     page.getByText('Cloud records already present: none.')
   ).toBeVisible();
+}
+
+test('previews and confirms guest inventory import from settings', async ({
+  page,
+}) => {
+  const api = await routeFakeInventoryApi(page);
+  await previewGuestImport(page);
 
   await page.getByRole('button', { name: 'Confirm import' }).click();
 
   await expect(page.getByText(/Import complete/)).toBeVisible();
-  expect(importedMutationCount).toBeGreaterThan(0);
+  expect(api.confirmed).toHaveLength(1);
+  expect(api.confirmed[0]).toBeGreaterThan(0);
+});
+
+test('finishes a large guest import when confirming again after a failure', async ({
+  page,
+}) => {
+  await navigateToKitchenPage(page, 'Locations');
+  for (let index = 1; index <= 30; index += 1) {
+    await page.getByRole('button', { name: 'Add location' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Add location' });
+    await addDialog
+      .getByLabel('Location name')
+      .fill(`Spare shelf ${index.toString()}`);
+    await addDialog.getByRole('button', { name: 'Save location' }).click();
+    await expect(addDialog).toBeHidden();
+  }
+  const api = await routeFakeInventoryApi(page, { failedPushes: 1 });
+  await previewGuestImport(page);
+
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(
+    page.getByText(
+      'The Inventory API is unavailable right now. Try again later.'
+    )
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  expect(api.confirmed).toEqual([100]);
+  expect(api.pushed).toHaveLength(2);
+  expect(api.pushed[1]).toBe(api.pushed[0]);
 });
 
 test('includes baseline recipes by default', async ({ page }) => {

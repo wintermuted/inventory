@@ -5,6 +5,7 @@ import {
   getSyncMetadata,
   loadInventory,
   readSyncOutbox,
+  setSyncImportState,
   useAccountInventoryPartition as activateAccountInventoryPartition,
   useGuestInventoryPartition as activateGuestInventoryPartition,
 } from '@inventory/data-access';
@@ -231,9 +232,16 @@ export async function previewGuestInventoryImport(
  * import with the API, and then syncs. Leaves the account partition active.
  *
  * The confirmation carries the first `MAXIMUM_PUSH_BATCH_SIZE` queued
- * changes, and the sync pushes the rest of the imported records before it
- * resolves, in as many batches as the guest inventory needs. Changes queued
- * beyond that, such as edits made during the import, wait for the next sync.
+ * changes. Once the API accepts it, the import state becomes `complete`, and
+ * the sync pushes every change queued up to then before it resolves, in a
+ * bounded number of batches. Changes queued later, such as edits made during
+ * the import, wait for the next sync.
+ *
+ * Calling it again after a failure is safe. If the confirmation already
+ * succeeded, it isn't sent again; the remaining changes go as ordinary pushes.
+ *
+ * @throws `InventorySyncError` if the account partition is closed during the
+ *   import.
  */
 export async function confirmGuestInventoryImportToAccount(
   client: InventorySyncRuntimeClient,
@@ -241,24 +249,32 @@ export async function confirmGuestInventoryImportToAccount(
   importId: string
 ): Promise<InventorySyncResult> {
   await activateGuestInventoryPartition();
-  const importedRecords = Object.values(
-    countSnapshotRecords(await loadInventory())
-  ).reduce((total, count) => total + count, 0);
   await confirmGuestInventoryImport(session.accountId, session.deviceId);
-  const mutations = await readSyncOutbox(MAXIMUM_PUSH_BATCH_SIZE);
-  const confirmation = await client.confirmImport(importId, {
-    deviceId: session.deviceId,
-    mutations,
-  });
-  await acknowledgeSyncMutations(
-    confirmation.push.acknowledgements,
-    confirmation.push.cursor
-  );
+  const metadata = await getSyncMetadata();
+  if (!metadata) {
+    throw new InventorySyncError(
+      'partition-closed',
+      'The account partition was closed during the import.'
+    );
+  }
+  if (metadata.importState !== 'complete') {
+    const mutations = await readSyncOutbox(MAXIMUM_PUSH_BATCH_SIZE);
+    const confirmation = await client.confirmImport(importId, {
+      deviceId: session.deviceId,
+      mutations,
+    });
+    // Recorded before the acknowledgement so a retry never reconfirms with a
+    // later batch; the API acknowledges an already-accepted batch again.
+    await setSyncImportState('complete');
+    await acknowledgeSyncMutations(
+      confirmation.push.acknowledgements,
+      confirmation.push.cursor
+    );
+  }
+  const [next] = await readSyncOutbox(1);
+  const queued = next ? metadata.nextClientSequence - next.clientSequence : 0;
   return synchronizeInventory(client, {
-    maxPushBatches: Math.max(
-      Math.ceil(importedRecords / MAXIMUM_PUSH_BATCH_SIZE) - 1,
-      1
-    ),
+    maxPushBatches: Math.max(Math.ceil(queued / MAXIMUM_PUSH_BATCH_SIZE), 1),
   });
 }
 
