@@ -21,6 +21,18 @@ const config: StorybookConfig = {
   core: {
     disableTelemetry: true,
   },
+  viteFinal: (viteConfig) => ({
+    ...viteConfig,
+    server: {
+      ...viteConfig.server,
+      watch: {
+        ...viteConfig.server?.watch,
+        // Playwright writes HTML trace snapshots under test-output while the
+        // Storybook tests run; watching them reloads the preview mid-test.
+        ignored: ['**/test-output/**'],
+      },
+    },
+  }),
   typescript: {
     reactDocgen: 'react-docgen-typescript',
   },
