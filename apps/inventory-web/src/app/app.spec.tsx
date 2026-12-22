@@ -1,9 +1,30 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { loadInventory } from '@inventory/data-access';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
 
+const formatterLanguage = vi.hoisted(() => ({ current: 'en' }));
+
+vi.mock('@inventory/i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@inventory/i18n')>();
+  const formatters = new Map<
+    string,
+    ReturnType<typeof actual.createFormatters>
+  >();
+  return {
+    ...actual,
+    useFormatters: () => {
+      const language = formatterLanguage.current;
+      if (!formatters.has(language)) {
+        formatters.set(language, actual.createFormatters(language));
+      }
+      return formatters.get(language);
+    },
+  };
+});
+
 vi.mock('@inventory/data-access', () => ({
-  loadInventory: async () => ({
+  loadInventory: vi.fn(async () => ({
     ingredients: [
       {
         id: 'ingredient-ready',
@@ -90,7 +111,7 @@ vi.mock('@inventory/data-access', () => ({
     locations: [],
     mealPlanEntries: [],
     mealPlanCandidates: [],
-  }),
+  })),
   addIngredient: vi.fn(),
   addIngredientToKitchen: vi.fn(),
   addMealPlanEntry: vi.fn(),
@@ -136,7 +157,41 @@ vi.mock('@inventory/data-access', () => ({
 describe('App', () => {
   beforeEach(() => {
     window.history.pushState({}, '', '/');
+    formatterLanguage.current = 'en';
   });
+
+  it.each([
+    ['en', ['Ägg', 'Öl', 'Zucchini']],
+    ['sv', ['Zucchini', 'Ägg', 'Öl']],
+  ])(
+    'lists loaded leftovers in the %s sort order',
+    async (language, expected) => {
+      formatterLanguage.current = language;
+      const loaded = await loadInventory();
+      const leftover = loaded.leftovers[0];
+      vi.mocked(loadInventory).mockResolvedValueOnce({
+        ...loaded,
+        // English collation, as loadInventory returns them.
+        leftovers: ['Ägg', 'Öl', 'Zucchini'].map((name) => ({
+          ...leftover,
+          id: `leftover-${name}`,
+          name,
+        })),
+      });
+      window.history.pushState({}, '', '/leftovers');
+      render(
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      );
+
+      await screen.findByText('Zucchini');
+      const names = screen
+        .getAllByText(/^(Ägg|Öl|Zucchini)$/)
+        .map((element) => element.textContent);
+      expect(names).toEqual(expected);
+    }
+  );
 
   it('renders the home experience', async () => {
     render(
