@@ -146,7 +146,14 @@
 .searchSuggestionActive {
   color: var(--wm-color-text);
   background: var(--wm-color-surface-muted);
-  outline: 0;
+}
+
+/* The muted background alone is within 1.15:1 of the dropdown, too faint to
+   show keyboard focus, so the accent outlines the focused option. */
+.searchSuggestion:focus-visible,
+.searchSuggestionActive {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: -2px;
 }
 
 .searchSuggestionType {
