@@ -13,6 +13,7 @@ import type {
   RegisterDeviceRequest,
   RegisterDeviceResponse,
   SyncApiError,
+  SyncErrorCode,
   SyncStatusResponse,
 } from '@inventory/sync-contracts';
 
@@ -88,7 +89,8 @@ type JsonBody = unknown;
  *
  * Each method sends an authenticated JSON request. The returned promise
  * rejects with an `Error` if the access token is empty and with
- * {@link InventorySyncApiError} if the API responds with an error status.
+ * {@link InventorySyncApiError} if the API responds with an error status or
+ * with a body that isn't JSON.
  */
 export class InventorySyncClient {
   private readonly baseUrl: string;
@@ -204,10 +206,63 @@ export class InventorySyncClient {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const payload = (await response.json()) as T | SyncApiError;
+    const payload = await readJsonBody<T | SyncApiError>(response);
     if (!response.ok) {
       throw new InventorySyncApiError(response.status, payload as SyncApiError);
     }
     return payload as T;
+  }
+}
+
+/**
+ * Returns the error code that best describes a failed response whose body
+ * isn't JSON, such as an HTML error page from a proxy.
+ */
+function errorCodeForStatus(status: number): SyncErrorCode {
+  switch (status) {
+    case 400:
+      return 'validation_failed';
+    case 401:
+      return 'authentication_required';
+    case 403:
+      return 'forbidden';
+    case 413:
+      return 'batch_too_large';
+    case 429:
+      return 'rate_limited';
+    case 500:
+      return 'internal_error';
+    default:
+      return 'service_unavailable';
+  }
+}
+
+/**
+ * Parses a response body as JSON.
+ *
+ * @throws {@link InventorySyncApiError} if the body isn't JSON, with a code
+ *   chosen from the HTTP status. A successful status whose body isn't JSON,
+ *   which means something other than the API answered, gets
+ *   `service_unavailable`.
+ */
+async function readJsonBody<T>(response: Response): Promise<T> {
+  try {
+    return (await response.json()) as T;
+  } catch (caught) {
+    if (!(caught instanceof SyntaxError)) {
+      throw caught;
+    }
+    const code = response.ok
+      ? 'service_unavailable'
+      : errorCodeForStatus(response.status);
+    throw new InventorySyncApiError(response.status, {
+      requestId: response.headers.get('x-request-id') ?? '',
+      code,
+      message: `The Inventory API returned a response that isn't JSON (HTTP ${response.status.toString()}).`,
+      retryable:
+        code === 'rate_limited' ||
+        code === 'service_unavailable' ||
+        code === 'internal_error',
+    });
   }
 }

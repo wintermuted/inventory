@@ -10,6 +10,10 @@ import {
   useAccountInventoryPartition as activateAccountInventoryPartition,
   useGuestInventoryPartition as activateGuestInventoryPartition,
 } from '@inventory/data-access';
+import {
+  MAXIMUM_PUSH_BATCH_SIZE,
+  type PushRequest,
+} from '@inventory/sync-contracts';
 
 import {
   confirmGuestInventoryImportToAccount,
@@ -227,6 +231,7 @@ describe('sync runtime', () => {
   });
 
   it('confirms guest imports through the backend and then pulls account changes', async () => {
+    mockedLoadInventory.mockResolvedValue(snapshotWithLocations(1));
     mockedReadSyncOutbox
       .mockResolvedValueOnce([
         {
@@ -312,4 +317,124 @@ describe('sync runtime', () => {
       'cursor-after-pull'
     );
   });
+
+  it('pushes a large import in batches the API accepts before resolving', async () => {
+    const queued = locationMutations(250);
+    mockedLoadInventory.mockResolvedValue(snapshotWithLocations(250));
+    mockedReadSyncOutbox
+      .mockResolvedValueOnce(queued.slice(0, 100))
+      .mockResolvedValueOnce(queued.slice(100, 200))
+      .mockResolvedValueOnce(queued.slice(200));
+    mockedGetSyncMetadata.mockResolvedValue(accountMetadata);
+    const acknowledge = ({ mutations }: PushRequest) =>
+      Promise.resolve({
+        acknowledgements: mutations.map(({ mutationId, entityId }) => ({
+          mutationId,
+          entityType: 'location' as const,
+          entityId,
+          serverVersion: '1',
+        })),
+        cursor: 'cursor-after-push',
+      });
+    const client: InventorySyncRuntimeClient = {
+      registerDevice: vi.fn(),
+      createImport: vi.fn(),
+      confirmImport: vi.fn((_importId, request) =>
+        acknowledge(request).then((push) => ({ push }))
+      ),
+      push: vi.fn(acknowledge),
+      pull: vi.fn().mockResolvedValue({
+        records: [],
+        nextCursor: 'cursor-after-pull',
+        hasMore: false,
+      }),
+      cancelImport: vi.fn(),
+    };
+
+    await expect(
+      confirmGuestInventoryImportToAccount(
+        client,
+        { accountId: 'account-one', deviceId: 'device-one', cursor: null },
+        'import-one'
+      )
+    ).resolves.toMatchObject({ pushed: 150 });
+
+    expect(
+      vi.mocked(client.confirmImport).mock.calls[0][1].mutations
+    ).toHaveLength(100);
+    expect(
+      vi
+        .mocked(client.push)
+        .mock.calls.map(([{ mutations }]) => mutations.length)
+    ).toEqual([100, 50]);
+    expect(mockedReadSyncOutbox.mock.calls).toEqual([
+      [MAXIMUM_PUSH_BATCH_SIZE],
+      [MAXIMUM_PUSH_BATCH_SIZE],
+      [MAXIMUM_PUSH_BATCH_SIZE],
+    ]);
+  });
+
+  it('stops pushing after the batch limit and leaves the rest queued', async () => {
+    mockedGetSyncMetadata.mockResolvedValue(accountMetadata);
+    mockedReadSyncOutbox.mockResolvedValue(locationMutations(100));
+    const client: InventorySyncRuntimeClient = {
+      registerDevice: vi.fn(),
+      createImport: vi.fn(),
+      confirmImport: vi.fn(),
+      push: vi.fn().mockResolvedValue({
+        acknowledgements: [],
+        cursor: 'cursor-after-push',
+      }),
+      pull: vi.fn().mockResolvedValue({
+        records: [],
+        nextCursor: 'cursor-after-pull',
+        hasMore: false,
+      }),
+      cancelImport: vi.fn(),
+    };
+
+    await expect(
+      synchronizeInventory(client, { maxPushBatches: 3 })
+    ).resolves.toMatchObject({ pushed: 300 });
+    expect(client.push).toHaveBeenCalledTimes(3);
+  });
 });
+
+const accountMetadata = {
+  partitionKey: 'account:account-one',
+  deviceId: 'device-one',
+  pullCursor: 'cursor-after-import',
+  nextClientSequence: 1,
+  importState: 'complete',
+  schemaVersion: 1,
+} as const;
+
+/** Returns `count` queued location deletes in client sequence order. */
+function locationMutations(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    mutationId: `mutation-${index.toString()}`,
+    deviceId: 'device-one',
+    entityType: 'location' as const,
+    entityId: `location-${index.toString()}`,
+    operation: 'delete' as const,
+    payload: null,
+    clientSequence: index + 1,
+    schemaVersion: 1,
+  }));
+}
+
+/** Returns a guest snapshot holding `count` locations and nothing else. */
+function snapshotWithLocations(count: number) {
+  return {
+    ingredients: [],
+    tools: [],
+    recipes: [],
+    recipeBooks: [],
+    leftovers: [],
+    locations: Array.from({ length: count }, (_, index) => ({
+      id: `location-${index.toString()}`,
+    })),
+    mealPlanEntries: [],
+    mealPlanCandidates: [],
+  } as unknown as Awaited<ReturnType<typeof loadInventory>>;
+}

@@ -1,4 +1,8 @@
+import i18n from '../i18n/config';
 import { InventorySyncApiError, InventorySyncClient } from './sync-client';
+import { syncErrorMessage } from './sync-error-message';
+
+const t = i18n.t.bind(i18n);
 
 describe('InventorySyncClient', () => {
   it('sends authenticated JSON requests to the configured API', async () => {
@@ -72,5 +76,50 @@ describe('InventorySyncClient', () => {
         retryable: false,
       },
     } satisfies Partial<InventorySyncApiError>);
+  });
+
+  it('turns a non-JSON error page into an API error with a known code', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('<html><body>Bad gateway</body></html>', {
+        status: 502,
+        headers: { 'content-type': 'text/html', 'x-request-id': 'proxy-1' },
+      })
+    );
+    const client = new InventorySyncClient({
+      baseUrl: 'https://api.example.test',
+      accessToken: 'token-one',
+      fetchFn,
+    });
+
+    const caught = await client.getStatus('device-one').catch((e) => e);
+
+    expect(caught).toBeInstanceOf(InventorySyncApiError);
+    expect(caught).toMatchObject({
+      status: 502,
+      error: {
+        code: 'service_unavailable',
+        requestId: 'proxy-1',
+        retryable: true,
+      },
+    });
+    expect(syncErrorMessage(t, caught, 'sync')).toBe(
+      t('app.sync.errors.service_unavailable')
+    );
+  });
+
+  it('rejects a successful response that is not JSON', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('<html></html>', { status: 200 }));
+    const client = new InventorySyncClient({
+      baseUrl: 'https://api.example.test',
+      accessToken: 'token-one',
+      fetchFn,
+    });
+
+    await expect(client.getStatus('device-one')).rejects.toMatchObject({
+      status: 200,
+      error: { code: 'service_unavailable' },
+    });
   });
 });
