@@ -232,13 +232,14 @@ export async function previewGuestInventoryImport(
  * import with the API, and then syncs. Leaves the account partition active.
  *
  * The confirmation carries the first `MAXIMUM_PUSH_BATCH_SIZE` queued
- * changes. Once the API accepts it, the import state becomes `complete`, and
- * the sync pushes every change queued up to then before it resolves, in a
- * bounded number of batches. Changes queued later, such as edits made during
- * the import, wait for the next sync.
+ * changes. Once the API accepts it, `importId` is stored as the accepted
+ * import, and the sync pushes every change queued up to then before it
+ * resolves, in a bounded number of batches. Changes queued later, such as
+ * edits made during the import, wait for the next sync.
  *
- * Calling it again after a failure is safe. If the confirmation already
- * succeeded, it isn't sent again; the remaining changes go as ordinary pushes.
+ * Calling it again with the same `importId` after a failure is safe. If that
+ * import was already accepted, it isn't confirmed again; the remaining changes
+ * go as ordinary pushes. An import with a different ID is always confirmed.
  *
  * @throws `InventorySyncError` if the account partition is closed during the
  *   import.
@@ -257,7 +258,7 @@ export async function confirmGuestInventoryImportToAccount(
       'The account partition was closed during the import.'
     );
   }
-  if (metadata.importState !== 'complete') {
+  if (metadata.acceptedImportId !== importId) {
     const mutations = await readSyncOutbox(MAXIMUM_PUSH_BATCH_SIZE);
     const confirmation = await client.confirmImport(importId, {
       deviceId: session.deviceId,
@@ -265,7 +266,7 @@ export async function confirmGuestInventoryImportToAccount(
     });
     // Recorded before the acknowledgement so a retry never reconfirms with a
     // later batch; the API acknowledges an already-accepted batch again.
-    await setSyncImportState('complete');
+    await setSyncImportState('complete', importId);
     await acknowledgeSyncMutations(
       confirmation.push.acknowledgements,
       confirmation.push.cursor
