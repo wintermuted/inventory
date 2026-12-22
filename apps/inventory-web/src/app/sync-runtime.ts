@@ -8,15 +8,16 @@ import {
   useAccountInventoryPartition as activateAccountInventoryPartition,
   useGuestInventoryPartition as activateGuestInventoryPartition,
 } from '@inventory/data-access';
-import type {
-  ImportPreview,
-  PullRequest,
-  PullResponse,
-  PushRequest,
-  PushResponse,
-  RegisterDeviceRequest,
-  RegisterDeviceResponse,
-  SyncEntityCounts,
+import {
+  MAXIMUM_PUSH_BATCH_SIZE,
+  type ImportPreview,
+  type PullRequest,
+  type PullResponse,
+  type PushRequest,
+  type PushResponse,
+  type RegisterDeviceRequest,
+  type RegisterDeviceResponse,
+  type SyncEntityCounts,
 } from '@inventory/sync-contracts';
 import { InventorySyncError } from './sync-client';
 
@@ -124,18 +125,20 @@ export async function registerAccountDevice(
 }
 
 /**
- * Pushes one batch of queued local changes and then pulls and applies remote
- * changes until the API has no more, in the active account partition.
+ * Pushes queued local changes in batches of `MAXIMUM_PUSH_BATCH_SIZE`, then
+ * pulls and applies remote changes until the API has no more, in the active
+ * account partition.
  *
- * Changes beyond `pushLimit` stay queued for the next sync. `pushLimit`
- * defaults to `100` and `pullLimit`, the page size for each pull, to `500`.
+ * Pushing stops when the outbox is empty or after `maxPushBatches` batches,
+ * which defaults to `1`; changes still queued wait for the next sync.
+ * `pullLimit`, the page size for each pull, defaults to `500`.
  *
  * @throws `InventorySyncError` if no account partition is active, or if it
  *   is closed during the sync.
  */
 export async function synchronizeInventory(
   client: InventorySyncRuntimeClient,
-  options: { pushLimit?: number; pullLimit?: number } = {}
+  options: { maxPushBatches?: number; pullLimit?: number } = {}
 ): Promise<InventorySyncResult> {
   const metadata = await getSyncMetadata();
   if (!metadata) {
@@ -145,15 +148,23 @@ export async function synchronizeInventory(
     );
   }
 
-  const pushLimit = options.pushLimit ?? 100;
+  const maxPushBatches = options.maxPushBatches ?? 1;
   const pullLimit = options.pullLimit ?? 500;
-  const pending = await readSyncOutbox(pushLimit);
-  if (pending.length > 0) {
+  let pushed = 0;
+  for (let batch = 0; batch < maxPushBatches; batch += 1) {
+    const pending = await readSyncOutbox(MAXIMUM_PUSH_BATCH_SIZE);
+    if (pending.length === 0) {
+      break;
+    }
     const push = await client.push({
       deviceId: metadata.deviceId,
       mutations: pending,
     });
     await acknowledgeSyncMutations(push.acknowledgements, push.cursor);
+    pushed += pending.length;
+    if (pending.length < MAXIMUM_PUSH_BATCH_SIZE) {
+      break;
+    }
   }
 
   const latestMetadata = await getSyncMetadata();
@@ -180,7 +191,7 @@ export async function synchronizeInventory(
   } while (hasMore);
 
   return {
-    pushed: pending.length,
+    pushed,
     pulled,
     cursor,
     hasMore,
@@ -219,8 +230,10 @@ export async function previewGuestInventoryImport(
  * Copies the local guest inventory into the account partition, confirms the
  * import with the API, and then syncs. Leaves the account partition active.
  *
- * At most 1,000 queued changes are sent with the confirmation; the sync
- * pushes up to 1,000 more.
+ * The confirmation carries the first `MAXIMUM_PUSH_BATCH_SIZE` queued
+ * changes, and the sync pushes the rest of the imported records before it
+ * resolves, in as many batches as the guest inventory needs. Changes queued
+ * beyond that, such as edits made during the import, wait for the next sync.
  */
 export async function confirmGuestInventoryImportToAccount(
   client: InventorySyncRuntimeClient,
@@ -228,8 +241,11 @@ export async function confirmGuestInventoryImportToAccount(
   importId: string
 ): Promise<InventorySyncResult> {
   await activateGuestInventoryPartition();
+  const importedRecords = Object.values(
+    countSnapshotRecords(await loadInventory())
+  ).reduce((total, count) => total + count, 0);
   await confirmGuestInventoryImport(session.accountId, session.deviceId);
-  const mutations = await readSyncOutbox(1_000);
+  const mutations = await readSyncOutbox(MAXIMUM_PUSH_BATCH_SIZE);
   const confirmation = await client.confirmImport(importId, {
     deviceId: session.deviceId,
     mutations,
@@ -238,7 +254,12 @@ export async function confirmGuestInventoryImportToAccount(
     confirmation.push.acknowledgements,
     confirmation.push.cursor
   );
-  return synchronizeInventory(client, { pushLimit: 1_000 });
+  return synchronizeInventory(client, {
+    maxPushBatches: Math.max(
+      Math.ceil(importedRecords / MAXIMUM_PUSH_BATCH_SIZE) - 1,
+      1
+    ),
+  });
 }
 
 /**

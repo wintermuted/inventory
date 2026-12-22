@@ -13,6 +13,7 @@ import {
 import {
   ACCOUNT_DELETION_CONFIRMATION,
   CURRENT_SYNC_SCHEMA_VERSION,
+  MAXIMUM_PUSH_BATCH_SIZE,
   MAXIMUM_SYNC_SCHEMA_VERSION,
   MINIMUM_SYNC_SCHEMA_VERSION,
   type AccountExportResponse,
@@ -59,7 +60,7 @@ export interface InventoryApiOptions {
   createImportId?: () => string;
   /**
    * The most mutations accepted in one push or import confirmation.
-   * Defaults to `100`.
+   * Defaults to `MAXIMUM_PUSH_BATCH_SIZE` (100), the size clients send.
    */
   maximumPushBatchSize?: number;
   /** The most records returned in one pull. Defaults to `500`. */
@@ -246,7 +247,8 @@ export class InventoryApi {
     this.clock = options.clock ?? (() => new Date().toISOString());
     this.createImportId =
       options.createImportId ?? (() => `import-${crypto.randomUUID()}`);
-    this.maximumPushBatchSize = options.maximumPushBatchSize ?? 100;
+    this.maximumPushBatchSize =
+      options.maximumPushBatchSize ?? MAXIMUM_PUSH_BATCH_SIZE;
     this.maximumPullPageSize = options.maximumPullPageSize ?? 500;
   }
 
