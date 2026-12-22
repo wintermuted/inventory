@@ -82,6 +82,13 @@ export const Percentage: Story = {
       })
     );
     await expect(canvas.getByRole('slider')).toHaveValue('37.5');
-    await expect(canvas.getByText('Estimated: 375 g')).toBeVisible();
+    await expect(
+      canvas.getByText(
+        currentText('inventory.quantity.estimated', {
+          quantity: 375,
+          unit: currentText('inventory.units.gram'),
+        })
+      )
+    ).toBeVisible();
   },
 };
