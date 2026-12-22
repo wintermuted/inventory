@@ -4,13 +4,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { useArgs } from 'storybook/preview-api';
 import { fn } from 'storybook/test';
+import { catalogText, useStoryText } from './story-text';
 
 const meta = {
   title: 'Components/Category tabs',
   component: CategoryTabs,
   args: {
     id: 'catalog-category',
-    label: 'Ingredient categories',
+    label: catalogText('inventory.details.location.ingredientCategories'),
     categories: [
       { name: 'Pantry', count: 2 },
       { name: 'Produce', count: 1 },
@@ -24,6 +25,7 @@ const meta = {
     args: ComponentProps<typeof CategoryTabs>
   ) {
     const [, updateArgs] = useArgs();
+    const { sample } = useStoryText();
     return (
       <>
         <CategoryTabs
@@ -38,7 +40,13 @@ const meta = {
           role="tabpanel"
           aria-labelledby={`${args.id}-${normalizeName(args.selected).replace(/\s+/g, '-')}`}
         >
-          Showing {args.selected === 'all' ? 'all items' : args.selected}
+          {args.selected === 'all' ? (
+            sample('Showing all items')
+          ) : (
+            <>
+              {sample('Showing')} <span translate="no">{args.selected}</span>
+            </>
+          )}
         </div>
       </>
     );

@@ -193,7 +193,7 @@ describe('AppShell', () => {
     ).toBe('/search');
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Use dark theme' }).closest('footer')
+      screen.getByRole('button', { name: 'Use Dark theme' }).closest('footer')
     ).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Theme flavor' })).toBeTruthy();
     expect(

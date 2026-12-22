@@ -3,14 +3,23 @@ import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 // The theme styles load before the libraries' CSS modules, which override them.
 import './preview.css';
-import { setupI18n, syncDocumentLanguage } from '@inventory/i18n';
+import {
+  addPseudoLocales,
+  setupI18n,
+  SOURCE_LANGUAGE,
+  syncDocumentLanguage,
+} from '@inventory/i18n';
 import { inventoryMessages } from '@inventory/feature-inventory';
 import { recipesMessages } from '@inventory/feature-recipes';
 import { uiMessages } from '@inventory/ui';
+import { localizeArgs } from '../src/story-text';
 
-syncDocumentLanguage(
-  setupI18n({
-    resources: {
+// The catalog also has the en-XA and en-Arab pseudo-locales, so stories can be
+// checked for unlocalized text, wrong direction and overflow. `?lng=` on the
+// preview iframe picks the starting locale, as in the app.
+const i18n = setupI18n({
+  resources: addPseudoLocales(
+    {
       en: {
         translation: {
           ui: uiMessages,
@@ -19,8 +28,10 @@ syncDocumentLanguage(
         },
       },
     },
-  })
-);
+    SOURCE_LANGUAGE
+  ),
+});
+syncDocumentLanguage(i18n);
 
 function ProductTheme({
   theme,
@@ -49,8 +60,21 @@ const preview: Preview = {
   initialGlobals: {
     theme: 'light',
     flavor: 'neutral',
+    locale: i18n.resolvedLanguage ?? SOURCE_LANGUAGE,
   },
   globalTypes: {
+    locale: {
+      description: 'Language, including the pseudo-locales',
+      toolbar: {
+        icon: 'globe',
+        items: [
+          { value: 'en', title: 'English' },
+          { value: 'en-XA', title: 'Pseudo (en-XA)' },
+          { value: 'en-Arab', title: 'Pseudo right to left (en-Arab)' },
+        ],
+        dynamicTitle: true,
+      },
+    },
     theme: {
       description: 'Product color scheme',
       toolbar: {
@@ -86,16 +110,23 @@ const preview: Preview = {
     },
   },
   decorators: [
-    (Story, context) => (
-      <ProductTheme
-        theme={context.globals.theme}
-        flavor={context.globals.flavor}
-      >
-        <MemoryRouter initialEntries={[context.parameters.route ?? '/']}>
-          <Story />
-        </MemoryRouter>
-      </ProductTheme>
-    ),
+    (Story, context) => {
+      const locale = context.globals.locale ?? SOURCE_LANGUAGE;
+      if (i18n.language !== locale) {
+        // The catalogs are loaded, so the language changes synchronously.
+        void i18n.changeLanguage(locale);
+      }
+      return (
+        <ProductTheme
+          theme={context.globals.theme}
+          flavor={context.globals.flavor}
+        >
+          <MemoryRouter initialEntries={[context.parameters.route ?? '/']}>
+            <Story args={localizeArgs(context.args, locale)} />
+          </MemoryRouter>
+        </ProductTheme>
+      );
+    },
   ],
 };
 

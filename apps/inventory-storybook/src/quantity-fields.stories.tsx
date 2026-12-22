@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { useArgs } from 'storybook/preview-api';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { currentText } from './story-text';
 
 const meta = {
   title: 'Components/Quantity fields',
@@ -75,7 +76,11 @@ export const Count: Story = {
 export const Percentage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('radio', { name: 'Percentage' }));
+    await userEvent.click(
+      canvas.getByRole('radio', {
+        name: currentText('inventory.quantity.percentage'),
+      })
+    );
     await expect(canvas.getByRole('slider')).toHaveValue('37.5');
     await expect(canvas.getByText('Estimated: 375 g')).toBeVisible();
   },

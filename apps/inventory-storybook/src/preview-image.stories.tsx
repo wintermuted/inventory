@@ -1,10 +1,11 @@
 import { PreviewImage } from '@inventory/ui';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { sampleText } from './story-text';
 
 const meta = {
   title: 'Components/Preview image',
   component: PreviewImage,
-  args: { name: 'Chickpea salad', imageUrl: null },
+  args: { name: sampleText('Chickpea salad'), imageUrl: null },
   parameters: {
     docs: {
       description: {
