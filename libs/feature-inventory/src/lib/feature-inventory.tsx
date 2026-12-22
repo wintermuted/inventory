@@ -9,7 +9,7 @@ import {
   normalizeName,
 } from '@inventory/domain';
 import { inlineArrowStep, useFormatters } from '@inventory/i18n';
-import { PageHeader, PreviewImage } from '@inventory/ui';
+import { PageHeader, PreviewImage, useErrorMessage } from '@inventory/ui';
 import {
   CircleOff,
   Image as ImageIcon,
@@ -283,6 +283,7 @@ function CatalogPage({
   onEditCapacity,
 }: CatalogPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
   const unassigned = t('inventory.catalog.unassigned');
   const [query, setQuery] = useState('');
@@ -550,9 +551,7 @@ function CatalogPage({
       addDialog.current?.close();
     } catch (caught) {
       setAddError(
-        caught instanceof Error
-          ? caught.message
-          : t(`inventory.catalog.${noun}.addError`)
+        errorMessage(caught, t(`inventory.catalog.${noun}.addError`))
       );
     } finally {
       setSaving(false);
@@ -579,9 +578,7 @@ function CatalogPage({
       imageDialog.current?.close();
     } catch (caught) {
       setImageError(
-        caught instanceof Error
-          ? caught.message
-          : t(`inventory.catalog.${noun}.imageError`)
+        errorMessage(caught, t(`inventory.catalog.${noun}.imageError`))
       );
     } finally {
       setSavingImage(false);
@@ -595,9 +592,7 @@ function CatalogPage({
       await onToggle(id, selected);
     } catch (caught) {
       setToggleError(
-        caught instanceof Error
-          ? caught.message
-          : t(`inventory.catalog.${noun}.toggleError`)
+        errorMessage(caught, t(`inventory.catalog.${noun}.toggleError`))
       );
     } finally {
       setPendingSelections((current) => {
@@ -614,14 +609,13 @@ function CatalogPage({
     setPendingSelections((current) => ({ ...current, [id]: true }));
     try {
       if (!onAddExisting) {
-        throw new Error(t('inventory.catalog.addingFromCatalogNotConfigured'));
+        setAddError(t('inventory.catalog.addingFromCatalogNotConfigured'));
+        return;
       }
       await onAddExisting(id);
     } catch (caught) {
       setAddError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.catalog.addFromCatalogError')
+        errorMessage(caught, t('inventory.catalog.addFromCatalogError'))
       );
     } finally {
       setAddingCatalogItemId(undefined);
@@ -1625,6 +1619,7 @@ export function IngredientInventory({
   onToggle,
 }: IngredientInventoryProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const quantityDialog = useRef<HTMLDialogElement>(null);
   const [quantityIngredient, setQuantityIngredient] = useState<Ingredient>();
   const [measurementSystem, setMeasurementSystem] =
@@ -1669,9 +1664,7 @@ export function IngredientInventory({
       quantityDialog.current?.close();
     } catch (caught) {
       setQuantityError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.catalog.ingredient.quantityError')
+        errorMessage(caught, t('inventory.catalog.ingredient.quantityError'))
       );
     } finally {
       setSavingQuantity(false);
@@ -1777,6 +1770,7 @@ export function ToolInventory({
   onToggle,
 }: ToolInventoryProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const capacityDialog = useRef<HTMLDialogElement>(null);
   const [capacityTool, setCapacityTool] = useState<CookingTool>();
   const [measurementSystem, setMeasurementSystem] =
@@ -1818,9 +1812,7 @@ export function ToolInventory({
       capacityDialog.current?.close();
     } catch (caught) {
       setCapacityError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.catalog.tool.capacityError')
+        errorMessage(caught, t('inventory.catalog.tool.capacityError'))
       );
     } finally {
       setSavingCapacity(false);

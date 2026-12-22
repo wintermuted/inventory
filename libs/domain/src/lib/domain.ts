@@ -1209,3 +1209,116 @@ export function sortByName<T extends { name: string }>(
 ): T[] {
   return [...items].sort((left, right) => compare(left.name, right.name));
 }
+
+/**
+ * A reason an inventory operation was refused, which the UI turns into a
+ * catalog message.
+ *
+ * - `*NotFound`: the record, or one it refers to, doesn't exist.
+ * - `*Required`: the field is blank.
+ * - `*Taken`: another record already has the name or title.
+ * - `imageUrlProtocol`, `imageUrlInvalid`: the image URL doesn't use HTTP or
+ *   HTTPS, or can't be parsed.
+ * - `mealPlanDateInvalid`, `cookedOnInvalid`, `eatByInvalid`: the date isn't
+ *   a real date in `YYYY-MM-DD` format.
+ * - `eatByBeforeCookedOn`: the eat-by date is before the cooked date.
+ * - `quantityNegative`, `remainingQuantityNegative`: the amount is below zero.
+ * - `remainingQuantityExceedsTotal`: more remains than the total.
+ * - `quantityIncomplete`: only one of the total and remaining amounts is set.
+ * - `leftoverQuantityInvalid`, `purchaseQuantityInvalid`,
+ *   `capacityInvalid`, `defrostTimeInvalid`, `leftoverPortionsInvalid`: the
+ *   amount isn't greater than zero.
+ * - `purchaseUnitMismatch`: only one of a purchase's quantity and unit is set.
+ * - `leftoverPortionsUnavailable`: more portions are planned than remain;
+ *   `count` in the values is how many are left.
+ * - `capacityContainersOnly`: the tool isn't a container.
+ * - `recipeInvalid`, `recipeBookInvalid`: the draft failed
+ *   {@link validateRecipeDraft} or {@link validateRecipeBookDraft}.
+ * - `recipeBooksNotInCollection`: a selected book isn't in the collection.
+ * - `chapterRecipesOutsideBook`: a chapter lists a recipe that isn't in the
+ *   book.
+ * - `customRecipeBookRemove`: a custom book can be deleted, not removed.
+ * - `libraryRecipeBookDelete`: a library book can be removed, not deleted.
+ * - `locationInUse`: items are still assigned to the location; `count` in the
+ *   values is how many.
+ */
+export type InventoryErrorCode =
+  | 'ingredientNotFound'
+  | 'toolNotFound'
+  | 'recipeNotFound'
+  | 'recipeBookNotFound'
+  | 'leftoverNotFound'
+  | 'locationNotFound'
+  | 'containerNotFound'
+  | 'mealPlanEntryNotFound'
+  | 'mealPlanCandidateNotFound'
+  | 'ingredientNameRequired'
+  | 'toolNameRequired'
+  | 'leftoverNameRequired'
+  | 'locationNameRequired'
+  | 'locationRoomRequired'
+  | 'quantityUnitRequired'
+  | 'capacityUnitRequired'
+  | 'ingredientNameTaken'
+  | 'toolNameTaken'
+  | 'recipeBookTitleTaken'
+  | 'locationNameTaken'
+  | 'imageUrlProtocol'
+  | 'imageUrlInvalid'
+  | 'mealPlanDateInvalid'
+  | 'cookedOnInvalid'
+  | 'eatByInvalid'
+  | 'eatByBeforeCookedOn'
+  | 'quantityNegative'
+  | 'remainingQuantityNegative'
+  | 'remainingQuantityExceedsTotal'
+  | 'quantityIncomplete'
+  | 'leftoverQuantityInvalid'
+  | 'purchaseQuantityInvalid'
+  | 'purchaseUnitMismatch'
+  | 'capacityInvalid'
+  | 'capacityContainersOnly'
+  | 'defrostTimeInvalid'
+  | 'leftoverPortionsInvalid'
+  | 'leftoverPortionsUnavailable'
+  | 'recipeInvalid'
+  | 'recipeBookInvalid'
+  | 'recipeBooksNotInCollection'
+  | 'chapterRecipesOutsideBook'
+  | 'customRecipeBookRemove'
+  | 'libraryRecipeBookDelete'
+  | 'locationInUse';
+
+/** The values a message for an {@link InventoryErrorCode} shows. */
+export type InventoryErrorValues = Readonly<Record<string, string | number>>;
+
+/**
+ * The error an inventory operation throws when it refuses a change. The UI
+ * shows catalog text for its `code`; `message` is English for developers and
+ * logs, and is never shown.
+ */
+export class InventoryError extends Error {
+  /** Why the operation was refused. */
+  readonly code: InventoryErrorCode;
+  /** The values the message for `code` shows, such as a count. */
+  readonly values: InventoryErrorValues;
+
+  /**
+   * Creates the error.
+   *
+   * @param code - Why the operation was refused.
+   * @param message - An English description for developers and logs.
+   * @param values - The values the message for `code` shows. Defaults to
+   *   none.
+   */
+  constructor(
+    code: InventoryErrorCode,
+    message: string,
+    values: InventoryErrorValues = {}
+  ) {
+    super(message);
+    this.name = 'InventoryError';
+    this.code = code;
+    this.values = values;
+  }
+}

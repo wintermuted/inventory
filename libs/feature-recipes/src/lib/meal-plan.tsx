@@ -20,6 +20,7 @@ import {
   PageHeader,
   PreviewImage,
   RecipePreviewImage,
+  useErrorMessage,
 } from '@inventory/ui';
 import {
   AlertCircle,
@@ -399,14 +400,6 @@ function quantitySystemForUnit(
     return 'metric';
   }
   return fallback;
-}
-
-/**
- * Returns the message of a caught error, or a generic meal plan message when
- * it is not an `Error`.
- */
-function errorMessage(t: MealPlanT, caught: unknown): string {
-  return caught instanceof Error ? caught.message : t('updateFailed');
 }
 
 /**
@@ -1298,6 +1291,7 @@ export function ShoppingListPage({
   onSetIngredientQuantity,
 }: ShoppingListPageProps) {
   const t = useMealPlanTranslation();
+  const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
   const quantityDialog = useRef<HTMLDialogElement>(null);
   const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
@@ -1342,7 +1336,7 @@ export function ShoppingListPage({
     try {
       await onAddSuggestedIngredient(ingredientId);
     } catch (caught) {
-      setSuggestionError(errorMessage(t, caught));
+      setSuggestionError(errorMessage(caught, t('updateFailed')));
     } finally {
       setAddingIngredientId(undefined);
     }
@@ -1394,7 +1388,7 @@ export function ShoppingListPage({
       await onSetIngredientQuantity(quantityTarget.entry.id, quantity, unit);
       quantityDialog.current?.close();
     } catch (caught) {
-      setQuantityError(errorMessage(t, caught));
+      setQuantityError(errorMessage(caught, t('updateFailed')));
     } finally {
       setSavingQuantity(false);
     }
@@ -1628,6 +1622,7 @@ export function MealPlanPage({
   onScheduleCandidate,
 }: MealPlanPageProps) {
   const t = useMealPlanTranslation();
+  const errorMessage = useErrorMessage();
   const formatters = useFormatters();
   const { compare } = formatters;
   const [searchParams] = useSearchParams();
@@ -2158,7 +2153,7 @@ export function MealPlanPage({
       setError('');
       return true;
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
       return false;
     }
   }
@@ -2237,7 +2232,7 @@ export function MealPlanPage({
       );
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
@@ -2250,7 +2245,7 @@ export function MealPlanPage({
       setMoveStatus(t('status.addedToCandidates'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
@@ -2271,7 +2266,7 @@ export function MealPlanPage({
       setError('');
       return true;
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
       return false;
     }
   }
@@ -2330,7 +2325,7 @@ export function MealPlanPage({
       setMoveStatus(t('status.movedToCandidates'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
@@ -2339,7 +2334,7 @@ export function MealPlanPage({
       await onDelete(id);
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
@@ -2348,7 +2343,7 @@ export function MealPlanPage({
       await onDeleteCandidate(id);
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
@@ -2359,7 +2354,7 @@ export function MealPlanPage({
       setMoveStatus(t('status.allocationsReset'));
       setError('');
     } catch (caught) {
-      setError(errorMessage(t, caught));
+      setError(errorMessage(caught, t('updateFailed')));
     }
   }
 
