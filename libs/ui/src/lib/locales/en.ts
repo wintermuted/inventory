@@ -75,4 +75,64 @@ export const uiMessages = {
     noMatches: 'No matching items',
     submit: 'Search',
   },
+  errors: {
+    ingredientNotFound: 'Ingredient not found.',
+    toolNotFound: 'Tool not found.',
+    recipeNotFound: 'Recipe not found.',
+    recipeBookNotFound: 'Recipe book not found.',
+    leftoverNotFound: 'Leftover not found.',
+    locationNotFound: 'Location not found.',
+    containerNotFound: 'Selected container was not found.',
+    mealPlanEntryNotFound: 'Planned meal not found.',
+    mealPlanCandidateNotFound: 'Meal plan candidate not found.',
+    ingredientNameRequired: 'Ingredient name is required.',
+    toolNameRequired: 'Tool name is required.',
+    leftoverNameRequired: 'Dish name is required.',
+    locationNameRequired: 'Location name is required.',
+    locationRoomRequired: 'Room is required.',
+    quantityUnitRequired: 'Quantity unit is required.',
+    capacityUnitRequired: 'Container capacity unit is required.',
+    ingredientNameTaken: 'An ingredient with this name already exists.',
+    toolNameTaken: 'A tool with this name already exists.',
+    recipeBookTitleTaken: 'A recipe book with this title already exists.',
+    locationNameTaken: 'A location with this name already exists.',
+    imageUrlProtocol: 'Preview image URL must use HTTP or HTTPS.',
+    imageUrlInvalid: 'Preview image URL must be a valid URL.',
+    mealPlanDateInvalid: 'Meal plan date must be a valid date.',
+    cookedOnInvalid: 'Cooked date must be a valid date.',
+    eatByInvalid: 'Eat-by date must be a valid date.',
+    eatByBeforeCookedOn: 'Eat-by date cannot be before the cooked date.',
+    quantityNegative: 'Quantity must be zero or greater.',
+    remainingQuantityNegative: 'Quantity remaining must be zero or greater.',
+    remainingQuantityExceedsTotal:
+      'Quantity remaining cannot exceed the total quantity.',
+    quantityIncomplete:
+      'Set both total and remaining quantity or leave both empty.',
+    leftoverQuantityInvalid: 'Quantity must be greater than zero.',
+    purchaseQuantityInvalid: 'Purchase quantity must be greater than zero.',
+    purchaseUnitMismatch:
+      'Purchase quantity and unit must be provided together.',
+    capacityInvalid: 'Container capacity must be greater than zero.',
+    capacityContainersOnly: 'Only container tools can have a capacity.',
+    defrostTimeInvalid:
+      'Defrost time must be greater than zero for freezer items.',
+    leftoverPortionsInvalid: 'Leftover portions must be greater than zero.',
+    leftoverPortionsUnavailable_one:
+      'Only {{count}} portion remains unplanned.',
+    leftoverPortionsUnavailable_other:
+      'Only {{count}} portions remain unplanned.',
+    recipeInvalid: 'The recipe has fields that need fixing.',
+    recipeBookInvalid: 'The recipe book has fields that need fixing.',
+    recipeBooksNotInCollection:
+      'Every selected recipe book must be in your collection.',
+    chapterRecipesOutsideBook:
+      'Chapters can only include recipes from this recipe book.',
+    customRecipeBookRemove: 'Custom recipe books must be deleted instead.',
+    libraryRecipeBookDelete:
+      'Library recipe books can only be removed from your collection.',
+    locationInUse_one:
+      'Move {{count}} assigned item before deleting this location.',
+    locationInUse_other:
+      'Move {{count}} assigned items before deleting this location.',
+  },
 };
