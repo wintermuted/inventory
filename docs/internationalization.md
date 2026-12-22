@@ -44,7 +44,10 @@ means adding a catalog; choosing which languages to ship is a product decision.
   document title follows the catalog.
 - **Formatting.** Dates, numbers, money and lists use `useFormatters()`, which
   formats with `Intl` for the active language. Lists the reader sees are sorted
-  with an `Intl.Collator` for the active language.
+  with an `Intl.Collator` for the active language. `loadInventory` returns
+  names and titles in English order, and the app re-sorts the snapshot with the
+  active language's collator before any page sees it
+  ([`sort-snapshot.ts`](../apps/inventory-web/src/app/sort-snapshot.ts)).
 - **Layout.** CSS uses logical properties, such as `margin-inline-start` and
   `inset-inline-end`, so the layout mirrors right to left. Chevrons mirror with
   `[dir='rtl']` in [`styles.css`](../apps/inventory-web/src/styles.css). Arrow keys in tab lists move in
@@ -152,8 +155,6 @@ Locale toolbar menu.
 Tracked in issues labeled `i18n`.
 
 - The PWA manifest and `index.html` metadata are English only.
-- `loadInventory` sorts names and titles with English collation, and some
-  lists show them in that order rather than the reader's.
 - Preset values are stored as English text: recipe categories show a
   translated label for presets, while ingredient categories, preset rooms and
   default locations are shown as user data. Leftover search matches the stored

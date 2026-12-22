@@ -90,6 +90,7 @@ import { InstallAction, InstallPage } from './install-page';
 import { SyncSettings } from './sync-settings';
 import { SearchPage } from './search-page';
 import { createSearchItems } from './search-items';
+import { sortSnapshotForReader } from './sort-snapshot';
 
 /** The color scheme the app uses. */
 type Theme = 'light' | 'dark';
@@ -145,7 +146,13 @@ function localDateKey(date: Date): string {
 export function App() {
   const { t } = useTranslation();
   const formatters = useFormatters();
-  const [snapshot, setSnapshot] = useState<InventorySnapshot>();
+  const [loadedSnapshot, setSnapshot] = useState<InventorySnapshot>();
+  const snapshot = useMemo(
+    () =>
+      loadedSnapshot &&
+      sortSnapshotForReader(loadedSnapshot, formatters.compare),
+    [formatters, loadedSnapshot]
+  );
   const [loadFailed, setLoadFailed] = useState(false);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
