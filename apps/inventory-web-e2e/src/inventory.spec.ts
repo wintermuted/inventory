@@ -679,6 +679,8 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
 
 /** The requests a fake Inventory API received during a scenario. */
 interface FakeInventoryApiCalls {
+  /** The ID of the import in each confirmation. */
+  confirmedImportIds: string[];
   /** The number of mutations in each import confirmation. */
   confirmed: number[];
   /** The number of mutations in each push, including failed ones. */
@@ -687,16 +689,23 @@ interface FakeInventoryApiCalls {
 
 /**
  * Routes `https://inventory-api.test` to a fake Inventory API with an empty
- * account. Like the real API, it accepts a repeated confirmation only if it
- * carries mutations the completed import already holds. The first
- * `failedPushes` pushes fail as unavailable; the rest are acknowledged.
+ * account. Like the real API, it gives every import its own ID, and accepts a
+ * repeated confirmation only if it carries mutations that were already
+ * confirmed. The first `failedPushes` pushes fail as unavailable; the rest are
+ * acknowledged.
  */
 async function routeFakeInventoryApi(
   page: Page,
   { failedPushes = 0 } = {}
 ): Promise<FakeInventoryApiCalls> {
-  const calls: FakeInventoryApiCalls = { confirmed: [], pushed: [] };
-  const imported = new Set<string>();
+  const calls: FakeInventoryApiCalls = {
+    confirmedImportIds: [],
+    confirmed: [],
+    pushed: [],
+  };
+  const accepted = new Set<string>();
+  const completedImportIds = new Set<string>();
+  let importCount = 0;
   let remainingFailures = failedPushes;
   let serverVersion = 0;
   await page.route('https://inventory-api.test/**', async (route) => {
@@ -760,11 +769,12 @@ async function routeFakeInventoryApi(
       const body = request.postDataJSON() as {
         localCounts: Record<string, number>;
       };
+      importCount += 1;
       await route.fulfill({
         status: 200,
         headers,
         body: JSON.stringify({
-          importId: 'import-e2e',
+          importId: `import-e2e-${importCount.toString()}`,
           status: 'pending-confirmation',
           localCounts: body.localCounts,
           cloudCounts: {
@@ -781,24 +791,29 @@ async function routeFakeInventoryApi(
       });
       return;
     }
-    if (url.pathname === '/v1/imports/import-e2e/confirm') {
+    const importId = /^\/v1\/imports\/([^/]+)\/confirm$/.exec(
+      url.pathname
+    )?.[1];
+    if (importId) {
       const { mutations } = request.postDataJSON() as {
         mutations: Parameters<typeof acknowledge>[0];
       };
+      calls.confirmedImportIds.push(importId);
       calls.confirmed.push(mutations.length);
       if (
-        imported.size > 0 &&
-        mutations.some(({ mutationId }) => !imported.has(mutationId))
+        completedImportIds.has(importId) &&
+        mutations.some(({ mutationId }) => !accepted.has(mutationId))
       ) {
         await fulfillError(400, 'validation_failed');
         return;
       }
-      mutations.forEach(({ mutationId }) => imported.add(mutationId));
+      completedImportIds.add(importId);
+      mutations.forEach(({ mutationId }) => accepted.add(mutationId));
       await route.fulfill({
         status: 200,
         headers,
         body: JSON.stringify({
-          importId: 'import-e2e',
+          importId,
           status: 'complete',
           push: acknowledge(mutations),
         }),
@@ -895,6 +910,21 @@ test('finishes a large guest import when confirming again after a failure', asyn
   expect(api.confirmed).toEqual([100]);
   expect(api.pushed).toHaveLength(2);
   expect(api.pushed[1]).toBe(api.pushed[0]);
+});
+
+test('confirms a second guest import after the first one completes', async ({
+  page,
+}) => {
+  const api = await routeFakeInventoryApi(page);
+  await previewGuestImport(page);
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Preview guest import' }).click();
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  expect(api.confirmedImportIds).toEqual(['import-e2e-1', 'import-e2e-2']);
 });
 
 test('includes baseline recipes by default', async ({ page }) => {
