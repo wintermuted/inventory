@@ -4,26 +4,27 @@ import { CookingPot, BookOpen } from 'lucide-react';
 import { useArgs } from 'storybook/preview-api';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { ComponentProps } from 'react';
+import { catalogText, currentText, sampleText } from './story-text';
 
 const items: SearchItem[] = [
   {
     id: 'ingredient-chickpeas',
     title: 'Chickpeas',
     type: 'ingredient',
-    typeLabel: 'Ingredient',
-    typeHeading: 'Ingredients',
+    typeLabel: catalogText('recipes.tags.types.ingredient'),
+    typeHeading: catalogText('ui.navigation.ingredients'),
     icon: CookingPot,
-    detail: 'Available in pantry',
+    detail: sampleText('Available in pantry'),
     to: '/ingredients/ingredient-chickpeas',
   },
   {
     id: 'recipe-chickpea-salad',
     title: 'Chickpea salad',
     type: 'recipe',
-    typeLabel: 'Recipe',
-    typeHeading: 'Recipes',
+    typeLabel: catalogText('recipes.tags.types.recipe'),
+    typeHeading: catalogText('ui.navigation.recipes'),
     icon: BookOpen,
-    detail: 'Ready to cook',
+    detail: catalogText('recipes.detail.readyToCook'),
     to: '/recipes/recipe-chickpea-salad',
   },
 ];
@@ -34,8 +35,8 @@ const meta = {
   args: {
     items,
     value: '',
-    formLabel: 'Search inventory',
-    inputLabel: 'Search ingredients and recipes',
+    formLabel: catalogText('ui.shell.searchInventory'),
+    inputLabel: sampleText('Search ingredients and recipes'),
     onValueChange: fn(),
     onSubmit: fn(),
   },
@@ -66,7 +67,9 @@ export const Suggestions: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('combobox'));
     await expect(
-      canvas.getByRole('listbox', { name: 'Search suggestions' })
+      canvas.getByRole('listbox', {
+        name: currentText('ui.search.suggestions'),
+      })
     ).toBeVisible();
     await expect(canvas.getAllByRole('option')).toHaveLength(2);
   },
@@ -76,6 +79,8 @@ export const NoMatches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('combobox'));
-    await expect(canvas.getByText('No matching items')).toBeVisible();
+    await expect(
+      canvas.getByText(currentText('ui.search.noMatches'))
+    ).toBeVisible();
   },
 };

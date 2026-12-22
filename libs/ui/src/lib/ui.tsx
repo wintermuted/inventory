@@ -495,7 +495,7 @@ export function AppShell({
           <NavLink
             className={`docs-topbar-brand ${styles.brand}`}
             to="/"
-            aria-label={t('ui.shell.home')}
+            aria-label={t('ui.shell.home', { brand: t('ui.shell.brand') })}
           >
             <ChefHat aria-hidden="true" size={18} />
             <strong>{t('ui.shell.brand')}</strong>
@@ -627,11 +627,10 @@ export function AppShell({
               className="docs-topbar-toggle"
               type="button"
               onClick={onToggleTheme}
-              aria-label={
-                theme === 'light'
-                  ? t('ui.shell.useDarkTheme')
-                  : t('ui.shell.useLightTheme')
-              }
+              aria-label={t('ui.shell.useTheme', {
+                theme:
+                  theme === 'light' ? t('ui.shell.dark') : t('ui.shell.light'),
+              })}
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
               <span>

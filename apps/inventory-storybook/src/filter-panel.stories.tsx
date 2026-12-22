@@ -2,6 +2,7 @@ import { FilterPanel } from '@inventory/feature-inventory';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { useArgs } from 'storybook/preview-api';
+import { catalogText, sampleText, useStoryText } from './story-text';
 
 type FilterStoryArgs = ComponentProps<typeof FilterPanel> & {
   searchValue: string;
@@ -35,15 +36,24 @@ const meta = {
   },
   render: function ControlledFilters(args: FilterStoryArgs) {
     const [, updateArgs] = useArgs();
+    const { t, sample } = useStoryText();
+    const availability = sample(availabilityLabels[args.availability]);
     return (
       <FilterPanel
         summary={
           args.summary ??
-          `${args.searchValue ? `Search: ${args.searchValue} · ` : ''}${availabilityLabels[args.availability]}`
+          (args.searchValue ? (
+            <>
+              {sample('Search:')} <span translate="no">{args.searchValue}</span>
+              {` · ${availability}`}
+            </>
+          ) : (
+            availability
+          ))
         }
         search={
           <label htmlFor="catalog-ingredient-search">
-            Search ingredients
+            {t('inventory.catalog.ingredient.search')}
             <input
               id="catalog-ingredient-search"
               type="search"
@@ -56,7 +66,7 @@ const meta = {
         }
       >
         <label htmlFor="catalog-ingredient-availability">
-          Availability
+          {sample('Availability')}
           <select
             id="catalog-ingredient-availability"
             value={args.availability}
@@ -66,7 +76,7 @@ const meta = {
           >
             {Object.entries(availabilityLabels).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {sample(label)}
               </option>
             ))}
           </select>
@@ -85,7 +95,8 @@ export const ActiveFilters: Story = {
 };
 export const LongSummary: Story = {
   args: {
-    summary:
-      'In stock at home, including pantry staples and ingredients with quantities remaining',
+    summary: sampleText(
+      'In stock at home, including pantry staples and ingredients with quantities remaining'
+    ),
   },
 };
