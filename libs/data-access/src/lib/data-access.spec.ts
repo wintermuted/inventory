@@ -16,6 +16,7 @@ import {
   loadInventory,
   readSyncOutbox,
   resetInventory,
+  saveLocation,
   setIngredientPresent,
   setIngredientQuantity,
   setShoppingListItemQuantity,
@@ -632,6 +633,49 @@ describe('data access contract', () => {
     expect(await getSyncMetadata()).toMatchObject({
       pullCursor: 'cursor-5',
       importState: 'complete',
+    });
+  });
+
+  it('keeps the accepted import ID through later metadata writes', async () => {
+    await useUniqueAccount();
+    await setSyncImportState('complete', 'import-accepted');
+
+    await setSyncImportState('complete');
+    await saveLocation({ name: 'Cellar', room: 'Basement' });
+    const [queued] = await readSyncOutbox();
+    await acknowledgeSyncMutations(
+      [
+        {
+          mutationId: queued.mutationId,
+          entityType: queued.entityType,
+          entityId: queued.entityId,
+          serverVersion: '1',
+        },
+      ],
+      'cursor-1'
+    );
+    await applyRemoteRecords([], 'cursor-2');
+
+    expect(await getSyncMetadata()).toMatchObject({
+      pullCursor: 'cursor-2',
+      acceptedImportId: 'import-accepted',
+    });
+  });
+
+  it('keeps client sequences unique when a write overlaps the import state', async () => {
+    await useUniqueAccount();
+
+    await Promise.all([
+      saveLocation({ name: 'Cellar', room: 'Basement' }),
+      ...Array.from({ length: 20 }, () =>
+        setSyncImportState('complete', 'import-overlap')
+      ),
+    ]);
+
+    expect(await readSyncOutbox()).toHaveLength(1);
+    expect(await getSyncMetadata()).toMatchObject({
+      nextClientSequence: 2,
+      acceptedImportId: 'import-overlap',
     });
   });
 });
