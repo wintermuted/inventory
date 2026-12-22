@@ -188,6 +188,7 @@ interface InventoryDatabase extends DBSchema {
 const DATABASE_NAME = 'wintermuted-inventory';
 const DATABASE_VERSION = 11;
 const STARTER_CATALOG_VERSION = 37;
+const LEFTOVER_REPAIR_VERSION = 1;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
 let activePartition: InventoryPartition = { kind: 'guest' };
 
@@ -2094,7 +2095,8 @@ export async function applyRemoteRecords(
 
 /**
  * Seeds the starter catalog into IndexedDB and repairs older records, unless
- * the stored starter catalog version is already current.
+ * the stored starter catalog version is already current, then fills in missing
+ * leftover fields if that repair hasn't run.
  *
  * Adds missing starter ingredients, tools, locations, leftovers, recipes and
  * recipe books, matched by normalized name or stable ID, and backfills fields
@@ -2118,6 +2120,7 @@ async function seedStarterCatalog(
     throw new Error('The starter catalog version is invalid.');
   }
   if (version >= STARTER_CATALOG_VERSION) {
+    await repairLeftovers(database);
     return;
   }
 
@@ -2378,26 +2381,9 @@ async function seedStarterCatalog(
     existingLocationNames.add(normalizedName);
   }
   for (const leftover of leftoverRecords) {
-    if (
-      leftover.containerToolId === undefined ||
-      !leftover.cookedOn ||
-      !leftover.eatBy ||
-      leftover.defrostTimeMinutes === undefined
-    ) {
-      const cookedOn =
-        leftover.cookedOn ??
-        leftover.createdAt?.slice(0, 10) ??
-        timestamp.slice(0, 10);
-      await transaction.objectStore('leftovers').put({
-        ...leftover,
-        containerToolId: leftover.containerToolId ?? null,
-        imageUrl: leftover.imageUrl ?? null,
-        cookedOn,
-        eatBy:
-          leftover.eatBy ??
-          addDaysToDate(cookedOn, leftover.storage === 'freezer' ? 90 : 4),
-        defrostTimeMinutes: leftover.defrostTimeMinutes ?? null,
-      });
+    const repaired = repairLeftover(leftover, timestamp);
+    if (repaired) {
+      await transaction.objectStore('leftovers').put(repaired);
     }
   }
   if (version < 12) {
@@ -2421,16 +2407,6 @@ async function seedStarterCatalog(
         createdAt: timestamp,
         updatedAt: timestamp,
       });
-    }
-    if (version < 13) {
-      for (const leftover of leftoverRecords) {
-        if (leftover.imageUrl === undefined) {
-          await transaction.objectStore('leftovers').put({
-            ...leftover,
-            imageUrl: null,
-          });
-        }
-      }
     }
   }
   for (const recipe of recipeRecords) {
@@ -2686,6 +2662,84 @@ async function seedStarterCatalog(
   await transaction.objectStore('metadata').put({
     key: 'starter-catalog-version',
     value: String(STARTER_CATALOG_VERSION),
+  });
+  await transaction.done;
+  await repairLeftovers(database);
+}
+
+/**
+ * Returns a copy of a stored leftover with missing fields filled in, or
+ * `undefined` when nothing is missing.
+ *
+ * A missing cooked date falls back to the creation date, then to the date of
+ * `timestamp`; a missing eat-by date is 90 days after cooking in the freezer
+ * and 4 days otherwise.
+ *
+ * @param leftover - The stored leftover, which may predate some fields.
+ * @param timestamp - The current time, as an ISO 8601 timestamp.
+ */
+function repairLeftover(
+  leftover: Leftover,
+  timestamp: string
+): Leftover | undefined {
+  if (
+    leftover.containerToolId !== undefined &&
+    leftover.imageUrl !== undefined &&
+    leftover.cookedOn &&
+    leftover.eatBy &&
+    leftover.defrostTimeMinutes !== undefined
+  ) {
+    return undefined;
+  }
+  const cookedOn =
+    leftover.cookedOn ||
+    leftover.createdAt?.slice(0, 10) ||
+    timestamp.slice(0, 10);
+  return {
+    ...leftover,
+    containerToolId: leftover.containerToolId ?? null,
+    imageUrl: leftover.imageUrl ?? null,
+    cookedOn,
+    eatBy:
+      leftover.eatBy ||
+      addDaysToDate(cookedOn, leftover.storage === 'freezer' ? 90 : 4),
+    defrostTimeMinutes: leftover.defrostTimeMinutes ?? null,
+  };
+}
+
+/**
+ * Fills in missing leftover fields once per database, recorded as
+ * `leftover-repair-version` in the metadata store.
+ *
+ * Starter catalog versions 13 to 37 could store leftovers with no image URL,
+ * or write back copies that lost their repaired dates and container, and a
+ * database at the current starter catalog version doesn't seed again. Unlike a
+ * starter catalog version bump, this doesn't restore starter records the user
+ * deleted. Writes bypass the sync outbox.
+ */
+async function repairLeftovers(
+  database: IDBPDatabase<InventoryDatabase>
+): Promise<void> {
+  const transaction = database.transaction(
+    ['leftovers', 'metadata'],
+    'readwrite'
+  );
+  const metadata = transaction.objectStore('metadata');
+  const record = await metadata.get('leftover-repair-version');
+  if (Number(record?.value ?? 0) >= LEFTOVER_REPAIR_VERSION) {
+    await transaction.done;
+    return;
+  }
+  const timestamp = now();
+  for (const leftover of await transaction.objectStore('leftovers').getAll()) {
+    const repaired = repairLeftover(leftover, timestamp);
+    if (repaired) {
+      await transaction.objectStore('leftovers').put(repaired);
+    }
+  }
+  await metadata.put({
+    key: 'leftover-repair-version',
+    value: String(LEFTOVER_REPAIR_VERSION),
   });
   await transaction.done;
 }

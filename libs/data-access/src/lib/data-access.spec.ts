@@ -136,6 +136,39 @@ async function useUniqueAccount(): Promise<string> {
   return accountId;
 }
 
+const legacyLeftover = {
+  id: 'leftover-legacy',
+  name: 'Legacy chili',
+  storage: 'freezer',
+  quantity: 2,
+  unit: 'portion',
+  createdAt: '2026-08-01T12:00:00.000Z',
+  updatedAt: '2026-08-01T12:00:00.000Z',
+};
+
+/**
+ * Replaces the guest database's leftovers and starter catalog version as an
+ * older app left them, then reopens the guest inventory so seeding runs.
+ */
+async function reopenGuestWithStoredLeftovers(
+  starterCatalogVersion: number,
+  leftovers: object[]
+): Promise<void> {
+  await useUniqueAccount();
+  const database = await openDB('wintermuted-inventory');
+  await database.clear('leftovers');
+  for (const leftover of leftovers) {
+    await database.put('leftovers', leftover);
+  }
+  await database.put('metadata', {
+    key: 'starter-catalog-version',
+    value: String(starterCatalogVersion),
+  });
+  await database.delete('metadata', 'leftover-repair-version');
+  database.close();
+  await useGuestInventoryPartition();
+}
+
 describe('data access contract', () => {
   afterEach(async () => {
     await useGuestInventoryPartition();
@@ -529,6 +562,75 @@ describe('data access contract', () => {
     expect(await getSyncMetadata()).toMatchObject({
       pullCursor: 'cursor-5',
       importState: 'complete',
+    });
+  });
+});
+
+describe('starter catalog leftover repair', () => {
+  it('keeps the date and container repairs and backfills the image below version 12', async () => {
+    await reopenGuestWithStoredLeftovers(11, [legacyLeftover]);
+
+    const leftover = (await loadInventory()).leftovers.find(
+      ({ id }) => id === legacyLeftover.id
+    );
+
+    expect(leftover).toEqual({
+      ...legacyLeftover,
+      imageUrl: null,
+      containerToolId: null,
+      cookedOn: '2026-08-01',
+      eatBy: '2026-10-30',
+      defrostTimeMinutes: null,
+    });
+  });
+
+  it('backfills the image at version 12', async () => {
+    const complete = {
+      ...legacyLeftover,
+      containerToolId: null,
+      cookedOn: '2026-08-01',
+      eatBy: '2026-10-30',
+      defrostTimeMinutes: 480,
+    };
+    await reopenGuestWithStoredLeftovers(12, [complete]);
+
+    const leftover = (await loadInventory()).leftovers.find(
+      ({ id }) => id === legacyLeftover.id
+    );
+
+    expect(leftover?.imageUrl).toBeNull();
+    expect(leftover).toEqual({ ...complete, imageUrl: null });
+  });
+
+  it('repairs leftovers once at the current version and keeps complete ones', async () => {
+    const complete = {
+      ...legacyLeftover,
+      id: 'leftover-complete',
+      imageUrl: 'https://example.test/chili.jpg',
+      containerToolId: null,
+      cookedOn: '2026-08-02',
+      eatBy: '2026-08-06',
+      defrostTimeMinutes: null,
+    };
+    await reopenGuestWithStoredLeftovers(37, [legacyLeftover, complete]);
+
+    const leftovers = (await loadInventory()).leftovers;
+    const database = await openDB('wintermuted-inventory');
+    const repairVersion = await database.get(
+      'metadata',
+      'leftover-repair-version'
+    );
+    database.close();
+
+    expect(leftovers.find(({ id }) => id === legacyLeftover.id)).toMatchObject({
+      imageUrl: null,
+      cookedOn: '2026-08-01',
+      eatBy: '2026-10-30',
+    });
+    expect(leftovers.find(({ id }) => id === complete.id)).toEqual(complete);
+    expect(repairVersion).toEqual({
+      key: 'leftover-repair-version',
+      value: '1',
     });
   });
 });
