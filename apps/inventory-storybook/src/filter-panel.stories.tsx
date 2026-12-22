@@ -2,7 +2,7 @@ import { FilterPanel } from '@inventory/feature-inventory';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { useArgs } from 'storybook/preview-api';
-import { catalogText, sampleText, useStoryText } from './story-text';
+import { sampleText, useStoryText } from './story-text';
 
 type FilterStoryArgs = ComponentProps<typeof FilterPanel> & {
   searchValue: string;

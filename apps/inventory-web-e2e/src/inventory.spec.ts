@@ -451,10 +451,10 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
     page.getByRole('link', { name: 'Inventory home' })
   ).toBeVisible();
   await expect(
-    header.getByRole('button', { name: /Use (dark|light) theme/ })
+    header.getByRole('button', { name: /Use (dark|light) theme/i })
   ).toHaveCount(0);
   await expect(
-    footer.getByRole('button', { name: /Use (dark|light) theme/ })
+    footer.getByRole('button', { name: /Use (dark|light) theme/i })
   ).toHaveCount(1);
   const flavorGroup = footer.getByRole('group', { name: 'Theme flavor' });
   await expect(flavorGroup.getByRole('button')).toHaveCount(5);
@@ -466,7 +466,7 @@ test('uses the shared compact app navigation at desktop and mobile widths', asyn
   await expect(
     flavorGroup.getByRole('button', { name: 'Herb' })
   ).toHaveAttribute('aria-pressed', 'true');
-  await footer.getByRole('button', { name: /Use (dark|light) theme/ }).click();
+  await footer.getByRole('button', { name: /Use (dark|light) theme/i }).click();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-flavor', 'herb');
