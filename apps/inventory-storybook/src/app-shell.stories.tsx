@@ -3,6 +3,19 @@ import type { Meta, StoryContext, StoryObj } from '@storybook/react-vite';
 import { useGlobals } from 'storybook/preview-api';
 import { fn } from 'storybook/test';
 import { useEffect, useRef, type ComponentProps } from 'react';
+import { useStoryText } from './story-text';
+
+/** Shows the My Kitchen page header inside the shell. */
+function KitchenHeader() {
+  const { t } = useStoryText();
+  return (
+    <PageHeader
+      title={t('inventory.dashboard.title')}
+      description={t('inventory.dashboard.description')}
+      navigationPath="/kitchen"
+    />
+  );
+}
 
 const meta = {
   title: 'Product/App shell',
@@ -27,13 +40,7 @@ const meta = {
     readyRecipeCount: 3,
     onToggleTheme: fn(),
     onFlavorChange: fn(),
-    children: (
-      <PageHeader
-        title="My Kitchen"
-        description="Manage ingredients, tools, and leftovers."
-        navigationPath="/kitchen"
-      />
-    ),
+    children: <KitchenHeader />,
   },
   render: function InteractiveShell(
     args: ComponentProps<typeof AppShell>,

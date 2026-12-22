@@ -16,6 +16,7 @@
     "libs/i18n/src/lib/pseudo-locale.ts",
     "apps/inventory-web/src/i18n/catalog-check.ts",
     "apps/inventory-web-e2e/src/pseudo-locale-page.ts",
+    "apps/inventory-storybook/tests/pseudo-locale-page.ts",
     "tools/jsdoc-scope-plugin.mjs",
     "tools/fixtures/jsdoc-lint/**"
   ]

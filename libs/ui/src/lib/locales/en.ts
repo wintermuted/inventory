@@ -28,7 +28,9 @@ export const uiMessages = {
   },
   shell: {
     brand: 'Inventory',
-    home: 'Inventory home',
+    // The link and toggle labels contain their visible text, so speech
+    // input users can say what they see (WCAG 2.5.3).
+    home: '{{brand}} home',
     primaryNavigation: 'Primary navigation',
     globalSearch: 'Global search',
     settings: 'Settings',
@@ -47,8 +49,7 @@ export const uiMessages = {
       tomato: 'Tomato',
       oat: 'Oat',
     },
-    useDarkTheme: 'Use dark theme',
-    useLightTheme: 'Use light theme',
+    useTheme: 'Use {{theme}} theme',
     dark: 'Dark',
     light: 'Light',
   },

@@ -8,6 +8,7 @@ import {
   recipeEntry,
   secondRecipe,
 } from './product-fixtures';
+import { currentText } from './story-text';
 
 const editQuantity = fn().mockName('Edit ingredient purchase quantity');
 
@@ -51,10 +52,13 @@ export const AddedIngredient: Story = {
   args: { entries: [ingredientEntry] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The label starts with the current quantity, so match what follows it.
+    const [, labelEnd] = currentText('recipes.mealPlan.setPurchaseQuantity', {
+      quantity: '\u0000',
+      name: 'Chickpeas',
+    }).split('\u0000');
     await userEvent.click(
-      canvas.getByRole('button', {
-        name: /set purchase quantity for Chickpeas$/,
-      })
+      canvas.getByRole('button', { name: (name) => name.endsWith(labelEnd) })
     );
     await expect(editQuantity).toHaveBeenCalledWith(
       ingredientEntry,

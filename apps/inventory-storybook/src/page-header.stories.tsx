@@ -1,13 +1,14 @@
 import { PageHeader } from '@inventory/ui';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
+import { CatalogText, catalogText, sampleText } from './story-text';
 
 const meta = {
   title: 'Components/Page header',
   component: PageHeader,
   args: {
-    title: 'Ingredients',
-    description: 'Keep track of what is available in your kitchen.',
+    title: catalogText('inventory.catalog.ingredient.title'),
+    description: catalogText('inventory.catalog.ingredient.description'),
     navigationPath: '/ingredients',
   },
   parameters: {
@@ -29,7 +30,7 @@ export const WithAction: Story = {
   args: {
     action: (
       <button className="btn btn-sm btn-primary-neutral" onClick={fn()}>
-        Add ingredient
+        <CatalogText messageKey="inventory.catalog.ingredient.add" />
       </button>
     ),
   },
@@ -37,8 +38,11 @@ export const WithAction: Story = {
 
 export const LongContent: Story = {
   args: {
-    title: 'Ingredients for the household kitchen and weekend cooking',
-    description:
-      'Review available ingredients before choosing recipes, and update your kitchen inventory as you use them.',
+    title: sampleText(
+      'Ingredients for the household kitchen and weekend cooking'
+    ),
+    description: sampleText(
+      'Review available ingredients before choosing recipes, and update your kitchen inventory as you use them.'
+    ),
   },
 };

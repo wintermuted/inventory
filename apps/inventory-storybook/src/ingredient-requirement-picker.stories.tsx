@@ -4,12 +4,13 @@ import type { ComponentProps } from 'react';
 import { useArgs } from 'storybook/preview-api';
 import { fn } from 'storybook/test';
 import { ingredients, recipe } from './product-fixtures';
+import { catalogText } from './story-text';
 
 const meta = {
   title: 'Components/Ingredient requirement picker',
   component: IngredientRequirementPicker,
   args: {
-    title: 'Required ingredients',
+    title: catalogText('recipes.editor.requiredIngredients'),
     items: ingredients,
     selected: [],
     quantities: [],

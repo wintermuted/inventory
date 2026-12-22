@@ -2,6 +2,12 @@ import { RecipeCard, TagLinks } from '@inventory/feature-recipes';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Link } from 'react-router-dom';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import {
+  CatalogText,
+  currentSample,
+  SampleText,
+  sampleText,
+} from './story-text';
 
 const addRecipe = fn().mockName('Add recipe');
 
@@ -26,15 +32,16 @@ const meta = {
       cookTimeMinutes: 5,
     },
     variant: 'catalog',
-    metadataSuffix:
-      ' · $4.00 estimated · 2 required ingredients · 1 required tool',
+    metadataSuffix: sampleText(
+      ' · $4.00 estimated · 2 required ingredients · 1 required tool'
+    ),
     children: <TagLinks tags={['Weeknight meals', 'Vegetarian']} />,
     actions: (
       <Link
         className="btn btn-sm btn-secondary-neutral"
         to="/recipes/recipe-chickpea-salad/edit"
       >
-        Edit recipe
+        <CatalogText messageKey="recipes.detail.editRecipe" />
       </Link>
     ),
   },
@@ -64,13 +71,17 @@ export const Discovery: Story = {
         type="button"
         onClick={addRecipe}
       >
-        Add recipe
+        <SampleText english="Add recipe" />
       </button>
     ),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Add recipe' }));
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: currentSample('Add recipe'),
+      })
+    );
     await expect(addRecipe).toHaveBeenCalledOnce();
   },
 };
@@ -79,7 +90,11 @@ export const Cookbook: Story = {
     variant: 'book',
     to: '/recipes/recipe-chickpea-salad?book=book-weeknight',
     metadataSuffix: undefined,
-    children: <span className="wm-badge">Page 24</span>,
+    children: (
+      <span className="wm-badge">
+        <CatalogText messageKey="recipes.common.page" values={{ page: 24 }} />
+      </span>
+    ),
     actions: undefined,
   },
 };
@@ -91,7 +106,7 @@ export const Adding: Story = {
     ...Discovery.args,
     actions: (
       <button className="btn btn-sm btn-primary-neutral" disabled type="button">
-        Adding...
+        <CatalogText messageKey="recipes.discovery.adding" />
       </button>
     ),
   },
