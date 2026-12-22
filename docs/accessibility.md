@@ -21,11 +21,20 @@ Three automated checks run in CI. Each one fails the build on any finding.
 | Page scans        | `@axe-core/playwright` scans every route with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page is scanned in all 10 themes (light and dark, each with the Neutral, Herb, Citrus, Tomato and Oat flavors) and at 320 CSS pixels wide. The open mobile menu, and the interactive states below, are scanned in all 10 themes.                                                                  | [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)                                                                                                                                                                          |
 
 The interactive states are every dialog and popover once it's open, the
-global search typeahead with results, validation errors from the ingredient
-quantity, location and recipe forms, and pages after a saved quantity or
-ingredient edit. Each state opens from a fresh browser with the color scheme
-saved, then switches flavor on `<html>`, because an open modal makes the
-footer's flavor buttons inert.
+global search typeahead opened with the keyboard and a suggestion highlighted
+with the arrow keys, validation errors from the ingredient quantity, location
+and recipe forms, and pages after a saved quantity or ingredient edit. Each
+state opens from a fresh browser with the color scheme saved, then switches
+flavor on `<html>`, because an open modal makes the footer's flavor buttons
+inert.
+
+The search typeahead follows the WAI-ARIA combobox pattern with a listbox
+popup. No suggestion is highlighted until an arrow key is pressed. The arrow
+keys move through the suggestions in the order shown and scroll to the
+highlighted one, Enter opens it, and Enter with nothing highlighted submits
+the search. A Playwright flow test in
+[`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) checks
+that order, the highlight's outline and Enter.
 
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
