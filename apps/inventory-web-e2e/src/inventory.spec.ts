@@ -197,6 +197,70 @@ test('uses global search from the desktop top bar and preserves browser history'
   await expect(recipeHeading).toBeVisible();
 });
 
+test('moves through global search suggestions with the keyboard in the order shown', async ({
+  page,
+}) => {
+  const input = page
+    .getByRole('search', { name: 'Global search' })
+    .getByRole('combobox', { name: 'Global search' });
+  await input.focus();
+  await page.keyboard.type('Butter');
+  const suggestions = page.getByRole('listbox', {
+    name: 'Search suggestions',
+  });
+  const options = suggestions.getByRole('option');
+  await expect(options.nth(1)).toBeVisible();
+  await expect(input).not.toHaveAttribute('aria-activedescendant');
+  await expect(suggestions.locator('[aria-selected="true"]')).toHaveCount(0);
+
+  // The suggestions are grouped by type; the arrow keys follow that order,
+  // not the ranking within all matches.
+  const ids = await options.evaluateAll((elements) =>
+    elements.map((element) => element.id)
+  );
+  for (const id of [...ids, ids[0]]) {
+    await input.press('ArrowDown');
+    await expect(input).toHaveAttribute('aria-activedescendant', id);
+    await expect(suggestions.locator('[aria-selected="true"]')).toHaveAttribute(
+      'id',
+      id
+    );
+  }
+  await input.press('ArrowUp');
+  const last = options.last();
+  await expect(input).toHaveAttribute(
+    'aria-activedescendant',
+    (await last.getAttribute('id')) ?? ''
+  );
+  // The dropdown scrolls to the highlighted option and outlines it in the
+  // accent color, so a keyboard user can see which one Enter opens.
+  await expect(last).toBeInViewport();
+  const outlinedInAccent = await last.evaluate((option) => {
+    const accent = document.createElement('span');
+    accent.style.color = 'var(--wm-color-accent)';
+    option.append(accent);
+    const expectedColor = getComputedStyle(accent).color;
+    accent.remove();
+    const style = getComputedStyle(option);
+    return (
+      style.outlineStyle === 'solid' &&
+      parseFloat(style.outlineWidth) >= 2 &&
+      style.outlineColor === expectedColor
+    );
+  });
+  expect(outlinedInAccent).toBe(true);
+
+  // Enter opens the highlighted suggestion rather than the search page.
+  const title = (await last.locator('strong').textContent()) ?? '';
+  const href = (await last.getAttribute('href')) ?? '';
+  await input.press('Enter');
+  await page.waitForURL((url) => url.pathname === href);
+  await expect(
+    page.getByRole('heading', { name: title, exact: true, level: 1 })
+  ).toBeVisible();
+  await expect(suggestions).toBeHidden();
+});
+
 test('links the Home summary cards to their full views', async ({ page }) => {
   await expect(page.getByText('Ready when you are')).toHaveCount(0);
   await expect(page.getByText(/Recipes appear ready only when/)).toHaveCount(0);

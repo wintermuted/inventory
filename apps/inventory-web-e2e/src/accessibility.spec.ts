@@ -257,14 +257,24 @@ const interactiveStates: InteractiveState[] = [
   {
     name: 'global search typeahead',
     open: async (page) => {
+      // Reached with the keyboard: typing opens the suggestions and the arrow
+      // keys highlight one, so the scan sees the highlighted option too.
       await openPage(page, './', "Let's eat!");
-      await page
+      const input = page
         .getByRole('search', { name: 'Global search' })
-        .getByRole('combobox', { name: 'Global search' })
-        .fill('Butter');
-      await expect(
-        page.getByRole('listbox', { name: 'Search suggestions' })
-      ).toBeVisible();
+        .getByRole('combobox', { name: 'Global search' });
+      await input.focus();
+      await page.keyboard.type('Butter');
+      const options = page
+        .getByRole('listbox', { name: 'Search suggestions' })
+        .getByRole('option');
+      await expect(options.nth(1)).toBeVisible();
+      await input.press('ArrowDown');
+      await input.press('ArrowDown');
+      await expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        (await options.nth(1).getAttribute('id')) ?? ''
+      );
     },
   },
   {

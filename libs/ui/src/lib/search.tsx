@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import styles from './ui.module.css';
 
 /** A record that can be found by search, such as an ingredient or recipe. */
@@ -85,7 +85,10 @@ interface SearchTypeaheadProps {
   value: string;
   /** Called when the user edits the query, with the new text. */
   onValueChange: (value: string) => void;
-  /** Called when the user submits the form, with the trimmed query. */
+  /**
+   * Called when the user submits the form without a highlighted suggestion,
+   * with the trimmed query.
+   */
   onSubmit: (value: string) => void;
   /** Whether to focus the input when it mounts. Defaults to `false`. */
   autoFocus?: boolean;
@@ -321,6 +324,10 @@ export function HighlightedSearchText({
 /**
  * Lets the user type a search query, shows up to six matching items grouped
  * by type as linked suggestions, and lets them submit the query.
+ *
+ * No suggestion is highlighted until the user presses an arrow key. The arrow
+ * keys move through the suggestions in the order shown, and Enter opens the
+ * highlighted one, or submits the query when none is highlighted.
  */
 export function SearchTypeahead({
   items,
@@ -335,46 +342,83 @@ export function SearchTypeahead({
 }: SearchTypeaheadProps) {
   const { t } = useTranslation();
   const { compare } = useFormatters();
+  const navigate = useNavigate();
   const listboxId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  // The highlighted suggestion's index in `options`, or -1 for none.
+  const [activeIndex, setActiveIndex] = useState(-1);
   const matches = useMemo(
     () => fuzzySearchItems(items, value, compare, 6),
     [compare, items, value]
   );
   const matchGroups = useMemo(() => groupSearchMatches(matches), [matches]);
+  // The suggestions in the order shown, which the arrow keys follow.
+  const options = useMemo(
+    () => matchGroups.flatMap((group) => group.matches),
+    [matchGroups]
+  );
   const hasQuery = significantCharacters(value).length > 0;
   const showDropdown = isOpen && hasQuery;
-  const showListbox = showDropdown && matches.length > 0;
+  const showListbox = showDropdown && options.length > 0;
+  const activeOption = showListbox ? options[activeIndex] : undefined;
 
   useEffect(() => {
-    setActiveIndex(0);
+    setActiveIndex(-1);
   }, [value]);
+
+  const activeOptionId = activeOption
+    ? `${listboxId}-${activeIndex}`
+    : undefined;
+  useEffect(() => {
+    // Focus stays in the input, so the browser doesn't scroll the dropdown to
+    // the highlighted option by itself.
+    if (activeOptionId) {
+      document
+        .getElementById(activeOptionId)
+        ?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [activeOptionId]);
+
+  const close = () => {
+    setIsOpen(false);
+    setActiveIndex(-1);
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setIsOpen(false);
+    close();
     onSubmit(value.trim());
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
-      setIsOpen(false);
+    const { key } = event;
+    if (key === 'Escape') {
+      close();
       return;
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+    if (key === 'Enter') {
+      // Without a highlighted suggestion, Enter submits the form.
+      if (activeOption && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        close();
+        navigate(activeOption.to);
+      }
+      return;
+    }
+    if (key !== 'ArrowDown' && key !== 'ArrowUp') {
       return;
     }
 
     event.preventDefault();
     setIsOpen(true);
-    setActiveIndex((current) => {
-      if (matches.length === 0) {
-        return 0;
-      }
-      const direction = event.key === 'ArrowDown' ? 1 : -1;
-      return (current + direction + matches.length) % matches.length;
-    });
+    if (options.length === 0) {
+      return;
+    }
+    setActiveIndex((current) =>
+      key === 'ArrowDown'
+        ? (current + 1) % options.length
+        : (current <= 0 ? options.length : current) - 1
+    );
   };
 
   let dropdown: ReactNode = null;
@@ -402,7 +446,7 @@ export function SearchTypeahead({
                   {group.heading}
                 </div>
                 {group.matches.map((match) => {
-                  const index = matches.indexOf(match);
+                  const index = options.indexOf(match);
                   const Icon = match.icon;
                   return (
                     <Link
@@ -417,7 +461,7 @@ export function SearchTypeahead({
                       role="option"
                       to={match.to}
                       onFocus={() => setActiveIndex(index)}
-                      onClick={() => setIsOpen(false)}
+                      onClick={close}
                     >
                       <span className={styles.searchSuggestionType}>
                         <Icon aria-hidden="true" size={18} />
@@ -465,16 +509,14 @@ export function SearchTypeahead({
       role="search"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-          setIsOpen(false);
+          close();
         }
       }}
       onSubmit={submit}
     >
       <Search aria-hidden="true" size={variant === 'page' ? 20 : 16} />
       <input
-        aria-activedescendant={
-          showListbox ? `${listboxId}-${activeIndex}` : undefined
-        }
+        aria-activedescendant={activeOptionId}
         aria-autocomplete="list"
         aria-controls={showListbox ? listboxId : undefined}
         aria-expanded={showListbox}
