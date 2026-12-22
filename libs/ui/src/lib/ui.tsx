@@ -145,6 +145,21 @@ type NavigationItem =
 /** The path of a page that appears in the app's navigation menus. */
 export type NavigationPath = NavigationItem['to'];
 
+/**
+ * Returns the entry for a page in any of the app's navigation menus, or
+ * `undefined` when no menu links to the path.
+ */
+function findNavigationItem(
+  path: NavigationPath | undefined
+): NavigationItem | undefined {
+  return [
+    ...navigation,
+    ...recipesNavigation,
+    ...mealPlanNavigation,
+    ...kitchenNavigation,
+  ].find((item) => item.to === path);
+}
+
 /** The accent color palettes the user can choose for the app theme. */
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
@@ -707,13 +722,7 @@ export function PageHeader({
   action,
   navigationPath,
 }: PageHeaderProps) {
-  const navigationItem = [
-    ...navigation,
-    ...recipesNavigation,
-    ...mealPlanNavigation,
-    ...kitchenNavigation,
-  ].find((item) => item.to === navigationPath);
-  const TitleIcon = navigationItem?.icon;
+  const TitleIcon = findNavigationItem(navigationPath)?.icon;
 
   return (
     <SharedPageHeader
@@ -734,8 +743,8 @@ export function PageHeader({
 }
 
 /**
- * Shows the icon of a top-level navigation page, `size` pixels square
- * (default `28`). Renders nothing for paths that aren't top-level.
+ * Shows the icon of a page in the navigation menus, including a menu's
+ * sub-pages such as Leftovers, `size` pixels square. Defaults to 28 pixels.
  */
 export function NavigationPageIcon({
   path,
@@ -744,7 +753,7 @@ export function NavigationPageIcon({
   path: NavigationPath;
   size?: number;
 }) {
-  const navigationItem = navigation.find((item) => item.to === path);
+  const navigationItem = findNavigationItem(path);
   if (!navigationItem) {
     return null;
   }

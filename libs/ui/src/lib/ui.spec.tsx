@@ -5,6 +5,7 @@ import {
   Breadcrumbs,
   ErrorState,
   LoadingState,
+  NavigationPageIcon,
   PageHeader,
   PreviewImage,
 } from './ui';
@@ -359,5 +360,29 @@ describe('AppShell', () => {
         within(trail).getByText('Butter').closest('[aria-current="page"]')
       ).toBeTruthy();
     });
+  });
+});
+
+describe('NavigationPageIcon', () => {
+  it('shows the icon of a top-level page and of a menu sub-page', () => {
+    const { container } = render(
+      <>
+        <NavigationPageIcon path="/kitchen" />
+        <NavigationPageIcon path="/leftovers" size={20} />
+        <NavigationPageIcon path="/meal-plan/shopping-list" />
+      </>
+    );
+
+    expect(
+      Array.from(container.querySelectorAll('svg'), (icon) => [
+        icon.getAttribute('class'),
+        icon.getAttribute('width'),
+        icon.getAttribute('aria-hidden'),
+      ])
+    ).toEqual([
+      [expect.stringContaining('lucide-house'), '28', 'true'],
+      [expect.stringContaining('lucide-snowflake'), '20', 'true'],
+      [expect.stringContaining('lucide-shopping-cart'), '28', 'true'],
+    ]);
   });
 });
