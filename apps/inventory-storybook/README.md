@@ -136,6 +136,9 @@ Text a story passes in or renders itself follows the menu through
 - `currentText` and `currentSample` in `play` functions, to find elements by
   the text the story shows now.
 
+The Controls panel shows a localized arg as its placeholder, such as
+`catalog:["ui.navigation.kitchen",{}]`. Text typed over it is shown as typed.
+
 Don't write English straight into args or render functions:
 `tests/pseudo-locale.spec.ts` opens every story in both pseudo-locales and
 fails on text that isn't pseudo-localized, on sideways scrolling, and on a
