@@ -81,11 +81,25 @@ async function userDataPatterns(page: Page): Promise<RegExp[]> {
     );
 }
 
+/** What Storybook reported once the story rendered. */
+interface StoryOutcome {
+  /** Whether the story rendered and its play function, if any, passed. */
+  rendered: boolean;
+  /**
+   * The axe violations the a11y addon found in a story whose
+   * `parameters.a11y.test` is `error`, summarized for the failure message.
+   */
+  violations: { rule: string; impact?: string | null; targets: string[] }[];
+}
+
 /**
- * Waits until Storybook has rendered the story and run its play function, and
- * returns whether both succeeded.
+ * Waits until Storybook has rendered the story, run its play function and
+ * the a11y addon's checks, and returns the outcome.
  */
-async function storyRendered(page: Page, storyId: string): Promise<boolean> {
+async function storyOutcome(
+  page: Page,
+  storyId: string
+): Promise<StoryOutcome> {
   const handle = await page.waitForFunction((id) => {
     const channel = (
       window as unknown as {
@@ -95,15 +109,46 @@ async function storyRendered(page: Page, storyId: string): Promise<boolean> {
       }
     ).__STORYBOOK_ADDONS_CHANNEL__;
     const finished = channel?.last('storyFinished')?.[0] as
-      | { storyId: string; status: 'success' | 'error' }
+      | {
+          storyId: string;
+          status: 'success' | 'error';
+          reporters: {
+            type: string;
+            status: 'passed' | 'warning' | 'failed';
+            result: {
+              violations?: {
+                id: string;
+                impact?: string | null;
+                nodes: { target: unknown[] }[];
+              }[];
+            };
+          }[];
+        }
       | undefined;
-    return finished?.storyId === id ? finished.status : undefined;
+    if (finished?.storyId !== id) {
+      return undefined;
+    }
+    const report = finished.reporters.find(({ type }) => type === 'a11y');
+    return {
+      rendered: finished.status === 'success',
+      violations:
+        report?.status === 'failed'
+          ? (report.result.violations ?? []).map(
+              ({ id: rule, impact, nodes }) => ({
+                rule,
+                impact,
+                targets: nodes.map(({ target }) => target.join(' ')),
+              })
+            )
+          : [],
+    };
   }, storyId);
-  return (await handle.jsonValue()) === 'success';
+  return (await handle.jsonValue()) as StoryOutcome;
 }
 
 /**
- * Opens a story in a pseudo-locale and checks it once it has rendered.
+ * Opens a story in a pseudo-locale and checks its text, layout and
+ * accessibility once it has rendered.
  *
  * Vite reloads the preview the first time a story needs a dependency it
  * hasn't optimized yet, so a check that the reload interrupts starts again.
@@ -112,7 +157,7 @@ async function checkStory(
   page: Page,
   storyId: string,
   locale: PseudoLocale
-): Promise<{ rendered: boolean; problems: string[] }> {
+): Promise<StoryOutcome & { problems: string[] }> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       // `lng` picks the preview's starting locale, as `?lng=` does in the app.
@@ -120,7 +165,7 @@ async function checkStory(
         `/iframe.html?id=${storyId}&viewMode=story&lng=${locale}`,
         { waitUntil: 'domcontentloaded' }
       );
-      const rendered = await storyRendered(page, storyId);
+      const outcome = await storyOutcome(page, storyId);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const problems = await findPseudoLocaleProblems(page, {
         locale,
@@ -131,7 +176,7 @@ async function checkStory(
           new RegExp(`^${escapeRegExp(storyId)}$`),
         ],
       });
-      return { rendered, problems };
+      return { ...outcome, problems };
     } catch (error) {
       if (
         attempt === 3 ||
@@ -159,8 +204,13 @@ for (const locale of locales) {
 
     for (const story of stories) {
       const label = `${story.title} › ${story.name} (${story.id})`;
-      const { rendered, problems } = await checkStory(page, story.id, locale);
+      const { rendered, violations, problems } = await checkStory(
+        page,
+        story.id,
+        locale
+      );
       expect.soft(rendered, `${label} rendered and played`).toBe(true);
+      expect.soft(violations, `${label} axe violations`).toEqual([]);
       expect.soft(problems, label).toEqual([]);
     }
   });
