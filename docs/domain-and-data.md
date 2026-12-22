@@ -246,7 +246,7 @@ Confirmed guest imports copy records with unchanged IDs into an account partitio
 
 ### Schema evolution and seed data
 
-`getDatabase` memoizes the active partition's `openDB` promise and supplies an `upgrade` callback keyed by the previous schema version. The version 9 step only adds sync stores, preserving all earlier upgrade paths and existing records. Starter records remain guest-only and are maintained separately from schema versioning through `starter-catalog-version` ([data-access.ts:1114](../libs/data-access/src/lib/data-access.ts#L1114), [data-access.ts:1232](../libs/data-access/src/lib/data-access.ts#L1232), [data-access.ts:1636](../libs/data-access/src/lib/data-access.ts#L1636)).
+`getDatabase` memoizes the active partition's `openDB` promise and supplies an `upgrade` callback keyed by the previous schema version. The version 9 step only adds sync stores, preserving all earlier upgrade paths and existing records. Starter records remain guest-only and are maintained separately from schema versioning through `starter-catalog-version` ([data-access.ts:1114](../libs/data-access/src/lib/data-access.ts#L1114), [data-access.ts:1232](../libs/data-access/src/lib/data-access.ts#L1232), [data-access.ts:1636](../libs/data-access/src/lib/data-access.ts#L1636)). A separate `leftover-repair-version` key runs the leftover field repair once on guest databases already at the current starter catalog version, without the catalog reseed restoring starter records the user deleted.
 
 ### Snapshot semantics
 
