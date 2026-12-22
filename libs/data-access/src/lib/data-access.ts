@@ -53,8 +53,9 @@ export type InventoryPartition =
  * - `not-started`: no import has been attempted.
  * - `previewing`: an import preview is being reviewed.
  * - `confirmed`: the guest records are queued in the account's sync outbox.
- * - `complete`: the API confirmed the import. Imported records still queued
- *   are sent by ordinary pushes.
+ * - `complete`: the API accepted an import, named by
+ *   {@link SyncMetadata.acceptedImportId}. Imported records still queued are
+ *   sent by ordinary pushes.
  */
 export type SyncImportState =
   | 'not-started'
@@ -74,6 +75,11 @@ export interface SyncMetadata {
   nextClientSequence: number;
   /** How far importing the guest inventory into the account has progressed. */
   importState: SyncImportState;
+  /**
+   * The ID of the last import the API accepted. Missing until an import is
+   * accepted.
+   */
+  acceptedImportId?: string;
   /** The sync schema version the partition was initialized with. */
   schemaVersion: number;
 }
@@ -1818,21 +1824,31 @@ export async function getSyncMetadata(): Promise<SyncMetadata | null> {
 /**
  * Stores the guest import state for the active account partition.
  *
+ * @param importState - The state to store.
+ * @param acceptedImportId - The ID of the import the API accepted. Defaults
+ *   to leaving the stored ID unchanged.
  * @throws `Error` if the guest inventory is active.
  * @throws `Error` if the account partition has no sync metadata.
  */
 export async function setSyncImportState(
-  importState: SyncImportState
+  importState: SyncImportState,
+  acceptedImportId?: string
 ): Promise<void> {
   if (activePartition.kind !== 'account') {
     throw new Error('Guest inventory does not have cloud import state.');
   }
   const database = await getDatabase();
-  const metadata = await database.get('syncMetadata', getPartitionKey());
+  const transaction = database.transaction('syncMetadata', 'readwrite');
+  const metadata = await transaction.store.get(getPartitionKey());
   if (!metadata) {
     throw new Error('The active account partition is not initialized.');
   }
-  await database.put('syncMetadata', { ...metadata, importState });
+  await transaction.store.put({
+    ...metadata,
+    importState,
+    ...(acceptedImportId === undefined ? {} : { acceptedImportId }),
+  });
+  await transaction.done;
 }
 
 /**

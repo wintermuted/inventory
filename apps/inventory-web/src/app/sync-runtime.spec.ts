@@ -257,6 +257,7 @@ describe('sync runtime', () => {
     );
     expect(client.push).not.toHaveBeenCalled();
     expect(partition.importState).toBe('complete');
+    expect(partition.acceptedImportId).toBe('import-one');
     expect(mockedApplyRemoteRecords).toHaveBeenCalledWith(
       [],
       'cursor-after-pull'
@@ -303,6 +304,49 @@ describe('sync runtime', () => {
         .mocked(client.push)
         .mock.calls.map(([{ mutations }]) => mutations[0].clientSequence)
     ).toEqual([101, 101, 201]);
+    expect(partition.outbox).toEqual([]);
+  });
+
+  it('confirms a second import after the first one completed', async () => {
+    const partition = useFakeAccountPartition(locationMutations(1));
+    const client = createImportingClient();
+
+    await confirmGuestInventoryImportToAccount(client, session, 'import-one');
+    await confirmGuestInventoryImportToAccount(client, session, 'import-two');
+
+    expect(vi.mocked(client.confirmImport).mock.calls).toEqual([
+      [
+        'import-one',
+        expect.objectContaining({ mutations: [expect.anything()] }),
+      ],
+      ['import-two', { deviceId: 'device-one', mutations: [] }],
+    ]);
+    expect(partition.acceptedImportId).toBe('import-two');
+  });
+
+  it('confirms a second import with changes the first one left queued', async () => {
+    const partition = useFakeAccountPartition(locationMutations(250));
+    const client = createImportingClient();
+    vi.mocked(client.push).mockRejectedValueOnce(new Error('offline'));
+    await expect(
+      confirmGuestInventoryImportToAccount(client, session, 'import-one')
+    ).rejects.toThrow('offline');
+
+    await expect(
+      confirmGuestInventoryImportToAccount(client, session, 'import-two')
+    ).resolves.toMatchObject({ pushed: 50 });
+
+    expect(
+      vi
+        .mocked(client.confirmImport)
+        .mock.calls.map(([importId, { mutations }]) => [
+          importId,
+          mutations[0].clientSequence,
+        ])
+    ).toEqual([
+      ['import-one', 1],
+      ['import-two', 101],
+    ]);
     expect(partition.outbox).toEqual([]);
   });
 
@@ -392,6 +436,7 @@ function useFakeAccountPartition(queued: LocalMutation[]) {
   const partition = {
     outbox: [...queued],
     importState: 'confirmed' as SyncImportState,
+    acceptedImportId: undefined as string | undefined,
   };
   const nextClientSequence = (queued.at(-1)?.clientSequence ?? 0) + 1;
   mockedGetSyncMetadata.mockImplementation(() =>
@@ -399,6 +444,7 @@ function useFakeAccountPartition(queued: LocalMutation[]) {
       ...accountMetadata,
       nextClientSequence,
       importState: partition.importState,
+      acceptedImportId: partition.acceptedImportId,
     })
   );
   mockedReadSyncOutbox.mockImplementation((limit = 100) =>
@@ -413,21 +459,25 @@ function useFakeAccountPartition(queued: LocalMutation[]) {
     );
     return Promise.resolve();
   });
-  mockedSetSyncImportState.mockImplementation((importState) => {
-    partition.importState = importState;
-    return Promise.resolve();
-  });
+  mockedSetSyncImportState.mockImplementation(
+    (importState, acceptedImportId) => {
+      partition.importState = importState;
+      partition.acceptedImportId =
+        acceptedImportId ?? partition.acceptedImportId;
+      return Promise.resolve();
+    }
+  );
   return partition;
 }
 
 /**
  * Returns an API client that acknowledges every push and, like the API,
  * accepts a confirmation of a completed import only if it repeats mutations
- * the import already holds.
+ * that were already confirmed.
  */
 function createImportingClient(): InventorySyncRuntimeClient {
-  const imported = new Set<string>();
-  let completed = false;
+  const accepted = new Set<string>();
+  const completed = new Set<string>();
   const acknowledge = ({ mutations }: PushRequest, cursor: string) =>
     Promise.resolve({
       acknowledgements: mutations.map(({ mutationId, entityId }) => ({
@@ -441,10 +491,10 @@ function createImportingClient(): InventorySyncRuntimeClient {
   return {
     registerDevice: vi.fn(),
     createImport: vi.fn(),
-    confirmImport: vi.fn((_importId: string, request: PushRequest) => {
+    confirmImport: vi.fn((importId: string, request: PushRequest) => {
       if (
-        completed &&
-        !request.mutations.every(({ mutationId }) => imported.has(mutationId))
+        completed.has(importId) &&
+        !request.mutations.every(({ mutationId }) => accepted.has(mutationId))
       ) {
         return Promise.reject(
           new Error(
@@ -452,8 +502,8 @@ function createImportingClient(): InventorySyncRuntimeClient {
           )
         );
       }
-      completed = true;
-      request.mutations.forEach(({ mutationId }) => imported.add(mutationId));
+      completed.add(importId);
+      request.mutations.forEach(({ mutationId }) => accepted.add(mutationId));
       return acknowledge(request, 'cursor-after-confirm').then((push) => ({
         push,
       }));
