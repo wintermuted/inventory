@@ -15,6 +15,12 @@ export const CURRENT_SYNC_SCHEMA_VERSION = 1;
 export const MINIMUM_SYNC_SCHEMA_VERSION = CURRENT_SYNC_SCHEMA_VERSION;
 /** The newest sync schema version that validation accepts, inclusive. */
 export const MAXIMUM_SYNC_SCHEMA_VERSION = CURRENT_SYNC_SCHEMA_VERSION;
+/**
+ * The most mutations one push or import confirmation may carry. The API
+ * rejects larger batches with `batch_too_large`, and clients split their
+ * outbox into batches of this size.
+ */
+export const MAXIMUM_PUSH_BATCH_SIZE = 100;
 
 /** The kinds of local records that can be synced with the backend. */
 export const SYNC_ENTITY_TYPES = [
