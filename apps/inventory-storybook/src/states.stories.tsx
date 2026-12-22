@@ -1,10 +1,13 @@
 import { ErrorState, LoadingState } from '@inventory/ui';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { sampleText } from './story-text';
 
 const meta = {
   title: 'Components/States',
   component: ErrorState,
-  args: { message: 'The browser could not open your inventory database.' },
+  args: {
+    message: sampleText('The browser could not open your inventory database.'),
+  },
   parameters: {
     docs: {
       description: {

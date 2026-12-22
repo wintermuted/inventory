@@ -122,6 +122,25 @@ states where supported. `autodocs` generates API documentation. Use `fn()` from
 `storybook/test` for callbacks, and controlled story state when the component expects
 the consumer to update its value. Add a `play` interaction when useful.
 
+### Locales
+
+The Locale toolbar menu shows every story in English, `en-XA` or `en-Arab`,
+and `?lng=` in the URL picks the starting language, as it does in the app.
+Text a story passes in or renders itself follows the menu through
+[`src/story-text.tsx`](./src/story-text.tsx):
+
+- `catalogText(key, values)` in args, and `useStoryText().t` or `CatalogText`
+  in render functions, for text the app takes from its catalog.
+- `sampleText(english)`, `useStoryText().sample` or `SampleText` for fixture
+  data the catalog doesn't have, such as an ingredient name.
+- `currentText` and `currentSample` in `play` functions, to find elements by
+  the text the story shows now.
+
+Don't write English straight into args or render functions:
+`tests/pseudo-locale.spec.ts` opens every story in both pseudo-locales and
+fails on text that isn't pseudo-localized, on sideways scrolling, and on a
+story that fails to render or play.
+
 The `Components` group shows Inventory adapters; `Patterns` shows interactive
 composition; `Product` holds the shell. The former generic
 `Staging/Headless page header` story was removed after canonical adoption;

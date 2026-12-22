@@ -61,18 +61,20 @@ means adding a catalog; choosing which languages to ship is a product decision.
 
 ## What's checked
 
-Three automated checks run in CI. Each fails the build on any finding.
+Four automated checks run in CI. Each fails the build on any finding.
 
 | Check          | What it covers                                                                                                                                                                                                                                        | Where                                                                                                                                                                                                                  |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. Tests and stories are exempt.                                                                           | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                     |
 | Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                     | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                           |
 | Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab` and fails on visible text, titles or user-facing attributes that aren't pseudo-localized, a wrong `<html lang>` or `dir`, and sideways scrolling. | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts) |
+| Stories        | Every Storybook story is rendered in `en-XA` and `en-Arab`, at desktop and mobile sizes, and fails on the same findings as the pages, or if the story, its `play` function or its a11y addon check fails.                                             | [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts), [`story-text.tsx`](../apps/inventory-storybook/src/story-text.tsx)                                                           |
 
 `.oxlintrc.i18n.json`, [`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts),
-`catalog-check.ts` and `pseudo-locale-page.ts` are byte-identical copies of the
-corpo files. Don't edit them; they're in the Oxfmt ignore list, so don't pass
-them to the formatter by path either. Nx includes `.oxlintrc.i18n.json` in the
+`catalog-check.ts` and both copies of `pseudo-locale-page.ts` (in
+`apps/inventory-web-e2e/src` and `apps/inventory-storybook/tests`) are
+byte-identical copies of the corpo files. Don't edit them; they're in the
+Oxfmt ignore list, so don't pass them to the formatter by path either. Nx includes `.oxlintrc.i18n.json` in the
 lint cache inputs.
 
 The page check skips text inside `translate="no"`, but an attribute such as
@@ -92,8 +94,9 @@ The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
 Playwright serves. Production builds don't contain them.
 
-CI runs the lint and catalog check through `nx affected -t lint test` in the
-`validate` job, and the pseudo-locale pages in the `pseudo-locale` job
+CI runs the lint, the catalog check and the story check through
+`nx affected -t lint test` in the `validate` job, and the pseudo-locale pages
+in the `pseudo-locale` job
 ([`ci.yml`](../.github/workflows/ci.yml)). The other end-to-end tests stay in
 English.
 
@@ -105,11 +108,13 @@ From the repository root:
 npm run lint                     # Static lint, every project
 npx nx test @inventory/inventory-web # Catalog check and the app's unit tests
 npm run pseudo-locale            # Every page in en-XA and en-Arab
+npx playwright test --config apps/inventory-storybook/playwright.config.ts pseudo-locale # Every story
 ```
 
 To look at a page yourself, run `npm start` and open it with `?lng=en-XA` or
 `?lng=en-Arab`. The language isn't saved, so the next page without `?lng=` is
-English again.
+English again. In Storybook (`npm run storybook`), pick the language from the
+Locale toolbar menu.
 
 ## What isn't covered
 
@@ -129,8 +134,9 @@ English again.
 - **wintermuted-ui built-in text.** No built-in English from
   `@wintermuted/ui-react` showed up on any page; Inventory passes the labels
   that `PageHeader`, `Breadcrumbs` and `FilterPanel` show.
-- **Storybook.** Stories render English only; they aren't checked in the
-  pseudo-locales.
+- **Story sample data.** Stories mark the names and other user data in their
+  fixtures with `sampleText`, so the pseudo-locales show it pseudo-localized
+  rather than as it would appear.
 - **API messages.** The sync API's top-level `message` is developer-facing
   English; the UI shows a catalog message for each error `code` instead.
 - **Manual checks.** Before a public release, work through the standard's
@@ -140,7 +146,6 @@ English again.
 
 Tracked in issues labeled `i18n`.
 
-- Storybook stories have no pseudo-locale coverage.
 - The PWA manifest and `index.html` metadata are English only.
 - `loadInventory` sorts names and titles with English collation, and some
   lists show them in that order rather than the reader's.
