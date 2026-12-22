@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,10 @@ import type {
   Recipe,
   RecipeBook,
 } from '@inventory/domain';
+import { InventoryError } from '@inventory/domain';
+import { pseudoLocalize } from '@inventory/i18n';
+import { uiMessages } from '@inventory/ui';
+import i18next from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import {
@@ -22,6 +27,7 @@ import {
   RecipesDashboard,
   RecipesPage,
 } from './feature-recipes';
+import { mealPlanMessages } from './locales/meal-plan.en';
 import {
   MealPlanPage,
   ShoppingListPage,
@@ -474,7 +480,7 @@ describe('DiscoveryPage', () => {
     );
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Recipe save failed.'
+      'Unable to add the recipe.'
     );
     expect(screen.getByText('Available recipe')).toBeTruthy();
   });
@@ -978,6 +984,92 @@ describe('RecipesPage', () => {
   });
 
   describe('MealPlanPage', () => {
+    describe.each([
+      [
+        'an inventory error',
+        new InventoryError('mealPlanEntryNotFound', 'Planned meal not found.'),
+        uiMessages.errors.mealPlanEntryNotFound,
+      ],
+      [
+        'an unknown error',
+        new Error('IndexedDB transaction aborted.'),
+        mealPlanMessages.updateFailed,
+      ],
+    ])('when saving fails with %s', (_, failure, message) => {
+      afterEach(async () => {
+        await act(() => i18next.changeLanguage('en'));
+      });
+
+      it('shows catalog text in the active language', async () => {
+        const today = new Date();
+        const date = `${today.getFullYear()}-${String(
+          today.getMonth() + 1
+        ).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+        render(
+          <MemoryRouter>
+            <MealPlanPage
+              candidates={[]}
+              entries={[
+                {
+                  id: 'meal-1',
+                  date,
+                  itemType: 'recipe',
+                  itemId: 'recipe-1',
+                  mealTime: 'dinner',
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                },
+              ]}
+              ingredients={[]}
+              leftovers={[]}
+              recipes={[
+                {
+                  id: 'recipe-1',
+                  title: 'Bread',
+                  category: 'Baking',
+                  description: '',
+                  imageUrl: null,
+                  instructions: ['Bake'],
+                  servings: 4,
+                  prepTimeMinutes: 15,
+                  cookTimeMinutes: 30,
+                  estimatedCostPerServing: 1.5,
+                  favorite: false,
+                  bookIds: [],
+                  requiredIngredientIds: [],
+                  optionalIngredientIds: [],
+                  ingredientQuantities: [],
+                  requiredToolIds: [],
+                  tags: [],
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                  updatedAt: '2026-01-01T00:00:00.000Z',
+                },
+              ]}
+              tools={[]}
+              onAdd={async () => undefined}
+              onAddCandidate={async () => undefined}
+              onDeleteCandidate={async () => undefined}
+              onDelete={vi.fn().mockRejectedValue(failure)}
+              onMove={async () => undefined}
+              onMoveToCandidates={async () => undefined}
+              onResetLeftoverAllocations={async () => undefined}
+              onScheduleCandidate={async () => undefined}
+            />
+          </MemoryRouter>
+        );
+
+        const remove = screen.getByRole('button', {
+          name: /^Remove Bread from Dinner/,
+        });
+        await act(() => i18next.changeLanguage('en-XA'));
+        fireEvent.click(remove);
+
+        expect((await screen.findByRole('alert')).textContent).toBe(
+          pseudoLocalize(message, 'en-XA')
+        );
+      });
+    });
+
     it('renders seven days and derives a shopping list for the visible week', () => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(

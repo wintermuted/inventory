@@ -146,9 +146,7 @@ export function App() {
   const { t } = useTranslation();
   const formatters = useFormatters();
   const [snapshot, setSnapshot] = useState<InventorySnapshot>();
-  // `message` is the thrown error's own message; without one, a translated
-  // generic message is shown.
-  const [error, setError] = useState<{ message?: string }>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [flavor, setFlavor] = useState<ThemeFlavor>(initialFlavor);
   const installApp = useInstallApp();
@@ -160,11 +158,10 @@ export function App() {
   const refresh = useCallback(async () => {
     try {
       setSnapshot(await loadInventory());
-      setError(undefined);
-    } catch (caught) {
-      setError({
-        message: caught instanceof Error ? caught.message : undefined,
-      });
+      setLoadFailed(false);
+    } catch {
+      // The reader sees catalog text; the error's own message is English.
+      setLoadFailed(true);
     }
   }, []);
 
@@ -205,12 +202,10 @@ export function App() {
       }
       onFlavorChange={setFlavor}
     >
-      {error ? (
-        <ErrorState
-          message={error.message ?? t('app.errors.databaseUnavailable')}
-        />
+      {loadFailed ? (
+        <ErrorState message={t('app.errors.databaseUnavailable')} />
       ) : null}
-      {!snapshot && !error ? <LoadingState /> : null}
+      {!snapshot && !loadFailed ? <LoadingState /> : null}
       {snapshot ? (
         <Routes>
           <Route

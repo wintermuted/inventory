@@ -94,3 +94,28 @@ for (const route of appRoutes) {
     });
   }
 }
+
+for (const locale of locales) {
+  test(`a refused change shows catalog text in ${locale}`, async ({ page }) => {
+    const allow: (string | RegExp)[] = [intlDates];
+    await expectPseudoLocalized(page, '/locations', {
+      locale,
+      allow,
+      ready: async (readyPage) => {
+        await readyPage.getByRole('heading', { level: 1 }).first().waitFor();
+        const pantry = readyPage.getByRole('article').filter({
+          has: readyPage.getByRole('heading', { name: 'Pantry', exact: true }),
+        });
+        readyPage.once('dialog', (confirmation) => confirmation.accept());
+        // The tile's buttons are Edit and then Delete, both named for it.
+        await pantry
+          .getByRole('button', { name: /Pantry/ })
+          .last()
+          .click();
+        // Pantry still has items, so deleting it is refused with an error.
+        await readyPage.getByRole('alert').waitFor();
+        allow.unshift(...(await userDataPatterns(readyPage)));
+      },
+    });
+  });
+}

@@ -7,7 +7,7 @@ import {
   normalizeName,
 } from '@inventory/domain';
 import { useFormatters } from '@inventory/i18n';
-import { PageHeader, PreviewImage } from '@inventory/ui';
+import { PageHeader, PreviewImage, useErrorMessage } from '@inventory/ui';
 import {
   LayoutGrid,
   List,
@@ -91,6 +91,7 @@ export function LeftoversPage({
   onDelete,
 }: LeftoversPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const { formatDate } = useFormatters();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<Leftover>();
@@ -220,11 +221,7 @@ export function LeftoversPage({
       );
       dialog.current?.close();
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('inventory.leftovers.saveError')
-      );
+      setError(errorMessage(caught, t('inventory.leftovers.saveError')));
     } finally {
       setSaving(false);
     }

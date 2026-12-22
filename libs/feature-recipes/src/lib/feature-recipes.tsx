@@ -26,6 +26,7 @@ import {
   PageHeader,
   PreviewImage,
   RecipePreviewImage,
+  useErrorMessage,
 } from '@inventory/ui';
 import {
   AlertCircle,
@@ -1262,6 +1263,7 @@ export function DiscoveryPage({
   onAddRecipe,
 }: DiscoveryPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const successMessageId = useId();
   const [addingIngredientId, setAddingIngredientId] = useState<string>();
   const [addingRecipeId, setAddingRecipeId] = useState<string>();
@@ -1309,11 +1311,7 @@ export function DiscoveryPage({
       setHiddenRecipeIds((current) => [...current, recipe.id]);
       setSuccessMessage({ kind: 'recipe', name: recipe.title });
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('recipes.discovery.addRecipeError')
-      );
+      setError(errorMessage(caught, t('recipes.discovery.addRecipeError')));
     } finally {
       setAddingRecipeId(undefined);
     }
@@ -1327,11 +1325,7 @@ export function DiscoveryPage({
       setHiddenIngredientIds((current) => [...current, ingredient.id]);
       setSuccessMessage({ kind: 'ingredient', name: ingredient.name });
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : t('recipes.discovery.addIngredientError')
-      );
+      setError(errorMessage(caught, t('recipes.discovery.addIngredientError')));
     } finally {
       setAddingIngredientId(undefined);
     }
@@ -2245,6 +2239,7 @@ export function RecipesPage({
   mode = 'recipes',
 }: RecipesPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const formatters = useFormatters();
   const untaggedLabel = t('recipes.list.untagged');
   const [query, setQuery] = useState('');
@@ -3104,9 +3099,7 @@ export function RecipesPage({
                   })
                   .catch((caught: unknown) =>
                     setBookError(
-                      caught instanceof Error
-                        ? caught.message
-                        : t('recipes.list.createBookError')
+                      errorMessage(caught, t('recipes.list.createBookError'))
                     )
                   );
               }}
@@ -3362,6 +3355,7 @@ export function RecipeBookDetailPage({
   onSave,
 }: RecipeBookDetailPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<RecipeBookDraft>(() =>
@@ -3593,9 +3587,7 @@ export function RecipeBookDetailPage({
                   .then(() => setEditing(false))
                   .catch((caught: unknown) =>
                     setSaveError(
-                      caught instanceof Error
-                        ? caught.message
-                        : t('recipes.bookDetail.updateError')
+                      errorMessage(caught, t('recipes.bookDetail.updateError'))
                     )
                   );
               }}
@@ -4042,6 +4034,7 @@ export function RecipeEditorPage({
   onSave,
 }: RecipeEditorPageProps) {
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const formatters = useFormatters();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftForRecipe(recipe));
@@ -4072,9 +4065,7 @@ export function RecipeEditorPage({
       await onSave(draft, recipe?.id);
       navigate('/recipes/my-recipes');
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : t('recipes.editor.saveError')
-      );
+      setError(errorMessage(caught, t('recipes.editor.saveError')));
     } finally {
       setSaving(false);
     }

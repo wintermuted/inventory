@@ -54,7 +54,12 @@ means adding a catalog; choosing which languages to ship is a product decision.
 - **Codes, not English.** Recipe and recipe-book validation in `libs/domain`
   and the sync contract validators in `libs/sync-contracts` return codes with
   their values as data. The sync API sends them in `details.errors`, and the
-  UI turns each code into a catalog message.
+  UI turns each code into a catalog message. `libs/data-access` refuses a
+  change by throwing an `InventoryError` from `libs/domain`, with a `code` and
+  its `values`. `useErrorMessage()` in `libs/ui` shows the `ui.errors` text for
+  the code, and any other error gets the caller's generic catalog message, so
+  no `Error.message` reaches the UI. A failed local database load shows
+  `app.errors.databaseUnavailable`.
 - **User data.** Names, notes, descriptions, instructions and the seeded
   starter catalog are user data, not UI text. They're shown inside
   `translate="no"` elements, which translation tools and the page check skip.
@@ -144,10 +149,6 @@ Tracked in issues labeled `i18n`.
 - The PWA manifest and `index.html` metadata are English only.
 - `loadInventory` sorts names and titles with English collation, and some
   lists show them in that order rather than the reader's.
-- Some errors still show an `Error`'s own message: failed meal-plan saves,
-  and the local database failing to load. `saveRecipe` and
-  `saveRecipeBook` in `libs/data-access` throw with the validation codes
-  joined, though the UI validates first.
 - Preset values are stored as English text: recipe categories show a
   translated label for presets, while ingredient categories, preset rooms and
   default locations are shown as user data. Leftover search matches the stored
