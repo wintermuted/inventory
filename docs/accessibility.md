@@ -28,6 +28,15 @@ state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.
 
+The page tabs on My Recipes and Cookbooks, the meal plan sidebar tabs and the
+add ingredient tabs follow the WAI-ARIA tabs pattern with automatic
+activation. Only the selected tab is in the Tab order. Left and Right move to
+the previous and next tab, swapped in right-to-left languages, Home and End
+move to the first and last, and `aria-controls` names only panels on the page.
+[`tabs.spec.ts`](../apps/inventory-web-e2e/src/tabs.spec.ts) presses those keys
+in each of the four tab lists. The recipe and ingredient group tabs handle the
+same keys but keep every tab in the Tab order.
+
 The search typeahead follows the WAI-ARIA combobox pattern with a listbox
 popup. No suggestion is highlighted until an arrow key is pressed. The arrow
 keys move through the suggestions in the order shown and scroll to the

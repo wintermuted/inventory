@@ -31,6 +31,7 @@ src/pseudo-locale.spec.ts  Every page in both pseudo-locales
 src/pseudo-locale-page.ts  Corpo's pseudo-locale page check; copy, don't edit
 src/inventory.spec.ts      Critical inventory, recipe, meal-plan, and layout flows
 src/mobile-ux.spec.ts      Mobile navigation, layout, dialog, and touch-target flows
+src/tabs.spec.ts           Tab list arrow, Home, and End keys and roving tabindex
 ```
 
 ## Test Conventions
