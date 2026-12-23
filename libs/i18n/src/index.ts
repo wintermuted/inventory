@@ -8,6 +8,7 @@ export type { Translation } from './lib/translation';
 export {
   PSEUDO_LOCALES,
   addPseudoLocales,
+  installPseudoFormats,
   pseudoLocalize,
   pseudoLocalizeCatalog,
   type Catalog,
