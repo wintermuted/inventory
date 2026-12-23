@@ -27,6 +27,13 @@ jobs:
        github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The Playwright image for package-lock.json's @playwright/test has the
+    # browser that verifies the published site, so nothing installs through apt.
+    # Keep its tag the same as ci.yml's; the image check fails until it matches.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -35,6 +42,8 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Check the image has the lockfile's Playwright version
+        run: node .github/scripts/playwright-image.cjs
       - name: Download preview context
         if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@v4
@@ -94,8 +103,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Install Pages test browser
-        run: npx playwright install --with-deps chromium
       - name: Verify published production catalog
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
         env:

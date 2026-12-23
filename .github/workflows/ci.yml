@@ -14,12 +14,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The browser jobs run in the Playwright image for package-lock.json's
+  # @playwright/test, which already has Chromium and its system libraries, so
+  # nothing installs through apt, which has stalled until the job limit in other
+  # repositories. Update the tag in the pull request that updates Playwright;
+  # each job's image check fails until they match. Running as the runner's user
+  # keeps the workspace and tool cache writable, and --ipc=host gives Chromium
+  # enough shared memory.
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check the image has the lockfile's Playwright version
+        run: node .github/scripts/playwright-image.cjs
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -29,41 +42,51 @@ jobs:
       - run: npm ci
       - name: Check formatting
         run: npm run format:check
-      - name: Test Pages workflow helpers
+      - name: Test workflow helpers
         run: |
           node --test .github/scripts/pages-preview.spec.cjs
           node --test .github/scripts/stage-pages.spec.cjs
+          node --test .github/scripts/playwright-image.spec.cjs
           npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
         env:
           PAGES_PREVIEW_URL: https://pages-preview.invalid/
       - name: Test JSDoc lint fixtures
         run: node --test tools/*.test.mjs
       - uses: nrwl/nx-set-shas@v4
-      - run: npx playwright install --with-deps chromium
       - run: npx nx affected -t lint typecheck test build --parallel=3
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@v4
+      - name: Check the image has the lockfile's Playwright version
+        run: node .github/scripts/playwright-image.cjs
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npx nx e2e @inventory/inventory-web-e2e
 
   pseudo-locale:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@v4
+      - name: Check the image has the lockfile's Playwright version
+        run: node .github/scripts/playwright-image.cjs
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - name: Check every page in the en-XA and en-Arab pseudo-locales
         run: npx nx run @inventory/inventory-web-e2e:pseudo-locale
 
