@@ -24,6 +24,7 @@
     "vitest.config.ts",
     "vitest.config.mts",
     "src/i18n/catalog-check.ts",
+    "src/build/**/*.ts",
     "src/test-setup.ts"
   ],
   "include": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts", "src/**/*.tsx"],

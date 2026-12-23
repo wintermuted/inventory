@@ -1,6 +1,18 @@
 /** The English messages the app itself shows, under the `app` key. */
 export const appMessages = {
+  // The build writes the name, description, title and shortcuts into
+  // index.html and the web manifest; see src/build/localized-metadata.ts.
+  name: 'Inventory',
+  shortName: 'Inventory',
+  description:
+    'Mark the ingredients and tools in your kitchen to see which recipes are ready. No account needed; data stays in this browser.',
   documentTitle: 'Inventory | Cook with what you have',
+  shortcuts: {
+    home: 'Home',
+    ingredients: 'Ingredients',
+    recipes: 'Recipes',
+    mealPlan: 'Meal plan',
+  },
   errors: {
     databaseUnavailable: 'The local inventory database could not be opened.',
     recipeBookNotFound: 'Recipe book not found.',

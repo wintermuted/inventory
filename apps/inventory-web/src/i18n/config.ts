@@ -5,6 +5,11 @@ import {
   syncDocumentLanguage,
 } from '@inventory/i18n';
 import en from './locales/en';
+import {
+  manifestFileName,
+  pageMetadata,
+  showPageMetadata,
+} from './page-metadata';
 
 /**
  * The catalogs for every language the app ships, keyed by BCP 47 language
@@ -37,5 +42,23 @@ function syncDocumentTitle(): void {
 
 syncDocumentTitle();
 i18n.on('languageChanged', syncDocumentTitle);
+
+/**
+ * Shows the page's description, link-preview text and installed-app manifest
+ * in the language the app shows, so a browser that installs the app or shares
+ * the page uses that language. The build writes the source language's into
+ * `index.html`, and a manifest for each other language it loads.
+ */
+function syncPageMetadata(): void {
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  showPageMetadata(
+    document,
+    pageMetadata((key) => i18n.t(key)),
+    language === SOURCE_LANGUAGE ? undefined : manifestFileName(language)
+  );
+}
+
+syncPageMetadata();
+i18n.on('languageChanged', syncPageMetadata);
 
 export default i18n;

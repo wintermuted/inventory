@@ -169,15 +169,16 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 
 ## Core components
 
-| Runtime component    | Responsibility                                                                                                                    | Evidence                                                                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                                  | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                        |
-| PWA plugin           | Generates auto-updating service-worker integration, install icons, shortcuts, and a standalone manifest scoped to the build base. | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                      |
-| Install controller   | Captures Chromium install prompts, detects standalone sessions, and selects manual Safari guidance for Apple platforms.           | [`install-app.ts`](../apps/inventory-web/src/app/install-app.ts)                                                                                     |
-| React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, settings, and installation routes.                   | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx`](../apps/inventory-web/src/app/app.tsx)                                          |
-| App shell            | Provides primary navigation, badges, layout, install discovery, footer, theme selection, and light/dark switching.                | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                           |
-| IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.                      | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758) |
-| Nx task graph        | Infers build, test, and typecheck targets; declares Playwright and per-project Oxlint targets and caches lint/build/test work.    | [`nx.json`](../nx.json), [`E2E package`](../apps/inventory-web-e2e/package.json)                                                                     |
+| Runtime component    | Responsibility                                                                                                                                      | Evidence                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                                                    | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                          |
+| PWA plugin           | Generates auto-updating service-worker integration, install icons, shortcuts, and a standalone manifest scoped to the build base.                   | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                        |
+| Localized metadata   | Writes the page title, description and link-preview tags into `index.html`, and a web manifest for each language the build loads, from the catalog. | [`localized-metadata.ts`](../apps/inventory-web/src/build/localized-metadata.ts), [`web-manifest.ts`](../apps/inventory-web/src/build/web-manifest.ts) |
+| Install controller   | Captures Chromium install prompts, detects standalone sessions, and selects manual Safari guidance for Apple platforms.                             | [`install-app.ts`](../apps/inventory-web/src/app/install-app.ts)                                                                                       |
+| React Router         | Uses the Vite base URL and selects collection, detail, edit, meal-plan, tag, settings, and installation routes.                                     | [`main.tsx:10`](../apps/inventory-web/src/main.tsx#L10), [`app.tsx`](../apps/inventory-web/src/app/app.tsx)                                            |
+| App shell            | Provides primary navigation, badges, layout, install discovery, footer, theme selection, and light/dark switching.                                  | [`ui.tsx:18`](../libs/ui/src/lib/ui.tsx#L18), [`ui.tsx:54`](../libs/ui/src/lib/ui.tsx#L54)                                                             |
+| IndexedDB repository | Opens and upgrades the database, maintains starter records, and exposes operation-oriented reads and writes.                                        | [`data-access.ts:1056`](../libs/data-access/src/lib/data-access.ts#L1056), [`data-access.ts:1758`](../libs/data-access/src/lib/data-access.ts#L1758)   |
+| Nx task graph        | Infers build, test, and typecheck targets; declares Playwright and per-project Oxlint targets and caches lint/build/test work.                      | [`nx.json`](../nx.json), [`E2E package`](../apps/inventory-web-e2e/package.json)                                                                       |
 
 ## Data flow
 
@@ -466,10 +467,12 @@ guidance. Other browsers without a captured prompt receive browser-menu
 instructions ([install-page.tsx](../apps/inventory-web/src/app/install-page.tsx)).
 
 The manifest supplies scalable, raster, and maskable icons plus shortcuts for
-common routes. Apple-specific metadata and a 180-pixel touch icon support iOS home
+common routes. Its name, description and shortcut names come from the catalog,
+with one manifest for each language the build loads (see
+[Internationalization](./internationalization.md)). Apple-specific metadata and a 180-pixel touch icon support iOS home
 screen installation. The fixed shell footer and main-content clearance include
 safe-area insets so installed iPhone and iPad sessions do not overlap the home
-indicator ([vite.config.ts](../apps/inventory-web/vite.config.ts),
+indicator ([web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts),
 [index.html](../apps/inventory-web/index.html),
 [ui.module.css](../libs/ui/src/lib/ui.module.css)).
 
@@ -478,7 +481,7 @@ indicator ([vite.config.ts](../apps/inventory-web/vite.config.ts),
 `BASE_PATH` is read at Vite configuration time and controls Vite's `base`, the
 manifest ID, `start_url`, `scope`, icon URLs, and shortcut URLs
 ([vite.config.ts:6](../apps/inventory-web/vite.config.ts#L6),
-[vite.config.ts:26](../apps/inventory-web/vite.config.ts#L26)). Vite exposes the
+[web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts)). Vite exposes the
 resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 ([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
 

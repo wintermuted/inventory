@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectPseudoLocalized, type PseudoLocale } from './pseudo-locale-page';
 import { appRoutes, resolveRoutePath } from './routes';
 
@@ -117,5 +117,120 @@ for (const locale of locales) {
         allow.unshift(...(await userDataPatterns(readyPage)));
       },
     });
+  });
+}
+
+/** The page's metadata and the web manifest it links, as a browser reads them. */
+interface Metadata {
+  /** The document title. */
+  title: string;
+  /** Each metadata `<meta>` tag's content, by its name or property. */
+  tags: Record<string, string | null>;
+  /** The manifest the page links. */
+  manifest: {
+    id: string;
+    name: string;
+    short_name: string;
+    description: string;
+    lang: string;
+    dir: string;
+    start_url: string;
+    icons: unknown[];
+    shortcuts: { name: string; short_name: string; url: string }[];
+  };
+}
+
+/** Reads the metadata of the page that's open, and fetches its manifest. */
+async function readMetadata(page: Page): Promise<Metadata> {
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  const tags: Metadata['tags'] = {};
+  for (const [attribute, key] of [
+    ['name', 'description'],
+    ['property', 'og:site_name'],
+    ['property', 'og:title'],
+    ['property', 'og:description'],
+    ['name', 'twitter:title'],
+    ['name', 'twitter:description'],
+    ['name', 'apple-mobile-web-app-title'],
+  ]) {
+    tags[key] = await page
+      .locator(`head meta[${attribute}="${key}"]`)
+      .getAttribute('content');
+  }
+  const href = await page
+    .locator('head link[rel="manifest"]')
+    .getAttribute('href');
+  const response = await page.request.get(new URL(href ?? '', page.url()).href);
+  expect(response.ok(), `${href} loads`).toBe(true);
+  return {
+    title: await page.title(),
+    tags,
+    manifest: (await response.json()) as Metadata['manifest'],
+  };
+}
+
+// The build writes English metadata into index.html, and a manifest for each
+// pseudo-locale; the app switches them to the language it shows. Every text
+// must be pseudo-localized, and the manifest the build wrote must match the
+// catalog text the app put in the page.
+for (const locale of locales) {
+  test(`the page metadata and installed-app manifest are in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto('./');
+    const english = await readMetadata(page);
+    await page.goto(`./?lng=${locale}`);
+    const localized = await readMetadata(page);
+
+    const pseudoLocalized =
+      locale === 'en-Arab' ? /^\[\u202e[^]+\u202c\]$/ : /^\[[^]+\]$/;
+    const texts: [string, string | null, string | null][] = [
+      ['title', localized.title, english.title],
+      ...Object.keys(english.tags).map(
+        (key): [string, string | null, string | null] => [
+          key,
+          localized.tags[key],
+          english.tags[key],
+        ]
+      ),
+      ['name', localized.manifest.name, english.manifest.name],
+      [
+        'short_name',
+        localized.manifest.short_name,
+        english.manifest.short_name,
+      ],
+      [
+        'description',
+        localized.manifest.description,
+        english.manifest.description,
+      ],
+      ...english.manifest.shortcuts.map(
+        (shortcut, index): [string, string | null, string | null] => [
+          `shortcut ${shortcut.url}`,
+          localized.manifest.shortcuts[index]?.name ?? null,
+          shortcut.name,
+        ]
+      ),
+    ];
+    for (const [field, text, englishText] of texts) {
+      expect(text, field).toMatch(pseudoLocalized);
+      expect(text, field).not.toBe(englishText);
+    }
+
+    expect(localized.tags['og:title']).toBe(localized.title);
+    expect(localized.manifest).toMatchObject({
+      name: localized.tags['og:site_name'],
+      short_name: localized.tags['apple-mobile-web-app-title'],
+      description: localized.tags['description'],
+      lang: locale,
+      dir: locale === 'en-Arab' ? 'rtl' : 'ltr',
+      id: english.manifest.id,
+      start_url: english.manifest.start_url,
+      icons: english.manifest.icons,
+    });
+    expect(
+      localized.manifest.shortcuts.map(({ url }) => url),
+      'shortcut URLs'
+    ).toEqual(english.manifest.shortcuts.map(({ url }) => url));
   });
 }

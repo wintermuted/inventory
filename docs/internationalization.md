@@ -66,6 +66,23 @@ means adding a catalog; choosing which languages to ship is a product decision.
 - **User data.** Names, notes, descriptions, instructions and the seeded
   starter catalog are user data, not UI text. They're shown inside
   `translate="no"` elements, which translation tools and the page check skip.
+- **Page metadata.** The page title, description, link-preview tags and the
+  installed app's name, short name, description and shortcut names come from
+  the `app` catalog keys listed in `METADATA_KEYS`
+  ([`page-metadata.ts`](../apps/inventory-web/src/i18n/page-metadata.ts)).
+  `index.html` and `vite.config.ts` don't hard-code any of this text. At build
+  time, `localizedMetadata()`
+  ([`localized-metadata.ts`](../apps/inventory-web/src/build/localized-metadata.ts))
+  writes the source language's tags into `index.html`, and vite-plugin-pwa
+  writes its `manifest.webmanifest`. Every other language the build loads gets
+  its own `manifest.<language>.webmanifest`, with that language's `lang` and
+  `dir`. A catalog without text for one of the keys fails the build and the
+  development server. The Vite config can't import a workspace library's
+  TypeScript, so the build reads the app's own `app` messages directly and
+  loads `@inventory/i18n`, for the source language and the pseudo-locales,
+  through Vite's `runnerImport`. In the browser, `config.ts` switches the tags
+  and the `<link rel="manifest">` to the language the app shows whenever it
+  changes.
 
 ## What's checked
 
@@ -97,6 +114,15 @@ allows two things on each page, as narrowly as it can:
   `Intl` treats the pseudo-locales as English, so their dates are English; a
   real language gets its own. A month or weekday name that isn't part of a
   date still fails.
+
+The same spec also checks the page metadata in both pseudo-locales: the title,
+the description and link-preview tags, and every text in the manifest the page
+links must be pseudo-localized, and the manifest the build wrote must match the
+catalog text the app put in the page, with the locale's `lang` and `dir`. Unit
+tests ([`localized-metadata.spec.ts`](../apps/inventory-web/src/build/localized-metadata.spec.ts),
+[`page-metadata.spec.ts`](../apps/inventory-web/src/i18n/page-metadata.spec.ts))
+check that the build reads each language's own catalog and fails on a missing
+key, and that the app switches the tags and the manifest link.
 
 The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
@@ -136,9 +162,10 @@ Locale toolbar menu.
   errors and toasts, rely on review and on the catalog check.
 - **Keys built at runtime.** The catalog check can't see keys assembled from
   data, such as a code mapped to a message; typed keys cover them instead.
-- **The PWA manifest and `index.html` metadata.** The app name, description
-  and shortcuts in the web manifest and the `<meta>` description are English,
-  built at build time.
+- **Link previews and search engines.** Anything that reads the page without
+  running it, such as a link preview or a search engine, sees the source
+  language's metadata. The site has one URL for every language, and the reader
+  picks the language in the browser.
 - **wintermuted-ui built-in text.** No built-in English from
   `@wintermuted/ui-react` showed up on any page; Inventory passes the labels
   that `PageHeader`, `Breadcrumbs` and `FilterPanel` show.
@@ -154,7 +181,6 @@ Locale toolbar menu.
 
 Tracked in issues labeled `i18n`.
 
-- The PWA manifest and `index.html` metadata are English only.
 - Preset values are stored as English text: recipe categories show a
   translated label for presets, while ingredient categories, preset rooms and
   default locations are shown as user data. Leftover search matches the stored
