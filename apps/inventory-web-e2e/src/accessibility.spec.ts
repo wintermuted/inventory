@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   appRoutes,
   expectHeading,
@@ -295,6 +295,155 @@ interface InteractiveState {
   name: string;
   /** Opens the state and waits until it shows. */
   open: (page: Page) => Promise<void>;
+  /**
+   * The control the state focuses with the keyboard, when the state is about
+   * its focus indicator, and the box the indicator is drawn around, such as a
+   * search field's form. The box defaults to the control.
+   */
+  focused?: (page: Page) => { control: Locator; box?: Locator };
+}
+
+/** The least contrast a focus indicator needs against what it covers, WCAG 1.4.11. */
+const FOCUS_INDICATOR_CONTRAST = 3;
+
+/**
+ * Returns the edges of `box`'s focus outline that an ancestor which scrolls or
+ * hides its overflow cuts off, such as "top of div._pageTabs_1a2b3_755".
+ */
+async function clippedFocusOutlineEdges(box: Locator): Promise<string[]> {
+  return box.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const reach =
+      parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const outline = element.getBoundingClientRect();
+    const edges: string[] = [];
+    for (
+      let ancestor = element.parentElement;
+      ancestor && ancestor !== document.body;
+      ancestor = ancestor.parentElement
+    ) {
+      const { overflowX, overflowY } = getComputedStyle(ancestor);
+      if (overflowX === 'visible' && overflowY === 'visible') {
+        continue;
+      }
+      const frame = ancestor.getBoundingClientRect();
+      const top = frame.top + ancestor.clientTop;
+      const start = frame.left + ancestor.clientLeft;
+      const name = `${ancestor.tagName.toLowerCase()}.${ancestor.classList[0] ?? ''}`;
+      if (outline.top - reach < top - 0.5) {
+        edges.push(`top of ${name}`);
+      }
+      if (outline.bottom + reach > top + ancestor.clientHeight + 0.5) {
+        edges.push(`bottom of ${name}`);
+      }
+      if (outline.left - reach < start - 0.5) {
+        edges.push(`left of ${name}`);
+      }
+      if (outline.right + reach > start + ancestor.clientWidth + 0.5) {
+        edges.push(`right of ${name}`);
+      }
+    }
+    return edges;
+  });
+}
+
+/** Moves focus to `control` with Tab and Shift+Tab, as a keyboard user would. */
+async function focusWithKeyboard(page: Page, control: Locator): Promise<void> {
+  await control.scrollIntoViewIfNeeded();
+  await control.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(control).toBeFocused();
+  expect(
+    await control.evaluate((element) => element.matches(':focus-visible'))
+  ).toBe(true);
+}
+
+/**
+ * Screenshots `box` and the 8px around it with `control` focused and then
+ * unfocused, counts the pixels whose color changes by at least
+ * {@link FOCUS_INDICATOR_CONTRAST}, and focuses `control` again.
+ *
+ * @returns The focused screenshot, the count, and the box's perimeter in
+ *   pixels: the area of a 1px ring around it.
+ */
+async function measureFocusIndicator(
+  page: Page,
+  control: Locator,
+  box: Locator
+): Promise<{ screenshot: Buffer; changed: number; perimeter: number }> {
+  await settleAnimations(page);
+  const bounds = await box.boundingBox();
+  if (!bounds) {
+    throw new Error('The focused control has no box');
+  }
+  const x = Math.max(0, bounds.x - 8);
+  const y = Math.max(0, bounds.y - 8);
+  const clip = {
+    x,
+    y,
+    width: bounds.x + bounds.width + 8 - x,
+    height: bounds.y + bounds.height + 8 - y,
+  };
+  const screenshot = await page.screenshot({ clip, animations: 'disabled' });
+  await control.blur();
+  await settleAnimations(page);
+  const unfocused = await page.screenshot({ clip, animations: 'disabled' });
+  await focusWithKeyboard(page, control);
+  const changed = await page.evaluate(
+    async ([focusedPng, unfocusedPng, minimum]) => {
+      const pixels = async (base64: string) => {
+        const bytes = Uint8Array.from(atob(base64), (char) =>
+          char.charCodeAt(0)
+        );
+        const bitmap = await createImageBitmap(
+          new Blob([bytes], { type: 'image/png' })
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error('No 2D canvas context');
+        }
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const [focused, unfocused] = await Promise.all([
+        pixels(focusedPng),
+        pixels(unfocusedPng),
+      ]);
+      const linear = (value: number) => {
+        const channel = value / 255;
+        return channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4;
+      };
+      const luminance = (data: Uint8ClampedArray, index: number) =>
+        0.2126 * linear(data[index]) +
+        0.7152 * linear(data[index + 1]) +
+        0.0722 * linear(data[index + 2]);
+      let count = 0;
+      for (let index = 0; index < focused.length; index += 4) {
+        const [lighter, darker] = [
+          luminance(focused, index),
+          luminance(unfocused, index),
+        ].sort((a, b) => b - a);
+        if ((lighter + 0.05) / (darker + 0.05) >= minimum) {
+          count += 1;
+        }
+      }
+      return count;
+    },
+    [
+      screenshot.toString('base64'),
+      unfocused.toString('base64'),
+      FOCUS_INDICATOR_CONTRAST,
+    ] as const
+  );
+  return {
+    screenshot,
+    changed,
+    perimeter: Math.round(2 * (bounds.width + bounds.height)),
+  };
 }
 
 /** The time the meal-plan states use, matching the meal-plan flow tests. */
@@ -793,13 +942,54 @@ const interactiveStates: InteractiveState[] = [
       await expect(page.getByRole('alert')).toBeVisible();
     },
   },
+  {
+    name: 'focused ingredient checkbox',
+    open: (page) => openPage(page, 'ingredients', 'Ingredients'),
+    focused: (page) => ({
+      control: page.getByRole('checkbox', { name: /^Butter/ }),
+    }),
+  },
+  {
+    name: 'focused sort select',
+    open: (page) => openPage(page, 'ingredients', 'Ingredients'),
+    focused: (page) => ({
+      control: page.getByRole('combobox', { name: 'Sort by' }),
+    }),
+  },
+  {
+    name: 'focused header search',
+    open: (page) => openPage(page, './', "Let's eat!"),
+    focused: (page) => {
+      const box = page.getByRole('search', { name: 'Global search' });
+      return {
+        control: box.getByRole('combobox', { name: 'Global search' }),
+        box,
+      };
+    },
+  },
+  {
+    name: 'focused selected tab',
+    open: (page) => openPage(page, 'recipes/cookbooks', 'Cookbooks'),
+    focused: (page) => ({
+      control: page
+        .getByRole('tablist', { name: 'Recipe sections' })
+        .getByRole('tab', { name: 'Cookbooks' }),
+    }),
+  },
+  {
+    name: 'focused Primary Neutral button',
+    open: (page) => openPage(page, 'ingredients', 'Ingredients'),
+    focused: (page) => ({
+      control: page.getByRole('button', { name: 'Add ingredient' }),
+    }),
+  },
 ];
 
 for (const state of interactiveStates) {
   for (const scheme of colorSchemes) {
-    test(`${state.name} has no WCAG 2.2 AA violations in ${scheme} themes`, async ({
+    test(`${state.name} has no WCAG 2.2 AA violations${state.focused ? ' and a visible focus indicator' : ''} in ${scheme} themes`, async ({
       page,
-    }) => {
+    }, testInfo) => {
       // One full axe scan per flavor; the meal plan states take over 30
       // seconds on an idle machine.
       test.setTimeout(180_000);
@@ -809,6 +999,16 @@ for (const state of interactiveStates) {
       );
       await state.open(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      const focus = state.focused?.(page);
+      if (focus) {
+        await focusWithKeyboard(page, focus.control);
+        expect
+          .soft(
+            await clippedFocusOutlineEdges(focus.box ?? focus.control),
+            'focus outline edges cut off by a scrolling or clipping ancestor'
+          )
+          .toEqual([]);
+      }
       for (const flavor of flavors) {
         // A modal dialog makes the footer's flavor buttons inert, and the app
         // applies a flavor only as this attribute, so set it directly.
@@ -818,6 +1018,25 @@ for (const state of interactiveStates) {
         expect
           .soft(await scan(page), `${scheme} ${flavor.id} theme`)
           .toEqual([]);
+        if (focus) {
+          const { screenshot, changed, perimeter } =
+            await measureFocusIndicator(
+              page,
+              focus.control,
+              focus.box ?? focus.control
+            );
+          await testInfo.attach(`${scheme} ${flavor.id} focused`, {
+            body: screenshot,
+            contentType: 'image/png',
+          });
+          // At least a 1px ring around the box must change by 3:1.
+          expect
+            .soft(
+              changed,
+              `${scheme} ${flavor.id} pixels changed by ${FOCUS_INDICATOR_CONTRAST}:1 on focus`
+            )
+            .toBeGreaterThanOrEqual(perimeter);
+        }
       }
     });
   }
