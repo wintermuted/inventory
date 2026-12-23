@@ -2469,6 +2469,34 @@ export function RecipesPage({
     );
   }
 
+  function handlePageTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    let nextIndex: number | undefined;
+    const step = inlineArrowStep(event.key, event.currentTarget);
+    if (step !== 0) {
+      nextIndex =
+        (index + step + recipesPageTabs.length) % recipesPageTabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = recipesPageTabs.length - 1;
+    }
+    if (nextIndex === undefined) {
+      return;
+    }
+    event.preventDefault();
+    // Unlike a click, this leaves the narrow-screen filters drawer open, so
+    // focus can stay on the tabs.
+    setActivePageTab(recipesPageTabs[nextIndex].id);
+    setActiveGroup('all');
+    event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+      .item(nextIndex)
+      ?.focus();
+  }
+
   return (
     <>
       <Breadcrumbs
@@ -2570,27 +2598,34 @@ export function RecipesPage({
             className={styles.pageTabs}
             role="tablist"
           >
-            {recipesPageTabs.map((tab) => (
-              <button
-                aria-controls={`recipes-${tab.id}-panel`}
-                aria-selected={activePageTab === tab.id}
-                className="btn btn-sm btn-secondary-neutral"
-                id={`recipes-${tab.id}-tab`}
-                key={tab.id}
-                role="tab"
-                type="button"
-                onClick={() => {
-                  setActivePageTab(tab.id);
-                  setActiveGroup('all');
-                  setFiltersExpanded(false);
-                }}
-              >
-                {t(`recipes.list.tabs.${tab.id}`)}
-                <span aria-hidden="true" className="wm-badge">
-                  {pageTabCounts[tab.id]}
-                </span>
-              </button>
-            ))}
+            {recipesPageTabs.map((tab, index) => {
+              const selected = activePageTab === tab.id;
+              return (
+                <button
+                  aria-controls={
+                    selected ? `recipes-${tab.id}-panel` : undefined
+                  }
+                  aria-selected={selected}
+                  className="btn btn-sm btn-secondary-neutral"
+                  id={`recipes-${tab.id}-tab`}
+                  key={tab.id}
+                  role="tab"
+                  tabIndex={selected ? 0 : -1}
+                  type="button"
+                  onClick={() => {
+                    setActivePageTab(tab.id);
+                    setActiveGroup('all');
+                    setFiltersExpanded(false);
+                  }}
+                  onKeyDown={(event) => handlePageTabKeyDown(event, index)}
+                >
+                  {t(`recipes.list.tabs.${tab.id}`)}
+                  <span aria-hidden="true" className="wm-badge">
+                    {pageTabCounts[tab.id]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {isRecipeTab ? (
             <div className={styles.recipeDetailedFilters}>

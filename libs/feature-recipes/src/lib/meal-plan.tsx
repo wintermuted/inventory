@@ -14,7 +14,11 @@ import {
   recipeTotalTimeMinutes,
   normalizeName,
 } from '@inventory/domain';
-import { useFormatters, type Formatters } from '@inventory/i18n';
+import {
+  inlineArrowStep,
+  useFormatters,
+  type Formatters,
+} from '@inventory/i18n';
 import {
   Breadcrumbs,
   PageHeader,
@@ -49,6 +53,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
 import {
@@ -2477,6 +2482,31 @@ export function MealPlanPage({
     }
   }
 
+  function handleSidebarTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    const tabs = ['ideas', 'shopping'] as const;
+    let nextIndex: number | undefined;
+    const step = inlineArrowStep(event.key, event.currentTarget);
+    if (step !== 0) {
+      nextIndex = (index + step + tabs.length) % tabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabs.length - 1;
+    }
+    if (nextIndex === undefined) {
+      return;
+    }
+    event.preventDefault();
+    setSidebarTab(tabs[nextIndex]);
+    event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+      .item(nextIndex)
+      ?.focus();
+  }
+
   const portionContainer =
     leftoverPortionTarget?.leftover.containerToolId === null ||
     leftoverPortionTarget?.leftover.containerToolId === undefined
@@ -3271,13 +3301,17 @@ export function MealPlanPage({
             role="tablist"
           >
             <button
-              aria-controls="meal-plan-ideas-panel"
+              aria-controls={
+                sidebarTab === 'ideas' ? 'meal-plan-ideas-panel' : undefined
+              }
               aria-selected={sidebarTab === 'ideas'}
               className="btn btn-sm btn-secondary-neutral"
               id="meal-plan-ideas-tab"
               role="tab"
+              tabIndex={sidebarTab === 'ideas' ? 0 : -1}
               type="button"
               onClick={() => setSidebarTab('ideas')}
+              onKeyDown={(event) => handleSidebarTabKeyDown(event, 0)}
             >
               <span>{t('sidebar.mealIdeas')}</span>
               <span
@@ -3290,13 +3324,19 @@ export function MealPlanPage({
               </span>
             </button>
             <button
-              aria-controls="meal-plan-shopping-panel"
+              aria-controls={
+                sidebarTab === 'shopping'
+                  ? 'meal-plan-shopping-panel'
+                  : undefined
+              }
               aria-selected={sidebarTab === 'shopping'}
               className="btn btn-sm btn-secondary-neutral"
               id="meal-plan-shopping-tab"
               role="tab"
+              tabIndex={sidebarTab === 'shopping' ? 0 : -1}
               type="button"
               onClick={() => setSidebarTab('shopping')}
+              onKeyDown={(event) => handleSidebarTabKeyDown(event, 1)}
             >
               <span>{t('sidebar.shoppingList')}</span>
               <span

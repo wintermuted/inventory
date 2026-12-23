@@ -491,6 +491,33 @@ function CatalogPage({
     );
   }
 
+  function handleAddTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    const tabs = ['catalog', 'custom'] as const;
+    let nextIndex: number | undefined;
+    const step = inlineArrowStep(event.key, event.currentTarget);
+    if (step !== 0) {
+      nextIndex = (index + step + tabs.length) % tabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabs.length - 1;
+    }
+    if (nextIndex === undefined) {
+      return;
+    }
+    event.preventDefault();
+    // Unlike a click on Custom ingredient, focus stays on the tab.
+    setAddError('');
+    setAddTab(tabs[nextIndex]);
+    event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+      .item(nextIndex)
+      ?.focus();
+  }
+
   function addTag(value: string) {
     const normalizedTag = normalizeName(value.replace(/,$/, ''));
     if (normalizedTag && !tags.includes(normalizedTag)) {
@@ -853,11 +880,13 @@ function CatalogPage({
                 className={addTab === 'catalog' ? styles.activeAddTab : ''}
                 id="ingredient-catalog-tab"
                 role="tab"
+                tabIndex={addTab === 'catalog' ? 0 : -1}
                 type="button"
                 onClick={() => {
                   setAddError('');
                   setAddTab('catalog');
                 }}
+                onKeyDown={(event) => handleAddTabKeyDown(event, 0)}
               >
                 {t('inventory.catalog.catalogTab')}
               </button>
@@ -867,6 +896,7 @@ function CatalogPage({
                 className={addTab === 'custom' ? styles.activeAddTab : ''}
                 id="custom-ingredient-tab"
                 role="tab"
+                tabIndex={addTab === 'custom' ? 0 : -1}
                 type="button"
                 onClick={() => {
                   setAddError('');
@@ -875,6 +905,7 @@ function CatalogPage({
                     document.getElementById('custom-ingredient-name')?.focus()
                   );
                 }}
+                onKeyDown={(event) => handleAddTabKeyDown(event, 1)}
               >
                 {t('inventory.catalog.customTab')}
               </button>
