@@ -60,6 +60,11 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
 - CI runs on every pull request and on pushes to `main`. Its `validate` job runs
   `npm run format:check` and `nx affected -t lint typecheck test build`, and
   separate jobs run the full Playwright project and the pseudo-locale pages.
+- Jobs that start a browser run in the `mcr.microsoft.com/playwright` image for
+  the lockfile's `@playwright/test`, with a `timeout-minutes`, and never
+  install browsers through apt. Update the image tag in `ci.yml` and
+  `deploy-pages.yml` in the same pull request that updates Playwright; each
+  job's image check fails until they match.
 - Keep the `CI` job in `.github/workflows/ci.yml` running on every pull request:
   no workflow-level `paths` filter, and every other job in that workflow listed
   in its `needs`. It's the default branch's one required check, following the
