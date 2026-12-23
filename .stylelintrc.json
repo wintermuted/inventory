@@ -1,0 +1,9 @@
+{
+  "extends": ["./.stylelintrc.i18n.json"],
+  "ignoreFiles": [
+    "**/dist/**",
+    "**/test-output/**",
+    "**/storybook-static/**",
+    ".nx/**"
+  ]
+}
