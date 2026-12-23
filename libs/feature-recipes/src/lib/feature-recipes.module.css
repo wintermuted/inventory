@@ -1129,13 +1129,28 @@
   min-width: 0;
 }
 
+/* The native modal dialog fills the viewport and centers its content, so a
+   click outside the content lands on the dialog itself. */
 .modalBackdrop {
   position: fixed;
-  z-index: 40;
   inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--wm-space-4);
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.modalBackdrop[open] {
   display: grid;
   place-items: center;
-  padding: var(--wm-space-4);
+}
+
+.modalBackdrop::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 

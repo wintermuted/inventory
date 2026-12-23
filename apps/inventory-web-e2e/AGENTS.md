@@ -26,6 +26,7 @@ and `pseudo-locale.spec.ts`, `mobile-chromium` (Pixel 5) runs only
 ```text
 playwright.config.ts       Base URL, preview server, tracing, and browser projects
 src/accessibility.spec.ts  axe WCAG 2.2 AA scans of every page in every theme
+src/dialogs.spec.ts        Keyboard paths through the cookbook and meal plan dialogs
 src/routes.ts              Every page reachable without signing in, shared by page checks
 src/pseudo-locale.spec.ts  Every page in both pseudo-locales
 src/pseudo-locale-page.ts  Corpo's pseudo-locale page check; copy, don't edit
