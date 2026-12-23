@@ -1913,6 +1913,150 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
   ).toBeVisible();
 });
 
+test('plans, moves and unplans meals with the keyboard instead of dragging', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-04-02T15:30:00'));
+  await page.goto('meal-plan');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Meal plan' })
+  ).toBeVisible();
+  const candidates = page.getByRole('region', {
+    name: 'Meal plan candidates',
+  });
+  const calendar = page.getByRole('region', {
+    name: 'Seven day meal calendar',
+  });
+  const firstDayDinner = calendar
+    .getByRole('article')
+    .first()
+    .getByRole('region', { name: 'Dinner' });
+  const secondDayLunch = calendar
+    .getByRole('article')
+    .nth(1)
+    .getByRole('region', { name: 'Lunch' });
+  const ideas = page
+    .getByRole('complementary')
+    .getByRole('tabpanel', { name: 'Meal ideas' });
+  const pancakes = { name: 'Fluffy Milk Pancakes', exact: true };
+
+  await ideas
+    .getByRole('button', {
+      name: 'Add Fluffy Milk Pancakes recipe to meal plan candidates',
+    })
+    .press('Enter');
+  const pancakeCandidate = candidates
+    .getByRole('listitem')
+    .filter({ hasText: 'Fluffy Milk Pancakes' });
+  await expect(pancakeCandidate).toBeVisible();
+
+  await pancakeCandidate
+    .getByRole('button', {
+      name: 'Plan Fluffy Milk Pancakes recipe for a day and meal time',
+    })
+    .press('Enter');
+  const plan = page.getByRole('dialog', { name: 'Plan Fluffy Milk Pancakes' });
+  await expect(plan.getByLabel('Day')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(plan.getByLabel('Day')).toHaveValue('2026-04-03');
+  await page.keyboard.press('Tab');
+  await expect(plan.getByLabel('Meal time')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(plan.getByLabel('Meal time')).toHaveValue('lunch');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(plan.getByRole('button', { name: 'Plan meal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(plan).toBeHidden();
+  await expect(secondDayLunch.getByRole('link', pancakes)).toBeVisible();
+  await expect(pancakeCandidate).toHaveCount(0);
+  await expect(
+    secondDayLunch.getByRole('button', { name: 'Add', exact: true })
+  ).toBeFocused();
+
+  const moveFromLunch = secondDayLunch.getByRole('button', {
+    name: /^Move Fluffy Milk Pancakes from Lunch/,
+  });
+  await moveFromLunch.press('Enter');
+  const move = page.getByRole('dialog', { name: 'Move Fluffy Milk Pancakes' });
+  await expect(move.getByLabel('Day')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(move).toBeHidden();
+  await expect(moveFromLunch).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(move.getByLabel('Day')).toHaveValue('2026-04-03');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  await expect(move.getByLabel('Meal time')).toHaveValue('dinner');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(move.getByRole('button', { name: 'Move meal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(move).toBeHidden();
+  await expect(firstDayDinner.getByRole('link', pancakes)).toBeVisible();
+  await expect(secondDayLunch.getByRole('link', pancakes)).toHaveCount(0);
+  const moveFromDinner = firstDayDinner.getByRole('button', {
+    name: /^Move Fluffy Milk Pancakes from Dinner/,
+  });
+  await expect(moveFromDinner).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(
+    move.getByRole('button', { name: 'Move to candidates' })
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(move).toBeHidden();
+  await expect(pancakeCandidate).toBeVisible();
+  await expect(firstDayDinner.getByRole('link', pancakes)).toHaveCount(0);
+  await expect(
+    candidates.getByRole('heading', { name: 'Meal plan candidates' })
+  ).toBeFocused();
+
+  await ideas
+    .getByRole('button', {
+      name: 'Add Easy Butter Cookies leftover to meal plan candidates',
+    })
+    .press('Enter');
+  await candidates
+    .getByRole('button', {
+      name: 'Plan Easy Butter Cookies leftover for a day and meal time',
+    })
+    .press('Enter');
+  const planCookies = page.getByRole('dialog', {
+    name: 'Plan Easy Butter Cookies',
+  });
+  await expect(planCookies.getByLabel('Day')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(planCookies).toBeHidden();
+  const portions = page.getByRole('dialog', { name: 'Easy Butter Cookies' });
+  await expect(portions).toContainText('for Lunch on Thursday, Apr 2');
+  await portions.getByLabel('portions to use').fill('2');
+  await portions.getByRole('button', { name: 'Add to meal plan' }).click();
+  await expect(
+    calendar
+      .getByRole('article')
+      .first()
+      .getByRole('region', { name: 'Lunch' })
+      .getByRole('link', { name: 'Easy Butter Cookies', exact: true })
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(pancakeCandidate).toBeVisible();
+  await expect(
+    candidates.getByRole('link', { name: 'Easy Butter Cookies', exact: true })
+  ).toHaveCount(0);
+});
+
 test('shows a focused default preview for every starter ingredient', async ({
   page,
 }) => {

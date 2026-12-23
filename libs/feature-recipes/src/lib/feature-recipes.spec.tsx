@@ -1200,6 +1200,159 @@ describe('RecipesPage', () => {
       );
     });
 
+    it('adds, plans and moves meals without dragging', async () => {
+      const dayKey = (day: Date) =>
+        `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(
+          2,
+          '0'
+        )}-${String(day.getDate()).padStart(2, '0')}`;
+      const today = new Date();
+      const date = dayKey(today);
+      const tomorrow = dayKey(
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+      );
+      const onAddCandidate = vi.fn().mockResolvedValue(undefined);
+      const onMove = vi.fn().mockResolvedValue(undefined);
+      const onMoveToCandidates = vi.fn().mockResolvedValue(undefined);
+      const onScheduleCandidate = vi.fn().mockResolvedValue(undefined);
+      const dialogPrototype = HTMLDialogElement.prototype;
+      const { showModal, close } = dialogPrototype;
+      dialogPrototype.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      };
+      dialogPrototype.close = function (this: HTMLDialogElement) {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      };
+
+      try {
+        render(
+          <MemoryRouter>
+            <MealPlanPage
+              candidates={[
+                {
+                  id: 'candidate-1',
+                  itemType: 'recipe',
+                  itemId: 'recipe-1',
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                },
+              ]}
+              entries={[
+                {
+                  id: 'meal-1',
+                  date,
+                  itemType: 'recipe',
+                  itemId: 'recipe-1',
+                  mealTime: 'dinner',
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                },
+              ]}
+              ingredients={[]}
+              leftovers={[]}
+              recipes={[
+                {
+                  id: 'recipe-1',
+                  title: 'Bread',
+                  category: 'Baking',
+                  description: '',
+                  imageUrl: null,
+                  instructions: ['Bake'],
+                  servings: 4,
+                  prepTimeMinutes: 15,
+                  cookTimeMinutes: 30,
+                  estimatedCostPerServing: 1.5,
+                  favorite: false,
+                  bookIds: [],
+                  requiredIngredientIds: [],
+                  optionalIngredientIds: [],
+                  ingredientQuantities: [],
+                  requiredToolIds: [],
+                  tags: [],
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                  updatedAt: '2026-01-01T00:00:00.000Z',
+                },
+              ]}
+              tools={[]}
+              onAdd={async () => undefined}
+              onAddCandidate={onAddCandidate}
+              onDeleteCandidate={async () => undefined}
+              onDelete={async () => undefined}
+              onMove={onMove}
+              onMoveToCandidates={onMoveToCandidates}
+              onResetLeftoverAllocations={async () => undefined}
+              onScheduleCandidate={onScheduleCandidate}
+            />
+          </MemoryRouter>
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Add Bread recipe to meal plan candidates',
+          })
+        );
+        await waitFor(() =>
+          expect(onAddCandidate).toHaveBeenCalledWith('recipe', 'recipe-1')
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Plan Bread recipe for a day and meal time',
+          })
+        );
+        const plan = await screen.findByRole('dialog', { name: 'Plan Bread' });
+        fireEvent.change(within(plan).getByLabelText('Day'), {
+          target: { value: tomorrow },
+        });
+        fireEvent.change(within(plan).getByLabelText('Meal time'), {
+          target: { value: 'lunch' },
+        });
+        fireEvent.click(
+          within(plan).getByRole('button', { name: 'Plan meal' })
+        );
+        await waitFor(() =>
+          expect(onScheduleCandidate).toHaveBeenCalledWith(
+            'candidate-1',
+            tomorrow,
+            'lunch',
+            undefined
+          )
+        );
+        await waitFor(() => expect(plan.hasAttribute('open')).toBe(false));
+
+        fireEvent.click(
+          screen.getByRole('button', { name: /^Move Bread from Dinner/ })
+        );
+        const move = await screen.findByRole('dialog', { name: 'Move Bread' });
+        expect(
+          (within(move).getByLabelText('Day') as HTMLSelectElement).value
+        ).toBe(date);
+        fireEvent.change(within(move).getByLabelText('Meal time'), {
+          target: { value: 'breakfast' },
+        });
+        fireEvent.click(
+          within(move).getByRole('button', { name: 'Move meal' })
+        );
+        await waitFor(() =>
+          expect(onMove).toHaveBeenCalledWith('meal-1', date, 'breakfast')
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', { name: /^Move Bread from Dinner/ })
+        );
+        fireEvent.click(
+          within(
+            await screen.findByRole('dialog', { name: 'Move Bread' })
+          ).getByRole('button', { name: 'Move to candidates' })
+        );
+        await waitFor(() =>
+          expect(onMoveToCandidates).toHaveBeenCalledWith('meal-1')
+        );
+      } finally {
+        dialogPrototype.showModal = showModal;
+        dialogPrototype.close = close;
+      }
+    });
+
     it('shows eat-by warnings and defrost deadlines for planned food', () => {
       const today = new Date();
       const date = `${today.getFullYear()}-${String(
