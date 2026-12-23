@@ -403,8 +403,13 @@ export function HomePage({
   );
   const shoppingListItemCount = useMemo(
     () =>
-      buildMealPlanShoppingList(currentEntries, recipes, ingredients).length,
-    [currentEntries, ingredients, recipes]
+      buildMealPlanShoppingList(
+        currentEntries,
+        recipes,
+        ingredients,
+        formatters.compare
+      ).length,
+    [currentEntries, formatters, ingredients, recipes]
   );
   const plannedMealCount = currentEntries.filter(
     (entry) => entry.itemType !== 'ingredient'

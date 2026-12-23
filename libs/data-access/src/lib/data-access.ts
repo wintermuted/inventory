@@ -22,7 +22,6 @@ import {
   sortByName,
   validateRecipeBookDraft,
   validateRecipeDraft,
-  compareSourceText,
 } from '@inventory/domain';
 import {
   CURRENT_SYNC_SCHEMA_VERSION,
@@ -2747,8 +2746,9 @@ async function repairLeftovers(
 }
 
 /**
- * Orders two machine-readable strings, such as ISO dates and timestamps, by
- * code point, so the order doesn't depend on any language.
+ * Orders two strings by code point, so the order doesn't depend on any
+ * language. Used for ISO dates and timestamps, and as the stable order of the
+ * names and titles `loadInventory` returns.
  */
 function compareCodePoints(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -2759,8 +2759,8 @@ function compareCodePoints(left: string, right: string): number {
  *
  * Ingredients, tools and locations are sorted by name, recipes and books by
  * title, leftovers by name, planned meals by date then creation time, and
- * candidates by creation time. Names and titles use English collation, the
- * app's source language.
+ * candidates by creation time. Names and titles are in code-point order, which
+ * doesn't depend on a language; the UI re-sorts them for the reader.
  */
 export async function loadInventory(): Promise<InventorySnapshot> {
   const database = await getDatabase();
@@ -2785,18 +2785,16 @@ export async function loadInventory(): Promise<InventorySnapshot> {
   ]);
 
   return {
-    ingredients: sortByName(ingredients),
-    tools: sortByName(tools),
+    ingredients: sortByName(ingredients, compareCodePoints),
+    tools: sortByName(tools, compareCodePoints),
     recipes: [...recipes].sort((left, right) =>
-      compareSourceText(left.title, right.title)
+      compareCodePoints(left.title, right.title)
     ),
     recipeBooks: [...recipeBooks].sort((left, right) =>
-      compareSourceText(left.title, right.title)
+      compareCodePoints(left.title, right.title)
     ),
-    leftovers: [...leftovers].sort((left, right) =>
-      compareSourceText(left.name, right.name)
-    ),
-    locations: sortByName(locations),
+    leftovers: sortByName(leftovers, compareCodePoints),
+    locations: sortByName(locations, compareCodePoints),
     mealPlanEntries: [...mealPlanEntries].sort(
       (left, right) =>
         compareCodePoints(left.date, right.date) ||

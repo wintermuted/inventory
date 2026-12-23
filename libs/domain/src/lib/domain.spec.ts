@@ -16,6 +16,9 @@ import {
   validateRecipeDraft,
 } from './domain.js';
 
+/** Orders text in English, the language the expected orders are written in. */
+const compare = new Intl.Collator('en').compare;
+
 const ingredient = (id: string, present: boolean): Ingredient => ({
   id,
   name: id,
@@ -74,10 +77,13 @@ describe('orderedChapterRecipeIds', () => {
 describe('summarizeTags', () => {
   it('normalizes, deduplicates, counts, and ranks tags', () => {
     expect(
-      summarizeTags([
-        { tags: ['Weeknight', 'quick', 'weeknight'] },
-        { tags: ['Quick', 'family'] },
-      ])
+      summarizeTags(
+        [
+          { tags: ['Weeknight', 'quick', 'weeknight'] },
+          { tags: ['Quick', 'family'] },
+        ],
+        compare
+      )
     ).toEqual([
       { tag: 'quick', count: 2 },
       { tag: 'family', count: 1 },
@@ -230,7 +236,8 @@ describe('inventory domain', () => {
           },
         ],
         [recipe],
-        [ingredient('flour', false), ingredient('pepper', false)]
+        [ingredient('flour', false), ingredient('pepper', false)],
+        compare
       )
     ).toEqual([
       {
@@ -271,7 +278,8 @@ describe('inventory domain', () => {
           },
         ],
         [],
-        [ingredient('flour', false)]
+        [ingredient('flour', false)],
+        compare
       )
     ).toEqual([
       {
@@ -304,7 +312,8 @@ describe('inventory domain', () => {
           },
         ],
         [],
-        [ingredient('flour', false)]
+        [ingredient('flour', false)],
+        compare
       )[0]
     ).toMatchObject({ quantity: null, unit: null });
   });
@@ -323,7 +332,8 @@ describe('inventory domain', () => {
           },
         ],
         [recipe],
-        []
+        [],
+        compare
       )[0]
     ).toMatchObject({ ingredientId: 'flour', name: null });
   });
@@ -357,13 +367,17 @@ describe('inventory domain', () => {
     ];
 
     expect(
-      rankPartiallyMatchedRecipes(recipes, [
-        ingredient('flour', true),
-        ingredient('eggs', true),
-        ingredient('butter', false),
-        ingredient('sugar', false),
-        ingredient('rice', false),
-      ]).map(({ recipe: matchedRecipe, availableIngredientCount }) => ({
+      rankPartiallyMatchedRecipes(
+        recipes,
+        [
+          ingredient('flour', true),
+          ingredient('eggs', true),
+          ingredient('butter', false),
+          ingredient('sugar', false),
+          ingredient('rice', false),
+        ],
+        compare
+      ).map(({ recipe: matchedRecipe, availableIngredientCount }) => ({
         id: matchedRecipe.id,
         availableIngredientCount,
       }))

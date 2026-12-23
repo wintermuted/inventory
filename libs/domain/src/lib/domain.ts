@@ -646,13 +646,13 @@ export interface TagSummary {
  * each item counts at most once per tag.
  *
  * @param items - The items whose tags to count.
- * @param compare - Orders two tags with the same count. Defaults to
- *   {@link compareSourceText}.
+ * @param compare - Orders two tags with the same count, such as the reader's
+ *   `Intl.Collator(language).compare`.
  * @returns The tags, most used first and then in alphabetical order.
  */
 export function summarizeTags(
   items: Array<{ tags: string[] }>,
-  compare: TextComparer = compareSourceText
+  compare: TextComparer
 ): TagSummary[] {
   const counts = new Map<string, number>();
   for (const item of items) {
@@ -732,15 +732,15 @@ export function recipeTotalTimeMinutes(
  * @param entries - The meal-plan entries to shop for.
  * @param recipes - Every recipe, to look up recipe entries.
  * @param ingredients - Every ingredient, to check stock and names.
- * @param compare - Orders two names or units. Defaults to
- *   {@link compareSourceText}.
+ * @param compare - Orders two names or units, such as the reader's
+ *   `Intl.Collator(language).compare`.
  * @returns The items to buy, by name and then unit.
  */
 export function buildMealPlanShoppingList(
   entries: MealPlanEntry[],
   recipes: Recipe[],
   ingredients: Ingredient[],
-  compare: TextComparer = compareSourceText
+  compare: TextComparer
 ): MealPlanShoppingItem[] {
   const recipeLookup = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const ingredientLookup = new Map(
@@ -947,14 +947,15 @@ export function evaluateRecipe(
  *
  * @param recipes - The recipes to rank.
  * @param ingredients - The ingredients the household has.
- * @param compare - Orders two titles. Defaults to {@link compareSourceText}.
+ * @param compare - Orders two titles, such as the reader's
+ *   `Intl.Collator(language).compare`.
  * @returns The partial matches, by most ingredients in stock and then by
  *   title.
  */
 export function rankPartiallyMatchedRecipes(
   recipes: Recipe[],
   ingredients: Ingredient[],
-  compare: TextComparer = compareSourceText
+  compare: TextComparer
 ): PartialRecipeMatch[] {
   const presentIngredientIds = new Set(
     ingredients.filter(ingredientIsInStock).map(({ id }) => id)
@@ -1192,20 +1193,15 @@ export function validateRecipeBookDraft(
 export type TextComparer = (left: string, right: string) => number;
 
 /**
- * The comparer used when no language is given: English collation, matching
- * the app's source language.
- */
-export const compareSourceText: TextComparer = new Intl.Collator('en').compare;
-
-/**
  * Returns a copy of the items sorted by name, without changing the input.
  *
  * @param items - The items to sort.
- * @param compare - Orders two names. Defaults to {@link compareSourceText}.
+ * @param compare - Orders two names, such as the reader's
+ *   `Intl.Collator(language).compare`.
  */
 export function sortByName<T extends { name: string }>(
   items: T[],
-  compare: TextComparer = compareSourceText
+  compare: TextComparer
 ): T[] {
   return [...items].sort((left, right) => compare(left.name, right.name));
 }

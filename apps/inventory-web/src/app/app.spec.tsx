@@ -171,7 +171,7 @@ describe('App', () => {
       const leftover = loaded.leftovers[0];
       vi.mocked(loadInventory).mockResolvedValueOnce({
         ...loaded,
-        // English collation, as loadInventory returns them.
+        // Code-point order, as loadInventory returns them.
         leftovers: ['Ägg', 'Öl', 'Zucchini'].map((name) => ({
           ...leftover,
           id: `leftover-${name}`,
