@@ -1027,7 +1027,7 @@ export function ShoppingListContents({
   const { compare } = formatters;
   const shoppingList = useMemo(
     () =>
-      buildMealPlanShoppingList(entries, recipes, ingredients).sort(
+      buildMealPlanShoppingList(entries, recipes, ingredients, compare).sort(
         (left, right) =>
           compare(
             shoppingItemName(t, left.name),

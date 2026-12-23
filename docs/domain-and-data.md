@@ -250,7 +250,7 @@ Confirmed guest imports copy records with unchanged IDs into an account partitio
 
 ### Snapshot semantics
 
-`loadInventory` reads all eight domain stores concurrently with `Promise.all`; metadata is not part of the returned snapshot. It sorts named collections alphabetically in English, meal-plan entries by date then creation time, and candidates by creation time ([data-access.ts:1758](../libs/data-access/src/lib/data-access.ts#L1758), [domain.ts:243](../libs/domain/src/lib/domain.ts#L243)). The app re-sorts names and titles with the active language's collator before rendering ([sort-snapshot.ts](../apps/inventory-web/src/app/sort-snapshot.ts)).
+`loadInventory` reads all eight domain stores concurrently with `Promise.all`; metadata is not part of the returned snapshot. It sorts named collections by code point, which doesn't depend on a language, meal-plan entries by date then creation time, and candidates by creation time ([data-access.ts:1758](../libs/data-access/src/lib/data-access.ts#L1758), [domain.ts:243](../libs/domain/src/lib/domain.ts#L243)). The app re-sorts names and titles with the active language's collator before rendering ([sort-snapshot.ts](../apps/inventory-web/src/app/sort-snapshot.ts)).
 
 ### Derived data rather than persisted projections
 
