@@ -523,11 +523,33 @@ const interactiveStates: InteractiveState[] = [
     },
   },
   {
+    name: 'meal move dialog',
+    open: async (page) => {
+      // Reached with the keyboard: a planned meal's Move button opens it.
+      const chooser = await openMealChooser(page);
+      await chooser
+        .getByPlaceholder('Search leftovers and recipes')
+        .fill('Fluffy Milk Pancakes');
+      await chooser
+        .getByRole('button', { name: 'Add Fluffy Milk Pancakes' })
+        .click();
+      await expect(chooser).toBeHidden();
+      await page
+        .getByRole('region', { name: 'Seven day meal calendar' })
+        .getByRole('button', { name: /^Move Fluffy Milk Pancakes from/ })
+        .press('Enter');
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Move Fluffy Milk Pancakes' })
+          .getByLabel('Day')
+      ).toBeFocused();
+    },
+  },
+  {
     name: 'leftover allocation dialog',
     open: async (page) => {
-      // Leftovers move between candidates and meals by dragging, as in the
-      // meal-plan flow test, and the editor opens on a fully allocated one.
-      await page.setViewportSize({ width: 1280, height: 1400 });
+      // The editor opens on a leftover candidate whose portions are all
+      // planned, so plan it and then move it back to the candidates.
       await openMealPlan(page);
       const candidates = page.getByRole('region', {
         name: 'Meal plan candidates',
@@ -540,15 +562,20 @@ const interactiveStates: InteractiveState[] = [
       await page
         .getByRole('complementary')
         .getByRole('tabpanel', { name: 'Meal ideas' })
-        .locator('details')
-        .filter({ hasText: 'Available leftovers' })
-        .locator('[draggable="true"]')
-        .filter({ hasText: 'Easy Butter Cookies' })
-        .dragTo(candidates);
+        .getByRole('button', {
+          name: 'Add Easy Butter Cookies leftover to meal plan candidates',
+        })
+        .click();
       await candidates
-        .getByRole('listitem')
-        .filter({ hasText: 'Easy Butter Cookies' })
-        .dragTo(lunch);
+        .getByRole('button', {
+          name: 'Plan Easy Butter Cookies leftover for a day and meal time',
+        })
+        .click();
+      const plan = page.getByRole('dialog', {
+        name: 'Plan Easy Butter Cookies',
+      });
+      await plan.getByLabel('Meal time').selectOption('lunch');
+      await plan.getByRole('button', { name: 'Plan meal' }).click();
       const portions = page.getByRole('dialog', {
         name: 'Easy Butter Cookies',
       });
@@ -556,9 +583,12 @@ const interactiveStates: InteractiveState[] = [
       await amount.fill((await amount.getAttribute('max')) ?? '6');
       await portions.getByRole('button', { name: 'Add to meal plan' }).click();
       await lunch
-        .getByRole('listitem')
-        .filter({ hasText: 'Easy Butter Cookies' })
-        .dragTo(candidates);
+        .getByRole('button', { name: /^Move Easy Butter Cookies from Lunch/ })
+        .click();
+      await page
+        .getByRole('dialog', { name: 'Move Easy Butter Cookies' })
+        .getByRole('button', { name: 'Move to candidates' })
+        .click();
       await candidates
         .getByRole('button', {
           name: 'Edit allocations for Easy Butter Cookies',
