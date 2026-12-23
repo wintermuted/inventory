@@ -27,7 +27,8 @@
     "src/**/*.spec.jsx",
     "src/**/*.d.ts",
     "src/test-setup.ts",
-    "src/i18n/catalog-check.ts"
+    "src/i18n/catalog-check.ts",
+    "src/build/**/*.ts"
   ],
   "references": [
     {
