@@ -382,6 +382,20 @@ dependency and configuration files have been removed.
 
 CI runs on every pull request, with no `paths` filter, and on pushes to `main`. It first runs `npm run lockfile:check`, which fails when a lockfile `resolved` URL uses a source other than the public npm registry or a `wintermuted` GitHub release download. It then installs with `npm ci`, checks formatting with `npm run format:check`, computes Nx comparison SHAs, runs affected lint/typecheck/test/build targets in parallel, and runs Playwright separately against Chromium ([ci.yml](../.github/workflows/ci.yml)). A `pseudo-locale` job loads every page in the `en-XA` and `en-Arab` pseudo-locales; see [Internationalization](./internationalization.md). The local Playwright configuration builds the app with `vite build --mode e2e`, which keeps the pseudo-locales that production builds leave out, and starts the Vite preview server unless `BASE_URL` points at an already deployed application ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7), [playwright.config.ts:61](../apps/inventory-web-e2e/playwright.config.ts#L61)).
 
+The jobs that start a browser, CI's `validate`, `e2e` and `pseudo-locale` and
+the Pages publisher's `deploy`, run in the `mcr.microsoft.com/playwright` image
+whose tag matches the lockfile's `@playwright/test`, such as `v1.65.1-noble`.
+The image already has Chromium and its system libraries, so CI installs nothing
+through apt, whose mirrors have stalled `playwright install --with-deps` until
+the job limit in other repositories. The jobs run as the runner's user
+(`--user 1001`) so the workspace and tool cache stay writable, and with
+`--ipc=host` so Chromium has enough shared memory. Each job has a
+`timeout-minutes`, and each first runs
+[`playwright-image.cjs`](../.github/scripts/playwright-image.cjs), which fails
+and names the tag to use when the image's Playwright version isn't the
+lockfile's. Update the tag in `ci.yml` and `deploy-pages.yml` in the same pull
+request that updates Playwright.
+
 CI follows the wintermuted
 [green builds standard](https://github.com/wintermuted/corpo/blob/main/docs/adr/0003-keep-pull-requests-and-default-branches-green.md).
 Its last job, `CI`, needs every other job in the workflow, runs even when they
