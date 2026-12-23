@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import './preview.css';
 import {
   addPseudoLocales,
+  installPseudoFormats,
   setupI18n,
   SOURCE_LANGUAGE,
   syncDocumentLanguage,
@@ -15,8 +16,10 @@ import { uiMessages } from '@inventory/ui';
 import { localizeArgs } from '../src/story-text';
 
 // The catalog also has the en-XA and en-Arab pseudo-locales, so stories can be
-// checked for unlocalized text, wrong direction and overflow. `?lng=` on the
-// preview iframe picks the starting locale, as in the app.
+// checked for unlocalized text, wrong direction, overflow and dates or numbers
+// formatted for en-US. `?lng=` on the preview iframe picks the starting
+// locale, as in the app.
+installPseudoFormats();
 const i18n = setupI18n({
   resources: addPseudoLocales(
     {
