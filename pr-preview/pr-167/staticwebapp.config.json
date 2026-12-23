@@ -1,0 +1,11 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/assets/*",
+      "/icon.svg",
+      "/favicon.ico",
+      "/manifest.webmanifest"
+    ]
+  }
+}
