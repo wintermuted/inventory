@@ -1690,6 +1690,11 @@
   min-width: 0;
 }
 
+.plannedMeals li > .plannedMealActions {
+  flex: none;
+  gap: 0.35rem;
+}
+
 .mealType {
   color: var(--wm-color-text-muted);
   font-size: 0.68rem;
@@ -2027,6 +2032,10 @@
   cursor: grabbing;
 }
 
+.mealIdeaAction {
+  justify-self: start;
+}
+
 .mealIdeaTitle {
   display: block;
   width: 100%;
@@ -2297,7 +2306,8 @@
   border-color: currentColor;
 }
 
-.shoppingQuantityModal {
+.shoppingQuantityModal,
+.mealMoveModal {
   width: min(32rem, calc(100% - 2rem));
   max-height: min(90dvh, calc(100% - 2rem));
   padding: 0;
@@ -2309,16 +2319,19 @@
   box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 30%);
 }
 
-.shoppingQuantityModal[open] {
+.shoppingQuantityModal[open],
+.mealMoveModal[open] {
   display: flex;
   flex-direction: column;
 }
 
-.shoppingQuantityModal::backdrop {
+.shoppingQuantityModal::backdrop,
+.mealMoveModal::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
-.shoppingQuantityModal form {
+.shoppingQuantityModal form,
+.mealMoveModal form {
   display: grid;
   gap: 1rem;
   align-content: start;
@@ -2327,18 +2340,21 @@
   overflow-y: auto;
 }
 
-.shoppingQuantityModal h2 {
+.shoppingQuantityModal h2,
+.mealMoveModal h2 {
   margin: 0;
 }
 
-.shoppingQuantityModal label {
+.shoppingQuantityModal label,
+.mealMoveModal label {
   display: grid;
   gap: 0.35rem;
   font-size: 0.8rem;
   font-weight: 700;
 }
 
-.shoppingQuantityModal select {
+.shoppingQuantityModal select,
+.mealMoveModal select {
   width: 100%;
 }
 
@@ -2407,7 +2423,8 @@
   outline-offset: 2px;
 }
 
-.shoppingQuantityActions {
+.shoppingQuantityActions,
+.mealMoveActions {
   position: sticky;
   bottom: -1.25rem;
   display: flex;
@@ -2417,6 +2434,21 @@
   padding: 0.75rem 1.25rem;
   background: var(--wm-color-surface-solid);
   border-top: 1px solid var(--wm-color-border);
+}
+
+.mealMoveModal form > div:first-child p {
+  margin: 0.35rem 0 0;
+  color: var(--wm-color-text-muted);
+}
+
+.mealMoveFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.mealMoveActions {
+  flex-wrap: wrap;
 }
 
 .shoppingNeededBy a {

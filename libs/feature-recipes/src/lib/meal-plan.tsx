@@ -24,12 +24,15 @@ import {
 } from '@inventory/ui';
 import {
   AlertCircle,
+  ArrowLeftRight,
   CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  ListPlus,
   Pencil,
   Plus,
   Search,
@@ -160,6 +163,25 @@ interface LeftoverPortionTarget {
    */
   maximumQuantity: number;
 }
+
+/**
+ * A planned meal or candidate the user is choosing a day and meal time for,
+ * without dragging it:
+ *
+ * - `entry`: a planned meal, which moves to the chosen lane.
+ * - `candidate`: a candidate, which is scheduled in the chosen lane.
+ *
+ * `name` is the item's title, or a fallback when the item was deleted.
+ */
+type MealMoveTarget =
+  | {
+      kind: 'entry';
+      id: string;
+      name: string;
+      date: string;
+      mealTime: MealTime;
+    }
+  | { kind: 'candidate'; candidate: MealPlanCandidate; name: string };
 
 /** A meal plan entry for a recipe or leftover, not an added ingredient. */
 type ScheduledMealPlanEntry = Exclude<
@@ -1670,8 +1692,37 @@ export function MealPlanPage({
     library: true,
     ingredients: Boolean(ingredientId),
   });
+  const [moveTarget, setMoveTarget] = useState<MealMoveTarget | null>(null);
+  const [moveDate, setMoveDate] = useState('');
+  const [moveMealTime, setMoveMealTime] = useState<MealTime>('breakfast');
+  // The `data-meal-focus` key of the control that takes focus once a move
+  // from the dialog shows on the page.
+  const [focusRequest, setFocusRequest] = useState<string | null>(null);
   const draggingEntryId = useRef<string | null>(null);
   const mealPlanLayoutRef = useRef<HTMLDivElement | null>(null);
+  const moveDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = moveDialog.current;
+    if (moveTarget && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [moveTarget]);
+
+  useEffect(() => {
+    if (!focusRequest) {
+      return;
+    }
+    const target = Array.from(
+      mealPlanLayoutRef.current?.querySelectorAll<HTMLElement>(
+        '[data-meal-focus]'
+      ) ?? []
+    ).find((element) => element.dataset.mealFocus === focusRequest);
+    if (target) {
+      target.focus();
+      setFocusRequest(null);
+    }
+  }, [focusRequest, entries, candidates]);
 
   useLayoutEffect(() => {
     const layout = mealPlanLayoutRef.current;
@@ -2231,8 +2282,10 @@ export function MealPlanPage({
         })
       );
       setError('');
+      return true;
     } catch (caught) {
       setError(errorMessage(caught, t('updateFailed')));
+      return false;
     }
   }
 
@@ -2324,8 +2377,74 @@ export function MealPlanPage({
       await onMoveToCandidates(id);
       setMoveStatus(t('status.movedToCandidates'));
       setError('');
+      return true;
     } catch (caught) {
       setError(errorMessage(caught, t('updateFailed')));
+      return false;
+    }
+  }
+
+  function openMoveDialog(target: MealMoveTarget) {
+    setError('');
+    setMoveDate(
+      target.kind === 'entry' && visibleDateKeys.has(target.date)
+        ? target.date
+        : dateKey(days[0])
+    );
+    setMoveMealTime(target.kind === 'entry' ? target.mealTime : 'breakfast');
+    setMoveTarget(target);
+  }
+
+  function showMealTime(mealTime: MealTime) {
+    setCollapsedMealTimes((current) => {
+      if (!current.has(mealTime)) {
+        return current;
+      }
+      const next = new Set(current);
+      next.delete(mealTime);
+      return next;
+    });
+  }
+
+  async function submitMove() {
+    if (!moveTarget) {
+      return;
+    }
+    const date = moveDate;
+    const mealTime = moveMealTime;
+    if (moveTarget.kind === 'entry') {
+      if (await moveEntry(moveTarget.id, date, mealTime)) {
+        moveDialog.current?.close();
+        showMealTime(mealTime);
+        setFocusRequest(`entry:${moveTarget.id}`);
+      }
+      return;
+    }
+    const { candidate } = moveTarget;
+    if (candidate.itemType === 'leftover') {
+      const leftover = leftoversById.get(candidate.itemId);
+      if (!leftover) {
+        setError(t('errors.leftoverNotFound'));
+        return;
+      }
+      moveDialog.current?.close();
+      requestLeftoverPortions(leftover, date, mealTime, candidate);
+      return;
+    }
+    if (await scheduleCandidate(candidate.id, date, mealTime)) {
+      moveDialog.current?.close();
+      showMealTime(mealTime);
+      setFocusRequest(`lane:${date}:${mealTime}`);
+    }
+  }
+
+  async function moveTargetToCandidates() {
+    if (moveTarget?.kind !== 'entry') {
+      return;
+    }
+    if (await moveEntryToCandidates(moveTarget.id)) {
+      moveDialog.current?.close();
+      setFocusRequest('candidates');
     }
   }
 
@@ -2771,11 +2890,20 @@ export function MealPlanPage({
                                       : `/leftovers/${encodeURIComponent(
                                           entry.itemId
                                         )}`;
+                                  const entryName = item
+                                    ? 'title' in item
+                                      ? item.title
+                                      : item.name
+                                    : t('deletedItemLower');
+                                  const entryLabelValues = {
+                                    name: entryName,
+                                    mealTime: t(`mealTimes.${mealTime}`),
+                                    date: formatters.formatDate(day, dayFormat),
+                                  };
                                   return (
                                     <li
                                       draggable
                                       key={entry.id}
-                                      title={t('calendar.dragEntry')}
                                       onDragEnd={(event) => {
                                         draggingEntryId.current = null;
                                         event.currentTarget.classList.remove(
@@ -2870,27 +2998,49 @@ export function MealPlanPage({
                                           recipe={recipe}
                                         />
                                       </div>
-                                      <button
-                                        aria-label={t('calendar.removeEntry', {
-                                          name: item
-                                            ? 'title' in item
-                                              ? item.title
-                                              : item.name
-                                            : t('deletedItemLower'),
-                                          mealTime: t(`mealTimes.${mealTime}`),
-                                          date: formatters.formatDate(
-                                            day,
-                                            dayFormat
-                                          ),
-                                        })}
-                                        className="btn btn-sm btn-secondary-neutral"
-                                        type="button"
-                                        onClick={() =>
-                                          void removeEntry(entry.id)
-                                        }
+                                      <div
+                                        className={styles.plannedMealActions}
                                       >
-                                        <Trash2 aria-hidden="true" size={15} />
-                                      </button>
+                                        <button
+                                          aria-label={t(
+                                            'calendar.moveEntry',
+                                            entryLabelValues
+                                          )}
+                                          className="btn btn-sm btn-secondary-neutral"
+                                          data-meal-focus={`entry:${entry.id}`}
+                                          type="button"
+                                          onClick={() =>
+                                            openMoveDialog({
+                                              kind: 'entry',
+                                              id: entry.id,
+                                              name: entryName,
+                                              date: entry.date,
+                                              mealTime: entry.mealTime,
+                                            })
+                                          }
+                                        >
+                                          <ArrowLeftRight
+                                            aria-hidden="true"
+                                            size={15}
+                                          />
+                                        </button>
+                                        <button
+                                          aria-label={t(
+                                            'calendar.removeEntry',
+                                            entryLabelValues
+                                          )}
+                                          className="btn btn-sm btn-secondary-neutral"
+                                          type="button"
+                                          onClick={() =>
+                                            void removeEntry(entry.id)
+                                          }
+                                        >
+                                          <Trash2
+                                            aria-hidden="true"
+                                            size={15}
+                                          />
+                                        </button>
+                                      </div>
                                     </li>
                                   );
                                 })}
@@ -2902,6 +3052,7 @@ export function MealPlanPage({
                             )}
                             <button
                               className={`btn btn-sm btn-secondary-neutral ${styles.addMealButton}`}
+                              data-meal-focus={`lane:${laneKey}`}
                               type="button"
                               onClick={() => {
                                 setChooserQuery('');
@@ -2969,7 +3120,13 @@ export function MealPlanPage({
           >
             <div className={styles.mealPlanCandidatesHeading}>
               <div>
-                <h2 id="meal-plan-candidates-title">{t('candidates.title')}</h2>
+                <h2
+                  data-meal-focus="candidates"
+                  id="meal-plan-candidates-title"
+                  tabIndex={-1}
+                >
+                  {t('candidates.title')}
+                </h2>
                 <p>{t('candidates.description')}</p>
               </div>
               <span className="wm-badge">{candidates.length}</span>
@@ -3002,7 +3159,6 @@ export function MealPlanPage({
                     <li
                       draggable
                       key={candidate.id}
-                      title={t('candidates.dragCandidate')}
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move';
                         event.dataTransfer.setData(
@@ -3054,6 +3210,25 @@ export function MealPlanPage({
                         />
                       </div>
                       <div className={styles.candidateActions}>
+                        <button
+                          aria-label={t(
+                            `candidates.plan.${candidate.itemType}`,
+                            {
+                              name: title,
+                            }
+                          )}
+                          className="btn btn-sm btn-secondary-neutral"
+                          type="button"
+                          onClick={() =>
+                            openMoveDialog({
+                              kind: 'candidate',
+                              candidate,
+                              name: title,
+                            })
+                          }
+                        >
+                          <CalendarPlus aria-hidden="true" size={15} />
+                        </button>
                         {fullyAllocated && leftover ? (
                           <button
                             aria-label={t('candidates.editAllocations', {
@@ -3185,7 +3360,7 @@ export function MealPlanPage({
                             title={
                               'fullyAllocated' in item && item.fullyAllocated
                                 ? t('ideas.plannedForUse')
-                                : t('ideas.dragIdea')
+                                : undefined
                             }
                             onDragStart={(event) => {
                               if (
@@ -3247,19 +3422,33 @@ export function MealPlanPage({
                                 'recipe' in item ? item.recipe : undefined
                               }
                             />
-                            {'fullyAllocated' in item &&
-                            item.fullyAllocated &&
-                            'leftover' in item ? (
+                            {'fullyAllocated' in item && item.fullyAllocated ? (
+                              'leftover' in item ? (
+                                <button
+                                  className="btn btn-sm btn-secondary-neutral"
+                                  type="button"
+                                  onClick={() =>
+                                    setAllocationEditorLeftover(item.leftover)
+                                  }
+                                >
+                                  {t('ideas.editAllocations')}
+                                </button>
+                              ) : null
+                            ) : (
                               <button
-                                className="btn btn-sm btn-secondary-neutral"
+                                aria-label={t(
+                                  `ideas.addToCandidates.${item.itemType}`,
+                                  { name: item.title }
+                                )}
+                                className={`btn btn-sm btn-secondary-neutral ${styles.mealIdeaAction}`}
                                 type="button"
                                 onClick={() =>
-                                  setAllocationEditorLeftover(item.leftover)
+                                  void addCandidate(item.itemType, item.id)
                                 }
                               >
-                                {t('ideas.editAllocations')}
+                                <ListPlus aria-hidden="true" size={15} />
                               </button>
-                            ) : null}
+                            )}
                           </article>
                         ))}
                         {section.items.length === 0 ? (
@@ -3914,6 +4103,118 @@ export function MealPlanPage({
           </section>
         </div>
       ) : null}
+      <dialog
+        aria-labelledby="meal-move-title"
+        className={styles.mealMoveModal}
+        ref={moveDialog}
+        onClose={(event) => {
+          // A close event queued before the dialog reopened mustn't clear the
+          // new target.
+          if (!event.currentTarget.open) {
+            setMoveTarget(null);
+          }
+        }}
+      >
+        {moveTarget ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitMove();
+            }}
+          >
+            <div>
+              <h2 id="meal-move-title">
+                <Trans
+                  components={{ name: <span translate="no" /> }}
+                  i18nKey={
+                    moveTarget.kind === 'entry'
+                      ? 'moveDialog.moveTitle'
+                      : 'moveDialog.planTitle'
+                  }
+                  t={t}
+                  values={{ name: moveTarget.name }}
+                />
+              </h2>
+              <p>
+                {moveTarget.kind === 'entry'
+                  ? t('moveDialog.current', {
+                      mealTime: t(`mealTimes.${moveTarget.mealTime}`),
+                      date: formatters.formatDate(
+                        dateFromKey(moveTarget.date),
+                        dayFormat
+                      ),
+                    })
+                  : t('moveDialog.choose')}
+              </p>
+            </div>
+            <div className={styles.mealMoveFields}>
+              <label>
+                {t('moveDialog.day')}
+                <select
+                  autoFocus
+                  value={moveDate}
+                  onChange={(event) => setMoveDate(event.currentTarget.value)}
+                >
+                  {days.map((day) => (
+                    <option key={dateKey(day)} value={dateKey(day)}>
+                      {formatters.formatDate(day, dayFormat)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('moveDialog.mealTime')}
+                <select
+                  value={moveMealTime}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setMoveMealTime(
+                      mealTimes.find((mealTime) => mealTime === value) ??
+                        'breakfast'
+                    );
+                  }}
+                >
+                  {mealTimes.map((mealTime) => (
+                    <option key={mealTime} value={mealTime}>
+                      {t(`mealTimes.${mealTime}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {error ? (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className={styles.mealMoveActions}>
+              <button
+                className="btn btn-sm btn-secondary-neutral"
+                type="button"
+                onClick={() => moveDialog.current?.close()}
+              >
+                {t('cancel')}
+              </button>
+              {moveTarget.kind === 'entry' ? (
+                <button
+                  className="btn btn-sm btn-secondary-neutral"
+                  type="button"
+                  onClick={() => void moveTargetToCandidates()}
+                >
+                  {t('moveDialog.toCandidates')}
+                </button>
+              ) : null}
+              <button className="btn btn-sm btn-primary-neutral" type="submit">
+                {t(
+                  moveTarget.kind === 'entry'
+                    ? 'moveDialog.move'
+                    : 'moveDialog.plan'
+                )}
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </dialog>
     </>
   );
 }

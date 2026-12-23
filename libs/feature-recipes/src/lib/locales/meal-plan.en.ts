@@ -139,8 +139,8 @@ export const mealPlanMessages = {
     defrostStartBy: 'Start by {{time}} · {{duration}}',
     preparationReminder: 'Start <item>{{item}}</item> for {{mealTime}}',
     preparationStartBy: 'Start by {{time}} · {{prep}} prep · {{cook}} cook',
-    dragEntry: 'Drag to another meal time or day',
     readyToCook: 'Ready to cook',
+    moveEntry: 'Move {{name}} from {{mealTime}} on {{date}}',
     removeEntry: 'Remove {{name}} from {{mealTime}} on {{date}}',
     emptyLane: {
       breakfast: 'No breakfast planned.',
@@ -151,12 +151,16 @@ export const mealPlanMessages = {
   candidates: {
     title: 'Meal plan candidates',
     description:
-      'Drop meals here when you want them this week but have not chosen a day or meal time.',
-    dragCandidate: 'Drag into a meal time',
+      'Keep meals here when you want them this week but have not chosen a day or meal time. Plan each one, or drag it into a meal time.',
+    plan: {
+      leftover: 'Plan {{name}} leftover for a day and meal time',
+      recipe: 'Plan {{name}} recipe for a day and meal time',
+    },
     fullyAllocated: 'Fully allocated',
     editAllocations: 'Edit allocations for {{name}}',
     remove: 'Remove {{name}} from meal plan candidates',
-    empty: 'Drag a leftover or recipe from Meal ideas here.',
+    empty:
+      'Add a leftover or recipe from Meal ideas, or move a planned meal here.',
   },
   sidebar: {
     label: 'Meal plan sidebar',
@@ -169,7 +173,8 @@ export const mealPlanMessages = {
   },
   ideas: {
     title: 'Meal ideas',
-    description: 'Drag an item into any breakfast, lunch, or dinner lane.',
+    description:
+      'Add an item to the candidates, or drag it into any breakfast, lunch, or dinner lane.',
     availableLeftovers: 'Available leftovers',
     plannedForUse: 'Planned for use',
     readyRecipes: 'Ready recipes',
@@ -179,7 +184,10 @@ export const mealPlanMessages = {
     leftoverPlanned: '{{quantity}} <unit>{{unit}}</unit> planned for use',
     recipeSummary:
       '<category>{{category}}</category> · {{prep}} min prep · {{cook}} min cook · {{total}} min total',
-    dragIdea: 'Drag into the meal calendar',
+    addToCandidates: {
+      leftover: 'Add {{name}} leftover to meal plan candidates',
+      recipe: 'Add {{name}} recipe to meal plan candidates',
+    },
     editAllocations: 'Edit allocations',
     empty: 'No items available.',
   },
@@ -225,5 +233,16 @@ export const mealPlanMessages = {
     noReadyRecipes: 'No matching ready recipes.',
     noLibraryRecipes: 'No matching library recipes.',
     noIngredients: 'No matching shopping ingredients.',
+  },
+  moveDialog: {
+    moveTitle: 'Move <name>{{name}}</name>',
+    planTitle: 'Plan <name>{{name}}</name>',
+    current: 'Planned for {{mealTime}} on {{date}}.',
+    choose: 'Choose a day and meal time this week.',
+    day: 'Day',
+    mealTime: 'Meal time',
+    move: 'Move meal',
+    plan: 'Plan meal',
+    toCandidates: 'Move to candidates',
   },
 };
