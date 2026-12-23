@@ -28,6 +28,21 @@ state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.
 
+Five interactive states check the focus indicator: an ingredient checkbox, the
+Sort by select, the header search, the selected page tab and the Primary
+Neutral Add ingredient button. Each control gets focus from Tab and Shift+Tab.
+In every theme, the test screenshots it and the 8 pixels around it with and
+without focus, and fails unless at least a 1-pixel ring's worth of pixels
+changes by 3:1 (WCAG 2.4.7 and 1.4.11). It also fails when an ancestor that
+scrolls or hides its overflow cuts off an edge of the outline. ui-theme 1.0.4
+removes the browser's outline from bare inputs
+([wintermuted/wintermuted-ui#238](https://github.com/wintermuted/wintermuted-ui/issues/238))
+and gives `.btn` none outside forced colors
+([wintermuted/wintermuted-ui#220](https://github.com/wintermuted/wintermuted-ui/issues/220)),
+so the app's `styles.css` gives checkboxes, radio buttons, selects and `.btn`
+a 2-pixel accent outline on `:focus-visible`. The tab strips that scroll
+sideways pad their edges so they don't clip it.
+
 The page tabs on My Recipes and Cookbooks, the meal plan sidebar tabs and the
 add ingredient tabs follow the WAI-ARIA tabs pattern with automatic
 activation. Only the selected tab is in the Tab order. Left and Right move to
@@ -104,8 +119,8 @@ a person:
 - Reduced motion, and animations or timeouts.
 - Content: link and button text, headings, error messages and instructions that
   make sense.
-- Contrast of states the scans don't reach, such as hover, focus, pressed,
-  disabled and error states.
+- Contrast of states the scans don't reach, such as hover, pressed, disabled
+  and error states, and focus on controls other than the five checked.
 
 ## Known gaps
 
