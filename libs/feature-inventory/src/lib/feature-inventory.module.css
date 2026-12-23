@@ -33,6 +33,11 @@
   border-color: var(--wm-color-accent);
 }
 
+/* Restores the theme's focus border, which the border above overrides. */
+.groupSelectButton select:focus {
+  border-color: var(--wm-color-accent);
+}
+
 .viewOptions button[aria-pressed='true'] {
   color: var(--wm-color-text-on-accent, var(--wm-color-bg));
   background: var(--wm-color-accent);
@@ -41,8 +46,10 @@
 .categoryTabs {
   display: flex;
   gap: 0.35rem;
-  margin-bottom: 1rem;
-  padding-bottom: 0.25rem;
+  /* Room for the focus ring, which the scrolling strip would clip, without
+     moving the tabs. */
+  margin: -0.25rem -0.25rem 1rem;
+  padding: 0.25rem;
   overflow-x: auto;
 }
 
