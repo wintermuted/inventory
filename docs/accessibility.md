@@ -45,6 +45,13 @@ the search. A Playwright flow test in
 [`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) checks
 that order, the highlight's outline and Enter.
 
+Every modal is a native `<dialog>` opened with `showModal()`. Focus moves into
+it when it opens, Tab can't reach the page behind it, Escape closes it, and
+focus goes back to the control that opened it. The cookbook and meal plan
+dialogs share a `ModalDialog` component that does this, and
+[`dialogs.spec.ts`](../apps/inventory-web-e2e/src/dialogs.spec.ts) checks each
+one's keyboard path.
+
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
 following links from the seeded starter catalog.

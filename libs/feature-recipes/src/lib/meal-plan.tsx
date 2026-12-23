@@ -64,6 +64,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import type { mealPlanMessages } from './locales/meal-plan.en';
+import { ModalDialog } from './modal-dialog';
 
 /** The translate function for messages under `recipes.mealPlan`. */
 type MealPlanT = UseTranslationResponse<'translation', 'recipes.mealPlan'>['t'];
@@ -702,24 +703,13 @@ function MealIdeaPreviewDialog({
     : `/recipes/${encodeURIComponent(preview.item.id)}`;
 
   return (
-    <div
-      className={styles.modalBackdrop}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+    <ModalDialog
+      closeOnBackdropClick
+      labelledBy="meal-idea-preview-title"
+      onClose={onClose}
     >
       <section
-        aria-labelledby="meal-idea-preview-title"
-        aria-modal="true"
         className={`${styles.modal} ${styles.mealIdeaPreviewModal} wm-card`}
-        role="dialog"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            onClose();
-          }
-        }}
       >
         <div className={styles.modalHeader}>
           <div>
@@ -840,7 +830,7 @@ function MealIdeaPreviewDialog({
           </Link>
         </div>
       </section>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -3510,12 +3500,12 @@ export function MealPlanPage({
         />
       ) : null}
       {allocationEditorLeftover ? (
-        <div className={styles.modalBackdrop}>
+        <ModalDialog
+          labelledBy="allocation-editor-title"
+          onClose={() => setAllocationEditorLeftover(null)}
+        >
           <section
-            aria-labelledby="allocation-editor-title"
-            aria-modal="true"
             className={`${styles.modal} ${styles.leftoverPortionModal} wm-card`}
-            role="dialog"
           >
             <div className={styles.modalHeader}>
               <div>
@@ -3530,6 +3520,7 @@ export function MealPlanPage({
                 </h2>
               </div>
               <button
+                autoFocus
                 aria-label={t('allocations.close')}
                 className="btn btn-sm btn-secondary-neutral"
                 type="button"
@@ -3642,15 +3633,15 @@ export function MealPlanPage({
               </button>
             </div>
           </section>
-        </div>
+        </ModalDialog>
       ) : null}
       {leftoverPortionTarget ? (
-        <div className={styles.modalBackdrop}>
+        <ModalDialog
+          labelledBy="leftover-portions-title"
+          onClose={() => setLeftoverPortionTarget(null)}
+        >
           <section
-            aria-labelledby="leftover-portions-title"
-            aria-modal="true"
             className={`${styles.modal} ${styles.leftoverPortionModal} wm-card`}
-            role="dialog"
           >
             <div className={styles.modalHeader}>
               <div>
@@ -3876,15 +3867,15 @@ export function MealPlanPage({
               </div>
             </form>
           </section>
-        </div>
+        </ModalDialog>
       ) : null}
       {addTarget ? (
-        <div className={styles.modalBackdrop}>
+        <ModalDialog
+          labelledBy="add-meal-title"
+          onClose={() => setAddTarget(null)}
+        >
           <section
-            aria-labelledby="add-meal-title"
-            aria-modal="true"
             className={`${styles.modal} ${styles.mealChooserModal} wm-card`}
-            role="dialog"
           >
             <div className={styles.modalHeader}>
               <div>
@@ -4141,7 +4132,7 @@ export function MealPlanPage({
               </details>
             </div>
           </section>
-        </div>
+        </ModalDialog>
       ) : null}
       <dialog
         aria-labelledby="meal-move-title"
