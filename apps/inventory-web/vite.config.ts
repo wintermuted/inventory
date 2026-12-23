@@ -1,13 +1,25 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import {
+  loadCatalogs,
+  localizedMetadata,
+  localizedPages,
+  sourcePage,
+} from './src/build/localized-metadata';
 
-export default defineConfig(() => {
+export default defineConfig(async ({ mode }) => {
   const configuredBase = process.env.BASE_PATH ?? '/';
   const base =
     configuredBase === '/'
       ? '/'
       : `/${configuredBase.replace(/^\/|\/$/g, '')}/`;
+  // The page metadata and web manifests come from the catalog. A catalog
+  // without text for one of them fails here, before anything is built.
+  const localized = localizedPages(
+    await loadCatalogs(mode, import.meta.dirname),
+    base
+  );
 
   return {
     root: import.meta.dirname,
@@ -23,6 +35,7 @@ export default defineConfig(() => {
     },
     plugins: [
       react(),
+      localizedMetadata(localized),
       VitePWA({
         registerType: 'autoUpdate',
         // Registration is handled explicitly via the `virtual:pwa-register/react`
@@ -50,91 +63,7 @@ export default defineConfig(() => {
           'icon-maskable-512.png',
           'apple-touch-icon.png',
         ],
-        manifest: {
-          id: base,
-          name: 'Inventory',
-          short_name: 'Inventory',
-          description:
-            'Mark the ingredients and tools in your kitchen to see which recipes are ready. No account needed; data stays in this browser.',
-          theme_color: '#171b22',
-          background_color: '#171b22',
-          display: 'standalone',
-          start_url: base,
-          scope: base,
-          categories: ['food', 'lifestyle'],
-          icons: [
-            {
-              src: `${base}icon.svg`,
-              sizes: 'any',
-              type: 'image/svg+xml',
-              purpose: 'any',
-            },
-            {
-              src: `${base}icon-192.png`,
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: `${base}icon-512.png`,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: `${base}icon-maskable-512.png`,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-          shortcuts: [
-            {
-              name: 'Home',
-              short_name: 'Home',
-              url: base,
-              icons: [
-                {
-                  src: `${base}icon-192.png`,
-                  sizes: '192x192',
-                },
-              ],
-            },
-            {
-              name: 'Ingredients',
-              short_name: 'Ingredients',
-              url: `${base}ingredients`,
-              icons: [
-                {
-                  src: `${base}icon-192.png`,
-                  sizes: '192x192',
-                },
-              ],
-            },
-            {
-              name: 'Recipes',
-              short_name: 'Recipes',
-              url: `${base}recipes`,
-              icons: [
-                {
-                  src: `${base}icon-192.png`,
-                  sizes: '192x192',
-                },
-              ],
-            },
-            {
-              name: 'Meal plan',
-              short_name: 'Meal plan',
-              url: `${base}meal-plan`,
-              icons: [
-                {
-                  src: `${base}icon-192.png`,
-                  sizes: '192x192',
-                },
-              ],
-            },
-          ],
-        },
+        manifest: sourcePage(localized).manifest,
       }),
     ],
     // Uncomment this if you are using workers.
