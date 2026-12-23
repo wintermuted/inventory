@@ -204,6 +204,18 @@ textarea {
   resize: vertical;
 }
 
+/*
+ * ui-theme 1.0.4 turns the outline off on focused fields, leaving a halo too
+ * faint to see on a checkbox, radio or select, and gives .btn no focus style,
+ * so Chrome's dark default ring disappears on dark fills. These get a 2px
+ * outline in the flavor's accent instead, set off from the control so it
+ * contrasts with the page behind it rather than with the fill.
+ */
+:is(input[type='checkbox'], input[type='radio'], select, .btn):focus-visible {
+  outline: 2px solid var(--wm-color-accent);
+  outline-offset: 2px;
+}
+
 .wm-card,
 .wm-stat-card {
   padding: 0.9rem;
