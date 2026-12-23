@@ -522,7 +522,9 @@
 <!-- Storybook titles each preview frame with the story ID, which readers never
 see. The pseudo-locale check skips a <title> marked translate="no"; document.title
 reads only the first <title>, so this marks Storybook's own. -->
-<script>document.querySelector('title')?.setAttribute('translate', 'no');</script>
+<script>
+  document.querySelector('title')?.setAttribute('translate', 'no');
+</script>
 
     <script type="module" crossorigin src="./assets/iframe-CaEoEeWx.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-sJBDdmOt.js">
