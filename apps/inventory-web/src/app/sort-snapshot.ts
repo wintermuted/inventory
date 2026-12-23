@@ -7,7 +7,7 @@ import {
 /**
  * Returns a copy of the snapshot with its names and titles in the reader's
  * sort order, so every list follows the active language's collation rather
- * than the English order `loadInventory` returns.
+ * than the code-point order `loadInventory` returns.
  *
  * Meal-plan entries and candidates keep their date and creation-time order.
  *
