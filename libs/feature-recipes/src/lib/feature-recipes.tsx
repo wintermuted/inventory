@@ -71,6 +71,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import type { recipePageMessages } from './locales/recipes.en';
 import { currentMealPlanDateKeys } from './meal-plan';
+import { ModalDialog } from './modal-dialog';
 import { RecipeCard } from './recipe-card';
 import { TagLinks } from './tag-links';
 
@@ -3058,13 +3059,11 @@ export function RecipesPage({
       ) : null}
 
       {bookDialogOpen ? (
-        <div className={styles.modalBackdrop}>
-          <section
-            aria-labelledby="recipe-book-dialog-title"
-            aria-modal="true"
-            className={styles.modal}
-            role="dialog"
-          >
+        <ModalDialog
+          labelledBy="recipe-book-dialog-title"
+          onClose={() => setBookDialogOpen(false)}
+        >
+          <section className={styles.modal}>
             <div className={styles.modalHeader}>
               <div>
                 <p className="wm-eyebrow">
@@ -3112,6 +3111,7 @@ export function RecipesPage({
               <label>
                 {t('recipes.bookForm.title')}
                 <input
+                  autoFocus
                   required
                   value={bookDraft.title}
                   onChange={(event) => {
@@ -3164,7 +3164,7 @@ export function RecipesPage({
               </button>
             </form>
           </section>
-        </div>
+        </ModalDialog>
       ) : null}
     </>
   );
@@ -3554,13 +3554,11 @@ export function RecipeBookDetailPage({
         </div>
       ) : null}
       {editing ? (
-        <div className={styles.modalBackdrop}>
-          <section
-            aria-labelledby="edit-recipe-book-dialog-title"
-            aria-modal="true"
-            className={styles.modal}
-            role="dialog"
-          >
+        <ModalDialog
+          labelledBy="edit-recipe-book-dialog-title"
+          onClose={() => setEditing(false)}
+        >
+          <section className={styles.modal}>
             <div className={styles.modalHeader}>
               <h2 id="edit-recipe-book-dialog-title">
                 {t('recipes.bookDetail.editCookbook')}
@@ -3600,6 +3598,7 @@ export function RecipeBookDetailPage({
               <label>
                 {t('recipes.bookForm.title')}
                 <input
+                  autoFocus
                   required
                   value={draft.title}
                   onChange={(event) =>
@@ -3865,7 +3864,7 @@ export function RecipeBookDetailPage({
               </button>
             </form>
           </section>
-        </div>
+        </ModalDialog>
       ) : null}
     </>
   );
