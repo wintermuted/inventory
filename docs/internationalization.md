@@ -45,15 +45,16 @@ means adding a catalog; choosing which languages to ship is a product decision.
 - **Formatting.** Dates, numbers, money and lists use `useFormatters()`, which
   formats with `Intl` for the active language. Lists the reader sees are sorted
   with an `Intl.Collator` for the active language. `loadInventory` returns
-  names and titles in English order, and the app re-sorts the snapshot with the
-  active language's collator before any page sees it
+  names and titles in code-point order, which doesn't depend on a language,
+  and the app re-sorts the snapshot with the active language's collator before
+  any page sees it
   ([`sort-snapshot.ts`](../apps/inventory-web/src/app/sort-snapshot.ts)).
 - **Layout.** CSS uses logical properties, such as `margin-inline-start` and
   `inset-inline-end`, so the layout mirrors right to left. Chevrons mirror with
   `[dir='rtl']` in [`styles.css`](../apps/inventory-web/src/styles.css). Arrow keys in tab lists move in
   reading order with `inlineArrowStep`, so ArrowLeft moves forward right to
-  left. `libs/domain` sorts with a `TextComparer` the UI passes in, and
-  defaults to English collation.
+  left. `libs/domain` sorts with a `TextComparer` the caller passes in; it has
+  no default language.
 - **Codes, not English.** Recipe and recipe-book validation in `libs/domain`
   and the sync contract validators in `libs/sync-contracts` return codes with
   their values as data. The sync API sends them in `details.errors`, and the
@@ -69,21 +70,28 @@ means adding a catalog; choosing which languages to ship is a product decision.
 
 ## What's checked
 
-Four automated checks run in CI. Each fails the build on any finding.
+Five automated checks run in CI. Each fails the build on any finding.
 
-| Check          | What it covers                                                                                                                                                                                                                                        | Where                                                                                                                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. Tests and stories are exempt.                                                                           | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                     |
-| Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                     | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                           |
-| Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab` and fails on visible text, titles or user-facing attributes that aren't pseudo-localized, a wrong `<html lang>` or `dir`, and sideways scrolling. | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts) |
-| Stories        | Every Storybook story is rendered in `en-XA` and `en-Arab`, at desktop and mobile sizes, and fails on the same findings as the pages, or if the story, its `play` function or its a11y addon check fails.                                             | [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts), [`story-text.tsx`](../apps/inventory-storybook/src/story-text.tsx)                                                           |
+| Check          | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Where                                                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. `wintermuted-i18n/active-locale` at `error`: `toLocaleString()`, `toLocaleDateString()` and `toLocaleTimeString()`, and the `Intl` formatters, such as `Intl.Collator` and `Intl.NumberFormat`, called with no locale, `undefined` or `[]`, or with `en` or `en-US`. Tests, stories and files under `e2e/`, `tests/` and `__tests__/` are exempt. | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json) and [`tools/i18n-plugin.mjs`](../tools/i18n-plugin.mjs), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                             |
+| Stylelint      | Physical CSS in every `.css` file, which doesn't mirror right to left: `left` and `right` and the left and right forms of `margin`, `padding`, `scroll-margin`, `scroll-padding` and `border`; `left` and `right` as values of properties such as `float`, `text-align` and `background-position`; four-value shorthands such as `padding: 0 1rem 0 0` whose left and right differ; and `border-radius` corners that differ from their mirror images.                                           | [`.stylelintrc.i18n.json`](../.stylelintrc.i18n.json), extended by [`.stylelintrc.json`](../.stylelintrc.json)                                                                                                         |
+| Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                                                                                                                                                                                                                                                               | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                           |
+| Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab` and fails on visible text, titles or user-facing attributes that aren't pseudo-localized, a wrong `<html lang>` or `dir`, and sideways scrolling.                                                                                                                                                                                                                                           | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts) |
+| Stories        | Every Storybook story is rendered in `en-XA` and `en-Arab`, at desktop and mobile sizes, and fails on the same findings as the pages, or if the story, its `play` function or its a11y addon check fails.                                                                                                                                                                                                                                                                                       | [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts), [`story-text.tsx`](../apps/inventory-storybook/src/story-text.tsx)                                                           |
 
-`.oxlintrc.i18n.json`, [`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts),
-`catalog-check.ts` and both copies of `pseudo-locale-page.ts` (in
-`apps/inventory-web-e2e/src` and `apps/inventory-storybook/tests`) are
-byte-identical copies of the corpo files. Don't edit them; they're in the
-Oxfmt ignore list, so don't pass them to the formatter by path either. Nx includes `.oxlintrc.i18n.json` in the
-lint cache inputs.
+`.oxlintrc.i18n.json`, `tools/i18n-plugin.mjs`, `.stylelintrc.i18n.json`,
+[`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts), `catalog-check.ts`
+and both copies of `pseudo-locale-page.ts` (in `apps/inventory-web-e2e/src` and
+`apps/inventory-storybook/tests`) are byte-identical copies of the corpo files.
+Don't edit them; they're in the Oxfmt ignore list, so don't pass them to the
+formatter by path either.
+
+Each project's Nx `lint` target runs oxlint and then Stylelint on the
+project's `.css` files, including dot folders such as
+`apps/inventory-storybook/.storybook`
+([`nx.json`](../nx.json)). Nx includes the lint and Stylelint configurations
+and the plugin in the lint cache inputs.
 
 The page check skips text inside `translate="no"`, but an attribute such as
 `aria-label="Add Butter to shopping list"` can't mark the name inside it. So
@@ -102,8 +110,8 @@ The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
 Playwright serves. Production builds don't contain them.
 
-CI runs the lint, the catalog check and the story check through
-`nx affected -t lint test` in the `validate` job, and the pseudo-locale pages
+CI runs the static lint, Stylelint, the catalog check and the story check
+through `nx affected -t lint test` in the `validate` job, and the pseudo-locale pages
 in the `pseudo-locale` job
 ([`ci.yml`](../.github/workflows/ci.yml)). The other end-to-end tests stay in
 English.
@@ -113,7 +121,7 @@ English.
 From the repository root:
 
 ```powershell
-npm run lint                     # Static lint, every project
+npm run lint                     # Static lint and Stylelint, every project
 npx nx test @inventory/inventory-web # Catalog check and the app's unit tests
 npm run pseudo-locale            # Every page in en-XA and en-Arab
 npx playwright test --config apps/inventory-storybook/playwright.config.ts pseudo-locale # Every story
@@ -123,6 +131,24 @@ To look at a page yourself, run `npm start` and open it with `?lng=en-XA` or
 `?lng=en-Arab`. The language isn't saved, so the next page without `?lng=` is
 English again. In Storybook (`npm run storybook`), pick the language from the
 Locale toolbar menu.
+
+## Exceptions
+
+There are none. An exception covers one line, says why in a comment next to
+it, and links an open issue labeled `i18n`, unless there's nothing to fix, such
+as layout that mustn't mirror. Use the forms in the standard's Exceptions
+section, such as:
+
+```css
+.overlay {
+  /* stylelint-disable-next-line property-disallowed-list -- The canvas doesn't mirror, so its overlay doesn't either. */
+  left: 0;
+}
+```
+
+```ts
+// oxlint-disable-next-line wintermuted-i18n/active-locale -- <reason> <i18n issue link>
+```
 
 ## What isn't covered
 
@@ -134,6 +160,12 @@ Locale toolbar menu.
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation
   errors and toasts, rely on review and on the catalog check.
+- **Formatting the lint can't see.** `active-locale` doesn't check a locale
+  held in a variable, other hard-coded locales such as `en-GB`,
+  `Intl.Locale`, `localeCompare()` or `toLocaleUpperCase()`.
+- **CSS Stylelint can't see.** Stylelint doesn't check `style` props, styles
+  set from script, `translateX()`, or a four-value or `border-radius`
+  shorthand with nested functions.
 - **Keys built at runtime.** The catalog check can't see keys assembled from
   data, such as a code mapped to a message; typed keys cover them instead.
 - **The PWA manifest and `index.html` metadata.** The app name, description
