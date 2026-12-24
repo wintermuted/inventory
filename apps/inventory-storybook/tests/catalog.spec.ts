@@ -252,10 +252,20 @@ test('shared breadcrumbs and headers retain product composition', async ({
     heading.locator('..').locator('.lucide-cooking-pot')
   ).toBeVisible();
   const header = heading.locator('xpath=ancestor::header');
-  await expect(header).toHaveCSS('flex-wrap', 'nowrap');
-  await expect(
-    header.getByRole('button', { name: 'Add ingredient' })
-  ).toBeVisible();
+  const action = header.getByRole('button', { name: 'Add ingredient' });
+  await expect(action).toBeVisible();
+  // The action stays at the end of the title's row. On phones the header
+  // wraps only an action group too wide to fit beside the title.
+  const [headingBox, actionBox] = await Promise.all([
+    heading.boundingBox(),
+    action.boundingBox(),
+  ]);
+  if (!headingBox || !actionBox) {
+    throw new Error('The page header was not laid out.');
+  }
+  expect(actionBox.y).toBeLessThan(headingBox.y + headingBox.height);
+  expect(actionBox.y + actionBox.height).toBeGreaterThan(headingBox.y);
+  expect(actionBox.x).toBeGreaterThanOrEqual(headingBox.x + headingBox.width);
 });
 
 test('quantity stories update amounts, percentages, and measurement systems', async ({
