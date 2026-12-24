@@ -757,8 +757,9 @@ interface PageHeaderBaseProps {
 
 /**
  * Props for {@link PageHeader}. Text props accept elements so that user data,
- * such as a recipe name, can be wrapped in `translate="no"`. The browser tab
- * needs plain text, so a title that's an element needs a `documentTitle`.
+ * such as a recipe name, can be wrapped in `dir="auto"` and `translate="no"`.
+ * The browser tab needs plain text, so a title that's an element needs a
+ * `documentTitle`.
  */
 type PageHeaderProps = PageHeaderBaseProps &
   (
@@ -772,8 +773,9 @@ type PageHeaderProps = PageHeaderBaseProps &
       }
     | {
         /**
-         * The page title. Wrap user data in `<span translate="no">`, or pass
-         * a `<Trans>` element for a title that mixes UI text and user data.
+         * The page title. Wrap user data in
+         * `<span dir="auto" translate="no">`, or pass a `<Trans>` element for
+         * a title that mixes UI text and user data.
          */
         title: ReactElement;
         /** The page's name in the browser tab, in plain text. */
@@ -785,7 +787,7 @@ type PageHeaderProps = PageHeaderBaseProps &
 interface BreadcrumbItem {
   /**
    * The text shown for the page. Wrap user data, such as a recipe name, in
-   * `<span translate="no">`.
+   * `<span dir="auto" translate="no">`.
    */
   label: ReactNode;
   /** The page's app path. When omitted, the item is shown without a link. */

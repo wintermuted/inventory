@@ -468,13 +468,13 @@ export function SearchTypeahead({
                         <span className="sr-only">{match.typeLabel}</span>
                       </span>
                       <span className={styles.searchSuggestionContent}>
-                        <strong translate="no">
+                        <strong dir="auto" translate="no">
                           <HighlightedSearchText
                             matches={match.titleMatches}
                             text={match.title}
                           />
                         </strong>
-                        <span translate="no">
+                        <span dir="auto" translate="no">
                           <HighlightedSearchText
                             matches={match.contextMatches}
                             text={match.context}
@@ -516,6 +516,7 @@ export function SearchTypeahead({
     >
       <Search aria-hidden="true" size={variant === 'page' ? 20 : 16} />
       <input
+        dir="auto"
         aria-activedescendant={activeOptionId}
         aria-autocomplete="list"
         aria-controls={showListbox ? listboxId : undefined}

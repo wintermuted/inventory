@@ -191,6 +191,7 @@ export function LocationsPage({
           <label className={styles.search}>
             <Search aria-hidden="true" size={18} />
             <input
+              dir="auto"
               aria-label={t('inventory.locations.search')}
               type="search"
               value={searchQuery}
@@ -245,6 +246,7 @@ export function LocationsPage({
             >
               <div className={styles.groupHeading}>
                 <h2
+                  dir="auto"
                   translate="no"
                   id={`room-${normalizeName(group.room).replace(/\s+/g, '-')}`}
                 >
@@ -277,6 +279,7 @@ export function LocationsPage({
                           <h3>
                             <Link
                               className={styles.locationLink}
+                              dir="auto"
                               translate="no"
                               to={`/locations/${encodeURIComponent(location.id)}`}
                             >
@@ -326,6 +329,7 @@ export function LocationsPage({
                               {locationIngredients.map((ingredient) => (
                                 <li key={ingredient.id}>
                                   <Link
+                                    dir="auto"
                                     translate="no"
                                     to={`/ingredients/${encodeURIComponent(
                                       ingredient.id
@@ -351,6 +355,7 @@ export function LocationsPage({
                               {locationTools.map((tool) => (
                                 <li key={tool.id}>
                                   <Link
+                                    dir="auto"
                                     translate="no"
                                     to={`/tools/${encodeURIComponent(tool.id)}`}
                                   >
@@ -408,6 +413,7 @@ export function LocationsPage({
           <label>
             {t('inventory.locations.name')}
             <input
+              dir="auto"
               autoFocus
               required
               value={name}
@@ -422,7 +428,12 @@ export function LocationsPage({
               onChange={(event) => setRoom(event.currentTarget.value)}
             >
               {presetRooms.map((presetRoom) => (
-                <option key={presetRoom} translate="no" value={presetRoom}>
+                <option
+                  key={presetRoom}
+                  dir="auto"
+                  translate="no"
+                  value={presetRoom}
+                >
                   {presetRoom}
                 </option>
               ))}
@@ -435,6 +446,7 @@ export function LocationsPage({
             <label>
               {t('inventory.locations.customRoom')}
               <input
+                dir="auto"
                 required
                 value={customRoom}
                 onChange={(event) => setCustomRoom(event.currentTarget.value)}
