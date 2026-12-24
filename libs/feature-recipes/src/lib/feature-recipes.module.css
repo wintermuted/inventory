@@ -2764,7 +2764,8 @@
     flex-direction: column;
   }
 
-  .cookbookList article {
+  .cookbookList article,
+  .libraryList article {
     align-items: flex-start;
     flex-direction: column;
   }
