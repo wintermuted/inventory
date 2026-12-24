@@ -1585,7 +1585,6 @@
 }
 
 .mealDayHeading h2,
-.mealDayHeading time,
 .shoppingList h2,
 .shoppingList p {
   margin: 0;
@@ -1626,7 +1625,6 @@
   gap: 0.5rem;
 }
 
-.mealDayHeading time,
 .mealDayEmpty,
 .shoppingList p {
   color: var(--wm-color-text-muted);

@@ -2673,10 +2673,11 @@ export function MealPlanPage({
               return (
                 <article className={`wm-card ${styles.mealDay}`} key={date}>
                   <div className={styles.mealDayHeading}>
-                    <div>
-                      <h2>{formatters.formatDate(day, dayFormat)}</h2>
-                      <time dateTime={date}>{date}</time>
-                    </div>
+                    <h2>
+                      <time dateTime={date}>
+                        {formatters.formatDate(day, dayFormat)}
+                      </time>
+                    </h2>
                     <span className="wm-badge">
                       {mealEntryCountsByDate.get(date) ?? 0}
                     </span>
