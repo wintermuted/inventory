@@ -16,6 +16,8 @@ export interface AppRoute {
   path: string;
   /** The page's level-one heading in English. */
   heading: string;
+  /** The page's title in the browser tab in English. */
+  title: string;
   /**
    * For records whose IDs are generated when the starter catalog is seeded:
    * the link in the main content to follow from `path`, and a suffix, such as
@@ -26,99 +28,193 @@ export interface AppRoute {
 
 /** Every page reachable without signing in. */
 export const appRoutes: AppRoute[] = [
-  { name: 'home', path: './', heading: "Let's eat!" },
-  { name: 'discovery', path: 'discovery', heading: 'Discovery' },
-  { name: 'search', path: 'search', heading: 'Search' },
+  {
+    name: 'home',
+    path: './',
+    heading: "Let's eat!",
+    title: 'Home | Inventory',
+  },
+  {
+    name: 'discovery',
+    path: 'discovery',
+    heading: 'Discovery',
+    title: 'Discovery | Inventory',
+  },
+  {
+    name: 'search',
+    path: 'search',
+    heading: 'Search',
+    title: 'Search | Inventory',
+  },
   {
     name: 'cooking actions',
     path: 'cooking-actions',
     heading: 'Cooking action wiki',
+    title: 'Cooking action wiki | Inventory',
   },
   {
     name: 'cooking tools wiki',
     path: 'cooking-tools',
     heading: 'Cooking tools wiki',
+    title: 'Cooking tools wiki | Inventory',
   },
-  { name: 'kitchen', path: 'kitchen', heading: 'My Kitchen' },
-  { name: 'ingredients', path: 'ingredients', heading: 'Ingredients' },
+  {
+    name: 'kitchen',
+    path: 'kitchen',
+    heading: 'My Kitchen',
+    title: 'My Kitchen | Inventory',
+  },
+  {
+    name: 'ingredients',
+    path: 'ingredients',
+    heading: 'Ingredients',
+    title: 'Ingredients | Inventory',
+  },
   {
     name: 'ingredient detail',
     path: 'ingredients',
     heading: 'Butter',
+    title: 'Butter | Ingredients | Inventory',
     link: { name: 'Butter' },
   },
   {
     name: 'ingredient editor',
     path: 'ingredients',
     heading: 'Edit Butter',
+    title: 'Edit Butter | Ingredients | Inventory',
     link: { name: 'Butter', suffix: '/edit' },
   },
-  { name: 'tools', path: 'tools', heading: 'Cooking tools' },
+  {
+    name: 'tools',
+    path: 'tools',
+    heading: 'Cooking tools',
+    title: 'Cooking tools | Inventory',
+  },
   {
     name: 'tool detail',
     path: 'tools',
     heading: 'Whisk',
+    title: 'Whisk | Tools | Inventory',
     link: { name: 'Whisk' },
   },
   {
     name: 'tool editor',
     path: 'tools',
     heading: 'Edit Whisk',
+    title: 'Edit Whisk | Tools | Inventory',
     link: { name: 'Whisk', suffix: '/edit' },
   },
-  { name: 'locations', path: 'locations', heading: 'Locations' },
+  {
+    name: 'locations',
+    path: 'locations',
+    heading: 'Locations',
+    title: 'Locations | Inventory',
+  },
   {
     name: 'location detail',
     path: 'locations',
     heading: 'Pantry',
+    title: 'Pantry | Locations | Inventory',
     link: { name: 'Pantry' },
   },
   {
     name: 'location editor',
     path: 'locations',
     heading: 'Edit Pantry',
+    title: 'Edit Pantry | Locations | Inventory',
     link: { name: 'Pantry', suffix: '/edit' },
   },
-  { name: 'leftovers', path: 'leftovers', heading: 'Leftovers' },
+  {
+    name: 'leftovers',
+    path: 'leftovers',
+    heading: 'Leftovers',
+    title: 'Leftovers | Inventory',
+  },
   {
     name: 'leftover detail',
     path: 'leftovers/leftover-starter-garlic-butter-rice',
     heading: 'Garlic Butter Rice',
+    title: 'Garlic Butter Rice | Leftovers | Inventory',
   },
-  { name: 'recipes', path: 'recipes', heading: 'Recipes' },
-  { name: 'my recipes', path: 'recipes/my-recipes', heading: 'My Recipes' },
-  { name: 'cookbooks', path: 'recipes/cookbooks', heading: 'Cookbooks' },
-  { name: 'new recipe', path: 'recipes/new', heading: 'New recipe' },
+  {
+    name: 'recipes',
+    path: 'recipes',
+    heading: 'Recipes',
+    title: 'Recipes | Inventory',
+  },
+  {
+    name: 'my recipes',
+    path: 'recipes/my-recipes',
+    heading: 'My Recipes',
+    title: 'My Recipes | Inventory',
+  },
+  {
+    name: 'cookbooks',
+    path: 'recipes/cookbooks',
+    heading: 'Cookbooks',
+    title: 'Cookbooks | Inventory',
+  },
+  {
+    name: 'new recipe',
+    path: 'recipes/new',
+    heading: 'New recipe',
+    title: 'New recipe | Recipes | Inventory',
+  },
   {
     name: 'recipe detail',
     path: 'recipes/recipe-starter-vegetable-fried-rice',
     heading: 'Chinese Vegetable Fried Rice',
+    title: 'Chinese Vegetable Fried Rice | Recipes | Inventory',
   },
   {
     name: 'recipe editor',
     path: 'recipes/recipe-starter-vegetable-fried-rice/edit',
     heading: 'Edit recipe',
+    title: 'Edit Chinese Vegetable Fried Rice | Recipes | Inventory',
   },
   {
     name: 'recipe book',
     path: 'recipe-books/recipe-book-library-chinese',
     heading: 'Chinese Favorites',
+    title: 'Chinese Favorites | Cookbooks | Inventory',
   },
   {
     name: 'recipe book chapter',
     path: 'recipe-books/recipe-book-library-chinese/chapters/chapter-chinese-rice',
     heading: 'Rice and noodles',
+    title: 'Rice and noodles | Chinese Favorites | Inventory',
   },
-  { name: 'meal plan', path: 'meal-plan', heading: 'Meal plan' },
+  {
+    name: 'meal plan',
+    path: 'meal-plan',
+    heading: 'Meal plan',
+    title: 'Meal plan | Inventory',
+  },
   {
     name: 'shopping list',
     path: 'meal-plan/shopping-list',
     heading: 'Shopping list',
+    title: 'Shopping list | Inventory',
   },
-  { name: 'tags', path: 'tags', heading: 'Tags' },
-  { name: 'tag', path: 'tags/quick', heading: 'Tags' },
-  { name: 'download', path: 'download', heading: 'Install Inventory' },
-  { name: 'settings', path: 'settings', heading: 'Settings' },
+  { name: 'tags', path: 'tags', heading: 'Tags', title: 'Tags | Inventory' },
+  {
+    name: 'tag',
+    path: 'tags/quick',
+    heading: 'Tags',
+    title: 'quick | Tags | Inventory',
+  },
+  {
+    name: 'download',
+    path: 'download',
+    heading: 'Install Inventory',
+    title: 'Install Inventory | Inventory',
+  },
+  {
+    name: 'settings',
+    path: 'settings',
+    heading: 'Settings',
+    title: 'Settings | Inventory',
+  },
 ];
 
 /**

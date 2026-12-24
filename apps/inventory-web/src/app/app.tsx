@@ -76,6 +76,7 @@ import {
 } from '@inventory/feature-recipes';
 import {
   AppShell,
+  DocumentTitle,
   ErrorState,
   LoadingState,
   PageHeader,
@@ -175,6 +176,16 @@ export function App() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const loaded = snapshot !== undefined;
+  const appTitle = t('app.documentTitle');
+  // Each page names itself in the browser tab. Until one shows, while the
+  // inventory loads or if it can't be opened, the tab shows the app's title.
+  useEffect(() => {
+    if (!loaded) {
+      document.title = appTitle;
+    }
+  }, [appTitle, loaded]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -715,7 +726,12 @@ function RecipeBookDetailRoute({
   const { recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
   if (!book?.inCollection) {
-    return <ErrorState message={t('app.errors.recipeBookNotFound')} />;
+    return (
+      <>
+        <DocumentTitle page={t('app.errors.recipeBookNotFoundTitle')} />
+        <ErrorState message={t('app.errors.recipeBookNotFound')} />
+      </>
+    );
   }
   return (
     <RecipeBookDetailPage
@@ -736,7 +752,12 @@ function RecipeBookChapterRoute({ snapshot }: { snapshot: InventorySnapshot }) {
   const { chapterId, recipeBookId } = useParams();
   const book = snapshot.recipeBooks.find(({ id }) => id === recipeBookId);
   if (!book?.inCollection || !chapterId) {
-    return <ErrorState message={t('app.errors.recipeBookChapterNotFound')} />;
+    return (
+      <>
+        <DocumentTitle page={t('app.errors.recipeBookChapterNotFoundTitle')} />
+        <ErrorState message={t('app.errors.recipeBookChapterNotFound')} />
+      </>
+    );
   }
   return (
     <RecipeBookChapterPage

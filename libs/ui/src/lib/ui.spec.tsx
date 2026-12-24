@@ -1,5 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { pseudoLocalize } from '@inventory/i18n';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import i18next from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
+import { DocumentTitle } from './document-title';
+import { uiMessages } from './locales/en';
 import {
   AppShell,
   Breadcrumbs,
@@ -332,6 +336,7 @@ describe('AppShell', () => {
           <PageHeader
             eyebrow={<span translate="no">{'Pantry'}</span>}
             title={<span translate="no">{'Butter'}</span>}
+            documentTitle="Butter"
           />
           <Breadcrumbs
             items={[
@@ -359,6 +364,51 @@ describe('AppShell', () => {
       expect(
         within(trail).getByText('Butter').closest('[aria-current="page"]')
       ).toBeTruthy();
+    });
+
+    describe('browser tab title', () => {
+      afterEach(async () => {
+        await act(() => i18next.changeLanguage('en'));
+      });
+
+      it('names the page, then the app', () => {
+        render(<PageHeader title="Ingredients" />);
+
+        expect(document.title).toBe('Ingredients | Inventory');
+      });
+
+      it('names an item, its section and the app, from plain text', () => {
+        const { rerender } = render(
+          <PageHeader
+            title={<span translate="no">{'Butter'}</span>}
+            documentTitle="Butter"
+            documentSection="Ingredients"
+          />
+        );
+        expect(document.title).toBe('Butter | Ingredients | Inventory');
+
+        rerender(<DocumentTitle page="Ingredient not found" />);
+        expect(document.title).toBe('Ingredient not found | Inventory');
+      });
+
+      it('follows language changes', async () => {
+        render(
+          <PageHeader
+            title={<span translate="no">{'Butter'}</span>}
+            documentTitle="Butter"
+            documentSection="Ingredients"
+          />
+        );
+
+        await act(() => i18next.changeLanguage('en-XA'));
+
+        expect(document.title).toBe(
+          pseudoLocalize(uiMessages.documentTitle.item, 'en-XA')
+            .replace('{{item}}', 'Butter')
+            .replace('{{section}}', 'Ingredients')
+            .replace('{{app}}', pseudoLocalize(uiMessages.shell.brand, 'en-XA'))
+        );
+      });
     });
   });
 });

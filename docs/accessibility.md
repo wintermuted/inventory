@@ -45,6 +45,17 @@ the search. A Playwright flow test in
 [`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) checks
 that order, the highlight's outline and Enter.
 
+Every page names itself in the browser tab (WCAG 2.4.2 Page Titled): the
+page's name and then the app's, such as "Meal plan | Inventory", or, on a page
+that shows one item, the item's name, its section and the app's, such as
+"Chinese Vegetable Fried Rice | Recipes | Inventory". `PageHeader` sets the
+title from its heading, or from its `documentTitle` and `documentSection` when
+the heading is markup, and not-found pages set it with `DocumentTitle`. Each
+route's title is in [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts), and
+[`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+checks it on every route and as the reader moves from a list page to a detail
+page and back.
+
 Every modal is a native `<dialog>` opened with `showModal()`. Focus moves into
 it when it opens, Tab can't reach the page behind it, Escape closes it, and
 focus goes back to the control that opened it. The cookbook and meal plan

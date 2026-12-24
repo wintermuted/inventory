@@ -89,6 +89,12 @@ means adding a catalog; choosing which languages to ship is a product decision.
   through Vite's `runnerImport`. In the browser, `config.ts` switches the tags
   and the `<link rel="manifest">` to the language the app shows whenever it
   changes.
+- **Page titles.** `index.html` and the link-preview tags keep the app's own
+  title, `app.documentTitle`, which the tab shows while the inventory loads.
+  Each page then names itself in the tab with the `ui.documentTitle` messages,
+  `{{page}} | {{app}}` or `{{item}} | {{section}} | {{app}}`, so a translator
+  can reorder the parts. The page's or item's name is the interpolated value,
+  and the title is rebuilt whenever the language changes.
 
 ## What's checked
 

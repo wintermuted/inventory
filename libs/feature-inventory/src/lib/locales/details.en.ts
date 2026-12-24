@@ -22,6 +22,8 @@ export const detailsMessages = {
     defrostTimeRequired: 'Defrost time required',
     kitchenInventory: 'Kitchen inventory',
     editTitle: 'Edit <name>{{name}}</name>',
+    // The edit page's name in the browser tab, which can't show markup.
+    editDocumentTitle: 'Edit {{name}}',
     itemNotFound: 'This item may have been removed.',
     listSeparator: ', ',
     amount: '{{quantity}} <unit>{{unit}}</unit>',
