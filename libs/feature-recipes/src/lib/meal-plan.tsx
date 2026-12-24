@@ -2512,7 +2512,14 @@ export function MealPlanPage({
   ) {
     const tabs = ['ideas', 'shopping'] as const;
     let nextIndex: number | undefined;
-    const step = inlineArrowStep(event.key, event.currentTarget);
+    // The tabs stack when the sidebar is narrow, so the block-direction
+    // arrows move between them as well as the inline ones.
+    const step =
+      event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowUp'
+          ? -1
+          : inlineArrowStep(event.key, event.currentTarget);
     if (step !== 0) {
       nextIndex = (index + step + tabs.length) % tabs.length;
     } else if (event.key === 'Home') {
