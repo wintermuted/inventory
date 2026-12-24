@@ -26,6 +26,7 @@ import {
 import {
   PropsWithChildren,
   ReactNode,
+  RefObject,
   useEffect,
   useId,
   useRef,
@@ -214,12 +215,70 @@ interface AppShellProps extends PropsWithChildren {
 }
 
 /**
+ * Keeps keyboard focus and the end of the page clear of the footer while it's
+ * fixed to the bottom of the window.
+ *
+ * Writes the footer's height in pixels to the root's `--app-footer-block-size`
+ * property and keeps it current as the footer wraps. The shell's styles use it
+ * for the root's scroll padding and the main region's bottom padding. Also
+ * scrolls a newly focused element that the footer still overlaps above it.
+ *
+ * @param footerRef - The footer element.
+ */
+function useFooterClearance(footerRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const footer = footerRef.current;
+    if (!footer) {
+      return;
+    }
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty(
+        '--app-footer-block-size',
+        `${footer.getBoundingClientRect().height}px`
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer);
+
+    // The scroll padding covers most focus moves, but Chromium leaves a newly
+    // focused element where it is once 32px of it shows, so a tall field can
+    // stay partly under the footer. Dialogs sit above the footer.
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        footer.contains(target) ||
+        target.closest('dialog') ||
+        getComputedStyle(footer).position !== 'fixed'
+      ) {
+        return;
+      }
+      if (
+        target.getBoundingClientRect().bottom >
+        footer.getBoundingClientRect().top
+      ) {
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    document.addEventListener('focusin', handleFocusIn);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('focusin', handleFocusIn);
+      root.style.removeProperty('--app-footer-block-size');
+    };
+  }, [footerRef]);
+}
+
+/**
  * Shows the app frame around the current page: the header with navigation
  * menus and global search, the mobile menu, and the footer with theme
  * controls. `children` is shown in the main content area.
  *
  * Scrolls to the top on forward navigation, closes open menus when the route
- * changes, and opens the search page when the user submits a search.
+ * changes, opens the search page when the user submits a search, and keeps
+ * keyboard focus clear of the fixed footer.
  */
 export function AppShell({
   children,
@@ -263,6 +322,8 @@ export function AppShell({
   const recipesMenuToggleRef = useRef<HTMLButtonElement>(null);
   const mealPlanMenuToggleRef = useRef<HTMLButtonElement>(null);
   const kitchenMenuToggleRef = useRef<HTMLButtonElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  useFooterClearance(footerRef);
 
   // Close the menu on navigation so the panel never covers the page the user
   // just asked for.
@@ -607,7 +668,7 @@ export function AppShell({
         {children}
       </main>
 
-      <footer className={styles.footer}>
+      <footer ref={footerRef} className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerSummary}>
             <p>{t('ui.shell.footerSummary')}</p>

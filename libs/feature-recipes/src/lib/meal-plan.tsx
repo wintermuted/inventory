@@ -1728,6 +1728,7 @@ export function MealPlanPage({
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
     const desktopQuery = window.matchMedia?.('(min-width: 901px)');
+    const main = layout.closest('main');
 
     const updateWorkspaceHeight = () => {
       if (!desktopQuery?.matches) {
@@ -1736,12 +1737,17 @@ export function MealPlanPage({
         return;
       }
 
+      // Stop at the main region's bottom padding, which keeps the page clear
+      // of the fixed footer and grows when the footer wraps.
+      const clearance = main
+        ? parseFloat(getComputedStyle(main).paddingBottom)
+        : 0;
       root.style.overflow = 'hidden';
       layout.style.setProperty(
         '--meal-plan-workspace-height',
         `${Math.max(
           0,
-          window.innerHeight - layout.getBoundingClientRect().top - 76
+          window.innerHeight - layout.getBoundingClientRect().top - clearance
         )}px`
       );
     };
@@ -1749,11 +1755,26 @@ export function MealPlanPage({
     updateWorkspaceHeight();
     window.addEventListener('resize', updateWorkspaceHeight);
     desktopQuery?.addEventListener('change', updateWorkspaceHeight);
+    // The main region grows when content above the workspace grows, or when
+    // its bottom padding does, so measure again. Resizing the workspace
+    // resizes the main region, so wait a frame rather than resize it while
+    // the observer delivers.
+    let frame = 0;
+    let observer: ResizeObserver | undefined;
+    if (main) {
+      observer = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(updateWorkspaceHeight);
+      });
+      observer.observe(main, { box: 'border-box' });
+    }
 
     return () => {
       root.style.overflow = previousOverflow;
       window.removeEventListener('resize', updateWorkspaceHeight);
       desktopQuery?.removeEventListener('change', updateWorkspaceHeight);
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
     };
   }, []);
   const days = useMemo(
