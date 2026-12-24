@@ -38,16 +38,6 @@ const i18n = setupI18n({
 syncDocumentLanguage(i18n);
 
 /**
- * Sets the document title in the language the app shows.
- */
-function syncDocumentTitle(): void {
-  document.title = i18n.t('app.documentTitle');
-}
-
-syncDocumentTitle();
-i18n.on('languageChanged', syncDocumentTitle);
-
-/**
  * Shows the page's description, link-preview text and installed-app manifest
  * in the language the app shows, so a browser that installs the app or shares
  * the page uses that language. The build writes the source language's into

@@ -56,6 +56,13 @@ export const uiMessages = {
   breadcrumbs: {
     label: 'Breadcrumb',
   },
+  // The page's title in the browser tab. `page` names a page, such as Meal
+  // plan; `item` names the item a page shows, and `section` the part of the
+  // app it belongs to, such as Recipes; `app` is the app's name.
+  documentTitle: {
+    page: '{{page}} | {{app}}',
+    item: '{{item}} | {{section}} | {{app}}',
+  },
   loading: {
     message: 'Opening your kitchen inventory...',
   },

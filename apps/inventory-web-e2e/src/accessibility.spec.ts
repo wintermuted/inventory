@@ -123,7 +123,36 @@ for (const route of appRoutes) {
     await openRoute(page, route);
     expect(await scan(page)).toEqual([]);
   });
+
+  // WCAG 2.4.2: the tab names the page, so readers can tell tabs, windows and
+  // history entries apart.
+  test(`${route.name} page names itself in the browser tab`, async ({
+    page,
+  }) => {
+    await openRoute(page, route);
+    await expect(page).toHaveTitle(route.title);
+  });
 }
+
+test('the browser tab follows the reader from a list page to a detail page and back', async ({
+  page,
+}) => {
+  await page.goto('ingredients');
+  await expectHeading(page, 'Ingredients');
+  await expect(page).toHaveTitle('Ingredients | Inventory');
+
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Butter', exact: true })
+    .first()
+    .click();
+  await expectHeading(page, 'Butter');
+  await expect(page).toHaveTitle('Butter | Ingredients | Inventory');
+
+  await page.goBack();
+  await expectHeading(page, 'Ingredients');
+  await expect(page).toHaveTitle('Ingredients | Inventory');
+});
 
 for (const scheme of colorSchemes) {
   test(`open mobile menu has no WCAG 2.2 AA violations in ${scheme} themes`, async ({
