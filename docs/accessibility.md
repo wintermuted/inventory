@@ -103,6 +103,14 @@ presses Tab through every page at 1280 × 720, where the footer is one line,
 and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
 element.
 
+In windows 760 CSS pixels wide or narrower, the meal plan shows the week as a
+list of days, each with its breakfast, lunch and dinner stacked and named,
+instead of seven columns that scroll sideways (WCAG 1.4.10 Reflow). Tests in
+[`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) check at
+320 CSS pixels, in English and both pseudo-locales, that neither the page nor
+anything in it scrolls sideways, and plan, move and remove a meal there with
+the keyboard.
+
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
 following links from the seeded starter catalog.
