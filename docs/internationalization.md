@@ -220,7 +220,11 @@ section, such as:
 - **Text outside the checks.** Lint can't see text in constants, ternaries or
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation
-  errors and toasts, rely on review and on the catalog check.
+  errors and toasts, rely on review and on the catalog check. One dialog's
+  layout is checked: an end-to-end test opens Edit quantity in English and
+  both pseudo-locales, at desktop and phone widths down to 320 CSS pixels,
+  and fails if a Quantity type or Enter remaining as choice runs out of its
+  segment or into another, or breaks inside a word.
 - **Formatting the lint can't see.** `active-locale` doesn't check a locale
   held in a variable, other hard-coded locales such as `en-GB`,
   `Intl.Locale`, `localeCompare()` or `toLocaleUpperCase()`. The page and

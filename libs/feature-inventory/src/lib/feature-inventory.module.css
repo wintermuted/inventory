@@ -172,9 +172,12 @@
   font-weight: 800;
 }
 
+/* The segments share each row equally. When a label is too long for its
+   share, the segments after it move onto another row instead of running into
+   it, and a label wider than the whole group breaks inside its segment. */
 .unitSystemOptions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
   padding: 0.2rem;
   background: var(--wm-color-surface-muted);
@@ -184,6 +187,10 @@
 
 .unitSystemOption {
   position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  max-width: 100%;
   margin: 0;
   cursor: pointer;
 }
@@ -196,14 +203,18 @@
 }
 
 .unitSystemOption span {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
   min-height: 2.5rem;
   padding: 0.45rem 0.65rem;
   border: 1px solid transparent;
   border-radius: calc(var(--wm-radius-md) - 0.2rem);
-  place-items: center;
   font-size: 0.85rem;
   font-weight: 800;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 
 .unitSystemOption input:checked + span {
