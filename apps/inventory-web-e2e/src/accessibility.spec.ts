@@ -184,6 +184,109 @@ for (const scheme of colorSchemes) {
 }
 
 /**
+ * The window sizes for the footer focus check: one where the fixed footer
+ * fits on one line, and one where it wraps to two.
+ */
+const FIXED_FOOTER_VIEWPORTS = [
+  { width: 1280, height: 720 },
+  { width: 800, height: 600 },
+];
+
+/**
+ * Waits for the images the reader can see to finish loading. A cover image
+ * with no set size moves the content under it when it loads. Images clipped
+ * out of view, such as lazy ones further along a card row, don't count.
+ */
+async function waitForVisibleImages(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Promise.all(
+          Array.from(
+            document.images,
+            (image) =>
+              new Promise<boolean>((resolve) => {
+                const observer = new IntersectionObserver((entries) => {
+                  observer.disconnect();
+                  resolve(
+                    entries.some((entry) => entry.isIntersecting) &&
+                      !image.complete
+                  );
+                });
+                observer.observe(image);
+              })
+          )
+        ).then((loading) => loading.filter(Boolean).length)
+      )
+    )
+    .toBe(0);
+}
+
+/**
+ * Presses Tab from the top of the page until focus reaches the footer.
+ *
+ * @returns Each focused element that the footer overlaps, and by how many
+ * pixels.
+ * @throws `Error` if focus doesn't reach the footer within 300 presses.
+ */
+async function focusStopsUnderFooter(page: Page): Promise<string[]> {
+  const covered: string[] = [];
+  for (let press = 0; press < 300; press++) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const footer = document.querySelector('footer');
+      const focused = document.activeElement;
+      if (!footer || !focused || footer.contains(focused)) {
+        return undefined;
+      }
+      if (focused === document.body) {
+        return { label: 'body', overlap: 0 };
+      }
+      const name =
+        focused.getAttribute('aria-label') ??
+        focused.textContent?.trim().replace(/\s+/g, ' ').slice(0, 40);
+      return {
+        label: `${focused.tagName.toLowerCase()} "${name}"`,
+        overlap:
+          focused.getBoundingClientRect().bottom -
+          footer.getBoundingClientRect().top,
+      };
+    });
+    if (!stop) {
+      return covered;
+    }
+    if (stop.overlap > 0.5) {
+      covered.push(`${stop.label}: ${Math.round(stop.overlap)}px`);
+    }
+  }
+  throw new Error('focus did not reach the footer within 300 Tab presses');
+}
+
+for (const route of appRoutes) {
+  test(`${route.name} page keeps keyboard focus clear of the fixed footer`, async ({
+    page,
+  }) => {
+    const path = await resolveRoutePath(page, route);
+    for (const viewport of FIXED_FOOTER_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await expectHeading(page, route.heading);
+      await waitForVisibleImages(page);
+      await expect(page.getByRole('contentinfo')).toHaveCSS(
+        'position',
+        'fixed'
+      );
+      expect
+        .soft(
+          await focusStopsUnderFooter(page),
+          `focus under the footer at ${viewport.width}×${viewport.height}`
+        )
+        .toEqual([]);
+    }
+  });
+}
+
+/**
  * A state a page reaches only after interaction, such as an open dialog, and
  * how to reach it from a fresh browser.
  */

@@ -63,6 +63,20 @@ dialogs share a `ModalDialog` component that does this, and
 [`dialogs.spec.ts`](../apps/inventory-web-e2e/src/dialogs.spec.ts) checks each
 one's keyboard path.
 
+In windows wider than 760 CSS pixels, the footer is fixed to the bottom of the
+window. It wraps to more lines in narrow windows, long languages and large
+text, so `AppShell` measures it. The page's `scroll-padding-block-end` and the
+main region's bottom padding follow its height, so a focused element scrolls
+clear of it (WCAG 2.4.11 Focus Not Obscured). The desktop meal plan, which
+locks the page's scroll and fills the window, stops at that padding too.
+Chromium doesn't scroll a newly
+focused element that already shows 32 pixels, so `AppShell` also scrolls a
+tall field, such as a recipe's instructions, out from under the footer. A test in
+[`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+presses Tab through every page at 1280 × 720, where the footer is one line,
+and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
+element.
+
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
 following links from the seeded starter catalog.
