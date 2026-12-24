@@ -801,6 +801,13 @@
   gap: var(--wm-space-3);
 }
 
+/* In narrow windows and long languages the actions wrap below the heading
+   instead of making the page scroll sideways (WCAG 1.4.10). */
+.headerActions,
+.sectionHeading {
+  flex-wrap: wrap;
+}
+
 .bookSection {
   margin-bottom: var(--wm-space-8);
 }

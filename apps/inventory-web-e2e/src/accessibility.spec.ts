@@ -104,6 +104,42 @@ async function scanFlavors(
   }
 }
 
+/**
+ * Measures whether the page scrolls sideways, which WCAG 1.4.10 forbids at
+ * 320 CSS pixels.
+ *
+ * @returns An empty list when the page fits, otherwise how far it scrolls and
+ * up to five of the innermost elements that stick out of the window.
+ */
+async function sidewaysScroll(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const html = document.documentElement;
+    const width = html.clientWidth;
+    if (html.scrollWidth <= width) return [];
+    const outside = [...document.body.querySelectorAll('*')].filter(
+      (element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && (rect.right > width + 1 || rect.left < -1);
+      }
+    );
+    const innermost = outside.filter(
+      (element) =>
+        !outside.some((other) => other !== element && element.contains(other))
+    );
+    return [
+      `the page scrolls sideways by ${html.scrollWidth - width}px`,
+      ...innermost.slice(0, 5).map((element) => {
+        const text = (element.textContent ?? '').trim().slice(0, 40);
+        return `<${element.localName}${
+          element.className && typeof element.className === 'string'
+            ? ` class="${element.className}"`
+            : ''
+        }>${text}`;
+      }),
+    ];
+  });
+}
+
 for (const route of appRoutes) {
   for (const scheme of colorSchemes) {
     test(`${route.name} page has no WCAG 2.2 AA violations in ${scheme} themes`, async ({
@@ -116,11 +152,13 @@ for (const route of appRoutes) {
     });
   }
 
-  test(`${route.name} page has no WCAG 2.2 AA violations at 320px wide`, async ({
+  test(`${route.name} page has no WCAG 2.2 AA violations and fits at 320px wide`, async ({
     page,
   }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await openRoute(page, route);
+    await page.waitForLoadState('networkidle');
+    expect.soft(await sidewaysScroll(page), 'sideways scroll').toEqual([]);
     expect(await scan(page)).toEqual([]);
   });
 
