@@ -108,6 +108,49 @@ for (const locale of locales) {
   }
 }
 
+// Icons that point along the reading direction mirror with it. The cookbook
+// sidebar's collapse and expand icons show a panel on the sidebar's side, with
+// an arrow toward it, so they flip where the sidebar moves to the right.
+for (const locale of locales) {
+  for (const narrow of [false, true]) {
+    test(`the cookbook sidebar's collapse and expand icons face it in ${locale}${narrow ? ' at 320px wide' : ''}`, async ({
+      page,
+    }) => {
+      if (narrow) await page.setViewportSize(NARROW_VIEWPORT);
+      await page.goto(
+        `recipes/recipe-starter-vegetable-fried-rice?lng=${locale}`
+      );
+      const rightToLeft = locale === 'en-Arab';
+      const mirrored = rightToLeft ? 'matrix(-1, 0, 0, 1, 0, 0)' : 'none';
+      const heading = page.getByRole('heading', { level: 1 }).first();
+      const sidebar = page.getByRole('main').locator('aside');
+      await expect(heading).toBeVisible();
+      await expect(sidebar).toBeVisible();
+      if (!narrow) {
+        // Beside the recipe, the sidebar is at its inline start.
+        const headingBox = await heading.boundingBox();
+        const sidebarBox = await sidebar.boundingBox();
+        if (!headingBox || !sidebarBox) {
+          throw new Error('The recipe heading or the sidebar has no box');
+        }
+        if (rightToLeft) {
+          expect(sidebarBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+        } else {
+          expect(sidebarBox.x + sidebarBox.width).toBeLessThan(headingBox.x);
+        }
+      }
+
+      const collapse = sidebar.getByRole('button');
+      await expect(collapse).toHaveCount(1);
+      await expect(collapse.locator('svg')).toHaveCSS('transform', mirrored);
+      await collapse.click();
+      const expand = sidebar.getByRole('button');
+      await expect(sidebar.getByRole('navigation')).toHaveCount(0);
+      await expect(expand.locator('svg')).toHaveCSS('transform', mirrored);
+    });
+  }
+}
+
 /** The page's metadata and the web manifest it links, as a browser reads them. */
 interface Metadata {
   /** The document title. */
