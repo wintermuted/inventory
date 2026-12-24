@@ -1071,6 +1071,80 @@ test('includes baseline recipes by default', async ({ page }) => {
   ).toBeVisible();
 });
 
+// WCAG 2.4.6: each recipe's Edit and Delete name the recipe, and their visible
+// text stays at the start of that name (WCAG 2.5.3).
+test('names the recipe in each My Recipes Edit link and Delete button', async ({
+  page,
+}) => {
+  await navigateToMyRecipes(page);
+  const panel = page.getByRole('tabpanel', { name: /All recipes/ });
+  const recipeCards = panel.locator('article');
+  await expect(recipeCards).toHaveCount(18);
+  const titles = await recipeCards
+    .getByRole('heading', { level: 3 })
+    .allTextContents();
+  expect(titles).toHaveLength(18);
+  const visibleText = (control: Locator) =>
+    control.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let text = '';
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        let hidden = false;
+        for (
+          let parent = node.parentElement;
+          parent && parent !== element.parentElement;
+          parent = parent.parentElement
+        ) {
+          if (
+            parent.getBoundingClientRect().width <= 1 &&
+            getComputedStyle(parent).overflow === 'hidden'
+          ) {
+            hidden = true;
+          }
+        }
+        text += hidden ? '' : (node.textContent ?? '');
+      }
+      return text.trim();
+    });
+  for (const [index, title] of titles.entries()) {
+    const card = recipeCards.nth(index);
+    const edit = card.getByRole('link', { name: `Edit ${title}`, exact: true });
+    const remove = card.getByRole('button', {
+      name: `Delete ${title}`,
+      exact: true,
+    });
+    await expect(edit).toBeVisible();
+    await expect(remove).toBeVisible();
+    expect(await visibleText(edit)).toBe('Edit');
+    expect(await visibleText(remove)).toBe('Delete');
+  }
+  await expect(
+    panel.getByRole('link', { name: 'Edit', exact: true })
+  ).toHaveCount(0);
+  await expect(
+    panel.getByRole('button', { name: 'Delete', exact: true })
+  ).toHaveCount(0);
+
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await panel
+    .getByRole('button', { name: 'Delete Roasted Garlic', exact: true })
+    .click();
+  await expect(
+    panel.getByRole('heading', { name: 'Roasted Garlic' })
+  ).toHaveCount(0);
+  await expect(recipeCards).toHaveCount(17);
+
+  await panel
+    .getByRole('link', { name: 'Edit Garlic Butter Rice', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Edit recipe', level: 1 })
+  ).toBeVisible();
+  await expect(page).toHaveTitle(
+    'Edit Garlic Butter Rice | Recipes | Inventory'
+  );
+});
+
 test('organizes cooking actions into a grouped list with a sidebar index', async ({
   page,
 }) => {

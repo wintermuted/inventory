@@ -3070,7 +3070,14 @@ export function RecipesPage({
                             to={`/recipes/${encodeURIComponent(recipe.id)}/edit`}
                           >
                             <Pencil aria-hidden="true" size={16} />{' '}
-                            {t('recipes.common.edit')}
+                            <Trans
+                              i18nKey="recipes.list.editRecipe"
+                              values={{ title: recipe.title }}
+                              components={{
+                                hidden: <span className="sr-only" />,
+                                title: <span translate="no" />,
+                              }}
+                            />
                           </Link>
                           <button
                             className="btn btn-sm btn-secondary-neutral"
@@ -3088,7 +3095,14 @@ export function RecipesPage({
                             }}
                           >
                             <Trash2 aria-hidden="true" size={16} />{' '}
-                            {t('recipes.common.delete')}
+                            <Trans
+                              i18nKey="recipes.list.deleteRecipe"
+                              values={{ title: recipe.title }}
+                              components={{
+                                hidden: <span className="sr-only" />,
+                                title: <span translate="no" />,
+                              }}
+                            />
                           </button>
                         </div>
                       }
