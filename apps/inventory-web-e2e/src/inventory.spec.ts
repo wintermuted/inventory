@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test('preserves preview fallback and breadcrumb navigation through canonical UI', async ({
   page,
@@ -1356,6 +1356,58 @@ test('omits the kitchen leftovers summary from discovery', async ({ page }) => {
     page.getByRole('link', { name: /\d+ leftovers stored/ })
   ).toHaveCount(0);
 });
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 1280, height: 720 },
+]) {
+  test(`shows each discovery card whole as Tab reaches it at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/discovery');
+    const recipeCards = page
+      .getByRole('region', { name: 'Recipes outside your library' })
+      .getByRole('article');
+    const ingredientCards = page
+      .getByRole('region', { name: 'Ingredients outside your kitchen' })
+      .getByRole('article');
+    await expect(recipeCards.first()).toBeVisible();
+    // Allows a pixel of rounding at each edge of the row and the window.
+    const cutOffEdges = (card: Locator) =>
+      card.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const row = element.closest('[role="region"]')?.getBoundingClientRect();
+        return [
+          bounds.left < Math.max(0, row?.left ?? 0) - 1 && 'start',
+          bounds.right > Math.min(innerWidth, row?.right ?? innerWidth) + 1 &&
+            'end',
+          bounds.top < -1 && 'top',
+          bounds.bottom > innerHeight + 1 && 'bottom',
+        ].filter(Boolean);
+      });
+
+    // Reach the first card from the keyboard, then Tab through both rows.
+    await recipeCards.first().getByRole('link').focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    for (const cards of [recipeCards, ingredientCards]) {
+      const cardCount = await cards.count();
+      expect(cardCount).toBeGreaterThan(4);
+      for (let index = 0; index < cardCount; index += 1) {
+        const card = cards.nth(index);
+        for (const control of [
+          card.getByRole('link'),
+          card.getByRole('button', { name: 'Add' }),
+        ]) {
+          await expect(control).toBeFocused();
+          expect(await cutOffEdges(card), `card ${index + 1}`).toEqual([]);
+          await page.keyboard.press('Tab');
+        }
+      }
+    }
+  });
+}
 
 test('plans recipes and leftovers for the week and builds a shopping list', async ({
   page,
