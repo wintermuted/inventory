@@ -57,6 +57,57 @@ for (const locale of locales) {
   });
 }
 
+// The layout mirrors in right to left. A CSS target that rewrites logical
+// properties, such as inset-inline-end, as physical ones keyed on a list of
+// right-to-left languages leaves en-Arab, which isn't in the list, unmirrored.
+for (const locale of locales) {
+  for (const narrow of [false, true]) {
+    test(`an ingredient card's actions sit at its inline end in ${locale}${narrow ? ' at 320px wide' : ''}`, async ({
+      page,
+    }) => {
+      if (narrow) await page.setViewportSize(NARROW_VIEWPORT);
+      await page.goto(`ingredients?lng=${locale}`);
+      const rightToLeft = locale === 'en-Arab';
+      await expect(page.locator('html')).toHaveAttribute(
+        'dir',
+        rightToLeft ? 'rtl' : 'ltr'
+      );
+      const card = page
+        .getByRole('main')
+        .getByRole('article')
+        .filter({
+          has: page.getByRole('link', { name: 'Butter', exact: true }),
+        });
+      await expect(card).toBeVisible();
+      const cardBox = await card.boundingBox();
+      if (!cardBox) {
+        throw new Error('The Butter card has no box');
+      }
+      const middle = cardBox.x + cardBox.width / 2;
+      // Its buttons are named for it, such as "Edit image for Butter", or its
+      // quantity badge at 320px.
+      const actions = card.getByRole('button', { name: /Butter/ });
+      let shown = 0;
+      for (const action of await actions.all()) {
+        const box = await action.boundingBox();
+        if (!box || !(await action.isVisible())) continue;
+        shown += 1;
+        if (rightToLeft) {
+          expect(
+            box.x + box.width,
+            'action ends left of the middle'
+          ).toBeLessThan(middle);
+        } else {
+          expect(box.x, 'action starts right of the middle').toBeGreaterThan(
+            middle
+          );
+        }
+      }
+      expect(shown, 'visible actions').toBeGreaterThan(0);
+    });
+  }
+}
+
 /** The page's metadata and the web manifest it links, as a browser reads them. */
 interface Metadata {
   /** The document title. */
