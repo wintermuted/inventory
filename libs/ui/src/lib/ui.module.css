@@ -650,6 +650,23 @@
     display: none;
   }
 
+  /* An action group too wide to sit beside the title, such as labelled
+     buttons in a long language, moves to its own line instead of making the
+     page scroll sideways (WCAG 1.4.10). The title is sized from its longest
+     word, so a single icon action stays beside it. */
+  .pageHeader:global(.wm-page-header) {
+    flex-wrap: wrap;
+  }
+
+  .pageHeader:global(.wm-page-header) > div:first-child {
+    flex: 1 1 0;
+  }
+
+  .pageHeader .pageHeaderAction {
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
   .pageHeaderAction :global(.wm-mobile-icon-action) {
     width: 2.75rem;
     height: 2.75rem;

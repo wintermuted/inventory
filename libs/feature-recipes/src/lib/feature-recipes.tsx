@@ -3461,6 +3461,10 @@ export function RecipeBookDetailPage({
             })),
           },
         ];
+  const removeLabel =
+    book.source === 'library'
+      ? t('recipes.bookDetail.removeFromCollection')
+      : t('recipes.bookDetail.deleteBook');
   return (
     <>
       <Breadcrumbs
@@ -3483,7 +3487,8 @@ export function RecipeBookDetailPage({
         action={
           <div className={styles.headerActions}>
             <button
-              className="btn btn-sm btn-secondary-neutral"
+              aria-label={t('recipes.bookDetail.editCookbook')}
+              className="btn btn-sm btn-secondary-neutral wm-mobile-icon-action"
               type="button"
               onClick={() => {
                 setDraft(recipeBookDraftFor(book));
@@ -3491,10 +3496,13 @@ export function RecipeBookDetailPage({
               }}
             >
               <Pencil aria-hidden="true" size={18} />
-              {t('recipes.bookDetail.editCookbook')}
+              <span className="wm-mobile-action-label">
+                {t('recipes.bookDetail.editCookbook')}
+              </span>
             </button>
             <button
-              className="btn btn-sm btn-secondary-neutral"
+              aria-label={removeLabel}
+              className="btn btn-sm btn-secondary-neutral wm-mobile-icon-action"
               type="button"
               onClick={() => {
                 const confirmation =
@@ -3511,9 +3519,7 @@ export function RecipeBookDetailPage({
               }}
             >
               <Trash2 aria-hidden="true" size={18} />
-              {book.source === 'library'
-                ? t('recipes.bookDetail.removeFromCollection')
-                : t('recipes.bookDetail.deleteBook')}
+              <span className="wm-mobile-action-label">{removeLabel}</span>
             </button>
           </div>
         }

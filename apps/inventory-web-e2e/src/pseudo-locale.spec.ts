@@ -4,23 +4,34 @@ import { appRoutes, resolveRoutePath } from './routes';
 
 // Both pseudo-locales, which non-production builds generate from the English
 // catalog. Each page must show only pseudo-localized text outside
-// translate="no" user data, set <html lang> and dir, and not scroll sideways.
+// translate="no" user data, set <html lang> and dir, and not scroll sideways,
+// in a desktop window and at 320 CSS pixels wide (WCAG 1.4.10), where longer
+// text has the least room.
 const locales: PseudoLocale[] = ['en-XA', 'en-Arab'];
+
+/** The narrowest supported viewport: WCAG 1.4.10 reflow at 320 CSS pixels. */
+const NARROW_VIEWPORT = { width: 320, height: 568 };
 
 for (const route of appRoutes) {
   for (const locale of locales) {
-    test(`${route.name} page is fully localized and fits in ${locale}`, async ({
-      page,
-    }) => {
-      const path = await resolveRoutePath(page, route);
-      await expectPseudoLocalized(page, path, {
-        locale,
-        ready: async (readyPage) => {
-          await readyPage.getByRole('heading', { level: 1 }).first().waitFor();
-          await readyPage.waitForLoadState('networkidle');
-        },
+    for (const narrow of [false, true]) {
+      test(`${route.name} page is fully localized and fits in ${locale}${narrow ? ' at 320px wide' : ''}`, async ({
+        page,
+      }) => {
+        if (narrow) await page.setViewportSize(NARROW_VIEWPORT);
+        const path = await resolveRoutePath(page, route);
+        await expectPseudoLocalized(page, path, {
+          locale,
+          ready: async (readyPage) => {
+            await readyPage
+              .getByRole('heading', { level: 1 })
+              .first()
+              .waitFor();
+            await readyPage.waitForLoadState('networkidle');
+          },
+        });
       });
-    });
+    }
   }
 }
 
