@@ -752,6 +752,11 @@ interface InteractiveState {
    * search field's form. The box defaults to the control.
    */
   focused?: (page: Page) => { control: Locator; box?: Locator };
+  /**
+   * The control the state hovers with the pointer, when the state is about a
+   * hover style. The pointer stays on it while every flavor is scanned.
+   */
+  hovered?: (page: Page) => Locator;
 }
 
 /** The least contrast a focus indicator needs against what it covers, WCAG 1.4.11. */
@@ -1434,6 +1439,25 @@ const interactiveStates: InteractiveState[] = [
       control: page.getByRole('button', { name: 'Add ingredient' }),
     }),
   },
+  {
+    name: 'hovered shopping suggestion Add button',
+    open: (page) => openPage(page, 'meal-plan/shopping-list', 'Shopping list'),
+    hovered: (page) =>
+      page.getByRole('button', { name: 'Add Butter to shopping list' }),
+  },
+  {
+    name: 'hovered meal time label',
+    open: openMealPlan,
+    hovered: (page) =>
+      page
+        .getByRole('region', { name: 'Seven day meal calendar' })
+        .getByRole('button', { name: /^Collapse Lunch .+ swim lane$/ }),
+  },
+  {
+    name: 'hovered Primary button',
+    open: (page) => openPage(page, 'settings', 'Settings'),
+    hovered: (page) => page.getByRole('button', { name: 'Connect and sync' }),
+  },
 ];
 
 for (const state of interactiveStates) {
@@ -1460,6 +1484,7 @@ for (const state of interactiveStates) {
           )
           .toEqual([]);
       }
+      await state.hovered?.(page).hover();
       for (const flavor of flavors) {
         // A modal dialog makes the footer's flavor buttons inert, and the app
         // applies a flavor only as this attribute, so set it directly.

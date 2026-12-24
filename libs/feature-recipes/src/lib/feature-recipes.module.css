@@ -1498,6 +1498,12 @@
   font-size: 0.72rem;
 }
 
+/* The muted time falls below 4.5:1 on the hover fill, so it takes the full
+   text color while hovered. */
+.mealLaneLabel button:hover small {
+  color: var(--wm-color-text);
+}
+
 .mealPlanCandidates {
   z-index: 2;
   display: grid;
@@ -2552,7 +2558,7 @@
 }
 
 .shoppingSuggestions > div p,
-.shoppingSuggestions li span {
+.shoppingSuggestions li > div > span {
   color: var(--wm-color-text-muted);
 }
 
@@ -2578,7 +2584,7 @@
   font-weight: 800;
 }
 
-.shoppingSuggestions li span {
+.shoppingSuggestions li > div > span {
   font-size: 0.8rem;
 }
 
