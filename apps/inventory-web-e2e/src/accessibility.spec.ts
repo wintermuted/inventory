@@ -58,19 +58,21 @@ async function useFlavor(
   await expect(page.locator('html')).toHaveAttribute('data-flavor', flavor.id);
 }
 
-/** Waits for finite animations and transitions, such as theme color fades. */
+/**
+ * Jumps finite animations and transitions, such as theme color fades, to their
+ * end, so the checks that follow see the final colors.
+ *
+ * Waiting for them to finish instead hung until the test timed out on CI's
+ * meal plan pages, where an animation sometimes never finishes.
+ */
 async function settleAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.effect?.getComputedTiming().endTime !== Infinity
-        )
-        .map((animation) => animation.finished.catch(() => undefined))
-    )
-  );
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) {
+        animation.finish();
+      }
+    }
+  });
 }
 
 /**
@@ -92,7 +94,187 @@ async function scan(page: Page) {
   }));
 }
 
-/** Scans the current page once per flavor of `scheme`. */
+/** The least contrast a field's boundary needs against what's around it, WCAG 1.4.11. */
+const FIELD_BOUNDARY_CONTRAST = 3;
+
+/**
+ * Returns each visible, enabled field whose boundary contrasts with the color
+ * around it by less than {@link FIELD_BOUNDARY_CONTRAST}, such as
+ * `select "Sort by": border #e5e5e5 on #ffffff, 1.26:1`.
+ *
+ * A field's boundary is its border or its fill, whichever contrasts more. A
+ * borderless, transparent input inside a small styled wrapper, such as a
+ * search form or tag input, is drawn by the wrapper, so the wrapper is
+ * measured instead.
+ */
+async function faintFieldBoundaries(page: Page): Promise<string[]> {
+  await settleAnimations(page);
+  return page.evaluate((minimum) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ink = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ink) {
+      throw new Error('No 2D canvas context');
+    }
+    type Rgba = { r: number; g: number; b: number; a: number };
+    // A canvas resolves any CSS color, including color-mix(), to sRGB.
+    const parse = (value: string): Rgba => {
+      ink.clearRect(0, 0, 1, 1);
+      ink.fillStyle = 'rgba(0, 0, 0, 0)';
+      ink.fillStyle = value;
+      ink.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ink.getImageData(0, 0, 1, 1).data;
+      return { r, g, b, a: a / 255 };
+    };
+    const over = (top: Rgba, bottom: Rgba): Rgba => ({
+      r: top.r * top.a + bottom.r * (1 - top.a),
+      g: top.g * top.a + bottom.g * (1 - top.a),
+      b: top.b * top.a + bottom.b * (1 - top.a),
+      a: 1,
+    });
+    const linear = (value: number) => {
+      const channel = value / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ({ r, g, b }: Rgba) =>
+      0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    const contrast = (first: Rgba, second: Rgba) => {
+      const [lighter, darker] = [luminance(first), luminance(second)].sort(
+        (a, b) => b - a
+      );
+      return (lighter + 0.05) / (darker + 0.05);
+    };
+    const hex = ({ r, g, b }: Rgba) =>
+      `#${[r, g, b]
+        .map((value) => Math.round(value).toString(16).padStart(2, '0'))
+        .join('')}`;
+    // The color painted behind `element`: its ancestors' backgrounds, stacked.
+    const behind = (element: Element): Rgba => {
+      const layers: Rgba[] = [];
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color.a > 0) {
+          layers.push(color);
+        }
+        if (color.a >= 1) {
+          break;
+        }
+      }
+      let color: Rgba =
+        layers.at(-1)?.a === 1
+          ? (layers.pop() as Rgba)
+          : { r: 255, g: 255, b: 255, a: 1 };
+      for (let index = layers.length - 1; index >= 0; index -= 1) {
+        color = over(layers[index], color);
+      }
+      return color;
+    };
+    // The border side or fill that contrasts most with what's around `node`.
+    const boundary = (node: Element) => {
+      const style = getComputedStyle(node);
+      const around = behind(node);
+      const fill = over(parse(style.backgroundColor), around);
+      let best = { part: 'fill', color: fill, ratio: contrast(fill, around) };
+      for (const [width, lineStyle, borderColor] of [
+        ['borderTopWidth', 'borderTopStyle', 'borderTopColor'],
+        ['borderRightWidth', 'borderRightStyle', 'borderRightColor'],
+        ['borderBottomWidth', 'borderBottomStyle', 'borderBottomColor'],
+        ['borderLeftWidth', 'borderLeftStyle', 'borderLeftColor'],
+      ] as const) {
+        if (
+          parseFloat(style[width]) >= 1 &&
+          !['none', 'hidden'].includes(style[lineStyle])
+        ) {
+          const color = over(parse(style[borderColor]), around);
+          const ratio = contrast(color, around);
+          if (ratio > best.ratio) {
+            best = { part: 'border', color, ratio };
+          }
+        }
+      }
+      return { ...best, around };
+    };
+    const fields = document.querySelectorAll<HTMLElement>(
+      [
+        'input:not([type])',
+        ...[
+          'text',
+          'search',
+          'email',
+          'url',
+          'tel',
+          'password',
+          'number',
+          'date',
+          'time',
+          'datetime-local',
+        ].map((type) => `input[type=${type}]`),
+        'textarea',
+        'select',
+      ].join(', ')
+    );
+    const faint: string[] = [];
+    for (const field of Array.from(fields)) {
+      if (
+        (field as HTMLInputElement).disabled ||
+        !field.checkVisibility({
+          checkOpacity: true,
+          visibilityProperty: true,
+        }) ||
+        !Array.from(field.getClientRects()).some(
+          (rect) => rect.width > 0 && rect.height > 0
+        )
+      ) {
+        continue;
+      }
+      let measured = boundary(field);
+      if (measured.ratio < 1.05) {
+        const box = field.getBoundingClientRect();
+        for (
+          let node = field.parentElement, depth = 0;
+          node &&
+          depth < 6 &&
+          !node.matches('fieldset, section, article, main, body');
+          node = node.parentElement, depth += 1
+        ) {
+          if (
+            node.getBoundingClientRect().height > Math.max(box.height * 3, 96)
+          ) {
+            break;
+          }
+          const wrapper = boundary(node);
+          if (wrapper.ratio >= 1.05) {
+            measured = wrapper;
+            break;
+          }
+        }
+      }
+      if (measured.ratio < minimum) {
+        const name = (
+          field.getAttribute('aria-label') ??
+          (field as HTMLInputElement).labels?.[0]?.textContent ??
+          field.getAttribute('placeholder') ??
+          ''
+        )
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 40);
+        faint.push(
+          `${field.tagName.toLowerCase()} "${name}": ${measured.part} ${hex(measured.color)} on ${hex(measured.around)}, ${measured.ratio.toFixed(2)}:1`
+        );
+      }
+    }
+    return [...new Set(faint)];
+  }, FIELD_BOUNDARY_CONTRAST);
+}
+
+/**
+ * Scans the current page, and checks its field boundaries, once per flavor of
+ * `scheme`.
+ */
 async function scanFlavors(
   page: Page,
   scheme: (typeof colorSchemes)[number]
@@ -101,6 +283,14 @@ async function scanFlavors(
   for (const flavor of flavors) {
     await useFlavor(page, flavor);
     expect.soft(await scan(page), `${scheme} ${flavor.id} theme`).toEqual([]);
+    // axe doesn't measure non-text contrast, so field boundaries are checked
+    // separately (WCAG 1.4.11).
+    expect
+      .soft(
+        await faintFieldBoundaries(page),
+        `${scheme} ${flavor.id} field boundaries below ${FIELD_BOUNDARY_CONTRAST}:1`
+      )
+      .toEqual([]);
   }
 }
 
@@ -1055,6 +1245,12 @@ for (const state of interactiveStates) {
         }, flavor.id);
         expect
           .soft(await scan(page), `${scheme} ${flavor.id} theme`)
+          .toEqual([]);
+        expect
+          .soft(
+            await faintFieldBoundaries(page),
+            `${scheme} ${flavor.id} field boundaries below ${FIELD_BOUNDARY_CONTRAST}:1`
+          )
           .toEqual([]);
         if (focus) {
           const { screenshot, changed, perimeter } =
