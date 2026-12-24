@@ -59,7 +59,9 @@ means adding a catalog; choosing which languages to ship is a product decision.
   target starts at Safari 14.1 so that Lightning CSS keeps them; for older
   targets it rewrites them as physical properties keyed on a fixed list of
   right-to-left languages, which leaves out `en-Arab`
-  ([`vite.config.ts`](../apps/inventory-web/vite.config.ts)). Chevrons mirror with
+  ([`vite.config.ts`](../apps/inventory-web/vite.config.ts)). Icons that point
+  along the reading direction, the chevrons and the cookbook sidebar's collapse
+  and expand icons, mirror with
   `[dir='rtl']` in [`styles.css`](../apps/inventory-web/src/styles.css). Arrow keys in tab lists move in
   reading order with `inlineArrowStep`, so ArrowLeft moves forward right to
   left. `libs/domain` sorts with a `TextComparer` the caller passes in; it has
@@ -146,7 +148,9 @@ key, and that the app switches the tags and the manifest link.
 
 The spec also checks that the layout mirrors: in both pseudo-locales, in a
 desktop window and at 320 CSS pixels wide, an ingredient card's buttons must
-sit on its inline-end half, the right in `en-XA` and the left in `en-Arab`.
+sit on its inline-end half, the right in `en-XA` and the left in `en-Arab`, and
+the cookbook sidebar's collapse and expand icons, which point toward the
+sidebar, must be flipped in `en-Arab` and not in `en-XA`.
 
 The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that
