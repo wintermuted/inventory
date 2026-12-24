@@ -228,6 +228,19 @@ textarea {
   outline-offset: 2px;
 }
 
+/*
+ * ui-theme 1.0.4 lightens a hovered primary button by mixing its fill with
+ * white, which drops the accent text below 4.5:1 in dark themes. Mix it with
+ * the page background instead, as wintermuted-ui main does.
+ */
+.btn-primary:hover {
+  background: color-mix(
+    in srgb,
+    var(--wm-color-accent-soft) 68%,
+    var(--wm-color-bg)
+  );
+}
+
 .wm-card,
 .wm-stat-card {
   padding: 0.9rem;

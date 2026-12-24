@@ -54,6 +54,14 @@ so the app's `styles.css` gives checkboxes, radio buttons, selects and `.btn`
 a 2-pixel accent outline on `:focus-visible`. The tab strips that scroll
 sideways pad their edges so they don't clip it.
 
+Three interactive states hover a control and keep the pointer on it while
+every theme is scanned, so axe checks the text on its hover fill (WCAG 1.4.3):
+a shopping suggestion's Add button, a meal time's label on the meal plan, and
+the Primary Connect and sync button in Settings. ui-theme 1.0.4 lightens a
+hovered Primary button by mixing its fill with white, which leaves the accent
+text below 4.5:1 in every dark theme, so the app's `styles.css` mixes it with
+the page background instead, as wintermuted-ui main does.
+
 The page tabs on My Recipes and Cookbooks, the meal plan sidebar tabs and the
 add ingredient tabs follow the WAI-ARIA tabs pattern with automatic
 activation. Only the selected tab is in the Tab order. Left and Right move to
