@@ -271,9 +271,154 @@ async function faintFieldBoundaries(page: Page): Promise<string[]> {
   }, FIELD_BOUNDARY_CONTRAST);
 }
 
+/** The least contrast small text needs against what's behind it, WCAG 1.4.3. */
+const TEXT_CONTRAST = 4.5;
+
 /**
- * Scans the current page, and checks its field boundaries, once per flavor of
- * `scheme`.
+ * Returns each "No preview image" placeholder in the window whose text
+ * contrasts by less than {@link TEXT_CONTRAST} with some pixel behind it, such
+ * as `"No preview image": #6e6e6e on #e7e7e7, 4.12:1`.
+ *
+ * The placeholder's text sits on a gradient, which axe can't measure, so it
+ * only lists it for review. This screenshots the window with the text hidden
+ * and compares the text color with every pixel behind it. Placeholders partly
+ * outside the window or under another element, such as the fixed footer, are
+ * skipped. When none is in the window, the page scrolls to the first one.
+ */
+async function faintPlaceholderText(page: Page): Promise<string[]> {
+  await settleAnimations(page);
+  const texts = page.getByText('No preview image', { exact: true });
+  const shown = await texts.evaluateAll((elements) => {
+    const inWindow = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      if (
+        box.width === 0 ||
+        box.top < 0 ||
+        box.left < 0 ||
+        box.bottom > window.innerHeight ||
+        box.right > window.innerWidth
+      ) {
+        return false;
+      }
+      return [
+        [box.left + 1, box.top + 1],
+        [box.right - 1, box.top + 1],
+        [box.left + 1, box.bottom - 1],
+        [box.right - 1, box.bottom - 1],
+      ].every(([x, y]) => element.contains(document.elementFromPoint(x, y)));
+    };
+    let visible = elements.filter(inWindow);
+    const first = elements.find(
+      (element) => element.getBoundingClientRect().width > 0
+    );
+    if (visible.length === 0 && first) {
+      first.scrollIntoView({ block: 'center', behavior: 'instant' });
+      visible = elements.filter(inWindow);
+    }
+    for (const element of visible) {
+      (element as HTMLElement).style.visibility = 'hidden';
+      element.setAttribute('data-contrast-hidden', '');
+    }
+    return visible.map((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        color: getComputedStyle(element).color,
+        x: Math.ceil(box.left),
+        y: Math.ceil(box.top),
+        right: Math.floor(box.right),
+        bottom: Math.floor(box.bottom),
+      };
+    });
+  });
+  if (shown.length === 0) {
+    return [];
+  }
+  const screenshot = await page.screenshot({
+    animations: 'disabled',
+    scale: 'css',
+  });
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll<HTMLElement>(
+      '[data-contrast-hidden]'
+    )) {
+      element.style.removeProperty('visibility');
+      element.removeAttribute('data-contrast-hidden');
+    }
+  });
+  return page.evaluate(
+    async ([png, boxes, minimum]) => {
+      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(
+        new Blob([bytes], { type: 'image/png' })
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) {
+        throw new Error('No 2D canvas context');
+      }
+      context.drawImage(bitmap, 0, 0);
+      const pixels = context.getImageData(
+        0,
+        0,
+        bitmap.width,
+        bitmap.height
+      ).data;
+      // A canvas resolves any CSS color, including color-mix(), to sRGB.
+      context.clearRect(0, 0, 1, 1);
+      const parse = (value: string) => {
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        context.clearRect(0, 0, 1, 1);
+        return [r, g, b];
+      };
+      const linear = (value: number) => {
+        const channel = value / 255;
+        return channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4;
+      };
+      const luminance = ([r, g, b]: number[]) =>
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      const hex = (rgb: number[]) =>
+        `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+      const faint: string[] = [];
+      for (const box of boxes) {
+        const text = parse(box.color);
+        const textLuminance = luminance(text);
+        let lowest = { ratio: Infinity, behind: [0, 0, 0] };
+        for (let y = box.y; y < box.bottom; y += 1) {
+          for (let x = box.x; x < box.right; x += 1) {
+            const index = (y * bitmap.width + x) * 4;
+            const behind = [
+              pixels[index],
+              pixels[index + 1],
+              pixels[index + 2],
+            ];
+            const [lighter, darker] = [textLuminance, luminance(behind)].sort(
+              (a, b) => b - a
+            );
+            const ratio = (lighter + 0.05) / (darker + 0.05);
+            if (ratio < lowest.ratio) {
+              lowest = { ratio, behind };
+            }
+          }
+        }
+        if (lowest.ratio < minimum) {
+          faint.push(
+            `"No preview image": ${hex(text)} on ${hex(lowest.behind)}, ${lowest.ratio.toFixed(2)}:1`
+          );
+        }
+      }
+      return [...new Set(faint)];
+    },
+    [screenshot.toString('base64'), shown, TEXT_CONTRAST] as const
+  );
+}
+
+/**
+ * Scans the current page, and checks its field boundaries and placeholder
+ * text, once per flavor of `scheme`.
  */
 async function scanFlavors(
   page: Page,
@@ -289,6 +434,12 @@ async function scanFlavors(
       .soft(
         await faintFieldBoundaries(page),
         `${scheme} ${flavor.id} field boundaries below ${FIELD_BOUNDARY_CONTRAST}:1`
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        await faintPlaceholderText(page),
+        `${scheme} ${flavor.id} placeholder text below ${TEXT_CONTRAST}:1`
       )
       .toEqual([]);
   }
