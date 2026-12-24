@@ -1625,6 +1625,12 @@
   gap: 0.5rem;
 }
 
+/* The row labels name each lane in the week grid, so the lane shows its own
+   meal time only when the week is a list of days. */
+.mealLaneName {
+  display: none;
+}
+
 .mealDayEmpty,
 .shoppingList p {
   color: var(--wm-color-text-muted);
@@ -2751,6 +2757,84 @@
   .recipeTabs button {
     flex: 0 1 auto;
     min-height: 2.75rem;
+  }
+
+  /* Seven 20rem days don't fit a phone, so the week becomes a list of days,
+     each with its meal times stacked, and the page scrolls only downwards. */
+  .mealPlanMain {
+    overflow: visible;
+  }
+
+  .mealCalendar {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding-bottom: 0;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .mealLaneLabels {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    background: transparent;
+  }
+
+  .mealLaneLabelSpacer {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .mealLaneLabel button {
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .mealLaneLabel button > span {
+    flex-flow: row wrap;
+    align-items: baseline;
+    column-gap: 0.35rem;
+  }
+
+  .mealLaneLabel button > svg {
+    margin-top: 0;
+  }
+
+  .mealCalendar .mealDay {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .mealLane {
+    min-height: 0;
+  }
+
+  .mealLaneHeading {
+    justify-content: space-between;
+  }
+
+  .mealLaneName {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+
+  .mealLaneName strong {
+    font-size: 0.82rem;
+  }
+
+  .mealLaneName small {
+    color: var(--wm-color-text-muted);
+    font-size: 0.72rem;
   }
 }
 

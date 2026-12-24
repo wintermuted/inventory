@@ -1782,6 +1782,19 @@ export function MealPlanPage({
     [rangeStart]
   );
   const visibleDateKeys = useMemo(() => new Set(days.map(dateKey)), [days]);
+  const mealHours = useMemo(
+    () =>
+      new Map(
+        mealTimes.map((mealTime) => [
+          mealTime,
+          formatters.formatDate(
+            new Date(2026, 0, 1, mealTimeHours[mealTime]),
+            mealHourFormat
+          ),
+        ])
+      ),
+    [formatters]
+  );
   const visibleEntries = useMemo(
     () => entries.filter((entry) => visibleDateKeys.has(entry.date)),
     [entries, visibleDateKeys]
@@ -2625,10 +2638,7 @@ export function MealPlanPage({
               </div>
               {mealTimes.map((mealTime) => {
                 const isExpanded = !collapsedMealTimes.has(mealTime);
-                const mealHour = formatters.formatDate(
-                  new Date(2026, 0, 1, mealTimeHours[mealTime]),
-                  mealHourFormat
-                );
+                const mealHour = mealHours.get(mealTime);
                 return (
                   <div className={styles.mealLaneLabel} key={mealTime}>
                     <button
@@ -2808,6 +2818,10 @@ export function MealPlanPage({
                         }}
                       >
                         <div className={styles.mealLaneHeading}>
+                          <span className={styles.mealLaneName}>
+                            <strong>{t(`mealTimes.${mealTime}`)}</strong>{' '}
+                            <small>{mealHours.get(mealTime)}</small>
+                          </span>
                           <span className="wm-badge">{laneEntries.length}</span>
                         </div>
                         {isExpanded ? (
