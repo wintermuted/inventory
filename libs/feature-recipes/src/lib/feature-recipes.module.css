@@ -180,14 +180,15 @@
   color: var(--wm-color-danger);
 }
 
+/* A row of cards that scrolls sideways doesn't fit a phone or a zoomed-in
+   window, so the cards wrap into columns there instead. */
 @media (max-width: 44rem) {
   .discoveryScroller {
-    grid-auto-columns: minmax(14rem, 82vw);
-    scrollbar-width: none;
-  }
-
-  .discoveryScroller::-webkit-scrollbar {
-    display: none;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    padding-bottom: 0.125rem;
+    overflow-x: visible;
+    scroll-snap-type: none;
   }
 }
 

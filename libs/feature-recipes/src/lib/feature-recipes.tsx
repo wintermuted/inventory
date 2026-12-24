@@ -58,6 +58,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  FocusEvent,
   FormEvent,
   KeyboardEvent,
   type ReactNode,
@@ -1249,6 +1250,33 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
   );
 }
 
+/**
+ * Scrolls the discovery card that holds a keyboard-focused element fully into
+ * view, because Chromium leaves a focused element where it is while part of it
+ * shows, even when most of the card is past the edge of its row.
+ *
+ * A card cut off by its row is aligned to the row's start, which is where the
+ * row snaps; the nearest edge would snap straight back. Pointer focus is left
+ * alone, so a click lands where it was aimed.
+ */
+function scrollFocusedCardIntoView(event: FocusEvent<HTMLElement>) {
+  const target = event.target;
+  const card =
+    target instanceof HTMLElement && target.matches(':focus-visible')
+      ? target.closest('article')
+      : null;
+  if (!card) {
+    return;
+  }
+  const row = event.currentTarget.getBoundingClientRect();
+  const bounds = card.getBoundingClientRect();
+  const cutOff = bounds.left < row.left - 1 || bounds.right > row.right + 1;
+  card.scrollIntoView({
+    block: 'nearest',
+    inline: cutOff ? 'start' : 'nearest',
+  });
+}
+
 /** Props for {@link DiscoveryPage}. */
 interface DiscoveryPageProps extends Pick<
   RecipesPageProps,
@@ -1369,6 +1397,7 @@ export function DiscoveryPage({
             aria-label={t('recipes.discovery.recipesLabel')}
             className={styles.discoveryScroller}
             role="region"
+            onFocus={scrollFocusedCardIntoView}
           >
             {discoveryRecipes.map((recipe) => (
               <RecipeCard
@@ -1414,6 +1443,7 @@ export function DiscoveryPage({
             aria-label={t('recipes.discovery.ingredientsLabel')}
             className={styles.discoveryScroller}
             role="region"
+            onFocus={scrollFocusedCardIntoView}
           >
             {discoveryIngredients.map((ingredient) => (
               <article
