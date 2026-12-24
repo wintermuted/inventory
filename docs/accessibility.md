@@ -113,6 +113,13 @@ presses Tab through every page at 1280 × 720, where the footer is one line,
 and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
 element.
 
+The footer's flavor buttons mark the selected flavor with a check mark and a
+bold label, not only with color (WCAG 1.4.1 Use of Color). The check stays in
+narrow windows, where the labels are hidden. A test in
+[`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+checks, in all 10 themes at 1280 and 320 CSS pixels, that only the selected
+flavor shows the check and that the check contrasts 3:1 with its button.
+
 In windows 760 CSS pixels wide or narrower, the meal plan shows the week as a
 list of days, each with its breakfast, lunch and dinner stacked and named,
 instead of seven columns that scroll sideways (WCAG 1.4.10 Reflow). Tests in

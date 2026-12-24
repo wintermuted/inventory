@@ -382,10 +382,17 @@
   justify-content: flex-end;
 }
 
+/* The check mark and weight mark the selected flavor without relying on color
+   (WCAG 1.4.1); the check stays when narrow screens hide the label. */
 .flavorButtonActive {
   color: var(--wm-color-accent);
   background: var(--wm-color-accent-soft);
   border-color: var(--wm-color-accent-border);
+  font-weight: 700;
+}
+
+.flavorCheck {
+  flex: none;
 }
 
 .flavorSwatch {
