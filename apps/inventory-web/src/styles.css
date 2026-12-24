@@ -285,7 +285,9 @@ textarea {
 
 /* Icons that point along the reading direction mirror in right-to-left layouts. */
 [dir='rtl'] .lucide-chevron-left,
-[dir='rtl'] .lucide-chevron-right {
+[dir='rtl'] .lucide-chevron-right,
+[dir='rtl'] .lucide-panel-left-close,
+[dir='rtl'] .lucide-panel-left-open {
   transform: scaleX(-1);
 }
 
