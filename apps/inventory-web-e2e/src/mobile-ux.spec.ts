@@ -195,71 +195,58 @@ test.describe('mobile recipe sections', () => {
     await expect(minceDefinition).toBeFocused();
   });
 
-  test('scrolls recipes and ingredients outside user collections horizontally', async ({
-    page,
-  }) => {
-    await page.setViewportSize(NARROW_VIEWPORT);
-    await navigateViaMenu(page, 'Discovery');
+  for (const lng of ['en', 'en-XA', 'en-Arab']) {
+    test(`wraps recipes and ingredients outside user collections at 320px in ${lng}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(NARROW_VIEWPORT);
+      await page.goto(`discovery?lng=${lng}`);
 
-    const scroller = page.getByRole('region', {
-      name: 'Recipes outside your library',
-    });
-    await expect(scroller).toBeVisible();
-    await expect(
-      scroller.getByRole('heading', { name: 'Butter-Fried Eggs' })
-    ).toHaveCount(1);
-    await expect(
-      scroller.getByRole('heading', { name: 'Chicken Fajitas' })
-    ).toHaveCount(0);
-    const recipePreview = scroller.getByRole('img', {
-      name: 'Butter-Fried Eggs preview',
-    });
-    await expect(recipePreview).toBeVisible();
+      const rows = page.locator('main [role="region"]');
+      await expect(rows).toHaveCount(2);
+      await expect(
+        rows.first().getByRole('heading', { name: 'Butter-Fried Eggs' })
+      ).toHaveCount(1);
+      await expect(
+        rows.first().getByRole('heading', { name: 'Chicken Fajitas' })
+      ).toHaveCount(0);
+      await expect(
+        rows.last().getByRole('heading', { name: 'Beef broth' })
+      ).toHaveCount(1);
 
-    const ingredientScroller = page.getByRole('region', {
-      name: 'Ingredients outside your kitchen',
-    });
-    await expect(ingredientScroller).toBeVisible();
-    await expect(
-      ingredientScroller.getByRole('heading', { name: 'Beef broth' })
-    ).toHaveCount(1);
-    const ingredientPreview = ingredientScroller.getByRole('img', {
-      name: 'Beef broth preview',
-    });
-    await expect(ingredientPreview).toBeVisible();
-    for (const preview of [recipePreview, ingredientPreview]) {
-      await expect
-        .poll(() =>
-          preview.evaluate(
-            (image: HTMLImageElement) => image.complete && image.naturalWidth
+      for (const row of await rows.all()) {
+        const preview = row.locator('img').first();
+        await expect(preview).toBeVisible();
+        await expect
+          .poll(() =>
+            preview.evaluate(
+              (image: HTMLImageElement) => image.complete && image.naturalWidth
+            )
           )
-        )
-        .toBeGreaterThan(0);
-    }
+          .toBeGreaterThan(0);
 
-    for (const horizontalScroller of [scroller, ingredientScroller]) {
-      const initialLayout = await horizontalScroller.evaluate((element) => ({
-        clientWidth: element.clientWidth,
-        overflowX: getComputedStyle(element).overflowX,
-        scrollbarWidth: getComputedStyle(element).scrollbarWidth,
-        scrollWidth: element.scrollWidth,
-      }));
-      expect(initialLayout.overflowX).toBe('auto');
-      expect(initialLayout.scrollbarWidth).toBe('none');
-      expect(initialLayout.scrollWidth).toBeGreaterThan(
-        initialLayout.clientWidth
-      );
-
-      await horizontalScroller.evaluate((element) => {
-        element.scrollLeft = element.scrollWidth;
-      });
-      await expect
-        .poll(() =>
-          horizontalScroller.evaluate((element) => element.scrollLeft)
+        const layout = await row.evaluate((element) => ({
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        }));
+        expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth + 1);
+        for (const card of await row.getByRole('article').all()) {
+          const bounds = await boundingBoxOf(card);
+          expect(bounds.x).toBeGreaterThanOrEqual(0);
+          expect(bounds.x + bounds.width).toBeLessThanOrEqual(
+            NARROW_VIEWPORT.width
+          );
+        }
+      }
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth
         )
-        .toBeGreaterThan(0);
-    }
-  });
+      ).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('adds individual discovery items and confirms persisted changes', async ({
     page,
