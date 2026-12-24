@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test('preserves preview fallback and breadcrumb navigation through canonical UI', async ({
   page,
@@ -1521,7 +1521,7 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     .getByRole('region', { name: 'Dinner' })
     .boundingBox();
   const breakfastLabelBounds = await calendar
-    .getByText('Breakfast', { exact: true })
+    .getByRole('button', { name: /^Collapse Breakfast .+ swim lane$/ })
     .boundingBox();
   expect(secondDayBounds?.x).toBeGreaterThan(firstDayBounds?.x ?? 0);
   expect(lunchBounds?.y).toBeGreaterThan(breakfastBounds?.y ?? 0);
@@ -2061,6 +2061,131 @@ test('plans, moves and unplans meals with the keyboard instead of dragging', asy
   await expect(
     candidates.getByRole('link', { name: 'Easy Butter Cookies', exact: true })
   ).toHaveCount(0);
+});
+
+for (const lng of ['en', 'en-XA', 'en-Arab']) {
+  test(`lists the meal plan's week within a 320px window in ${lng}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`meal-plan?lng=${lng}`);
+    const days = page.locator('main article:has(> div > h2 > time)');
+    await expect(days).toHaveCount(7);
+
+    // The calendar used to keep the page still and scroll sideways itself,
+    // so check every scroll container on the page as well as the page.
+    const sidewaysScrollers = await page.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll('main *')]
+        .filter(
+          (element) =>
+            element === document.documentElement ||
+            ['auto', 'scroll'].includes(getComputedStyle(element).overflowX)
+        )
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map(
+          (element) =>
+            `${element.localName}.${element.className}: ${element.scrollWidth}px in ${element.clientWidth}px`
+        )
+    );
+    expect(sidewaysScrollers).toEqual([]);
+    for (const day of await days.all()) {
+      const dayBounds = await day.boundingBox();
+      expect(dayBounds?.x).toBeGreaterThanOrEqual(0);
+      expect(
+        (dayBounds?.x ?? 0) + (dayBounds?.width ?? Infinity)
+      ).toBeLessThanOrEqual(320);
+      await expect(day.getByRole('region')).toHaveCount(3);
+    }
+  });
+}
+
+test('plans, moves and removes a meal with the keyboard in a 320px window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.clock.setFixedTime(new Date('2026-04-02T15:30:00'));
+  await page.goto('meal-plan');
+  const calendar = page.getByRole('region', {
+    name: 'Seven day meal calendar',
+  });
+  const firstDayDinner = calendar
+    .getByRole('article')
+    .first()
+    .getByRole('region', { name: 'Dinner' });
+  const secondDayLunch = calendar
+    .getByRole('article')
+    .nth(1)
+    .getByRole('region', { name: 'Lunch' });
+  const pancakes = { name: 'Fluffy Milk Pancakes', exact: true };
+  const expectInsideWindow = async (locator: Locator) => {
+    const bounds = await locator.boundingBox();
+    expect(bounds?.x).toBeGreaterThanOrEqual(0);
+    expect((bounds?.x ?? 0) + (bounds?.width ?? Infinity)).toBeLessThanOrEqual(
+      320
+    );
+  };
+
+  await page
+    .getByRole('complementary')
+    .getByRole('tabpanel', { name: 'Meal ideas' })
+    .getByRole('button', {
+      name: 'Add Fluffy Milk Pancakes recipe to meal plan candidates',
+    })
+    .press('Enter');
+  await page
+    .getByRole('region', { name: 'Meal plan candidates' })
+    .getByRole('button', {
+      name: 'Plan Fluffy Milk Pancakes recipe for a day and meal time',
+    })
+    .press('Enter');
+  const plan = page.getByRole('dialog', { name: 'Plan Fluffy Milk Pancakes' });
+  await expect(plan.getByLabel('Day')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(plan.getByRole('button', { name: 'Plan meal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(plan).toBeHidden();
+  const lunchAdd = secondDayLunch.getByRole('button', {
+    name: 'Add',
+    exact: true,
+  });
+  await expect(lunchAdd).toBeFocused();
+  await expectInsideWindow(lunchAdd);
+  await expectInsideWindow(secondDayLunch.getByRole('link', pancakes));
+
+  await secondDayLunch
+    .getByRole('button', { name: /^Move Fluffy Milk Pancakes from Lunch/ })
+    .press('Enter');
+  const move = page.getByRole('dialog', { name: 'Move Fluffy Milk Pancakes' });
+  await expect(move.getByLabel('Day')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(move.getByRole('button', { name: 'Move meal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(move).toBeHidden();
+  await expect(secondDayLunch.getByRole('link', pancakes)).toHaveCount(0);
+  const removeFromDinner = firstDayDinner.getByRole('button', {
+    name: /^Remove Fluffy Milk Pancakes from Dinner/,
+  });
+  await expect(
+    firstDayDinner.getByRole('button', {
+      name: /^Move Fluffy Milk Pancakes from Dinner/,
+    })
+  ).toBeFocused();
+  await expectInsideWindow(firstDayDinner.getByRole('link', pancakes));
+  await expectInsideWindow(removeFromDinner);
+
+  await page.keyboard.press('Tab');
+  await expect(removeFromDinner).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(firstDayDinner.getByRole('link', pancakes)).toHaveCount(0);
 });
 
 test('shows a focused default preview for every starter ingredient', async ({
