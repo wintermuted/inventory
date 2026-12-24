@@ -402,6 +402,41 @@ test.describe('mobile recipe sections', () => {
       await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
     }
   });
+
+  // WCAG 1.4.10: a card clips what runs past its edge, so a button that
+  // doesn't fit is cut off rather than making the page scroll sideways. The
+  // pseudo-locales' labels are longer, and right to left the button runs past
+  // the left edge, so the controls are found by their IDs.
+  for (const language of ['en', 'en-XA', 'en-Arab']) {
+    test(`shows each cookbook library card's whole button in ${language}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(NARROW_VIEWPORT);
+      await page.goto(`/recipes/cookbooks?lng=${language}`);
+      await page.locator('[aria-controls="recipe-filter-controls"]').click();
+      await page.locator('#recipes-library-tab').click();
+
+      const cards = page.locator('#recipes-library-panel article');
+      await expect(cards.first()).toBeVisible();
+      const count = await cards.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index += 1) {
+        const card = cards.nth(index);
+        const [cardBox, buttonBox] = await Promise.all([
+          boundingBoxOf(card),
+          boundingBoxOf(card.getByRole('button')),
+        ]);
+        const title = await card.getByRole('heading').textContent();
+        expect(buttonBox.x, `${title}: button's start`).toBeGreaterThanOrEqual(
+          cardBox.x - 1
+        );
+        expect(
+          buttonBox.x + buttonBox.width,
+          `${title}: button's end`
+        ).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
+      }
+    });
+  }
 });
 
 test.describe('mobile ingredient details', () => {
