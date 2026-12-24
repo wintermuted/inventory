@@ -106,6 +106,8 @@ export const recipePageMessages = {
   },
   home: {
     title: "Let's eat!",
+    // The home page's name in the browser tab.
+    documentTitle: 'Home',
     overviewLabel: 'Cooking overview',
     leftoversStored_one: 'leftovers stored',
     leftoversStored_other: 'leftovers stored',
@@ -627,6 +629,8 @@ export const recipePageMessages = {
     saveError: 'Unable to save recipe.',
     editCrumb: 'Edit',
     newCrumb: 'New',
+    // The recipe editor's name in the browser tab.
+    editDocumentTitle: 'Edit {{name}}',
     eyebrow: 'Your cookbook',
     description:
       'Author a recipe using the ingredients and tools in your inventory.',

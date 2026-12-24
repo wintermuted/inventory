@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   PropsWithChildren,
+  ReactElement,
   ReactNode,
   useEffect,
   useId,
@@ -40,6 +41,7 @@ import {
   useNavigate,
   useNavigationType,
 } from 'react-router-dom';
+import { useDocumentTitle } from './document-title';
 import { SearchItem, SearchTypeahead } from './search';
 import styles from './ui.module.css';
 
@@ -659,21 +661,13 @@ export function AppShell({
   );
 }
 
-/**
- * Props for {@link PageHeader}. Text props accept elements so that user data,
- * such as a recipe name, can be wrapped in `translate="no"`.
- */
-interface PageHeaderProps {
+/** Props for {@link PageHeader} other than its title. */
+interface PageHeaderBaseProps {
   /**
    * A short label shown above the title, such as a room name. When omitted,
    * none is shown.
    */
   eyebrow?: ReactNode;
-  /**
-   * The page title. Wrap user data in `<span translate="no">`, or pass a
-   * `<Trans>` element for a title that mixes UI text and user data.
-   */
-  title: ReactNode;
   /** Text shown under the title. When omitted, none is shown. */
   description?: ReactNode;
   /** Content shown beside the title, such as a button. */
@@ -683,7 +677,39 @@ interface PageHeaderProps {
    * no icon is shown.
    */
   navigationPath?: NavigationPath;
+  /**
+   * The section of the app the page's item belongs to, such as Recipes, named
+   * after the item in the browser tab. Give it on a page that shows one item.
+   * When omitted, the tab names only the page and the app.
+   */
+  documentSection?: string;
 }
+
+/**
+ * Props for {@link PageHeader}. Text props accept elements so that user data,
+ * such as a recipe name, can be wrapped in `translate="no"`. The browser tab
+ * needs plain text, so a title that's an element needs a `documentTitle`.
+ */
+type PageHeaderProps = PageHeaderBaseProps &
+  (
+    | {
+        /** The page title. */
+        title: string;
+        /**
+         * The page's name in the browser tab. Defaults to the title.
+         */
+        documentTitle?: string;
+      }
+    | {
+        /**
+         * The page title. Wrap user data in `<span translate="no">`, or pass
+         * a `<Trans>` element for a title that mixes UI text and user data.
+         */
+        title: ReactElement;
+        /** The page's name in the browser tab, in plain text. */
+        documentTitle: string;
+      }
+  );
 
 /** A page in a breadcrumb trail. */
 interface BreadcrumbItem {
@@ -714,15 +740,24 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
   );
 }
 
-/** Shows a page title with optional eyebrow, description, icon and action. */
+/**
+ * Shows a page title with optional eyebrow, description, icon and action, and
+ * names the page in the browser tab, such as "Meal plan | Inventory".
+ */
 export function PageHeader({
   eyebrow,
   title,
   description,
   action,
   navigationPath,
+  documentTitle,
+  documentSection,
 }: PageHeaderProps) {
   const TitleIcon = findNavigationItem(navigationPath)?.icon;
+  useDocumentTitle(
+    documentTitle ?? (typeof title === 'string' ? title : undefined),
+    documentSection
+  );
 
   return (
     <SharedPageHeader

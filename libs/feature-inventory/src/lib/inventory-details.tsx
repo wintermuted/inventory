@@ -19,6 +19,7 @@ import {
 } from '@inventory/i18n';
 import {
   Breadcrumbs,
+  DocumentTitle,
   PageHeader,
   PreviewImage,
   useErrorMessage,
@@ -247,6 +248,7 @@ export function IngredientDetailPage({
   if (!ingredient) {
     return (
       <>
+        <DocumentTitle page={t('inventory.details.ingredient.notFoundTitle')} />
         <Breadcrumbs
           items={[
             {
@@ -383,6 +385,8 @@ export function IngredientDetailPage({
       />
       <PageHeader
         title={<span translate="no">{ingredient.name}</span>}
+        documentTitle={ingredient.name}
+        documentSection={t('inventory.details.ingredient.breadcrumb')}
         navigationPath="/ingredients"
         action={
           <div className={styles.headerActions}>
@@ -599,6 +603,7 @@ export function ToolDetailPage({ tool, locations }: ToolDetailPageProps) {
   if (!tool) {
     return (
       <>
+        <DocumentTitle page={t('inventory.details.tool.notFoundTitle')} />
         <Breadcrumbs
           items={[
             { label: t('inventory.details.tool.breadcrumb'), to: '/tools' },
@@ -631,6 +636,7 @@ export function LeftoverDetailPage({
   if (!leftover) {
     return (
       <>
+        <DocumentTitle page={t('inventory.details.leftover.notFoundTitle')} />
         <Breadcrumbs
           items={[
             {
@@ -789,6 +795,8 @@ function EditableLeftoverDetail({
           `inventory.details.leftover.storageValues.${leftover.storage}`
         )}
         title={<span translate="no">{leftover.name}</span>}
+        documentTitle={leftover.name}
+        documentSection={t('inventory.details.leftover.breadcrumb')}
         description={
           <Trans
             components={{ unit: <span translate="no" /> }}
@@ -1172,6 +1180,8 @@ function renderToolDetail(
             : t('inventory.details.tool.cookingTool')
         }
         title={<span translate="no">{tool.name}</span>}
+        documentTitle={tool.name}
+        documentSection={t('inventory.details.tool.breadcrumb')}
         description={
           <Trans
             components={{ location: <span translate="no" /> }}
@@ -1282,6 +1292,7 @@ export function LocationDetailPage({
   if (!location) {
     return (
       <>
+        <DocumentTitle page={t('inventory.details.location.notFoundTitle')} />
         <Breadcrumbs
           items={[
             {
@@ -1432,6 +1443,10 @@ export function IngredientEditPage({
             values={{ name: ingredient.name }}
           />
         }
+        documentTitle={t('inventory.details.common.editDocumentTitle', {
+          name: ingredient.name,
+        })}
+        documentSection={t('inventory.details.ingredient.breadcrumb')}
         description={t('inventory.details.ingredientEdit.description')}
         navigationPath="/ingredients"
       />
@@ -1647,6 +1662,10 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
             values={{ name: tool.name }}
           />
         }
+        documentTitle={t('inventory.details.common.editDocumentTitle', {
+          name: tool.name,
+        })}
+        documentSection={t('inventory.details.tool.breadcrumb')}
         description={t('inventory.details.toolEdit.description')}
         navigationPath="/tools"
       />
@@ -1809,6 +1828,10 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
             values={{ name: location.name }}
           />
         }
+        documentTitle={t('inventory.details.common.editDocumentTitle', {
+          name: location.name,
+        })}
+        documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.locationEdit.description')}
         navigationPath="/locations"
       />
@@ -1898,6 +1921,7 @@ function EditorNotFound({
         : 'locations';
   return (
     <>
+      <DocumentTitle page={t(`inventory.details.${kind}.notFoundTitle`)} />
       <Breadcrumbs
         items={[
           {
@@ -1996,6 +2020,8 @@ function renderLocationDetail(
       <PageHeader
         eyebrow={<span translate="no">{location.room}</span>}
         title={<span translate="no">{location.name}</span>}
+        documentTitle={location.name}
+        documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.location.itemsAssigned', {
           count: itemCount,
         })}

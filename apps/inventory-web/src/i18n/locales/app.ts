@@ -17,6 +17,9 @@ export const appMessages = {
     databaseUnavailable: 'The local inventory database could not be opened.',
     recipeBookNotFound: 'Recipe book not found.',
     recipeBookChapterNotFound: 'Recipe book chapter not found.',
+    // The not-found pages' names in the browser tab.
+    recipeBookNotFoundTitle: 'Recipe book not found',
+    recipeBookChapterNotFoundTitle: 'Recipe book chapter not found',
   },
   search: {
     title: 'Search',

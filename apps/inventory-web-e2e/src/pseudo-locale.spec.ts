@@ -111,7 +111,6 @@ for (const locale of locales) {
     const pseudoLocalized =
       locale === 'en-Arab' ? /^\[\u202e[^]+\u202c\]$/ : /^\[[^]+\]$/;
     const texts: [string, string | null, string | null][] = [
-      ['title', localized.title, english.title],
       ...Object.keys(english.tags).map(
         (key): [string, string | null, string | null] => [
           key,
@@ -143,7 +142,14 @@ for (const locale of locales) {
       expect(text, field).not.toBe(englishText);
     }
 
-    expect(localized.tags['og:title']).toBe(localized.title);
+    // The tab names the page, such as "Home | Inventory", while the link
+    // previews describe the app. The title's message starts with a value,
+    // which the right-to-left marks don't wrap, so only its brackets show
+    // it's pseudo-localized; the page check above covers its text.
+    expect(localized.title, 'title').toMatch(/^\[[^]+\]$/);
+    expect(localized.title, 'title').not.toBe(english.title);
+    expect(localized.title, 'title').not.toBe(localized.tags['og:title']);
+    expect(localized.tags['twitter:title']).toBe(localized.tags['og:title']);
     expect(localized.manifest).toMatchObject({
       name: localized.tags['og:site_name'],
       short_name: localized.tags['apple-mobile-web-app-title'],
