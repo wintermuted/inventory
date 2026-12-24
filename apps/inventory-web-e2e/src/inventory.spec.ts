@@ -3070,6 +3070,7 @@ test('links cooking tool locations to combined location details', async ({
   await page.getByRole('link', { name: 'Edit tool' }).click();
   await page.getByLabel('Location').selectOption('Fridge');
   await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page).toHaveURL(/\/tools\/[^/]+$/);
 
   await navigateToKitchenPage(page, 'Tools');
   await page
@@ -4001,6 +4002,9 @@ test('organizes recipes into library, custom, and standalone books', async ({
   await expect(books.getByLabel('Chinese Favorites')).toBeChecked();
   await books.getByLabel('Weeknight Wins').check();
   await page.getByRole('button', { name: 'Update recipe' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'My Recipes' })
+  ).toBeVisible();
 
   await navigateToCookbooks(page);
   await page
