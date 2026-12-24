@@ -55,7 +55,11 @@ means adding a catalog; choosing which languages to ship is a product decision.
   as `20.12.2026`, `20 Ḓḗƈ 2026` and `1’234.5`, so a value formatted for the
   active language can't be mistaken for one hard-coded to `en-US`.
 - **Layout.** CSS uses logical properties, such as `margin-inline-start` and
-  `inset-inline-end`, so the layout mirrors right to left. Chevrons mirror with
+  `inset-inline-end`, so the layout mirrors right to left. The build's CSS
+  target starts at Safari 14.1 so that Lightning CSS keeps them; for older
+  targets it rewrites them as physical properties keyed on a fixed list of
+  right-to-left languages, which leaves out `en-Arab`
+  ([`vite.config.ts`](../apps/inventory-web/vite.config.ts)). Chevrons mirror with
   `[dir='rtl']` in [`styles.css`](../apps/inventory-web/src/styles.css). Arrow keys in tab lists move in
   reading order with `inlineArrowStep`, so ArrowLeft moves forward right to
   left. `libs/domain` sorts with a `TextComparer` the caller passes in; it has
@@ -139,6 +143,10 @@ tests ([`localized-metadata.spec.ts`](../apps/inventory-web/src/build/localized-
 [`page-metadata.spec.ts`](../apps/inventory-web/src/i18n/page-metadata.spec.ts))
 check that the build reads each language's own catalog and fails on a missing
 key, and that the app switches the tags and the manifest link.
+
+The spec also checks that the layout mirrors: in both pseudo-locales, in a
+desktop window and at 320 CSS pixels wide, an ingredient card's buttons must
+sit on its inline-end half, the right in `en-XA` and the left in `en-Arab`.
 
 The pseudo-locales exist only when `import.meta.env.MODE` isn't `production`:
 in `npm start`, in Vitest, and in the `vite build --mode e2e` build that

@@ -310,7 +310,13 @@ Vite 8 uses Rolldown and Oxc for bundling and JavaScript transforms, and
 Lightning CSS for CSS minification. React's plugin uses the native Oxc
 transform without introducing a Babel/React-compiler plugin. The web build
 explicitly retains Vite 6's ES2020/Chrome 87/Edge 88/Firefox 78/Safari 14
-targets rather than silently raising the browser baseline. The removed
+targets rather than silently raising the browser baseline. Its CSS target
+starts at Safari 14.1 and iOS 14.5 instead, the first versions with the
+`inset-inline` properties. For Safari 14.0, Lightning CSS rewrites every
+logical property as physical ones keyed on a fixed list of right-to-left
+languages, so the pseudo-locale `en-Arab`, and any right-to-left language
+outside the list, didn't mirror. Safari 14.0 now ignores those offsets
+instead. The removed
 `build.commonjsOptions` setting is a no-op in Vite 8; Rolldown now owns
 CommonJS interop. Unused direct Babel core/React-preset dependencies and the
 three obsolete `@nx/react/babel` configurations are removed. Nx's JavaScript
