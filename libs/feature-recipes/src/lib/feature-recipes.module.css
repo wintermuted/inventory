@@ -2002,9 +2002,11 @@
   padding-inline-end: 0;
 }
 
+/* The tabs sit side by side only when both have room for their labels, and
+   stack in the narrow desktop sidebar and on phones. */
 .sidebarTabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.5rem;
   margin-bottom: 1.25rem;
 }
@@ -2030,9 +2032,7 @@
 .sidebarTabs button > span:first-child,
 .mealIdeaSections summary > span:first-child {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .sidebarTabs button > span:last-child,
@@ -2098,11 +2098,9 @@
   display: block;
   width: 100%;
   min-width: 0;
-  overflow: hidden;
   color: var(--wm-color-text);
   font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .mealIdeaList article span,
@@ -2312,16 +2310,12 @@
 
 .shoppingGroupHeading h3 {
   min-width: 0;
-  overflow: hidden;
   font-size: 0.95rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .shoppingGroupHeading h3 a {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .shoppingItemHeading {
@@ -2331,10 +2325,8 @@
 
 .shoppingItemName {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-transform: capitalize;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .shoppingItemHeading strong {
@@ -2512,9 +2504,7 @@
 .shoppingNeededBy a {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .shoppingNeededBy {

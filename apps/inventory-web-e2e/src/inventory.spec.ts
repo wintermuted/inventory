@@ -1532,8 +1532,8 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     name: 'Chinese Vegetable Fried Rice',
     exact: true,
   });
-  await expect(longMealIdeaTitle).toHaveCSS('text-overflow', 'ellipsis');
-  await expect(longMealIdeaTitle).toHaveCSS('white-space', 'nowrap');
+  await expect(longMealIdeaTitle).toHaveCSS('white-space', 'normal');
+  await expect(longMealIdeaTitle).toHaveCSS('overflow-x', 'visible');
   const sidebarScrollState = await defaultIdeasPanel.evaluate((panel) => ({
     clientHeight: panel.clientHeight,
     overflowY: getComputedStyle(panel).overflowY,
@@ -2188,6 +2188,116 @@ test('plans, moves and unplans meals with the keyboard instead of dragging', asy
     candidates.getByRole('link', { name: 'Easy Butter Cookies', exact: true })
   ).toHaveCount(0);
 });
+
+for (const lng of ['en', 'en-XA', 'en-Arab']) {
+  for (const width of [1280, 320]) {
+    test(`shows the meal plan sidebar's tabs, headings and titles in full at ${width}px in ${lng}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      // Plan three dishes so the shopping list has shared ingredients and
+      // long recipe titles, then reload in the language under test.
+      await page.goto('meal-plan');
+      for (const recipe of [
+        'Kung Pao Chicken',
+        'Chinese Vegetable Fried Rice',
+        'Slow Cooker Pulled Pork',
+      ]) {
+        await page
+          .getByRole('complementary')
+          .getByRole('button', {
+            name: `Add ${recipe} recipe to meal plan candidates`,
+          })
+          .click();
+        await page
+          .getByRole('region', { name: 'Meal plan candidates' })
+          .getByRole('button', {
+            name: `Plan ${recipe} recipe for a day and meal time`,
+          })
+          .click();
+        const plan = page.getByRole('dialog', { name: `Plan ${recipe}` });
+        await plan.getByRole('button', { name: 'Plan meal' }).click();
+        await expect(plan).toBeHidden();
+      }
+      await page.goto(`meal-plan?lng=${lng}`);
+      const sidebar = page
+        .getByRole('complementary')
+        .filter({ has: page.getByRole('tablist') });
+      const tabs = sidebar.getByRole('tab');
+      await expect(tabs).toHaveCount(2);
+      const cutOffText = () =>
+        sidebar.evaluate((root) => {
+          const problems: string[] = [];
+          for (const element of root.querySelectorAll<HTMLElement>('*')) {
+            const hasText = [...element.childNodes].some(
+              (node) =>
+                node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+            );
+            if (!hasText) {
+              continue;
+            }
+            element.scrollIntoView({ block: 'nearest' });
+            const box = element.getBoundingClientRect();
+            if (box.width <= 1 || box.height <= 1) {
+              continue;
+            }
+            const text = `"${element.textContent?.trim() ?? ''}"`;
+            if (
+              getComputedStyle(element).overflowX !== 'visible' &&
+              element.scrollWidth > element.clientWidth + 1
+            ) {
+              problems.push(`${text} is cut off inside its own box`);
+            }
+            for (
+              let ancestor = element.parentElement;
+              ancestor && ancestor !== root.parentElement;
+              ancestor = ancestor.parentElement
+            ) {
+              const clip = ancestor.getBoundingClientRect();
+              if (
+                getComputedStyle(ancestor).overflowX !== 'visible' &&
+                (box.left < clip.left - 1 || box.right > clip.right + 1)
+              ) {
+                problems.push(`${text} runs past its ${ancestor.localName}`);
+                break;
+              }
+            }
+            const count = element.nextElementSibling?.matches('.wm-badge')
+              ? element.nextElementSibling.getBoundingClientRect()
+              : undefined;
+            if (
+              count &&
+              box.left < count.right &&
+              count.left < box.right &&
+              box.top < count.bottom &&
+              count.top < box.bottom
+            ) {
+              problems.push(`${text} overlaps its count`);
+            }
+          }
+          return problems;
+        });
+
+      await expect(
+        sidebar.getByRole('link', {
+          name: 'Chinese Vegetable Fried Rice',
+          exact: true,
+        })
+      ).toBeAttached();
+      expect(await cutOffText()).toEqual([]);
+
+      await tabs.nth(1).click();
+      await expect(sidebar.getByRole('heading', { level: 3 })).toHaveCount(4);
+      await expect(
+        sidebar.getByRole('link', {
+          name: 'Chinese Vegetable Fried Rice',
+          exact: true,
+        })
+      ).not.toHaveCount(0);
+      expect(await cutOffText()).toEqual([]);
+    });
+  }
+}
 
 for (const lng of ['en', 'en-XA', 'en-Arab']) {
   test(`lists the meal plan's week within a 320px window in ${lng}`, async ({

@@ -114,6 +114,8 @@ test('moves between meal plan sidebar tabs with the arrow keys', async ({
     ['ArrowLeft', 1],
     ['Home', 0],
     ['End', 1],
+    ['ArrowUp', 0],
+    ['ArrowDown', 1],
   ]);
 });
 

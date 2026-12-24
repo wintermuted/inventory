@@ -76,6 +76,8 @@ add ingredient tabs follow the WAI-ARIA tabs pattern with automatic
 activation. Only the selected tab is in the Tab order. Left and Right move to
 the previous and next tab, swapped in right-to-left languages, Home and End
 move to the first and last, and `aria-controls` names only panels on the page.
+The meal plan sidebar's two tabs stack when the sidebar is too narrow for both
+labels, so Up and Down move between them too.
 [`tabs.spec.ts`](../apps/inventory-web-e2e/src/tabs.spec.ts) presses those keys
 in each of the four tab lists. The recipe and ingredient group tabs handle the
 same keys but keep every tab in the Tab order.
@@ -144,6 +146,13 @@ instead of seven columns that scroll sideways (WCAG 1.4.10 Reflow). Tests in
 320 CSS pixels, in English and both pseudo-locales, that neither the page nor
 anything in it scrolls sideways, and plan, move and remove a meal there with
 the keyboard.
+
+The meal plan sidebar's tab labels, section headings and meal idea titles wrap
+instead of ending in an ellipsis, and its two tabs stack when the sidebar is
+too narrow for both labels. A test in
+[`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) checks,
+in English and both pseudo-locales at 1280 and 320 CSS pixels, that none of
+them is cut off.
 
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
