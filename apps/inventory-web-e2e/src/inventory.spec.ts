@@ -2225,6 +2225,36 @@ for (const lng of ['en', 'en-XA', 'en-Arab']) {
   });
 }
 
+for (const lng of ['en', 'en-Arab']) {
+  test(`shows the meal plan's labels column whole and clear of the first day in ${lng}`, async ({
+    page,
+  }) => {
+    await page.goto(`meal-plan?lng=${lng}`);
+    const days = page.locator('main article:has(> div > h2 > time)');
+    await expect(days).toHaveCount(7);
+    const calendar = days.first().locator('xpath=..');
+    // The calendar's first child is the sticky column of meal labels. A
+    // reserved scrollbar gutter used to start a right-to-left calendar 15px
+    // along, so the column was cut off or covered the first day.
+    const labels = calendar.locator(':scope > div').first();
+    const calendarBox = await calendar.boundingBox();
+    const labelsBox = await labels.boundingBox();
+    const firstDayBox = await days.first().boundingBox();
+    if (!calendarBox || !labelsBox || !firstDayBox) {
+      throw new Error('The meal plan calendar has no layout box.');
+    }
+    const right = (box: { x: number; width: number }) => box.x + box.width;
+
+    expect(labelsBox.x).toBeGreaterThanOrEqual(calendarBox.x - 0.5);
+    expect(right(labelsBox)).toBeLessThanOrEqual(right(calendarBox) + 0.5);
+    if (lng === 'en-Arab') {
+      expect(right(firstDayBox)).toBeLessThanOrEqual(labelsBox.x);
+    } else {
+      expect(firstDayBox.x).toBeGreaterThanOrEqual(right(labelsBox));
+    }
+  });
+}
+
 test('plans, moves and removes a meal with the keyboard in a 320px window', async ({
   page,
 }) => {
