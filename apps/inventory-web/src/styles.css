@@ -1,14 +1,26 @@
 @import '@wintermuted/ui-theme/index.css';
 
+/*
+ * --wm-color-border-strong is the theme's control border: inputs, selects,
+ * textareas and the app's own fields. ui-theme 1.0.4's values are about 1.4:1
+ * against the page, so each theme below sets one that meets 3:1 against its
+ * background and every surface (WCAG 1.4.11). The Neutral values are the ones
+ * the theme itself moved to after 1.0.4; the flavors darken or lighten their
+ * own border in OKLCH, keeping its hue and chroma.
+ */
 :root {
   color-scheme: light;
+  --wm-color-border-strong: #888;
   --wm-color-accent: var(--wm-color-text);
   --wm-color-accent-soft: var(--wm-color-surface-strong);
-  --wm-color-accent-border: var(--wm-color-border-strong);
+  /* 1.0.4's border-strong, so primary buttons, badges and tags keep theirs. */
+  --wm-color-accent-border: #d8d8d8;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --wm-color-border-strong: #6c6c6c;
+  --wm-color-accent-border: #3a3a3a;
 }
 
 :root[data-flavor='herb'] {
@@ -22,7 +34,7 @@
   --wm-color-text-muted: #53705a;
   --wm-color-text-faint: #718b77;
   --wm-color-border: #c8e8d0;
-  --wm-color-border-strong: #9fd5ad;
+  --wm-color-border-strong: #5f936e;
   --wm-color-link-underline: #aad9b5;
   --wm-color-accent: #137a36;
   --wm-color-accent-soft: #dff7e5;
@@ -41,7 +53,7 @@
   --wm-color-text-muted: #7fa28a;
   --wm-color-text-faint: #5d7d65;
   --wm-color-border: #27432e;
-  --wm-color-border-strong: #396245;
+  --wm-color-border-strong: #547e60;
   --wm-color-link-underline: #416f4d;
   --wm-color-accent: #73e394;
   --wm-color-accent-soft: #163c22;
@@ -60,7 +72,7 @@
   --wm-color-text-muted: #796b3d;
   --wm-color-text-faint: #95875b;
   --wm-color-border: #eadb9b;
-  --wm-color-border-strong: #d8c470;
+  --wm-color-border-strong: #98842e;
   --wm-color-link-underline: #decf8d;
   --wm-color-accent: #7a5a00;
   --wm-color-accent-soft: #fff0aa;
@@ -79,7 +91,7 @@
   --wm-color-text-muted: #aa9a58;
   --wm-color-text-faint: #7f723e;
   --wm-color-border: #493d12;
-  --wm-color-border-strong: #6c5a19;
+  --wm-color-border-strong: #877536;
   --wm-color-link-underline: #75631f;
   --wm-color-accent: #ffd84d;
   --wm-color-accent-soft: #44370a;
@@ -98,7 +110,7 @@
   --wm-color-text-muted: #855f59;
   --wm-color-text-faint: #9f7a74;
   --wm-color-border: #efc7bf;
-  --wm-color-border-strong: #dda49a;
+  --wm-color-border-strong: #a67067;
   --wm-color-link-underline: #e4b2a8;
   --wm-color-accent: #b52b22;
   --wm-color-accent-soft: #ffe0da;
@@ -117,7 +129,7 @@
   --wm-color-text-muted: #a87c75;
   --wm-color-text-faint: #805b55;
   --wm-color-border: #4c2a25;
-  --wm-color-border-strong: #704039;
+  --wm-color-border-strong: #95625a;
   --wm-color-link-underline: #7c4840;
   --wm-color-accent: #ff8c7e;
   --wm-color-accent-soft: #4a1e18;
@@ -136,7 +148,7 @@
   --wm-color-text-muted: #756653;
   --wm-color-text-faint: #948471;
   --wm-color-border: #dfceb0;
-  --wm-color-border-strong: #c8ae86;
+  --wm-color-border-strong: #8e754f;
   --wm-color-link-underline: #d2bd9a;
   --wm-color-accent: #765034;
   --wm-color-accent-soft: #efdfc4;
@@ -155,7 +167,7 @@
   --wm-color-text-muted: #9f8b70;
   --wm-color-text-faint: #776650;
   --wm-color-border: #473a27;
-  --wm-color-border-strong: #68563a;
+  --wm-color-border-strong: #857255;
   --wm-color-link-underline: #725e40;
   --wm-color-accent: #e8c38f;
   --wm-color-accent-soft: #43331f;

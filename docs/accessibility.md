@@ -28,6 +28,17 @@ state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.
 
+axe doesn't measure non-text contrast, so in every theme the page scans and
+the interactive states also check each visible, enabled field: text inputs,
+selects and text areas. A field's boundary, its border or its fill, whichever
+contrasts more with the color around it, must reach 3:1 (WCAG 1.4.11). A
+borderless input inside a small styled wrapper, such as the header search form
+or a tag input, is measured by the wrapper's border. The failure lists each
+field with its color, the color around it and the ratio. ui-theme 1.0.4's
+control border, `--wm-color-border-strong`, is about 1.4:1, so the app's
+`styles.css` sets a 3:1 value for each theme, and the fields the app styles
+itself use that token.
+
 Five interactive states check the focus indicator: an ingredient checkbox, the
 Sort by select, the header search, the selected page tab and the Primary
 Neutral Add ingredient button. Each control gets focus from Tab and Shift+Tab.
