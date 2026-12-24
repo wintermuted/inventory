@@ -285,6 +285,15 @@
   gap: 1rem;
 }
 
+/* The two columns and their gap need 41rem. Beside a cookbook's sidebar the
+   recipe can be narrower than that in windows wider than the 900px
+   breakpoint, so it goes by the recipe's own width. */
+@container (max-width: 41rem) {
+  .recipeDetail {
+    grid-template-columns: 1fr;
+  }
+}
+
 .requirementsColumn,
 .requirementSection {
   display: grid;
@@ -1137,6 +1146,7 @@
 
 .bookRecipeContent {
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* The native modal dialog fills the viewport and centers its content, so a

@@ -4047,6 +4047,40 @@ test('organizes recipes into library, custom, and standalone books', async ({
   ).toBeVisible();
 });
 
+test("keeps a cookbook's recipe inside the window at every width", async ({
+  page,
+}) => {
+  await page.goto('/recipes/recipe-starter-vegetable-fried-rice');
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Chinese Vegetable Fried Rice',
+    })
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('complementary')
+      .getByRole('button', { name: 'Collapse cookbook navigation' })
+  ).toBeVisible();
+
+  // Above 900px the recipe shares the window with the cookbook navigation, so
+  // the instructions have the least room just above that breakpoint, as in a
+  // 1920px screen at 200% zoom (960px).
+  const tooWide: string[] = [];
+  for (let width = 320; width <= 1600; width += 16) {
+    await page.setViewportSize({ width, height: 800 });
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    if (overflow > 0) {
+      tooWide.push(`${width}px window: ${overflow}px too wide`);
+    }
+  }
+  expect(tooWide).toEqual([]);
+});
+
 test('describes the app for search results, link previews and installs', async ({
   page,
 }) => {
