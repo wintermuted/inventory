@@ -4044,7 +4044,8 @@ test('describes the app for search results, link previews and installs', async (
   const description =
     'Mark the ingredients and tools in your kitchen to see which recipes are ready. No account needed; data stays in this browser.';
 
-  await expect(page).toHaveTitle(title);
+  // The link previews describe the app; the tab names the page.
+  await expect(page).toHaveTitle('Home | Inventory');
   const expectedTags: Array<[string, string]> = [
     ['meta[name="description"]', description],
     ['meta[property="og:type"]', 'website'],

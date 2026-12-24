@@ -74,8 +74,9 @@ export function manifestFileName(language: string): string {
 /**
  * Shows a language's metadata in the page: the description and link-preview
  * tags, and the web manifest the browser installs the app from. Leaves the
- * title to `config.ts`, and does nothing to a tag or manifest link the page
- * doesn't have, such as the manifest link on the development server.
+ * title to the pages, which each name themselves, and does nothing to a tag or
+ * manifest link the page doesn't have, such as the manifest link on the
+ * development server.
  *
  * @param document - The page to update.
  * @param metadata - The metadata in the language the page shows.

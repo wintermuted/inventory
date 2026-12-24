@@ -23,6 +23,7 @@ import {
 import { inlineArrowStep, useFormatters } from '@inventory/i18n';
 import {
   Breadcrumbs,
+  DocumentTitle,
   PageHeader,
   PreviewImage,
   RecipePreviewImage,
@@ -438,7 +439,11 @@ export function HomePage({
 
   return (
     <>
-      <PageHeader title={t('recipes.home.title')} navigationPath="/" />
+      <PageHeader
+        title={t('recipes.home.title')}
+        documentTitle={t('recipes.home.documentTitle')}
+        navigationPath="/"
+      />
 
       <section
         className={styles.stats}
@@ -1525,6 +1530,7 @@ export function RecipeDetailPage({
   if (!recipe) {
     return (
       <>
+        <DocumentTitle page={t('recipes.detail.notFoundTitle')} />
         <Breadcrumbs
           items={[
             { label: t('recipes.common.recipes'), to: '/recipes' },
@@ -1701,6 +1707,8 @@ export function RecipeDetailPage({
                 : t('recipes.detail.eyebrow')
             }
             title={<span translate="no">{recipe.title}</span>}
+            documentTitle={recipe.title}
+            documentSection={t('recipes.common.recipes')}
             description={
               recipe.description ? (
                 <span translate="no">{recipe.description}</span>
@@ -3320,6 +3328,8 @@ export function TagExplorerPage({
       <PageHeader
         eyebrow={t('recipes.tags.eyebrow')}
         title={t('recipes.tags.title')}
+        documentTitle={selectedTag ?? undefined}
+        documentSection={selectedTag ? t('recipes.tags.title') : undefined}
         description={t('recipes.tags.description')}
       />
       <nav aria-label={t('recipes.tags.tagCloud')} className={styles.tagCloud}>
@@ -3466,6 +3476,8 @@ export function RecipeBookDetailPage({
             : t('recipes.bookDetail.ownEyebrow')
         }
         title={<span translate="no">{book.title}</span>}
+        documentTitle={book.title}
+        documentSection={t('recipes.common.cookbooks')}
         description={<span translate="no">{book.description}</span>}
         navigationPath="/recipes"
         action={
@@ -3922,6 +3934,10 @@ export function RecipeBookChapterPage({
   if (!chapter) {
     return (
       <>
+        <DocumentTitle
+          page={t('recipes.chapter.notFoundTitle')}
+          section={book.title}
+        />
         <Breadcrumbs
           items={[
             { label: t('recipes.common.recipes'), to: '/recipes' },
@@ -3978,6 +3994,8 @@ export function RecipeBookChapterPage({
       <PageHeader
         eyebrow={<span translate="no">{book.title}</span>}
         title={<span translate="no">{chapter.title}</span>}
+        documentTitle={chapter.title}
+        documentSection={book.title}
         description={t('recipes.chapter.recipeCount', {
           count: chapterRecipes.length,
         })}
@@ -4228,6 +4246,12 @@ export function RecipeEditorPage({
         title={
           recipe ? t('recipes.detail.editRecipe') : t('recipes.list.newRecipe')
         }
+        documentTitle={
+          recipe
+            ? t('recipes.editor.editDocumentTitle', { name: recipe.title })
+            : undefined
+        }
+        documentSection={t('recipes.common.recipes')}
         description={t('recipes.editor.description')}
         navigationPath="/recipes"
       />
