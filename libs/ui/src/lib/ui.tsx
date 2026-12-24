@@ -7,6 +7,7 @@ import {
 import {
   BookOpen,
   CalendarDays,
+  Check,
   ChefHat,
   ChevronDown,
   CookingPot,
@@ -698,6 +699,14 @@ export function AppShell({
                     aria-hidden="true"
                   />
                   <span>{t(labelKey)}</span>
+                  {flavor === id ? (
+                    <Check
+                      aria-hidden="true"
+                      className={styles.flavorCheck}
+                      size={14}
+                      strokeWidth={3}
+                    />
+                  ) : null}
                 </button>
               ))}
             </div>

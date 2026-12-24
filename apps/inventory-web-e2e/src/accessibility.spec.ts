@@ -411,6 +411,78 @@ for (const scheme of colorSchemes) {
   });
 }
 
+/** The least contrast the selected flavor's check mark needs, WCAG 1.4.11. */
+const FLAVOR_CHECK_CONTRAST = 3;
+
+// WCAG 1.4.1: the selected flavor is marked by a check mark, not only by
+// color. The check stays at 320px, where the flavor labels are hidden.
+for (const viewport of [{ width: 1280, height: 720 }, NARROW_VIEWPORT]) {
+  test(`marks the selected theme flavor with a check mark at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expectHeading(page, "Let's eat!");
+    const group = page
+      .getByRole('contentinfo')
+      .getByRole('group', { name: 'Theme flavor' });
+    for (const scheme of colorSchemes) {
+      await useColorScheme(page, scheme);
+      for (const flavor of flavors) {
+        await useFlavor(page, flavor);
+        await page.mouse.move(0, 0);
+        await settleAnimations(page);
+        for (const other of flavors) {
+          const button = group.getByRole('button', {
+            name: other.label,
+            exact: true,
+          });
+          await expect(
+            button.locator('svg'),
+            `${scheme} ${flavor.id}: check mark on ${other.label}`
+          ).toHaveCount(other.id === flavor.id ? 1 : 0);
+        }
+        const check = group
+          .getByRole('button', { name: flavor.label, exact: true })
+          .locator('svg');
+        await expect(check).toBeVisible();
+        const ratio = await check.evaluate((icon) => {
+          const ink = document
+            .createElement('canvas')
+            .getContext('2d', { willReadFrequently: true });
+          if (!ink) {
+            throw new Error('No 2D canvas context');
+          }
+          // A canvas resolves any CSS color, including color-mix(), to sRGB.
+          const rgb = (value: string) => {
+            ink.clearRect(0, 0, 1, 1);
+            ink.fillStyle = value;
+            ink.fillRect(0, 0, 1, 1);
+            return Array.from(ink.getImageData(0, 0, 1, 1).data.slice(0, 3));
+          };
+          const linear = (value: number) => {
+            const channel = value / 255;
+            return channel <= 0.04045
+              ? channel / 12.92
+              : ((channel + 0.055) / 1.055) ** 2.4;
+          };
+          const luminance = ([r, g, b]: number[]) =>
+            0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+          const button = icon.closest('button') as HTMLElement;
+          const [lighter, darker] = [
+            luminance(rgb(getComputedStyle(icon).color)),
+            luminance(rgb(getComputedStyle(button).backgroundColor)),
+          ].sort((a, b) => b - a);
+          return (lighter + 0.05) / (darker + 0.05);
+        });
+        expect
+          .soft(ratio, `${scheme} ${flavor.id} check mark contrast`)
+          .toBeGreaterThanOrEqual(FLAVOR_CHECK_CONTRAST);
+      }
+    }
+  });
+}
+
 /**
  * The window sizes for the footer focus check: one where the fixed footer
  * fits on one line, and one where it wraps to two.
