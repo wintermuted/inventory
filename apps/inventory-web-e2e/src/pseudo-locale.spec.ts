@@ -228,3 +228,106 @@ for (const locale of locales) {
     ).toEqual(english.manifest.shortcuts.map(({ url }) => url));
   });
 }
+
+// Text a person typed shows in its own direction, whatever the page's. On a
+// right-to-left page, the English sample data inside translate="no" must read
+// left to right, so its punctuation stays at its end, and every text field
+// must take its direction from what's typed in it, keeping the page's while
+// its placeholder shows.
+for (const route of appRoutes) {
+  test(`${route.name} page shows user data in its own direction in en-Arab`, async ({
+    page,
+  }) => {
+    const path = await resolveRoutePath(page, route);
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}lng=en-Arab`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+    const problems = await page.evaluate(() => {
+      const found: string[] = [];
+      const latin = /^[^\p{L}]*\p{Script=Latin}/u;
+      for (const root of document.querySelectorAll('[translate="no"]')) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? '';
+          const parent = node.parentElement;
+          if (!parent || !latin.test(text) || !parent.checkVisibility()) {
+            continue;
+          }
+          if (getComputedStyle(parent).direction !== 'ltr') {
+            found.push(
+              `"${text.trim()}" in <${parent.localName}> reads right to left`
+            );
+          }
+        }
+      }
+      for (const field of document.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >('input, textarea')) {
+        if (
+          !['text', 'search', 'url', 'textarea'].includes(field.type) ||
+          !field.checkVisibility()
+        ) {
+          continue;
+        }
+        const name =
+          field.labels?.[0]?.textContent?.trim() ||
+          field.getAttribute('aria-label') ||
+          field.id;
+        if (field.getAttribute('dir') !== 'auto') {
+          found.push(`field "${name}" has no dir="auto"`);
+          continue;
+        }
+        const direction = getComputedStyle(field).direction;
+        if (latin.test(field.value) && direction !== 'ltr') {
+          found.push(
+            `field "${name}" holding "${field.value}" reads right to left`
+          );
+        }
+        if (field.matches(':placeholder-shown') && direction !== 'rtl') {
+          found.push(`empty field "${name}" isn't right to left`);
+        }
+      }
+      return found;
+    });
+    expect(problems).toEqual([]);
+  });
+}
+
+// The case the manual pass found: the recipe's description ends with a full
+// stop, which must stay at the end of the text on a right-to-left page rather
+// than move to the start of its line.
+test("a recipe description's full stop stays at its end in en-Arab", async ({
+  page,
+}) => {
+  await page.goto('recipes/recipe-starter-vegetable-fried-rice?lng=en-Arab');
+  const description = page
+    .getByText('A weeknight fried rice recipe', { exact: false })
+    .first();
+  await expect(description).toBeVisible();
+  const placement = await description.evaluate((element) => {
+    const text = element.textContent ?? '';
+    const range = document.createRange();
+    const node = element.firstChild;
+    if (!node || !text.endsWith('.')) return null;
+    range.setStart(node, text.length - 1);
+    range.setEnd(node, text.length);
+    const stop = range.getBoundingClientRect();
+    range.setStart(node, 0);
+    const lines = [...range.getClientRects()].filter(
+      (rect) => Math.abs(rect.top - stop.top) < 1 && rect.width > 0
+    );
+    return {
+      stopRight: stop.right,
+      lineLeft: Math.min(...lines.map((rect) => rect.left)),
+      lineRight: Math.max(...lines.map((rect) => rect.right)),
+    };
+  });
+  if (!placement) {
+    throw new Error("The recipe's description doesn't end with a full stop");
+  }
+  // Left to right, the full stop ends the last line, at its right.
+  expect(placement.stopRight).toBeCloseTo(placement.lineRight, 0);
+  expect(placement.stopRight).toBeGreaterThan(placement.lineLeft + 1);
+});

@@ -257,7 +257,7 @@ export function SyncSettings({
           <Trans
             i18nKey="app.sync.configuredDescription"
             values={{ url: configuredApiBaseUrl }}
-            components={{ code: <code translate="no" /> }}
+            components={{ code: <code dir="auto" translate="no" /> }}
           />
         </p>
       ) : (
@@ -265,7 +265,7 @@ export function SyncSettings({
           <Trans
             i18nKey="app.sync.unconfiguredDescription"
             values={{ variable: 'VITE_INVENTORY_API_URL' }}
-            components={{ code: <code translate="no" /> }}
+            components={{ code: <code dir="auto" translate="no" /> }}
           />
         </p>
       )}
@@ -273,6 +273,7 @@ export function SyncSettings({
         {t('app.sync.apiUrlLabel')}
       </label>
       <input
+        dir="auto"
         id="inventory-api-url"
         className="input"
         type="url"

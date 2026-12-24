@@ -695,6 +695,7 @@ function CatalogPage({
               {t(`inventory.catalog.${noun}.search`)}
             </span>
             <input
+              dir="auto"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t(`inventory.catalog.${noun}.search`)}
@@ -931,13 +932,14 @@ function CatalogPage({
                       <div>
                         <strong>
                           <Link
+                            dir="auto"
                             translate="no"
                             to={`/ingredients/${encodeURIComponent(item.id)}`}
                           >
                             {item.name}
                           </Link>
                         </strong>
-                        <span translate="no">
+                        <span dir="auto" translate="no">
                           {item.category} · {item.location}
                         </span>
                       </div>
@@ -996,6 +998,7 @@ function CatalogPage({
           <label>
             {t('inventory.catalog.name')}
             <input
+              dir="auto"
               autoFocus={noun === 'tool'}
               id={`custom-${noun}-name`}
               required
@@ -1012,7 +1015,7 @@ function CatalogPage({
               onChange={(event) => setCategory(event.target.value)}
             >
               {categories.map((option) => (
-                <option key={option} translate="no" value={option}>
+                <option key={option} dir="auto" translate="no" value={option}>
                   {option}
                 </option>
               ))}
@@ -1025,6 +1028,7 @@ function CatalogPage({
             <label>
               {t('inventory.catalog.customCategory')}
               <input
+                dir="auto"
                 required
                 value={customCategory}
                 onChange={(event) => setCustomCategory(event.target.value)}
@@ -1040,7 +1044,7 @@ function CatalogPage({
               onChange={(event) => setLocation(event.target.value)}
             >
               {locations.map((option) => (
-                <option key={option} translate="no" value={option}>
+                <option key={option} dir="auto" translate="no" value={option}>
                   {option}
                 </option>
               ))}
@@ -1053,6 +1057,7 @@ function CatalogPage({
             <label>
               {t('inventory.catalog.customLocation')}
               <input
+                dir="auto"
                 required
                 value={customLocation}
                 onChange={(event) => setCustomLocation(event.target.value)}
@@ -1063,6 +1068,7 @@ function CatalogPage({
           <label>
             {t('inventory.catalog.imageUrl')}
             <input
+              dir="auto"
               type="url"
               value={imageUrl}
               onChange={(event) => setImageUrl(event.currentTarget.value)}
@@ -1116,7 +1122,9 @@ function CatalogPage({
               <div className={styles.tokenInput}>
                 {tags.map((tag) => (
                   <span className={styles.token} key={tag}>
-                    <span translate="no">{tag}</span>
+                    <span dir="auto" translate="no">
+                      {tag}
+                    </span>
                     <button
                       aria-label={t('inventory.catalog.removeTag', { tag })}
                       type="button"
@@ -1131,6 +1139,7 @@ function CatalogPage({
                   </span>
                 ))}
                 <input
+                  dir="auto"
                   id="ingredient-tags"
                   value={tagInput}
                   onBlur={() => addTag(tagInput)}
@@ -1187,7 +1196,7 @@ function CatalogPage({
                 <Trans
                   i18nKey="inventory.catalog.imageEditorTitle"
                   values={{ name: imageItem.name }}
-                  components={{ name: <span translate="no" /> }}
+                  components={{ name: <span dir="auto" translate="no" /> }}
                 />
               ) : (
                 t(`inventory.catalog.${noun}.imageEditorTitle`)
@@ -1198,6 +1207,7 @@ function CatalogPage({
           <label>
             {t('inventory.catalog.imageUrl')}
             <input
+              dir="auto"
               autoFocus
               type="url"
               value={editedImageUrl}
@@ -1266,6 +1276,11 @@ function CatalogPage({
                   t('inventory.catalog.allGroups')
                 ) : (
                   <span
+                    dir={
+                      groupBy === 'location' && tabGroup === unassigned
+                        ? undefined
+                        : 'auto'
+                    }
                     translate={
                       groupBy === 'location' && tabGroup === unassigned
                         ? undefined
@@ -1318,6 +1333,11 @@ function CatalogPage({
             {group.label ? (
               <div className={styles.groupHeading}>
                 <h2
+                  dir={
+                    groupBy === 'location' && group.label === unassigned
+                      ? undefined
+                      : 'auto'
+                  }
                   translate={
                     groupBy === 'location' && group.label === unassigned
                       ? undefined
@@ -1425,6 +1445,7 @@ function CatalogPage({
                           <strong>
                             <Link
                               className={styles.itemNameLink}
+                              dir="auto"
                               translate="no"
                               to={itemDetailPath(noun, item.id)}
                             >
@@ -1432,7 +1453,9 @@ function CatalogPage({
                             </Link>
                           </strong>
                           <small className={styles.itemCategory}>
-                            <span translate="no">{item.category}</span>
+                            <span dir="auto" translate="no">
+                              {item.category}
+                            </span>
                             {item.source === 'custom'
                               ? t('inventory.catalog.customSource')
                               : ''}
@@ -1440,6 +1463,7 @@ function CatalogPage({
                           {item.location ? (
                             <small
                               className={styles.itemLocation}
+                              dir="auto"
                               translate="no"
                             >
                               {managedLocation ? (
@@ -1456,7 +1480,11 @@ function CatalogPage({
                             </small>
                           ) : null}
                           {item.tags?.length ? (
-                            <small className={styles.itemTags} translate="no">
+                            <small
+                              className={styles.itemTags}
+                              dir="auto"
+                              translate="no"
+                            >
                               {item.tags.join(' · ')}
                             </small>
                           ) : null}
@@ -1746,7 +1774,7 @@ export function IngredientInventory({
                 <Trans
                   i18nKey="inventory.catalog.ingredient.quantityEditorTitle"
                   values={{ name: quantityIngredient.name }}
-                  components={{ name: <span translate="no" /> }}
+                  components={{ name: <span dir="auto" translate="no" /> }}
                 />
               ) : (
                 t('inventory.catalog.ingredient.quantityEditorFallbackTitle')
@@ -1917,7 +1945,7 @@ export function ToolInventory({
                 <Trans
                   i18nKey="inventory.catalog.tool.capacityEditorTitle"
                   values={{ name: capacityTool.name }}
-                  components={{ name: <span translate="no" /> }}
+                  components={{ name: <span dir="auto" translate="no" /> }}
                 />
               ) : (
                 t('inventory.catalog.tool.capacityEditorFallbackTitle')

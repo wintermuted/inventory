@@ -29,6 +29,7 @@ export function TagLinks({
           {index > 0 ? shownSeparator : null}
           <Link
             className="wm-badge"
+            dir="auto"
             translate="no"
             to={`/tags/${encodeURIComponent(normalizeName(tag))}`}
           >
