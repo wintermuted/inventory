@@ -71,7 +71,7 @@ export function SearchPage({ items }: SearchPageProps) {
               i18nKey="app.search.summary"
               count={results.length}
               values={{ query }}
-              components={{ strong: <strong translate="no" /> }}
+              components={{ strong: <strong dir="auto" translate="no" /> }}
             />
           </p>
           {results.length > 0 ? (
@@ -98,13 +98,13 @@ export function SearchPage({ items }: SearchPageProps) {
                             <Icon aria-hidden="true" size={20} />
                             <span className="sr-only">{result.typeLabel}</span>
                           </span>
-                          <strong translate="no">
+                          <strong dir="auto" translate="no">
                             <HighlightedSearchText
                               matches={result.titleMatches}
                               text={result.title}
                             />
                           </strong>
-                          <span translate="no">
+                          <span dir="auto" translate="no">
                             <HighlightedSearchText
                               matches={result.contextMatches}
                               text={result.context}

@@ -288,3 +288,11 @@ textarea {
 [dir='rtl'] .lucide-chevron-right {
   transform: scaleX(-1);
 }
+
+/* Fields that take their direction from what's typed in them (dir="auto")
+   keep the page's direction while empty, so their placeholder and caret
+   start on the reading side. */
+input[dir='auto']:placeholder-shown,
+textarea[dir='auto']:placeholder-shown {
+  direction: inherit;
+}

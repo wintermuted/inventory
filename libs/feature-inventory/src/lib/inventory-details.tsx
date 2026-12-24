@@ -197,7 +197,13 @@ export function CategoryTabs({
           onClick={() => onSelect(tab.name)}
           onKeyDown={(event) => moveFocus(event, index)}
         >
-          {tab.isUserData ? <span translate="no">{tab.label}</span> : tab.label}{' '}
+          {tab.isUserData ? (
+            <span dir="auto" translate="no">
+              {tab.label}
+            </span>
+          ) : (
+            tab.label
+          )}{' '}
           <span className="wm-badge">{tab.count}</span>
         </button>
       ))}
@@ -275,7 +281,7 @@ export function IngredientDetailPage({
   const contextBreadcrumb = resolvedIngredient.inKitchen
     ? {
         label: (
-          <span translate="no">
+          <span dir="auto" translate="no">
             {location?.name ?? resolvedIngredient.location}
           </span>
         ),
@@ -284,7 +290,11 @@ export function IngredientDetailPage({
           : undefined,
       }
     : {
-        label: <span translate="no">{resolvedIngredient.category}</span>,
+        label: (
+          <span dir="auto" translate="no">
+            {resolvedIngredient.category}
+          </span>
+        ),
       };
   const quantityDescription =
     resolvedIngredient.quantity === null ||
@@ -292,7 +302,7 @@ export function IngredientDetailPage({
       t('inventory.details.common.notSet')
     ) : (
       <Trans
-        components={{ unit: <span translate="no" /> }}
+        components={{ unit: <span dir="auto" translate="no" /> }}
         i18nKey="inventory.details.ingredient.quantityRemaining"
         values={{
           remaining: formatNumber(resolvedIngredient.remainingQuantity),
@@ -380,11 +390,21 @@ export function IngredientDetailPage({
             to: '/ingredients',
           },
           contextBreadcrumb,
-          { label: <span translate="no">{ingredient.name}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {ingredient.name}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
-        title={<span translate="no">{ingredient.name}</span>}
+        title={
+          <span dir="auto" translate="no">
+            {ingredient.name}
+          </span>
+        }
         documentTitle={ingredient.name}
         documentSection={t('inventory.details.ingredient.breadcrumb')}
         navigationPath="/ingredients"
@@ -481,11 +501,13 @@ export function IngredientDetailPage({
             </div>
             <div>
               <dt>{t('inventory.details.common.category')}</dt>
-              <dd translate="no">{ingredient.category}</dd>
+              <dd dir="auto" translate="no">
+                {ingredient.category}
+              </dd>
             </div>
             <div>
               <dt>{t('inventory.details.common.location')}</dt>
-              <dd translate="no">
+              <dd dir="auto" translate="no">
                 {location ? (
                   <Link to={`/locations/${encodeURIComponent(location.id)}`}>
                     {location.name}
@@ -525,6 +547,7 @@ export function IngredientDetailPage({
                         <Link
                           className="wm-badge"
                           to={`/tags/${encodeURIComponent(normalizeName(tag))}`}
+                          dir="auto"
                           translate="no"
                         >
                           {tag}
@@ -547,7 +570,7 @@ export function IngredientDetailPage({
           <div>
             <h2 id="ingredient-quantity-dialog-title">
               <Trans
-                components={{ item: <span translate="no" /> }}
+                components={{ item: <span dir="auto" translate="no" /> }}
                 i18nKey="inventory.details.ingredient.quantityDialogTitle"
                 values={{ name: ingredient.name }}
               />
@@ -782,24 +805,38 @@ function EditableLeftoverDetail({
           ...(storageLocation
             ? [
                 {
-                  label: <span translate="no">{storageLocation.name}</span>,
+                  label: (
+                    <span dir="auto" translate="no">
+                      {storageLocation.name}
+                    </span>
+                  ),
                   to: `/locations/${encodeURIComponent(storageLocation.id)}`,
                 },
               ]
             : []),
-          { label: <span translate="no">{leftover.name}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {leftover.name}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
         eyebrow={t(
           `inventory.details.leftover.storageValues.${leftover.storage}`
         )}
-        title={<span translate="no">{leftover.name}</span>}
+        title={
+          <span dir="auto" translate="no">
+            {leftover.name}
+          </span>
+        }
         documentTitle={leftover.name}
         documentSection={t('inventory.details.leftover.breadcrumb')}
         description={
           <Trans
-            components={{ unit: <span translate="no" /> }}
+            components={{ unit: <span dir="auto" translate="no" /> }}
             i18nKey={
               leftover.storage === 'freezer'
                 ? 'inventory.details.leftover.storedInFreezer'
@@ -852,6 +889,7 @@ function EditableLeftoverDetail({
                   </dt>
                   <dd>
                     <input
+                      dir="auto"
                       autoFocus
                       id="leftover-detail-name"
                       required
@@ -868,6 +906,7 @@ function EditableLeftoverDetail({
                   </dt>
                   <dd>
                     <input
+                      dir="auto"
                       id="leftover-detail-image"
                       type="url"
                       value={imageUrl}
@@ -920,6 +959,7 @@ function EditableLeftoverDetail({
                       {containers.map((candidate) => (
                         <option
                           key={candidate.id}
+                          dir="auto"
                           translate="no"
                           value={candidate.id}
                         >
@@ -961,6 +1001,7 @@ function EditableLeftoverDetail({
                         {t('inventory.details.common.unit')}
                       </span>
                       <input
+                        dir="auto"
                         required
                         value={unit}
                         onChange={(event) => setUnit(event.currentTarget.value)}
@@ -1045,13 +1086,17 @@ function EditableLeftoverDetail({
             <dl className={`${styles.details} ${styles.leftoverDetails}`}>
               <div>
                 <dt>{t('inventory.details.leftover.dishName')}</dt>
-                <dd translate="no">{leftover.name}</dd>
+                <dd dir="auto" translate="no">
+                  {leftover.name}
+                </dd>
               </div>
               <div>
                 <dt>{t('inventory.details.common.previewImageUrl')}</dt>
                 <dd>
                   {leftover.imageUrl !== null ? (
-                    <span translate="no">{leftover.imageUrl}</span>
+                    <span dir="auto" translate="no">
+                      {leftover.imageUrl}
+                    </span>
                   ) : (
                     t('inventory.details.common.none')
                   )}
@@ -1063,6 +1108,7 @@ function EditableLeftoverDetail({
                   {storageLocation ? (
                     <Link
                       to={`/locations/${encodeURIComponent(storageLocation.id)}`}
+                      dir="auto"
                       translate="no"
                     >
                       {storageLocation.name}
@@ -1080,6 +1126,7 @@ function EditableLeftoverDetail({
                   {container ? (
                     <Link
                       to={`/tools/${encodeURIComponent(container.id)}`}
+                      dir="auto"
                       translate="no"
                     >
                       {container.name}
@@ -1093,7 +1140,7 @@ function EditableLeftoverDetail({
                 <dt>{t('inventory.details.common.quantity')}</dt>
                 <dd>
                   <Trans
-                    components={{ unit: <span translate="no" /> }}
+                    components={{ unit: <span dir="auto" translate="no" /> }}
                     i18nKey="inventory.details.common.amount"
                     values={{
                       quantity: formatNumber(leftover.quantity),
@@ -1165,12 +1212,22 @@ function renderToolDetail(
           ...(location
             ? [
                 {
-                  label: <span translate="no">{location.name}</span>,
+                  label: (
+                    <span dir="auto" translate="no">
+                      {location.name}
+                    </span>
+                  ),
                   to: `/locations/${encodeURIComponent(location.id)}`,
                 },
               ]
             : []),
-          { label: <span translate="no">{tool.name}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {tool.name}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
@@ -1179,12 +1236,16 @@ function renderToolDetail(
             ? t('inventory.details.tool.ownedTool')
             : t('inventory.details.tool.cookingTool')
         }
-        title={<span translate="no">{tool.name}</span>}
+        title={
+          <span dir="auto" translate="no">
+            {tool.name}
+          </span>
+        }
         documentTitle={tool.name}
         documentSection={t('inventory.details.tool.breadcrumb')}
         description={
           <Trans
-            components={{ location: <span translate="no" /> }}
+            components={{ location: <span dir="auto" translate="no" /> }}
             i18nKey="inventory.details.tool.storedIn"
             values={{ location: tool.location }}
           />
@@ -1219,11 +1280,13 @@ function renderToolDetail(
             </div>
             <div>
               <dt>{t('inventory.details.common.category')}</dt>
-              <dd translate="no">{tool.category}</dd>
+              <dd dir="auto" translate="no">
+                {tool.category}
+              </dd>
             </div>
             <div>
               <dt>{t('inventory.details.common.location')}</dt>
-              <dd translate="no">
+              <dd dir="auto" translate="no">
                 {location ? (
                   <Link to={`/locations/${encodeURIComponent(location.id)}`}>
                     {location.name}
@@ -1240,7 +1303,7 @@ function renderToolDetail(
                   t('inventory.details.tool.notApplicable')
                 ) : (
                   <Trans
-                    components={{ unit: <span translate="no" /> }}
+                    components={{ unit: <span dir="auto" translate="no" /> }}
                     i18nKey="inventory.details.common.amount"
                     values={{
                       quantity: formatters.formatNumber(tool.capacity),
@@ -1428,7 +1491,11 @@ export function IngredientEditPage({
             to: '/ingredients',
           },
           {
-            label: <span translate="no">{ingredient.name}</span>,
+            label: (
+              <span dir="auto" translate="no">
+                {ingredient.name}
+              </span>
+            ),
             to: `/ingredients/${encodeURIComponent(ingredient.id)}`,
           },
           { label: t('inventory.details.common.edit') },
@@ -1438,7 +1505,7 @@ export function IngredientEditPage({
         eyebrow={t('inventory.details.common.kitchenInventory')}
         title={
           <Trans
-            components={{ name: <span translate="no" /> }}
+            components={{ name: <span dir="auto" translate="no" /> }}
             i18nKey="inventory.details.common.editTitle"
             values={{ name: ingredient.name }}
           />
@@ -1455,6 +1522,7 @@ export function IngredientEditPage({
           <label>
             {t('inventory.details.common.name')}
             <input
+              dir="auto"
               required
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
@@ -1469,6 +1537,7 @@ export function IngredientEditPage({
           <label>
             {t('inventory.details.common.category')}
             <input
+              dir="auto"
               required
               value={category}
               onChange={(event) => setCategory(event.currentTarget.value)}
@@ -1482,7 +1551,12 @@ export function IngredientEditPage({
               onChange={(event) => setLocation(event.currentTarget.value)}
             >
               {locations.map((option) => (
-                <option key={option.id} translate="no" value={option.name}>
+                <option
+                  key={option.id}
+                  dir="auto"
+                  translate="no"
+                  value={option.name}
+                >
                   {option.name}
                 </option>
               ))}
@@ -1491,6 +1565,7 @@ export function IngredientEditPage({
           <label>
             {t('inventory.details.common.previewImageUrl')}
             <input
+              dir="auto"
               type="url"
               value={imageUrl}
               onChange={(event) => setImageUrl(event.currentTarget.value)}
@@ -1499,6 +1574,7 @@ export function IngredientEditPage({
           <label>
             {t('inventory.details.common.tags')}
             <input
+              dir="auto"
               value={tags}
               onChange={(event) => setTags(event.currentTarget.value)}
               placeholder={t(
@@ -1527,6 +1603,7 @@ export function IngredientEditPage({
           <label>
             {t('inventory.details.common.unit')}
             <input
+              dir="auto"
               required
               value={quantityUnit}
               onChange={(event) => setQuantityUnit(event.currentTarget.value)}
@@ -1641,13 +1718,21 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           ...(toolLocation
             ? [
                 {
-                  label: <span translate="no">{toolLocation.name}</span>,
+                  label: (
+                    <span dir="auto" translate="no">
+                      {toolLocation.name}
+                    </span>
+                  ),
                   to: `/locations/${encodeURIComponent(toolLocation.id)}`,
                 },
               ]
             : []),
           {
-            label: <span translate="no">{tool.name}</span>,
+            label: (
+              <span dir="auto" translate="no">
+                {tool.name}
+              </span>
+            ),
             to: `/tools/${encodeURIComponent(tool.id)}`,
           },
           { label: t('inventory.details.common.edit') },
@@ -1657,7 +1742,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
         eyebrow={t('inventory.details.common.kitchenInventory')}
         title={
           <Trans
-            components={{ name: <span translate="no" /> }}
+            components={{ name: <span dir="auto" translate="no" /> }}
             i18nKey="inventory.details.common.editTitle"
             values={{ name: tool.name }}
           />
@@ -1674,6 +1759,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           <label>
             {t('inventory.details.common.name')}
             <input
+              dir="auto"
               required
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
@@ -1682,6 +1768,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           <label>
             {t('inventory.details.common.category')}
             <input
+              dir="auto"
               required
               value={category}
               onChange={(event) => setCategory(event.currentTarget.value)}
@@ -1695,7 +1782,12 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
               onChange={(event) => setLocation(event.currentTarget.value)}
             >
               {locations.map((option) => (
-                <option key={option.id} translate="no" value={option.name}>
+                <option
+                  key={option.id}
+                  dir="auto"
+                  translate="no"
+                  value={option.name}
+                >
                   {option.name}
                 </option>
               ))}
@@ -1704,6 +1796,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           <label>
             {t('inventory.details.common.previewImageUrl')}
             <input
+              dir="auto"
               type="url"
               value={imageUrl}
               onChange={(event) => setImageUrl(event.currentTarget.value)}
@@ -1732,6 +1825,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
               <label>
                 {t('inventory.details.tool.capacityUnit')}
                 <input
+                  dir="auto"
                   required
                   value={capacityUnit}
                   onChange={(event) =>
@@ -1813,7 +1907,11 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
             to: '/locations',
           },
           {
-            label: <span translate="no">{location.name}</span>,
+            label: (
+              <span dir="auto" translate="no">
+                {location.name}
+              </span>
+            ),
             to: `/locations/${encodeURIComponent(location.id)}`,
           },
           { label: t('inventory.details.common.edit') },
@@ -1823,7 +1921,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
         eyebrow={t('inventory.details.locationEdit.eyebrow')}
         title={
           <Trans
-            components={{ name: <span translate="no" /> }}
+            components={{ name: <span dir="auto" translate="no" /> }}
             i18nKey="inventory.details.common.editTitle"
             values={{ name: location.name }}
           />
@@ -1840,6 +1938,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
           <label>
             {t('inventory.details.locationEdit.locationName')}
             <input
+              dir="auto"
               required
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
@@ -1848,6 +1947,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
           <label>
             {t('inventory.details.locationEdit.room')}
             <input
+              dir="auto"
               required
               value={room}
               onChange={(event) => setRoom(event.currentTarget.value)}
@@ -2014,12 +2114,26 @@ function renderLocationDetail(
             label: t('inventory.details.location.breadcrumb'),
             to: '/locations',
           },
-          { label: <span translate="no">{location.name}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {location.name}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
-        eyebrow={<span translate="no">{location.room}</span>}
-        title={<span translate="no">{location.name}</span>}
+        eyebrow={
+          <span dir="auto" translate="no">
+            {location.room}
+          </span>
+        }
+        title={
+          <span dir="auto" translate="no">
+            {location.name}
+          </span>
+        }
         documentTitle={location.name}
         documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.location.itemsAssigned', {
@@ -2101,9 +2215,13 @@ function renderLocationDetail(
                       <Link
                         to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
                       >
-                        <strong translate="no">{ingredient.name}</strong>
+                        <strong dir="auto" translate="no">
+                          {ingredient.name}
+                        </strong>
                       </Link>
-                      <small translate="no">{ingredient.category}</small>
+                      <small dir="auto" translate="no">
+                        {ingredient.category}
+                      </small>
                     </div>
                   </li>
                 ))}
@@ -2151,9 +2269,13 @@ function renderLocationDetail(
                     />
                     <div>
                       <Link to={`/tools/${encodeURIComponent(tool.id)}`}>
-                        <strong translate="no">{tool.name}</strong>
+                        <strong dir="auto" translate="no">
+                          {tool.name}
+                        </strong>
                       </Link>
-                      <small translate="no">{tool.category}</small>
+                      <small dir="auto" translate="no">
+                        {tool.category}
+                      </small>
                     </div>
                   </li>
                 ))}
@@ -2190,13 +2312,15 @@ function renderLocationDetail(
                       <Link
                         to={`/leftovers/${encodeURIComponent(leftover.id)}`}
                       >
-                        <strong translate="no">{leftover.name}</strong>
+                        <strong dir="auto" translate="no">
+                          {leftover.name}
+                        </strong>
                       </Link>
                       <small>
                         <Trans
                           components={{
-                            unit: <span translate="no" />,
-                            container: <span translate="no" />,
+                            unit: <span dir="auto" translate="no" />,
+                            container: <span dir="auto" translate="no" />,
                           }}
                           i18nKey={
                             !leftover.containerToolId

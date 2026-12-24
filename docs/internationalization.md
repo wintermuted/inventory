@@ -76,6 +76,14 @@ means adding a catalog; choosing which languages to ship is a product decision.
 - **User data.** Names, notes, descriptions, instructions and the seeded
   starter catalog are user data, not UI text. They're shown inside
   `translate="no"` elements, which translation tools and the page check skip.
+  Those elements also have `dir="auto"`, so each value takes the direction of
+  its first strong letter: English on a right-to-left page reads left to
+  right, with its full stop at the end, and a block of it aligns to its own
+  start. A recipe step puts `dir="auto"` on an element inside the list item,
+  so the step's number stays on the list's side. Text, search and URL fields
+  and textareas have `dir="auto"` too, and a rule in
+  [`styles.css`](../apps/inventory-web/src/styles.css) keeps an empty field,
+  with its placeholder, in the page's direction.
 - **Page metadata.** The page title, description, link-preview tags and the
   installed app's name, short name, description and shortcut names come from
   the `app` catalog keys listed in `METADATA_KEYS`
@@ -134,6 +142,13 @@ still fails. Neither the page nor the story spec has `allow` entries.
 Storybook titles each preview frame with the story ID, so
 [`preview-head.html`](../apps/inventory-storybook/.storybook/preview-head.html)
 marks that `<title>` `translate="no"`, which the check skips.
+
+In `en-Arab`, the spec also loads every page and checks that user data keeps
+its own direction: visible `translate="no"` text that starts with a Latin
+letter must lay out left to right, and every text field must have
+`dir="auto"`, reading left to right when it holds a Latin value and right to
+left while it shows its placeholder. Another test checks that a recipe
+description's full stop stays at the end of its line.
 
 The same spec also checks the page metadata in both pseudo-locales: the title,
 the description and link-preview tags, and every text in the manifest the page

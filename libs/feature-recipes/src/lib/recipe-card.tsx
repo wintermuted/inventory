@@ -62,7 +62,7 @@ export function RecipeCard({
       recipe={recipe}
     />
   );
-  const category = <span translate="no" />;
+  const category = <span dir="auto" translate="no" />;
   const metadata = (
     <p>
       {variant === 'discovery' ? (
@@ -91,7 +91,7 @@ export function RecipeCard({
     </p>
   );
   const heading = (
-    <Heading translate="no">
+    <Heading dir="auto" translate="no">
       <Link to={to}>{recipe.title}</Link>
     </Heading>
   );
@@ -111,7 +111,9 @@ export function RecipeCard({
           <Link className={styles.discoveryCardLink} to={to}>
             {image}
             <div>
-              <Heading translate="no">{recipe.title}</Heading>
+              <Heading dir="auto" translate="no">
+                {recipe.title}
+              </Heading>
               {metadata}
             </div>
           </Link>
