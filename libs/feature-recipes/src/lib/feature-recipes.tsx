@@ -181,6 +181,7 @@ export function RecipeBookMetadataFields({
       <label>
         {t('recipes.bookFields.category')}
         <input
+          dir="auto"
           required
           value={draft.category}
           onChange={(event) =>
@@ -191,6 +192,7 @@ export function RecipeBookMetadataFields({
       <label>
         {t('recipes.bookFields.tags')}
         <input
+          dir="auto"
           value={draft.tags.join(', ')}
           onChange={(event) =>
             onChange({
@@ -229,6 +231,7 @@ export function RecipeBookMetadataFields({
           <label>
             {t('recipes.bookFields.author')}
             <input
+              dir="auto"
               required
               value={draft.publication.author}
               onChange={(event) =>
@@ -246,6 +249,7 @@ export function RecipeBookMetadataFields({
           <label>
             {t('recipes.bookFields.publisher')}
             <input
+              dir="auto"
               required
               value={draft.publication.publisher}
               onChange={(event) =>
@@ -803,14 +807,18 @@ function CookingToolDescription({ tool }: { tool: CookingTool }) {
     return <p>{t(`recipes.cookingTools.descriptions.${key}`)}</p>;
   }
   if (tool.notes.trim()) {
-    return <p translate="no">{tool.notes}</p>;
+    return (
+      <p dir="auto" translate="no">
+        {tool.notes}
+      </p>
+    );
   }
   return (
     <p>
       <Trans
         i18nKey="recipes.cookingTools.genericDescription"
         values={{ category: tool.category.toLocaleLowerCase() }}
-        components={{ category: <span translate="no" /> }}
+        components={{ category: <span dir="auto" translate="no" /> }}
       />
     </p>
   );
@@ -1080,6 +1088,7 @@ export function CookingActionsPage() {
                           href={section.image.sourceUrl}
                           rel="noreferrer"
                           target="_blank"
+                          dir="auto"
                           translate="no"
                         >
                           {section.image.creator}
@@ -1191,7 +1200,7 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
               <h2>{t('recipes.wiki.onThisPage')}</h2>
               {sections.map((section) => (
                 <section key={section.id}>
-                  <h3 translate="no">
+                  <h3 dir="auto" translate="no">
                     <Link to={`/cooking-tools#${section.id}`}>
                       {section.title}
                     </Link>
@@ -1200,6 +1209,7 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
                     {section.tools.map((tool) => (
                       <li key={tool.id} translate="no">
                         <Link
+                          dir="auto"
                           to={`/cooking-tools#${cookingToolAnchor(tool.id)}`}
                         >
                           {tool.name}
@@ -1221,7 +1231,7 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
               key={section.id}
               tabIndex={-1}
             >
-              <h2 id={`${section.id}-title`} translate="no">
+              <h2 id={`${section.id}-title`} dir="auto" translate="no">
                 {section.title}
               </h2>
               <div className={styles.cookingActionItems}>
@@ -1234,6 +1244,7 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
                     <h3
                       id={cookingToolAnchor(tool.id)}
                       tabIndex={-1}
+                      dir="auto"
                       translate="no"
                     >
                       {tool.name}
@@ -1460,7 +1471,9 @@ export function DiscoveryPage({
                     name={ingredient.name}
                   />
                   <div>
-                    <h3 translate="no">{ingredient.name}</h3>
+                    <h3 dir="auto" translate="no">
+                      {ingredient.name}
+                    </h3>
                     <p>
                       <Trans
                         i18nKey="recipes.discovery.ingredientMetadata"
@@ -1469,8 +1482,8 @@ export function DiscoveryPage({
                           location: ingredient.location,
                         }}
                         components={{
-                          category: <span translate="no" />,
-                          location: <span translate="no" />,
+                          category: <span dir="auto" translate="no" />,
+                          location: <span dir="auto" translate="no" />,
                         }}
                       />
                     </p>
@@ -1512,7 +1525,7 @@ export function DiscoveryPage({
                   : 'recipes.discovery.ingredientAdded'
               }
               values={{ name: successMessage.name }}
-              components={{ name: <span translate="no" /> }}
+              components={{ name: <span dir="auto" translate="no" /> }}
             />
           </span>
           <button
@@ -1617,24 +1630,44 @@ export function RecipeDetailPage({
     ? [
         { label: t('recipes.common.recipes'), to: '/recipes' },
         {
-          label: <span translate="no">{activeBook.title}</span>,
+          label: (
+            <span dir="auto" translate="no">
+              {activeBook.title}
+            </span>
+          ),
           to: `/recipe-books/${encodeURIComponent(activeBook.id)}`,
         },
         ...(activeChapter
           ? [
               {
-                label: <span translate="no">{activeChapter.title}</span>,
+                label: (
+                  <span dir="auto" translate="no">
+                    {activeChapter.title}
+                  </span>
+                ),
                 to: `/recipe-books/${encodeURIComponent(
                   activeBook.id
                 )}/chapters/${encodeURIComponent(activeChapter.id)}`,
               },
             ]
           : []),
-        { label: <span translate="no">{recipe.title}</span> },
+        {
+          label: (
+            <span dir="auto" translate="no">
+              {recipe.title}
+            </span>
+          ),
+        },
       ]
     : [
         { label: t('recipes.common.recipes'), to: '/recipes' },
-        { label: <span translate="no">{recipe.title}</span> },
+        {
+          label: (
+            <span dir="auto" translate="no">
+              {recipe.title}
+            </span>
+          ),
+        },
       ];
 
   return (
@@ -1667,7 +1700,9 @@ export function RecipeDetailPage({
             ) : (
               <>
                 <div className={styles.bookRecipeSidebarHeading}>
-                  <strong translate="no">{activeBook.title}</strong>
+                  <strong dir="auto" translate="no">
+                    {activeBook.title}
+                  </strong>
                   <button
                     aria-label={t('recipes.detail.collapseBookNavigation')}
                     className="btn btn-sm btn-secondary-neutral"
@@ -1684,7 +1719,7 @@ export function RecipeDetailPage({
                 >
                   {activeBook.chapters.map((chapter) => (
                     <section key={chapter.id}>
-                      <h2 translate="no">
+                      <h2 dir="auto" translate="no">
                         <Link
                           to={`/recipe-books/${encodeURIComponent(
                             activeBook.id
@@ -1711,7 +1746,9 @@ export function RecipeDetailPage({
                                   recipeId
                                 )}?book=${encodeURIComponent(activeBook.id)}`}
                               >
-                                <span translate="no">{linkedRecipe.title}</span>
+                                <span dir="auto" translate="no">
+                                  {linkedRecipe.title}
+                                </span>
                                 {chapter.pageNumbers[recipeId]
                                   ? t('recipes.detail.pageSuffix', {
                                       page: chapter.pageNumbers[recipeId],
@@ -1736,12 +1773,18 @@ export function RecipeDetailPage({
                 ? t('recipes.detail.readyToCook')
                 : t('recipes.detail.eyebrow')
             }
-            title={<span translate="no">{recipe.title}</span>}
+            title={
+              <span dir="auto" translate="no">
+                {recipe.title}
+              </span>
+            }
             documentTitle={recipe.title}
             documentSection={t('recipes.common.recipes')}
             description={
               recipe.description ? (
-                <span translate="no">{recipe.description}</span>
+                <span dir="auto" translate="no">
+                  {recipe.description}
+                </span>
               ) : (
                 t('recipes.detail.defaultDescription')
               )
@@ -1809,7 +1852,9 @@ export function RecipeDetailPage({
               <dl>
                 <div>
                   <dt>{t('recipes.detail.category')}</dt>
-                  <dd translate="no">{recipe.category}</dd>
+                  <dd dir="auto" translate="no">
+                    {recipe.category}
+                  </dd>
                 </div>
                 <div>
                   <dt>{t('recipes.detail.serves')}</dt>
@@ -1923,7 +1968,10 @@ export function RecipeDetailPage({
                         }-${ingredientId}`}
                       >
                         <div className={styles.requirementHeading}>
-                          <h3 translate={ingredient ? 'no' : undefined}>
+                          <h3
+                            dir={ingredient ? 'auto' : undefined}
+                            translate={ingredient ? 'no' : undefined}
+                          >
                             {ingredient ? (
                               <Link
                                 to={`/ingredients/${encodeURIComponent(
@@ -1981,7 +2029,9 @@ export function RecipeDetailPage({
                                     ),
                                     unit: scaledAmount.unit,
                                   }}
-                                  components={{ unit: <span translate="no" /> }}
+                                  components={{
+                                    unit: <span dir="auto" translate="no" />,
+                                  }}
                                 />
                               ) : (
                                 t('recipes.detail.notSpecified')
@@ -2045,6 +2095,7 @@ export function RecipeDetailPage({
                           <div className={styles.requirementHeading}>
                             <h3
                               id={`recipe-tool-${toolId}`}
+                              dir={tool ? 'auto' : undefined}
                               translate={tool ? 'no' : undefined}
                             >
                               {tool ? (
@@ -2083,12 +2134,16 @@ export function RecipeDetailPage({
               <ol>
                 {recipe.instructions.map((instruction, index) => (
                   <li key={`${recipe.id}-instruction-${index}`} translate="no">
-                    {instructionWithLinks(
-                      instruction,
-                      recipe,
-                      ingredients,
-                      tools
-                    )}
+                    {/* The step takes its own direction, but its number stays
+                        on the list's side. */}
+                    <div dir="auto">
+                      {instructionWithLinks(
+                        instruction,
+                        recipe,
+                        ingredients,
+                        tools
+                      )}
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -2580,6 +2635,7 @@ export function RecipesPage({
             <Search aria-hidden="true" size={18} />
             <span className="sr-only">{t('recipes.list.searchRecipes')}</span>
             <input
+              dir="auto"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
               placeholder={t('recipes.list.searchRecipes')}
@@ -2828,13 +2884,17 @@ export function RecipesPage({
                         ? t('recipes.list.fromLibrary')
                         : t('recipes.list.yourBook')}
                     </p>
-                    <h3 translate="no">
+                    <h3 dir="auto" translate="no">
                       <Link to={`/recipe-books/${encodeURIComponent(book.id)}`}>
                         {book.title}
                       </Link>
                     </h3>
-                    <p translate="no">{book.description}</p>
-                    <p translate="no">{book.category}</p>
+                    <p dir="auto" translate="no">
+                      {book.description}
+                    </p>
+                    <p dir="auto" translate="no">
+                      {book.category}
+                    </p>
                     <TagLinks tags={book.tags} />
                     {book.publication ? (
                       <p>
@@ -2844,7 +2904,9 @@ export function RecipesPage({
                             author: book.publication.author,
                             year: book.publication.year,
                           }}
-                          components={{ author: <span translate="no" /> }}
+                          components={{
+                            author: <span dir="auto" translate="no" />,
+                          }}
                         />
                       </p>
                     ) : null}
@@ -2902,9 +2964,15 @@ export function RecipesPage({
                     name={t('recipes.common.coverName', { title: book.title })}
                   />
                   <div>
-                    <h3 translate="no">{book.title}</h3>
-                    <p translate="no">{book.description}</p>
-                    <p translate="no">{book.category}</p>
+                    <h3 dir="auto" translate="no">
+                      {book.title}
+                    </h3>
+                    <p dir="auto" translate="no">
+                      {book.description}
+                    </p>
+                    <p dir="auto" translate="no">
+                      {book.category}
+                    </p>
                     <TagLinks tags={book.tags} />
                     {book.publication ? (
                       <p>
@@ -2916,8 +2984,8 @@ export function RecipesPage({
                             year: book.publication.year,
                           }}
                           components={{
-                            author: <span translate="no" />,
-                            publisher: <span translate="no" />,
+                            author: <span dir="auto" translate="no" />,
+                            publisher: <span dir="auto" translate="no" />,
                           }}
                         />
                       </p>
@@ -2982,6 +3050,11 @@ export function RecipesPage({
                       t('recipes.list.allGroups')
                     ) : (
                       <span
+                        dir={
+                          groupBy === 'tag' && tabGroup === untaggedLabel
+                            ? undefined
+                            : 'auto'
+                        }
                         translate={
                           groupBy === 'tag' && tabGroup === untaggedLabel
                             ? undefined
@@ -3038,6 +3111,11 @@ export function RecipesPage({
                         /\s+/g,
                         '-'
                       )}`}
+                      dir={
+                        groupBy === 'tag' && group.label === untaggedLabel
+                          ? undefined
+                          : 'auto'
+                      }
                       translate={
                         groupBy === 'tag' && group.label === untaggedLabel
                           ? undefined
@@ -3075,7 +3153,7 @@ export function RecipesPage({
                               values={{ title: recipe.title }}
                               components={{
                                 hidden: <span className="sr-only" />,
-                                title: <span translate="no" />,
+                                title: <span dir="auto" translate="no" />,
                               }}
                             />
                           </Link>
@@ -3100,7 +3178,7 @@ export function RecipesPage({
                               values={{ title: recipe.title }}
                               components={{
                                 hidden: <span className="sr-only" />,
-                                title: <span translate="no" />,
+                                title: <span dir="auto" translate="no" />,
                               }}
                             />
                           </button>
@@ -3198,6 +3276,7 @@ export function RecipesPage({
               <label>
                 {t('recipes.bookForm.title')}
                 <input
+                  dir="auto"
                   autoFocus
                   required
                   value={bookDraft.title}
@@ -3213,6 +3292,7 @@ export function RecipesPage({
               <label>
                 {t('recipes.bookForm.description')}
                 <textarea
+                  dir="auto"
                   required
                   rows={4}
                   value={bookDraft.description}
@@ -3232,6 +3312,7 @@ export function RecipesPage({
               <label>
                 {t('recipes.bookForm.coverImageUrl')}
                 <input
+                  dir="auto"
                   required
                   type="url"
                   value={bookDraft.coverImageUrl ?? ''}
@@ -3319,8 +3400,8 @@ export function TagExplorerPage({
             location: ingredient.location,
           }}
           components={{
-            category: <span translate="no" />,
-            location: <span translate="no" />,
+            category: <span dir="auto" translate="no" />,
+            location: <span dir="auto" translate="no" />,
           }}
         />
       ),
@@ -3340,7 +3421,7 @@ export function TagExplorerPage({
             cook: recipe.cookTimeMinutes,
             total: recipeTotalTimeMinutes(recipe),
           }}
-          components={{ category: <span translate="no" /> }}
+          components={{ category: <span dir="auto" translate="no" /> }}
         />
       ),
       tags: recipe.tags,
@@ -3352,7 +3433,11 @@ export function TagExplorerPage({
         id: `recipe-book-${book.id}`,
         name: book.title,
         type: t('recipes.tags.types.cookbook'),
-        description: <span translate="no">{book.category}</span>,
+        description: (
+          <span dir="auto" translate="no">
+            {book.category}
+          </span>
+        ),
         tags: book.tags,
         to: `/recipe-books/${encodeURIComponent(book.id)}`,
       })),
@@ -3385,7 +3470,9 @@ export function TagExplorerPage({
             style={{ fontSize: `${0.9 + (count / maxCount) * 0.9}rem` }}
             to={`/tags/${encodeURIComponent(tag)}`}
           >
-            <span translate="no">{tag}</span>{' '}
+            <span dir="auto" translate="no">
+              {tag}
+            </span>{' '}
             <span aria-hidden="true">{count}</span>
           </Link>
         ))}
@@ -3398,7 +3485,7 @@ export function TagExplorerPage({
           <div className={styles.sectionHeading}>
             <div>
               <p className="wm-eyebrow">{t('recipes.tags.selectedTag')}</p>
-              <h2 id="tag-results-title" translate="no">
+              <h2 id="tag-results-title" dir="auto" translate="no">
                 {normalizedSelectedTag}
               </h2>
             </div>
@@ -3411,7 +3498,7 @@ export function TagExplorerPage({
               {matchingItems.map((item) => (
                 <article className="wm-card" key={item.id}>
                   <span className="wm-badge">{item.type}</span>
-                  <h3 translate="no">
+                  <h3 dir="auto" translate="no">
                     <Link to={item.to}>{item.name}</Link>
                   </h3>
                   <p>{item.description}</p>
@@ -3514,7 +3601,13 @@ export function RecipeBookDetailPage({
       <Breadcrumbs
         items={[
           { label: t('recipes.common.recipes'), to: '/recipes' },
-          { label: <span translate="no">{book.title}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {book.title}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
@@ -3523,10 +3616,18 @@ export function RecipeBookDetailPage({
             ? t('recipes.bookDetail.libraryEyebrow')
             : t('recipes.bookDetail.ownEyebrow')
         }
-        title={<span translate="no">{book.title}</span>}
+        title={
+          <span dir="auto" translate="no">
+            {book.title}
+          </span>
+        }
         documentTitle={book.title}
         documentSection={t('recipes.common.cookbooks')}
-        description={<span translate="no">{book.description}</span>}
+        description={
+          <span dir="auto" translate="no">
+            {book.description}
+          </span>
+        }
         navigationPath="/recipes"
         action={
           <div className={styles.headerActions}>
@@ -3578,7 +3679,9 @@ export function RecipeBookDetailPage({
         <dl className={`${styles.bookMetadata} wm-card`}>
           <div>
             <dt>{t('recipes.bookFields.category')}</dt>
-            <dd translate="no">{book.category}</dd>
+            <dd dir="auto" translate="no">
+              {book.category}
+            </dd>
           </div>
           <div>
             <dt>{t('recipes.bookFields.tags')}</dt>
@@ -3590,11 +3693,15 @@ export function RecipeBookDetailPage({
             <>
               <div>
                 <dt>{t('recipes.bookFields.author')}</dt>
-                <dd translate="no">{book.publication.author}</dd>
+                <dd dir="auto" translate="no">
+                  {book.publication.author}
+                </dd>
               </div>
               <div>
                 <dt>{t('recipes.bookFields.publisher')}</dt>
-                <dd translate="no">{book.publication.publisher}</dd>
+                <dd dir="auto" translate="no">
+                  {book.publication.publisher}
+                </dd>
               </div>
               <div>
                 <dt>{t('recipes.bookFields.publicationYear')}</dt>
@@ -3615,7 +3722,10 @@ export function RecipeBookDetailPage({
             key={section.id}
           >
             {section.title ? (
-              <h2 translate={section.id === 'unassigned' ? undefined : 'no'}>
+              <h2
+                dir={section.id === 'unassigned' ? undefined : 'auto'}
+                translate={section.id === 'unassigned' ? undefined : 'no'}
+              >
                 <Link
                   to={`/recipe-books/${encodeURIComponent(
                     book.id
@@ -3695,6 +3805,7 @@ export function RecipeBookDetailPage({
               <label>
                 {t('recipes.bookForm.title')}
                 <input
+                  dir="auto"
                   autoFocus
                   required
                   value={draft.title}
@@ -3706,6 +3817,7 @@ export function RecipeBookDetailPage({
               <label>
                 {t('recipes.bookForm.description')}
                 <textarea
+                  dir="auto"
                   required
                   rows={4}
                   value={draft.description}
@@ -3721,6 +3833,7 @@ export function RecipeBookDetailPage({
               <label>
                 {t('recipes.bookForm.coverImageUrl')}
                 <input
+                  dir="auto"
                   required
                   type="url"
                   value={draft.coverImageUrl ?? ''}
@@ -3761,6 +3874,7 @@ export function RecipeBookDetailPage({
                       <label>
                         {t('recipes.bookDetail.chapterTitle')}
                         <input
+                          dir="auto"
                           required
                           value={chapter.title}
                           onChange={(event) => {
@@ -3840,7 +3954,9 @@ export function RecipeBookDetailPage({
                                   });
                                 }}
                               />
-                              <span translate="no">{recipe.title}</span>
+                              <span dir="auto" translate="no">
+                                {recipe.title}
+                              </span>
                             </label>
                             {selected ? (
                               <div className={styles.chapterRecipeControls}>
@@ -3992,7 +4108,11 @@ export function RecipeBookChapterPage({
           items={[
             { label: t('recipes.common.recipes'), to: '/recipes' },
             {
-              label: <span translate="no">{book.title}</span>,
+              label: (
+                <span dir="auto" translate="no">
+                  {book.title}
+                </span>
+              ),
               to: `/recipe-books/${encodeURIComponent(book.id)}`,
             },
             { label: t('recipes.chapter.notFoundTitle') },
@@ -4004,14 +4124,14 @@ export function RecipeBookChapterPage({
             <Trans
               i18nKey="recipes.chapter.notFoundMessage"
               values={{ title: book.title }}
-              components={{ title: <span translate="no" /> }}
+              components={{ title: <span dir="auto" translate="no" /> }}
             />
           </p>
           <Link to={`/recipe-books/${encodeURIComponent(book.id)}`}>
             <Trans
               i18nKey="recipes.chapter.returnToBook"
               values={{ title: book.title }}
-              components={{ title: <span translate="no" /> }}
+              components={{ title: <span dir="auto" translate="no" /> }}
             />
           </Link>
         </div>
@@ -4035,15 +4155,33 @@ export function RecipeBookChapterPage({
         items={[
           { label: t('recipes.common.recipes'), to: '/recipes' },
           {
-            label: <span translate="no">{book.title}</span>,
+            label: (
+              <span dir="auto" translate="no">
+                {book.title}
+              </span>
+            ),
             to: `/recipe-books/${encodeURIComponent(book.id)}`,
           },
-          { label: <span translate="no">{chapter.title}</span> },
+          {
+            label: (
+              <span dir="auto" translate="no">
+                {chapter.title}
+              </span>
+            ),
+          },
         ]}
       />
       <PageHeader
-        eyebrow={<span translate="no">{book.title}</span>}
-        title={<span translate="no">{chapter.title}</span>}
+        eyebrow={
+          <span dir="auto" translate="no">
+            {book.title}
+          </span>
+        }
+        title={
+          <span dir="auto" translate="no">
+            {chapter.title}
+          </span>
+        }
         documentTitle={chapter.title}
         documentSection={book.title}
         description={t('recipes.chapter.recipeCount', {
@@ -4279,7 +4417,11 @@ export function RecipeEditorPage({
           ...(recipe
             ? [
                 {
-                  label: <span translate="no">{recipe.title}</span>,
+                  label: (
+                    <span dir="auto" translate="no">
+                      {recipe.title}
+                    </span>
+                  ),
                   to: `/recipes/${encodeURIComponent(recipe.id)}`,
                 },
               ]
@@ -4322,6 +4464,7 @@ export function RecipeEditorPage({
           <label>
             {t('recipes.editor.recipeTitle')}
             <input
+              dir="auto"
               required
               value={draft.title}
               onChange={(event) => {
@@ -4362,6 +4505,7 @@ export function RecipeEditorPage({
           <label>
             {t('recipes.editor.customCategory')}
             <input
+              dir="auto"
               required
               value={draft.category}
               onChange={(event) => {
@@ -4450,7 +4594,9 @@ export function RecipeEditorPage({
             <div className={styles.tokenInput}>
               {draft.tags.map((tag) => (
                 <span className={styles.token} key={tag}>
-                  <span translate="no">{tag}</span>
+                  <span dir="auto" translate="no">
+                    {tag}
+                  </span>
                   <button
                     aria-label={t('recipes.editor.removeTag', { tag })}
                     type="button"
@@ -4468,6 +4614,7 @@ export function RecipeEditorPage({
                 </span>
               ))}
               <input
+                dir="auto"
                 id="recipe-tags"
                 value={tagInput}
                 onBlur={() => addTag(tagInput)}
@@ -4484,6 +4631,7 @@ export function RecipeEditorPage({
         <label>
           {t('recipes.bookForm.description')}
           <textarea
+            dir="auto"
             value={draft.description}
             onChange={(event) => {
               const description = event.currentTarget.value;
@@ -4499,6 +4647,7 @@ export function RecipeEditorPage({
         <label>
           {t('recipes.editor.imageUrl')}
           <input
+            dir="auto"
             type="url"
             value={draft.imageUrl ?? ''}
             onChange={(event) => {
@@ -4514,6 +4663,7 @@ export function RecipeEditorPage({
         <label>
           {t('recipes.detail.instructions')}
           <textarea
+            dir="auto"
             required
             value={draft.instructions.join('\n')}
             onChange={(event) => {
@@ -4547,7 +4697,9 @@ export function RecipeEditorPage({
                       }));
                     }}
                   />
-                  <span translate="no">{book.title}</span>
+                  <span dir="auto" translate="no">
+                    {book.title}
+                  </span>
                 </label>
               ))
             ) : (
@@ -4673,7 +4825,9 @@ export function IngredientRequirementPicker({
                     onToggle(item.id, event.currentTarget.checked)
                   }
                 />
-                <span translate="no">{item.name}</span>
+                <span dir="auto" translate="no">
+                  {item.name}
+                </span>
               </label>
               {isSelected ? (
                 <div className={styles.amountFields}>
@@ -4682,7 +4836,9 @@ export function IngredientRequirementPicker({
                       <Trans
                         i18nKey="recipes.editor.quantityText"
                         values={{ name: item.name }}
-                        components={{ name: <span translate="no" /> }}
+                        components={{
+                          name: <span dir="auto" translate="no" />,
+                        }}
                       />
                     </span>
                     <input
@@ -4708,10 +4864,13 @@ export function IngredientRequirementPicker({
                       <Trans
                         i18nKey="recipes.editor.unitText"
                         values={{ name: item.name }}
-                        components={{ name: <span translate="no" /> }}
+                        components={{
+                          name: <span dir="auto" translate="no" />,
+                        }}
                       />
                     </span>
                     <input
+                      dir="auto"
                       aria-label={t('recipes.editor.unitLabel', {
                         name: item.name,
                       })}
@@ -4732,7 +4891,9 @@ export function IngredientRequirementPicker({
                       <Trans
                         i18nKey="recipes.editor.costText"
                         values={{ name: item.name }}
-                        components={{ name: <span translate="no" /> }}
+                        components={{
+                          name: <span dir="auto" translate="no" />,
+                        }}
                       />
                     </span>
                     <input
@@ -4796,7 +4957,9 @@ function RequirementPicker({
                 onToggle(item.id, event.currentTarget.checked)
               }
             />
-            <span translate="no">{item.name}</span>
+            <span dir="auto" translate="no">
+              {item.name}
+            </span>
           </label>
         ))}
       </div>

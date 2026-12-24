@@ -153,13 +153,13 @@ export function LeftoversPage({
           capacity: container.capacity,
           unit: unitLabel(container.capacityUnit ?? '', t),
         }}
-        components={{ name: <span translate="no" /> }}
+        components={{ name: <span dir="auto" translate="no" /> }}
       />
     ) : (
       <Trans
         i18nKey="inventory.leftovers.container"
         values={{ name: container.name }}
-        components={{ name: <span translate="no" /> }}
+        components={{ name: <span dir="auto" translate="no" /> }}
       />
     );
   }
@@ -173,7 +173,7 @@ export function LeftoversPage({
       <Trans
         i18nKey="inventory.leftovers.customAmount"
         values={{ quantity: leftover.quantity, unit: leftover.unit }}
-        components={{ unit: <span translate="no" /> }}
+        components={{ unit: <span dir="auto" translate="no" /> }}
       />
     );
   }
@@ -254,6 +254,7 @@ export function LeftoversPage({
           <label className={styles.search}>
             <Search aria-hidden="true" size={18} />
             <input
+              dir="auto"
               aria-label={t('inventory.leftovers.search')}
               type="search"
               value={searchQuery}
@@ -344,6 +345,7 @@ export function LeftoversPage({
                         <h3>
                           <Link
                             className={styles.leftoverLink}
+                            dir="auto"
                             translate="no"
                             to={`/leftovers/${encodeURIComponent(leftover.id)}`}
                           >
@@ -451,6 +453,7 @@ export function LeftoversPage({
           <label>
             {t('inventory.leftovers.dishName')}
             <input
+              dir="auto"
               autoFocus
               required
               value={name}
@@ -475,6 +478,7 @@ export function LeftoversPage({
           <label>
             {t('inventory.leftovers.imageUrl')}
             <input
+              dir="auto"
               inputMode="url"
               placeholder={t('inventory.leftovers.imageUrlPlaceholder')}
               type="url"
@@ -546,7 +550,12 @@ export function LeftoversPage({
             >
               <option value="">{t('inventory.leftovers.noContainer')}</option>
               {containers.map((container) => (
-                <option key={container.id} translate="no" value={container.id}>
+                <option
+                  key={container.id}
+                  dir="auto"
+                  translate="no"
+                  value={container.id}
+                >
                   {typeof container.capacity === 'number'
                     ? t('inventory.leftovers.containerOption', {
                         name: container.name,

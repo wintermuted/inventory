@@ -164,6 +164,7 @@ export function KitchenDashboard({
               {leftoversToUseSoon.map((leftover) => (
                 <li key={leftover.id}>
                   <Link
+                    dir="auto"
                     translate="no"
                     to={`/leftovers/${encodeURIComponent(leftover.id)}`}
                   >
@@ -206,6 +207,7 @@ export function KitchenDashboard({
               {ingredientsNeedingAttention.map((ingredient) => (
                 <li key={ingredient.id}>
                   <Link
+                    dir="auto"
                     translate="no"
                     to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
                   >
@@ -220,7 +222,9 @@ export function KitchenDashboard({
                           : t('inventory.dashboard.lowQuantity'),
                         location: ingredient.location,
                       }}
-                      components={{ location: <span translate="no" /> }}
+                      components={{
+                        location: <span dir="auto" translate="no" />,
+                      }}
                     />
                   </span>
                 </li>

@@ -245,7 +245,7 @@ const mealHourFormat: Intl.DateTimeFormatOptions = {
 function recipeSummary(t: MealPlanT, recipe: Recipe) {
   return (
     <Trans
-      components={{ category: <span translate="no" /> }}
+      components={{ category: <span dir="auto" translate="no" /> }}
       i18nKey="ideas.recipeSummary"
       t={t}
       values={{
@@ -344,15 +344,16 @@ function unitText(t: MealPlanT, unit: string): string {
 
 /**
  * Returns the element that wraps a unit inside a message, marked as not to be
- * translated when the user typed the unit.
+ * translated and shown in its own direction when the user typed the unit.
  */
 function unitElement(unit: string) {
-  return isEnteredUnit(unit) ? <span translate="no" /> : <span />;
+  return isEnteredUnit(unit) ? <span dir="auto" translate="no" /> : <span />;
 }
 
 /**
  * Returns an amount and its unit as text, such as "2 cup". Mark the element
- * that shows it with `translate="no"` when {@link isEnteredUnit} is true.
+ * that shows it with `dir="auto"` and `translate="no"` when
+ * {@link isEnteredUnit} is true.
  *
  * @param t - The meal plan translation function.
  * @param quantity - The amount, either raw or already formatted.
@@ -671,7 +672,7 @@ const FoodTimingGuidance = memo(function FoodTimingGuidance({
         <p className={styles.foodTimingWarning}>
           <AlertCircle aria-hidden="true" size={13} />
           <Trans
-            components={{ names: <span translate="no" /> }}
+            components={{ names: <span dir="auto" translate="no" /> }}
             i18nKey="foodTiming.defrostTimeNotSet"
             t={t}
             values={{ names: formatNameList(formatters, unknownDefrostItems) }}
@@ -718,7 +719,7 @@ function MealIdeaPreviewDialog({
                 ? t('preview.leftoverHeading')
                 : t('preview.recipeHeading')}
             </p>
-            <h2 id="meal-idea-preview-title" translate="no">
+            <h2 id="meal-idea-preview-title" dir="auto" translate="no">
               {title}
             </h2>
           </div>
@@ -746,6 +747,7 @@ function MealIdeaPreviewDialog({
               <div>
                 <dt>{t('preview.quantity')}</dt>
                 <dd
+                  dir={isEnteredUnit(preview.item.unit) ? 'auto' : undefined}
                   translate={
                     isEnteredUnit(preview.item.unit) ? 'no' : undefined
                   }
@@ -794,13 +796,19 @@ function MealIdeaPreviewDialog({
               recipe={preview.item}
               variant="detail"
             />
-            <p className={styles.mealIdeaPreviewDescription} translate="no">
+            <p
+              className={styles.mealIdeaPreviewDescription}
+              dir="auto"
+              translate="no"
+            >
               {preview.item.description}
             </p>
             <dl className={styles.mealIdeaPreviewDetails}>
               <div>
                 <dt>{t('preview.category')}</dt>
-                <dd translate="no">{preview.item.category}</dd>
+                <dd dir="auto" translate="no">
+                  {preview.item.category}
+                </dd>
               </div>
               <div>
                 <dt>{t('preview.servings')}</dt>
@@ -915,7 +923,7 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
               <Trans
                 components={{
                   strong: <strong />,
-                  names: <span translate="no" />,
+                  names: <span dir="auto" translate="no" />,
                 }}
                 i18nKey="supplies.missingIngredients"
                 t={t}
@@ -930,7 +938,7 @@ const MealSupplyStatus = memo(function MealSupplyStatus({
               <Trans
                 components={{
                   strong: <strong />,
-                  names: <span translate="no" />,
+                  names: <span dir="auto" translate="no" />,
                 }}
                 i18nKey="supplies.missingTools"
                 t={t}
@@ -1062,7 +1070,7 @@ export function ShoppingListContents({
     formatters.formatDate(dateFromKey(date), neededByFormat);
   const quantityAttributes = (item: (typeof shoppingList)[number]) =>
     shoppingQuantityIsEntered(item.quantity, item.unit)
-      ? ({ translate: 'no' } as const)
+      ? ({ dir: 'auto', translate: 'no' } as const)
       : {};
 
   return (
@@ -1103,6 +1111,7 @@ export function ShoppingListContents({
                     <div className={styles.shoppingItemHeading}>
                       <span
                         className={styles.shoppingItemName}
+                        dir={item.name === null ? undefined : 'auto'}
                         translate={item.name === null ? undefined : 'no'}
                       >
                         {shoppingItemName(t, item.name)}
@@ -1124,6 +1133,7 @@ export function ShoppingListContents({
                               to={`/recipes/${encodeURIComponent(
                                 need.recipeId
                               )}`}
+                              dir="auto"
                               translate="no"
                             >
                               {need.recipeTitle}
@@ -1168,6 +1178,7 @@ export function ShoppingListContents({
                   <Link
                     className={styles.shoppingItemName}
                     to={`/ingredients/${encodeURIComponent(item.ingredientId)}`}
+                    dir={item.name === null ? undefined : 'auto'}
                     translate={item.name === null ? undefined : 'no'}
                   >
                     {shoppingItemName(t, item.name)}
@@ -1226,6 +1237,7 @@ export function ShoppingListContents({
                 <h3 id={`shopping-dish-${entry.id}`}>
                   <Link
                     to={`/recipes/${encodeURIComponent(recipe.id)}`}
+                    dir="auto"
                     translate="no"
                   >
                     {recipe.title}
@@ -1248,6 +1260,7 @@ export function ShoppingListContents({
                   >
                     <span
                       className={styles.shoppingItemName}
+                      dir={item.name === null ? undefined : 'auto'}
                       translate={item.name === null ? undefined : 'no'}
                     >
                       {shoppingItemName(t, item.name)}
@@ -1453,11 +1466,14 @@ export function ShoppingListPage({
                 <div>
                   <Link
                     to={`/ingredients/${encodeURIComponent(ingredient.id)}`}
+                    dir="auto"
                     translate="no"
                   >
                     {ingredient.name}
                   </Link>
-                  <span translate="no">{ingredient.category}</span>
+                  <span dir="auto" translate="no">
+                    {ingredient.category}
+                  </span>
                 </div>
                 <button
                   aria-label={t('shoppingList.addSuggestion', {
@@ -1513,7 +1529,7 @@ export function ShoppingListPage({
             <h2 id="shopping-quantity-title">
               {quantityTarget ? (
                 <Trans
-                  components={{ name: <span translate="no" /> }}
+                  components={{ name: <span dir="auto" translate="no" /> }}
                   i18nKey="quantityDialog.title"
                   t={t}
                   values={{ name: quantityTarget.ingredientName }}
@@ -2559,7 +2575,7 @@ export function MealPlanPage({
     : 0;
   const portionUnit = leftoverPortionTarget?.leftover.unit ?? '';
   const portionUnitAttributes = isEnteredUnit(portionUnit)
-    ? ({ translate: 'no' } as const)
+    ? ({ dir: 'auto', translate: 'no' } as const)
     : {};
   const maximumContainerPercentage = leftoverPortionTarget
     ? (leftoverPortionTarget.maximumQuantity /
@@ -2842,7 +2858,9 @@ export function MealPlanPage({
                                       <strong>
                                         <Trans
                                           components={{
-                                            item: <span translate="no" />,
+                                            item: (
+                                              <span dir="auto" translate="no" />
+                                            ),
                                           }}
                                           i18nKey="calendar.defrostReminder"
                                           t={t}
@@ -2887,7 +2905,9 @@ export function MealPlanPage({
                                       <strong>
                                         <Trans
                                           components={{
-                                            item: <span translate="no" />,
+                                            item: (
+                                              <span dir="auto" translate="no" />
+                                            ),
                                           }}
                                           i18nKey="calendar.preparationReminder"
                                           t={t}
@@ -2987,6 +3007,7 @@ export function MealPlanPage({
                                           <Link
                                             draggable={false}
                                             to={path}
+                                            dir="auto"
                                             translate="no"
                                           >
                                             {'title' in item
@@ -3000,6 +3021,11 @@ export function MealPlanPage({
                                         leftover ? (
                                           <span
                                             className={styles.mealPortion}
+                                            dir={
+                                              isEnteredUnit(leftover.unit)
+                                                ? 'auto'
+                                                : undefined
+                                            }
                                             translate={
                                               isEnteredUnit(leftover.unit)
                                                 ? 'no'
@@ -3232,7 +3258,12 @@ export function MealPlanPage({
                           {t(`itemTypes.${candidate.itemType}`)}
                         </span>
                         {item ? (
-                          <Link draggable={false} to={path} translate="no">
+                          <Link
+                            draggable={false}
+                            to={path}
+                            dir="auto"
+                            translate="no"
+                          >
                             {title}
                           </Link>
                         ) : (
@@ -3243,6 +3274,9 @@ export function MealPlanPage({
                         leftover ? (
                           <span
                             className={styles.mealPortion}
+                            dir={
+                              isEnteredUnit(leftover.unit) ? 'auto' : undefined
+                            }
                             translate={
                               isEnteredUnit(leftover.unit) ? 'no' : undefined
                             }
@@ -3446,6 +3480,7 @@ export function MealPlanPage({
                             <Link
                               className={styles.mealIdeaTitle}
                               draggable={false}
+                              dir="auto"
                               translate="no"
                               to={
                                 item.itemType === 'leftover'
@@ -3548,7 +3583,7 @@ export function MealPlanPage({
                 <p>{t('allocations.heading')}</p>
                 <h2 id="allocation-editor-title">
                   <Trans
-                    components={{ name: <span translate="no" /> }}
+                    components={{ name: <span dir="auto" translate="no" /> }}
                     i18nKey="allocations.title"
                     t={t}
                     values={{ name: allocationEditorLeftover.name }}
@@ -3602,6 +3637,11 @@ export function MealPlanPage({
                         })}
                       </span>
                       <strong
+                        dir={
+                          isEnteredUnit(allocationEditorLeftover.unit)
+                            ? 'auto'
+                            : undefined
+                        }
                         translate={
                           isEnteredUnit(allocationEditorLeftover.unit)
                             ? 'no'
@@ -3628,6 +3668,11 @@ export function MealPlanPage({
                   <li key={candidate.id}>
                     <span>{t('allocations.candidate')}</span>
                     <strong
+                      dir={
+                        isEnteredUnit(allocationEditorLeftover.unit)
+                          ? 'auto'
+                          : undefined
+                      }
                       translate={
                         isEnteredUnit(allocationEditorLeftover.unit)
                           ? 'no'
@@ -3682,7 +3727,7 @@ export function MealPlanPage({
             <div className={styles.modalHeader}>
               <div>
                 <p>{t('portions.heading')}</p>
-                <h2 id="leftover-portions-title" translate="no">
+                <h2 id="leftover-portions-title" dir="auto" translate="no">
                   {leftoverPortionTarget.leftover.name}
                 </h2>
               </div>
@@ -3842,7 +3887,7 @@ export function MealPlanPage({
                   <span>
                     <Trans
                       components={{
-                        container: <span translate="no" />,
+                        container: <span dir="auto" translate="no" />,
                         unit: unitElement(portionContainerCapacity.unit),
                       }}
                       i18nKey="portions.containerEquivalent"
@@ -3940,6 +3985,7 @@ export function MealPlanPage({
               <span className="sr-only">{t('chooser.searchLabel')}</span>
               <Search aria-hidden="true" size={18} />
               <input
+                dir="auto"
                 autoFocus
                 placeholder={t('chooser.searchPlaceholder')}
                 type="search"
@@ -3973,7 +4019,9 @@ export function MealPlanPage({
                     {filteredLeftovers.map((leftover) => (
                       <article key={leftover.id}>
                         <div>
-                          <h3 translate="no">{leftover.name}</h3>
+                          <h3 dir="auto" translate="no">
+                            {leftover.name}
+                          </h3>
                           <p>
                             <Trans
                               components={{ unit: unitElement(leftover.unit) }}
@@ -4037,7 +4085,9 @@ export function MealPlanPage({
                   {filteredReadyRecipes.map((recipe) => (
                     <article key={recipe.id}>
                       <div>
-                        <h3 translate="no">{recipe.title}</h3>
+                        <h3 dir="auto" translate="no">
+                          {recipe.title}
+                        </h3>
                         <p>{recipeSummary(t, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
@@ -4087,7 +4137,9 @@ export function MealPlanPage({
                   {filteredLibraryRecipes.map((recipe) => (
                     <article key={recipe.id}>
                       <div>
-                        <h3 translate="no">{recipe.title}</h3>
+                        <h3 dir="auto" translate="no">
+                          {recipe.title}
+                        </h3>
                         <p>{recipeSummary(t, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
@@ -4138,8 +4190,10 @@ export function MealPlanPage({
                     {filteredShoppingIngredients.map((ingredient) => (
                       <article key={ingredient.id}>
                         <div>
-                          <h3 translate="no">{ingredient.name}</h3>
-                          <p translate="no">
+                          <h3 dir="auto" translate="no">
+                            {ingredient.name}
+                          </h3>
+                          <p dir="auto" translate="no">
                             {ingredient.category} · {ingredient.location}
                           </p>
                         </div>
@@ -4192,7 +4246,7 @@ export function MealPlanPage({
             <div>
               <h2 id="meal-move-title">
                 <Trans
-                  components={{ name: <span translate="no" /> }}
+                  components={{ name: <span dir="auto" translate="no" /> }}
                   i18nKey={
                     moveTarget.kind === 'entry'
                       ? 'moveDialog.moveTitle'
