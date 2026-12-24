@@ -560,7 +560,8 @@
   place-content: center;
   justify-items: center;
   gap: 0.5rem;
-  color: var(--wm-color-text-muted);
+  /* Muted text drops below 4.5:1 on the gradient's darker end. */
+  color: var(--wm-color-text-secondary);
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--wm-color-accent) 12%, transparent),

@@ -39,6 +39,15 @@ control border, `--wm-color-border-strong`, is about 1.4:1, so the app's
 `styles.css` sets a 3:1 value for each theme, and the fields the app styles
 itself use that token.
 
+axe can't measure text over a gradient either, and only lists it for review.
+The "No preview image" placeholder, shown for an item without a picture, puts
+its text on a gradient, so in every theme the page scans also hide that text,
+screenshot the window and fail if the text color is below 4.5:1 against any
+pixel behind it (WCAG 1.4.3). When no placeholder is in the window, the check
+scrolls to the first one. The placeholder uses `--wm-color-text-secondary`, as
+ui-theme's own `.wm-preview-image-fallback` does, because the muted text color
+fell below 4.5:1 on the gradient's darker end.
+
 Five interactive states check the focus indicator: an ingredient checkbox, the
 Sort by select, the header search, the selected page tab and the Primary
 Neutral Add ingredient button. Each control gets focus from Tab and Shift+Tab.
