@@ -17,8 +17,6 @@ export const recipePageMessages = {
     byAuthorYear: 'By <author>{{author}}</author> · {{year}}',
     byAuthorPublisherYear:
       'By <author>{{author}}</author> · <publisher>{{publisher}}</publisher> · {{year}}',
-    edit: 'Edit',
-    delete: 'Delete',
     deleteConfirm: 'Delete "{{title}}"?',
     page: 'Page {{page}}',
   },
@@ -551,6 +549,8 @@ export const recipePageMessages = {
     allGroups: 'All',
     recipeMetadataSuffix:
       ' · {{cost}} estimated · {{ingredients}} required ingredients · {{tools}} required tools',
+    editRecipe: 'Edit<hidden> <title>{{title}}</title></hidden>',
+    deleteRecipe: 'Delete<hidden> <title>{{title}}</title></hidden>',
     noMatchesTitle: 'No matching recipes',
     noMatchesMessage: 'Try another search or add a new recipe.',
     noFavoritesTitle: 'No favorite recipes yet',
