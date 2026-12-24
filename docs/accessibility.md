@@ -71,14 +71,17 @@ hovered Primary button by mixing its fill with white, which leaves the accent
 text below 4.5:1 in every dark theme, so the app's `styles.css` mixes it with
 the page background instead, as wintermuted-ui main does.
 
-The page tabs on My Recipes and Cookbooks, the meal plan sidebar tabs and the
-add ingredient tabs follow the WAI-ARIA tabs pattern with automatic
-activation. Only the selected tab is in the Tab order. Left and Right move to
+The page tabs on My Recipes and Cookbooks, the meal plan sidebar tabs, the
+add ingredient tabs and the recipe and ingredient group tabs follow the
+WAI-ARIA tabs pattern with automatic activation. Only the selected tab is in
+the Tab order, and Tab moves on into its panel. Left and Right move to
 the previous and next tab, swapped in right-to-left languages, Home and End
 move to the first and last, and `aria-controls` names only panels on the page.
 [`tabs.spec.ts`](../apps/inventory-web-e2e/src/tabs.spec.ts) presses those keys
-in each of the four tab lists. The recipe and ingredient group tabs handle the
-same keys but keep every tab in the Tab order.
+in each of the six tab lists, and in `en-Arab` on the My Recipes page tabs and
+both group tab lists. When the arrow keys move to a group tab that's partly
+outside its scrolling strip, the strip scrolls it into view. The spec checks
+that too, and that Tab from a group tab lands in its panel.
 
 The search typeahead follows the WAI-ARIA combobox pattern with a listbox
 popup. No suggestion is highlighted until an arrow key is pressed. The arrow
