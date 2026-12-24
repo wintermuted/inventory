@@ -1471,6 +1471,12 @@ test('plans recipes and leftovers for the week and builds a shopping list', asyn
     )}-${String(today.getDate()).padStart(2, '0')}`;
   });
   await expect(firstDay.locator('time')).toHaveAttribute('datetime', todayDate);
+  // The day's date shows once, formatted for the reader, with the storage key
+  // only in the heading's machine-readable dateTime.
+  await expect(
+    firstDay.getByRole('heading', { level: 2 }).locator('time')
+  ).toHaveAttribute('datetime', todayDate);
+  await expect(firstDay).not.toContainText(todayDate);
   const breakfastLane = firstDay.getByRole('region', { name: 'Breakfast' });
   const lunchLane = firstDay.getByRole('region', { name: 'Lunch' });
   const dinnerLane = firstDay.getByRole('region', { name: 'Dinner' });
