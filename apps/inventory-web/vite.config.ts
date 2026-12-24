@@ -73,6 +73,12 @@ export default defineConfig(async ({ mode }) => {
     build: {
       // Preserve Vite 6's browser support instead of adopting Vite 8's baseline.
       target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+      // For Safari 14.0, Lightning CSS rewrites logical properties, such as
+      // inset-inline-end, as physical ones keyed on a list of right-to-left
+      // languages, so en-Arab and any language outside the list don't mirror.
+      // Safari 14.1 supports them, so CSS keeps them from there. iOS is listed
+      // so -webkit-text-size-adjust stays.
+      cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14.1', 'ios14.5'],
       outDir: './dist',
       emptyOutDir: true,
       reportCompressedSize: true,
