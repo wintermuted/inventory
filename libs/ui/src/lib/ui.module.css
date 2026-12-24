@@ -1,9 +1,20 @@
 .shell {
-  --footer-clearance: 4.75rem;
+  /* Room kept below the page for the fixed footer. AppShell writes the
+     footer's height, which grows as it wraps in narrow windows, long languages
+     and large text, to --app-footer-block-size; until then, assume one line. */
+  --footer-clearance: calc(
+    var(--app-footer-block-size, calc(3.25rem + env(safe-area-inset-bottom))) +
+      1.5rem
+  );
 
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+/* Scroll focused and linked elements clear of the fixed footer (WCAG 2.4.11). */
+:global(html) {
+  scroll-padding-block-end: calc(var(--app-footer-block-size, 0px) + 0.5rem);
 }
 
 .header {
@@ -308,7 +319,7 @@
   margin: 0 auto;
   padding: clamp(1rem, 2vw, 2rem)
     calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-right))
-    calc(var(--footer-clearance) + env(safe-area-inset-bottom))
+    var(--footer-clearance)
     calc(clamp(1rem, 2.5vw, 2.5rem) + env(safe-area-inset-left));
 }
 
@@ -565,7 +576,11 @@
 
 @media (max-width: 760px) {
   .shell {
-    --footer-clearance: 1rem;
+    --footer-clearance: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  :global(html) {
+    scroll-padding-block-end: auto;
   }
 
   /* A fixed footer consumed up to a third of small viewports and overlapped
