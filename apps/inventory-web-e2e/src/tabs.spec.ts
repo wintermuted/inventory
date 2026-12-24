@@ -34,14 +34,15 @@ async function expectSelectedTab(
 
 /**
  * Presses each key on the focused tab and checks the tab it selects, then
- * checks that Tab leaves the tab list and Shift+Tab returns to the selected
- * tab.
+ * checks that Tab leaves the tab list, into `panel` when it's given, and
+ * Shift+Tab returns to the selected tab.
  */
 async function expectTabKeys(
   page: Page,
   tablist: Locator,
   initial: number,
-  steps: TabStep[]
+  steps: TabStep[],
+  panel?: Locator
 ): Promise<void> {
   await tablist.getByRole('tab').nth(initial).focus();
   await expectSelectedTab(page, tablist, initial);
@@ -53,8 +54,42 @@ async function expectTabKeys(
   }
   await page.keyboard.press('Tab');
   await expect(tablist.locator(':focus')).toHaveCount(0);
+  if (panel) {
+    await expect(panel.locator(':focus')).toHaveCount(1);
+  }
   await page.keyboard.press('Shift+Tab');
   await expect(tablist.getByRole('tab').nth(selected)).toBeFocused();
+}
+
+/**
+ * Groups the page's recipes or ingredients by `groupBy` and shows the groups
+ * as tabs. It picks the view options by value and position rather than by
+ * label, so it works in any language.
+ *
+ * @returns The group tab list and the panel its tabs control.
+ */
+async function showGroupTabs(
+  page: Page,
+  groupBy: string
+): Promise<{ tablist: Locator; panel: Locator }> {
+  const select = page.locator(
+    `select:has(option[value="none"]):has(option[value="${groupBy}"])`
+  );
+  await select.selectOption(groupBy);
+  const tabsButton = select
+    .locator('xpath=ancestor::*[@role="group"][1]')
+    .getByRole('button')
+    .last();
+  await tabsButton.click();
+  await expect(tabsButton).toHaveAttribute('aria-pressed', 'true');
+  const tablist = page
+    .getByRole('tablist')
+    .filter({ has: page.locator('[aria-controls$="group-panel"]') });
+  await expect(tablist).toBeVisible();
+  return {
+    tablist,
+    panel: page.locator('[role="tabpanel"][id$="group-panel"]'),
+  };
 }
 
 test('moves between My Recipes tabs with the arrow keys', async ({ page }) => {
@@ -157,3 +192,135 @@ test('swaps the tab arrow keys in a right-to-left language', async ({
     ['End', 2],
   ]);
 });
+
+test('moves between recipe group tabs with the arrow keys', async ({
+  page,
+}) => {
+  await page.goto('recipes/my-recipes');
+  await expectHeading(page, 'My Recipes');
+  const { tablist, panel } = await showGroupTabs(page, 'category');
+  await expect(tablist).toHaveAccessibleName('Recipe category groups');
+  await expect(tablist.getByRole('tab')).toHaveCount(10);
+  await expect(tablist.getByRole('tab').first()).toHaveText(/^All/);
+
+  await expectTabKeys(
+    page,
+    tablist,
+    0,
+    [
+      ['ArrowRight', 1],
+      ['ArrowLeft', 0],
+      ['ArrowLeft', 9],
+      ['ArrowRight', 0],
+      ['End', 9],
+      ['Home', 0],
+      ['ArrowRight', 1],
+    ],
+    panel
+  );
+});
+
+test('moves between ingredient group tabs with the arrow keys', async ({
+  page,
+}) => {
+  await page.goto('ingredients');
+  await expectHeading(page, 'Ingredients');
+  const { tablist, panel } = await showGroupTabs(page, 'category');
+  await expect(tablist).toHaveAccessibleName('Ingredient category groups');
+  await expect(tablist.getByRole('tab')).toHaveCount(6);
+  await expect(tablist.getByRole('tab').first()).toHaveText(/^All/);
+
+  await expectTabKeys(
+    page,
+    tablist,
+    0,
+    [
+      ['ArrowRight', 1],
+      ['ArrowLeft', 0],
+      ['ArrowLeft', 5],
+      ['Home', 0],
+      ['End', 5],
+      ['ArrowLeft', 4],
+    ],
+    panel
+  );
+});
+
+test('keeps each group tab list one Tab stop in a right-to-left language', async ({
+  page,
+}) => {
+  await page.goto('recipes/my-recipes?lng=en-Arab');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const recipes = await showGroupTabs(page, 'category');
+  await expectTabKeys(
+    page,
+    recipes.tablist,
+    0,
+    [
+      ['ArrowLeft', 1],
+      ['ArrowRight', 0],
+      ['ArrowRight', 9],
+      ['Home', 0],
+      ['ArrowLeft', 1],
+    ],
+    recipes.panel
+  );
+
+  await page.goto('ingredients?lng=en-Arab');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const ingredients = await showGroupTabs(page, 'location');
+  await expectTabKeys(
+    page,
+    ingredients.tablist,
+    0,
+    [
+      ['ArrowLeft', 1],
+      ['ArrowRight', 0],
+      ['End', 2],
+      ['ArrowLeft', 0],
+      ['ArrowLeft', 1],
+    ],
+    ingredients.panel
+  );
+});
+
+// ArrowLeft from the first recipe category tab wraps to the last one, which
+// starts partly outside the strip. Focusing alone doesn't scroll a tab that's
+// partly in view.
+for (const [lng, previous] of [
+  ['en', 'ArrowLeft'],
+  ['en-Arab', 'ArrowRight'],
+] as const) {
+  test(`scrolls the group tab the arrow keys move to into view in ${lng}`, async ({
+    page,
+  }) => {
+    await page.goto(`recipes/my-recipes?lng=${lng}`);
+    const { tablist } = await showGroupTabs(page, 'category');
+    expect(
+      await tablist.evaluate((list) => list.scrollWidth > list.clientWidth)
+    ).toBe(true);
+    const tabs = tablist.getByRole('tab');
+    await tabs.first().focus();
+    await page.keyboard.press(previous);
+    await expect(tabs.last()).toBeFocused();
+    await expect
+      .poll(() =>
+        tabs.last().evaluate((tab) => {
+          const strip = tab.closest('[role="tablist"]');
+          if (!strip) {
+            throw new Error('The tab is outside its tab list');
+          }
+          const tabBox = tab.getBoundingClientRect();
+          const stripBox = strip.getBoundingClientRect();
+          return Math.round(
+            Math.max(
+              0,
+              stripBox.left - tabBox.left,
+              tabBox.right - stripBox.right
+            )
+          );
+        })
+      )
+      .toBe(0);
+  });
+}

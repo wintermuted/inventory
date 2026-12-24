@@ -413,6 +413,9 @@ function CatalogPage({
       .sort(compare);
   }, [compare, groupBy, kitchenItems, unassigned]);
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
+  // The selected group tab is the list's only Tab stop. If its group has gone,
+  // such as after moving the group's last item, All takes its place.
+  const tabStopGroup = tabGroups.includes(activeGroup) ? activeGroup : 'all';
   const itemGroups = useMemo(() => {
     if (groupBy !== 'none' && groupPresentation === 'sections') {
       return [
@@ -486,9 +489,13 @@ function CatalogPage({
     event.preventDefault();
     const nextGroup = tabGroups[nextIndex];
     setActiveGroup(nextGroup);
-    requestAnimationFrame(() =>
-      document.getElementById(groupTabId(noun, groupBy, nextGroup))?.focus()
-    );
+    requestAnimationFrame(() => {
+      const tab = document.getElementById(groupTabId(noun, groupBy, nextGroup));
+      tab?.focus({ preventScroll: true });
+      // Focusing doesn't scroll a tab that's partly in view, such as the
+      // last one when ArrowLeft wraps to it.
+      tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
   }
 
   function handleAddTabKeyDown(
@@ -1250,6 +1257,7 @@ function CatalogPage({
                 id={tabId}
                 key={tabGroup}
                 role="tab"
+                tabIndex={tabGroup === tabStopGroup ? 0 : -1}
                 type="button"
                 onClick={() => setActiveGroup(tabGroup)}
                 onKeyDown={(event) => handleGroupTabKeyDown(event, tabGroup)}
