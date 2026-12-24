@@ -3575,6 +3575,95 @@ test('tracks total and remaining ingredient quantities', async ({ page }) => {
   ).toContainText('6 of 12 units remaining');
 });
 
+// The quantity dialog's segmented choices must show every label whole inside
+// its own segment in the longer pseudo-locale text, at desktop and phone
+// widths down to 320px, instead of running into the next segment.
+for (const lng of ['en', 'en-XA', 'en-Arab']) {
+  for (const width of [1280, 360, 320]) {
+    test(`shows each quantity choice whole and apart in ${lng} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`./ingredients?lng=${lng}`);
+      const card = page.getByRole('article').filter({
+        has: page.getByRole('link', { name: 'Butter', exact: true }),
+      });
+      // The card's buttons edit Butter's image and then its quantity.
+      await card.getByRole('button').last().click();
+      const dialog = page.getByRole('dialog');
+      const groups = dialog
+        .getByRole('group')
+        .filter({ has: page.getByRole('radio') });
+      await expect(groups).toHaveCount(2);
+
+      for (const group of await groups.all()) {
+        const problems = await group.evaluate((fieldset) => {
+          const found: string[] = [];
+          const segments = [...fieldset.querySelectorAll('label > span')];
+          const options = segments[0]?.parentElement?.parentElement;
+          if (!options || segments.length < 2) return ['no segments'];
+          const area = options.getBoundingClientRect();
+          const boxes = segments.map((segment) =>
+            segment.getBoundingClientRect()
+          );
+          segments.forEach((segment, index) => {
+            const name = segment.textContent ?? '';
+            const box = boxes[index];
+            if (
+              box.left < area.left - 0.5 ||
+              box.right > area.right + 0.5 ||
+              box.top < area.top - 0.5 ||
+              box.bottom > area.bottom + 0.5
+            ) {
+              found.push(`"${name}" runs outside its group`);
+            }
+            const text = document.createRange();
+            text.selectNodeContents(segment);
+            for (const rect of text.getClientRects()) {
+              if (
+                rect.width > 0 &&
+                (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)
+              ) {
+                found.push(`"${name}" runs outside its segment`);
+                break;
+              }
+            }
+            const node = segment.firstChild;
+            for (const word of name.matchAll(/\S+/g)) {
+              if (!node || word.index === undefined) break;
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              const lines = new Set(
+                [...range.getClientRects()]
+                  .filter((rect) => rect.width > 0)
+                  .map((rect) => Math.round(rect.top))
+              );
+              if (lines.size > 1) found.push(`"${name}" breaks inside a word`);
+            }
+            boxes.slice(index + 1).forEach((other, offset) => {
+              if (
+                Math.min(box.right, other.right) -
+                  Math.max(box.left, other.left) >
+                  0.5 &&
+                Math.min(box.bottom, other.bottom) -
+                  Math.max(box.top, other.top) >
+                  0.5
+              ) {
+                found.push(
+                  `"${name}" overlaps "${segments[index + offset + 1].textContent}"`
+                );
+              }
+            });
+          });
+          return found;
+        });
+        expect(problems).toEqual([]);
+      }
+    });
+  }
+}
+
 test('shows editable ingredient previews and tool placeholders', async ({
   page,
 }) => {
