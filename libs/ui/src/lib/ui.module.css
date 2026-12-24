@@ -61,7 +61,7 @@
   padding: 0.35rem 0.55rem;
   color: var(--wm-color-text-muted);
   background: var(--wm-color-surface-muted);
-  border: 1px solid var(--wm-color-border);
+  border: 1px solid var(--wm-color-border-strong);
   border-radius: var(--wm-radius-md);
 }
 
