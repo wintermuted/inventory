@@ -47,10 +47,12 @@
   display: flex;
   gap: 0.35rem;
   /* Room for the focus ring, which the scrolling strip would clip, without
-     moving the tabs. */
+     moving the tabs. The scroll padding keeps that room when a focused tab is
+     scrolled into view. */
   margin: -0.25rem -0.25rem 1rem;
   padding: 0.25rem;
   overflow-x: auto;
+  scroll-padding-inline: 0.25rem;
 }
 
 .categoryTabs button {
