@@ -519,8 +519,14 @@
   color: var(--wm-color-accent) !important;
 }
 
-.itemLocation::before {
-  content: 'Location: ';
+/* Keeps the location's label and value on one line, overriding the item's
+   block spans and strong. */
+.itemLocation strong,
+.itemLocation span {
+  display: inline;
+}
+
+.itemLocation strong {
   font-weight: 700;
 }
 

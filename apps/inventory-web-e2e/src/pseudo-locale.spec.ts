@@ -30,10 +30,52 @@ for (const route of appRoutes) {
             await readyPage.waitForLoadState('networkidle');
           },
         });
+        expect(await generatedWords(page)).toEqual([]);
       });
     }
   }
 }
+
+/**
+ * Returns each `::before` and `::after` content string on the page that holds
+ * a letter. The page check reads only the document's text, so words that CSS
+ * adds would stay English unnoticed.
+ */
+async function generatedWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found = new Set<string>();
+    for (const element of document.querySelectorAll('body *')) {
+      for (const pseudo of ['::before', '::after']) {
+        const { content } = getComputedStyle(element, pseudo);
+        for (const [, text] of content.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+          if (/\p{L}/u.test(text)) {
+            found.add(`${element.localName}${pseudo} "${text}"`);
+          }
+        }
+      }
+    }
+    return [...found];
+  });
+}
+
+// A card's location label is catalog text, translated with the rest of the
+// page, while the location is user data and stays as entered.
+test('an ingredient card labels its location in catalog text in en-XA', async ({
+  page,
+}) => {
+  await page.goto('ingredients?lng=en-XA');
+  const butter = page.getByRole('article').filter({
+    has: page.getByRole('link', { name: 'Butter', exact: true }),
+  });
+  // The pseudo-locale wraps the value in invisible isolates, so the name
+  // isn't exactly "Fridge".
+  const location = butter.getByRole('link', { name: 'Fridge' });
+  await expect(location).toHaveAttribute('translate', 'no');
+  const line = location.locator('xpath=ancestor::small[1]');
+  await expect(line).not.toHaveAttribute('translate', 'no');
+  await expect(line.locator('strong')).toHaveText('Ŀǿƈȧŧīǿƞ:');
+  await expect(line).not.toContainText('Location');
+});
 
 for (const locale of locales) {
   test(`a refused change shows catalog text in ${locale}`, async ({ page }) => {
