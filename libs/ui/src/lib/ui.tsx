@@ -275,13 +275,88 @@ function useFooterClearance(footerRef: RefObject<HTMLElement | null>): void {
 }
 
 /**
+ * Keeps keyboard focus clear of the header while it sticks to the top of the
+ * window.
+ *
+ * Writes the header's height in pixels to the root's `--app-header-block-size`
+ * property and keeps it current as the header wraps. The shell's styles use it
+ * for the root's scroll padding. Also scrolls a newly focused element that the
+ * header still overlaps below it.
+ *
+ * @param headerRef - The header element.
+ */
+function useHeaderClearance(headerRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) {
+      return;
+    }
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty(
+        '--app-header-block-size',
+        `${header.getBoundingClientRect().height}px`
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+
+    // As with the footer, Chromium leaves a newly focused element where it is
+    // once 32px of it shows, even under the header. Dialogs and the menu panel
+    // sit above the header.
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        header.contains(target) ||
+        target.closest('dialog') ||
+        !['sticky', 'fixed'].includes(getComputedStyle(header).position) ||
+        isInFixedLayer(target)
+      ) {
+        return;
+      }
+      if (
+        target.getBoundingClientRect().top <
+        header.getBoundingClientRect().bottom
+      ) {
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    document.addEventListener('focusin', handleFocusIn);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('focusin', handleFocusIn);
+      root.style.removeProperty('--app-header-block-size');
+    };
+  }, [headerRef]);
+}
+
+/**
+ * Returns whether an element or one of its ancestors is fixed to the window,
+ * so that scrolling the page can't move it.
+ */
+function isInFixedLayer(element: Element): boolean {
+  for (
+    let current: Element | null = element;
+    current;
+    current = current.parentElement
+  ) {
+    if (getComputedStyle(current).position === 'fixed') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Shows the app frame around the current page: the header with navigation
  * menus and global search, the mobile menu, and the footer with theme
  * controls. `children` is shown in the main content area.
  *
  * Scrolls to the top on forward navigation, closes open menus when the route
  * changes, opens the search page when the user submits a search, and keeps
- * keyboard focus clear of the fixed footer.
+ * keyboard focus clear of the sticky header and the fixed footer.
  */
 export function AppShell({
   children,
@@ -327,6 +402,8 @@ export function AppShell({
   const kitchenMenuToggleRef = useRef<HTMLButtonElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   useFooterClearance(footerRef);
+  const headerRef = useRef<HTMLElement>(null);
+  useHeaderClearance(headerRef);
 
   // Close the menu on navigation so the panel never covers the page the user
   // just asked for.
@@ -569,7 +646,7 @@ export function AppShell({
 
   return (
     <div className={styles.shell}>
-      <header className={`docs-topbar ${styles.header}`}>
+      <header ref={headerRef} className={`docs-topbar ${styles.header}`}>
         <div className={`docs-topbar-inner ${styles.headerInner}`}>
           <NavLink
             className={`docs-topbar-brand ${styles.brand}`}
