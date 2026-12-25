@@ -142,6 +142,17 @@ narrow windows, where the labels are hidden. A test in
 checks, in all 10 themes at 1280 and 320 CSS pixels, that only the selected
 flavor shows the check and that the check contrasts 3:1 with its button.
 
+In windows wider than 760 CSS pixels, the top bar shows the brand, the
+navigation, the search and the settings button on one row when they fit. When
+they don't, in a narrower window or a longer language, the search and settings
+move to the next row together, at their full size, as the navigation does if
+it doesn't fit beside the brand, so nothing runs past the window, lies under
+another item or is cut off (WCAG 1.4.10 Reflow). In narrower windows the
+navigation moves into the menu. A test in
+[`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts)
+checks every width from 320 to 1280 CSS pixels in English and both
+pseudo-locales.
+
 In windows 760 CSS pixels wide or narrower, the meal plan shows the week as a
 list of days, each with its breakfast, lunch and dinner stacked and named,
 instead of seven columns that scroll sideways (WCAG 1.4.10 Reflow). Tests in

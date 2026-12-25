@@ -161,6 +161,10 @@ tests ([`localized-metadata.spec.ts`](../apps/inventory-web/src/build/localized-
 check that the build reads each language's own catalog and fails on a missing
 key, and that the app switches the tags and the manifest link.
 
+It also checks the top bar in English and both pseudo-locales, at every width
+from 320 to 1280 CSS pixels: nothing in it may run past the window or lie
+under another item, and the page mustn't scroll sideways.
+
 The spec also checks that the layout mirrors: in both pseudo-locales, in a
 desktop window and at 320 CSS pixels wide, an ingredient card's buttons must
 sit on its inline-end half, the right in `en-XA` and the left in `en-Arab`, and
