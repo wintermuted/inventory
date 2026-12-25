@@ -118,6 +118,9 @@
   min-height: 0;
   padding: 1.25rem;
   overflow-y: auto;
+  /* Tab scrolls a field into view above the sticky actions bar, which is one
+     row of small buttons with its padding and border (WCAG 2.4.11). */
+  scroll-padding-block-end: 4rem;
 }
 
 .addDialog form[hidden] {
@@ -196,9 +199,14 @@
 }
 
 .unitSystemOption input {
+  /* As tall as the option, so focusing it scrolls the whole option into
+     view, and 1px wide at its start, so the label's text takes the clicks. */
   position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
   width: 1px;
-  height: 1px;
+  height: 100%;
+  margin: 0;
   opacity: 0;
 }
 
@@ -681,6 +689,11 @@
     flex-direction: column-reverse;
   }
 
+  /* The actions bar stacks its buttons here, so it's taller. */
+  .addDialog form {
+    scroll-padding-block-end: 6.5rem;
+  }
+
   .quantityFields {
     grid-template-columns: 1fr;
   }
@@ -718,5 +731,30 @@
   .catalogList .catalogImage svg {
     width: 1.5rem;
     height: 1.5rem;
+  }
+}
+
+/* In a short window, such as at 200% or 400% zoom or on a phone held
+   sideways, a sticky actions bar covers most of a form, and the heading and
+   tabs leave the catalog panel no room. The whole dialog scrolls instead, with
+   each part at its full height and the actions after the fields
+   (WCAG 1.4.10, 2.4.11). */
+@media (max-height: 480px) {
+  .addDialog {
+    overflow-y: auto;
+  }
+
+  .addDialog > * {
+    flex-shrink: 0;
+  }
+
+  .addDialog form,
+  .addCatalogList {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .dialogActions {
+    position: static;
   }
 }
