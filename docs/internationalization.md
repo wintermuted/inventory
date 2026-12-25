@@ -145,6 +145,12 @@ Storybook titles each preview frame with the story ID, so
 [`preview-head.html`](../apps/inventory-storybook/.storybook/preview-head.html)
 marks that `<title>` `translate="no"`, which the check skips.
 
+The page check reads only the document's text, so the spec also fails a page
+whose `::before` or `::after` content holds a letter: words must come from the
+catalog, in the markup. Another test checks, in `en-XA`, that an ingredient
+card's "Location:" label is pseudo-localized while the location itself stays
+as entered, inside `translate="no"`.
+
 In `en-Arab`, the spec also loads every page and checks that user data keeps
 its own direction: visible `translate="no"` text that starts with a Latin
 letter must lay out left to right, and every text field must have

@@ -113,6 +113,8 @@ export const listMessages = {
     unknownQuantityBadge: '?',
     amount: '{{quantity}} {{unit}}',
     customSource: ' · custom',
+    itemLocation:
+      '<strong>Location:</strong> <location>{{location}}</location>',
     quantityNotSet: 'Quantity not set',
     quantityRemaining: '{{remaining}} of {{total}} {{unit}} remaining',
     lowQuantity: 'Low quantity',
