@@ -1461,22 +1461,25 @@ function CatalogPage({
                               : ''}
                           </small>
                           {item.location ? (
-                            <small
-                              className={styles.itemLocation}
-                              dir="auto"
-                              translate="no"
-                            >
-                              {managedLocation ? (
-                                <Link
-                                  to={`/locations/${encodeURIComponent(
-                                    managedLocation.id
-                                  )}`}
-                                >
-                                  {item.location}
-                                </Link>
-                              ) : (
-                                item.location
-                              )}
+                            <small className={styles.itemLocation}>
+                              <Trans
+                                i18nKey="inventory.catalog.itemLocation"
+                                values={{ location: item.location }}
+                                components={{
+                                  strong: <strong />,
+                                  location: managedLocation ? (
+                                    <Link
+                                      dir="auto"
+                                      translate="no"
+                                      to={`/locations/${encodeURIComponent(
+                                        managedLocation.id
+                                      )}`}
+                                    />
+                                  ) : (
+                                    <span dir="auto" translate="no" />
+                                  ),
+                                }}
+                              />
                             </small>
                           ) : null}
                           {item.tags?.length ? (
