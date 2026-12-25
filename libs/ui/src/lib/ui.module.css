@@ -25,6 +25,11 @@
 .headerInner {
   width: 100%;
   max-width: none;
+  /* When the brand, navigation, search and settings don't fit on one row in
+     the active language, the search and settings move to the next row
+     together, as the navigation does if it doesn't fit beside the brand,
+     rather than overlapping it or running past the window. */
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -42,7 +47,7 @@
 
 .navigation {
   flex: 1 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
   overflow: visible;
 }
@@ -80,6 +85,22 @@
   background: transparent;
   border: 0;
   outline: 0;
+}
+
+/* The top bar's search and settings wrap as one, at their full size, so the
+   search's placeholder isn't cut off. */
+.headerActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.9rem;
+  margin-inline-start: auto;
+}
+
+/* Sets the group's width, which follows its items' widths rather than their
+   flex bases. */
+.compactSearchForm {
+  width: 15rem;
 }
 
 .pageSearchForm {
@@ -615,6 +636,10 @@
   .menuToggle {
     display: inline-flex;
     order: 3;
+  }
+
+  .headerActions {
+    display: none;
   }
 
   .compactSearchForm {
