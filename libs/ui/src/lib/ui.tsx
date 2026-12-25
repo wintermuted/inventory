@@ -580,32 +580,34 @@ export function AppShell({
             <strong>{t('ui.shell.brand')}</strong>
           </NavLink>
           <nav
-            className={`docs-topbar-nav wm-app-nav-nowrap ${styles.navigation}`}
+            className={`docs-topbar-nav ${styles.navigation}`}
             aria-label={t('ui.shell.primaryNavigation')}
           >
             {navigation
               .filter(({ to }) => to !== '/settings')
               .map(renderDesktopNavigationItem)}
           </nav>
-          <SearchTypeahead
-            formLabel={t('ui.shell.globalSearch')}
-            inputLabel={t('ui.shell.globalSearch')}
-            items={searchItems}
-            value={searchQuery}
-            onSubmit={submitSearch}
-            onValueChange={setSearchQuery}
-          />
-          <NavLink
-            aria-label={t('ui.shell.settings')}
-            className={({ isActive }) =>
-              `docs-topbar-toggle ${styles.settingsButton} ${
-                isActive ? 'is-active' : ''
-              }`
-            }
-            to="/settings"
-          >
-            <Settings aria-hidden="true" size={20} />
-          </NavLink>
+          <div className={styles.headerActions}>
+            <SearchTypeahead
+              formLabel={t('ui.shell.globalSearch')}
+              inputLabel={t('ui.shell.globalSearch')}
+              items={searchItems}
+              value={searchQuery}
+              onSubmit={submitSearch}
+              onValueChange={setSearchQuery}
+            />
+            <NavLink
+              aria-label={t('ui.shell.settings')}
+              className={({ isActive }) =>
+                `docs-topbar-toggle ${styles.settingsButton} ${
+                  isActive ? 'is-active' : ''
+                }`
+              }
+              to="/settings"
+            >
+              <Settings aria-hidden="true" size={20} />
+            </NavLink>
+          </div>
           <Link
             aria-label={t('ui.shell.searchInventory')}
             className={`docs-topbar-toggle ${styles.mobileSearchButton}`}

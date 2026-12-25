@@ -57,6 +57,77 @@ for (const locale of locales) {
   });
 }
 
+// The top bar's brand, navigation, search and settings share one row when
+// they fit and wrap when they don't, so in any language none of them runs past
+// the window or lies under another, at any width (WCAG 1.4.10). Kept on one
+// row, the search covers the end of the navigation between the menu's
+// breakpoint and about 1,130 pixels, and en-XA's longer text runs past the
+// window.
+for (const locale of ['en', ...locales]) {
+  test(`the top bar fits the window at every width in ${locale}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto(`?lng=${locale}`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    const problems: string[] = [];
+    for (let width = 320; width <= 1280; width += 1) {
+      await page.setViewportSize({ width, height: 720 });
+      const found = await page.getByRole('banner').evaluate((header) => {
+        const bar = header.firstElementChild;
+        const navigation = header.querySelector('nav');
+        if (!bar || !navigation) {
+          throw new Error('The top bar has no row or navigation');
+        }
+        const name = (element: Element) =>
+          element.getAttribute('aria-label') ||
+          element.textContent?.trim().replace(/\s+/g, ' ').slice(0, 30) ||
+          element.querySelector('[aria-label]')?.getAttribute('aria-label') ||
+          element.localName;
+        // The navigation's items, and the search and settings in their group,
+        // are checked one by one.
+        const parts = [...bar.children]
+          .flatMap((element) =>
+            element === navigation || element.localName === 'div'
+              ? [...element.children]
+              : [element]
+          )
+          .filter(
+            (element) =>
+              element.checkVisibility() &&
+              element.getBoundingClientRect().width > 0
+          );
+        const windowWidth = document.documentElement.clientWidth;
+        const issues: string[] = [];
+        if (document.documentElement.scrollWidth > windowWidth) {
+          issues.push('the page scrolls sideways');
+        }
+        parts.forEach((part, index) => {
+          const box = part.getBoundingClientRect();
+          if (box.left < -0.5 || box.right > windowWidth + 0.5) {
+            issues.push(`"${name(part)}" runs past the window`);
+          }
+          for (const other of parts.slice(index + 1)) {
+            const otherBox = other.getBoundingClientRect();
+            const across =
+              Math.min(box.right, otherBox.right) -
+              Math.max(box.left, otherBox.left);
+            const down =
+              Math.min(box.bottom, otherBox.bottom) -
+              Math.max(box.top, otherBox.top);
+            if (across > 1 && down > 1) {
+              issues.push(`"${name(part)}" and "${name(other)}" overlap`);
+            }
+          }
+        });
+        return issues;
+      });
+      problems.push(...found.map((problem) => `${width}px: ${problem}`));
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
 // The layout mirrors in right to left. A CSS target that rewrites logical
 // properties, such as inset-inline-end, as physical ones keyed on a list of
 // right-to-left languages leaves en-Arab, which isn't in the list, unmirrored.
