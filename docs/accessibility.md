@@ -149,6 +149,17 @@ presses Tab through every page at 1280 × 720, where the footer is one line,
 and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
 element.
 
+The header sticks to the top of the window at every width, and it wraps to
+more rows in narrow windows and long languages. `AppShell` measures it the
+same way, and the page's `scroll-padding-block-start` follows its height, so
+an element that Shift+Tab or a link scrolls to stops below the header. For the
+same Chromium reason, `AppShell` also scrolls a newly focused element that the
+header still overlaps out from under it, except in dialogs and the menu
+panel, which sit above the header. A test in
+[`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+presses Shift+Tab from the footer to the header on every page at 375 × 667 and
+800 × 600, and fails if the header overlaps any focused element.
+
 The footer's flavor buttons mark the selected flavor with a check mark and a
 bold label, not only with color (WCAG 1.4.1 Use of Color). The check stays in
 narrow windows, where the labels are hidden. A test in

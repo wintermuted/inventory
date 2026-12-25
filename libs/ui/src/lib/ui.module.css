@@ -12,8 +12,10 @@
   flex-direction: column;
 }
 
-/* Scroll focused and linked elements clear of the fixed footer (WCAG 2.4.11). */
+/* Scroll focused and linked elements clear of the sticky header and the fixed
+   footer (WCAG 2.4.11). */
 :global(html) {
+  scroll-padding-block-start: calc(var(--app-header-block-size, 0px) + 0.5rem);
   scroll-padding-block-end: calc(var(--app-footer-block-size, 0px) + 0.5rem);
 }
 
