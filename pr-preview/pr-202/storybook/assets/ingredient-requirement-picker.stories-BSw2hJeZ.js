@@ -1,0 +1,10 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{i as t,t as n}from"./src-HtfCiceC.js";import{t as r}from"./jsx-runtime-MKhVqBIO.js";import{o as i,r as a}from"./story-text-B9grSl1H.js";import{i as o,n as s,r as c}from"./product-fixtures-DJEkGPsY.js";var l,u,d,f,p,m,h,g;function _(){return(_=e((()=>{n(),c(),i(),l=r(),{useArgs:u}=__STORYBOOK_MODULE_PREVIEW_API__,{fn:d}=__STORYBOOK_MODULE_TEST__,f={title:`Components/Ingredient requirement picker`,component:t,args:{title:a(`recipes.editor.requiredIngredients`),items:s,selected:[],quantities:[],onToggle:d(),onAmountChange:d()},render:function(e){let[,n]=u();return(0,l.jsx)(t,{...e,onToggle:(t,r)=>{e.onToggle(t,r),n({selected:r?[...e.selected,t]:e.selected.filter(e=>e!==t),quantities:r?e.quantities.some(({ingredientId:e})=>e===t)?e.quantities:[...e.quantities,{ingredientId:t,quantity:1,unit:`item`,estimatedCost:0}]:e.quantities.filter(({ingredientId:e})=>e!==t)})},onAmountChange:(t,r,i)=>{e.onAmountChange(t,r,i),n({quantities:e.quantities.map(e=>e.ingredientId===t?{...e,[r]:r===`unit`?i:Number(i)}:e)})}})}},p={},m={args:{selected:o.requiredIngredientIds,quantities:o.ingredientQuantities}},h={args:{items:[]}},g=[`Unselected`,`Selected`,`Empty`],p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{}`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{
+  args: {
+    selected: recipe.requiredIngredientIds,
+    quantities: recipe.ingredientQuantities
+  }
+}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  args: {
+    items: []
+  }
+}`,...h.parameters?.docs?.source}}}})))()}_();export{h as Empty,m as Selected,p as Unselected,g as __namedExportsOrder,f as default};
