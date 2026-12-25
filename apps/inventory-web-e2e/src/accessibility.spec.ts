@@ -738,6 +738,80 @@ for (const route of appRoutes) {
 }
 
 /**
+ * The window sizes for the header focus check: a phone, where the menu
+ * replaces the navigation, and a window where the header shows it.
+ */
+const STICKY_HEADER_VIEWPORTS = [
+  { width: 375, height: 667 },
+  { width: 800, height: 600 },
+];
+
+/**
+ * Presses Shift+Tab from the footer's last control until focus reaches the
+ * header.
+ *
+ * @returns Each focused element that the header overlaps, and by how many
+ * pixels.
+ * @throws `Error` if focus doesn't reach the header within 300 presses.
+ */
+async function focusStopsUnderHeader(page: Page): Promise<string[]> {
+  await page.locator('footer').locator('a, button').last().focus();
+  const covered: string[] = [];
+  for (let press = 0; press < 300; press++) {
+    await page.keyboard.press('Shift+Tab');
+    const stop = await page.evaluate(() => {
+      const header = document.querySelector('header');
+      const focused = document.activeElement;
+      if (!header || !focused || header.contains(focused)) {
+        return undefined;
+      }
+      if (focused === document.body) {
+        return { label: 'body', overlap: 0 };
+      }
+      const name =
+        focused.getAttribute('aria-label') ??
+        focused.textContent?.trim().replace(/\s+/g, ' ').slice(0, 40);
+      return {
+        label: `${focused.tagName.toLowerCase()} "${name}"`,
+        overlap:
+          header.getBoundingClientRect().bottom -
+          focused.getBoundingClientRect().top,
+      };
+    });
+    if (!stop) {
+      return covered;
+    }
+    if (stop.overlap > 0.5) {
+      covered.push(`${stop.label}: ${Math.round(stop.overlap)}px`);
+    }
+  }
+  throw new Error(
+    'focus did not reach the header within 300 Shift+Tab presses'
+  );
+}
+
+for (const route of appRoutes) {
+  test(`${route.name} page keeps keyboard focus clear of the sticky header`, async ({
+    page,
+  }) => {
+    const path = await resolveRoutePath(page, route);
+    for (const viewport of STICKY_HEADER_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await expectHeading(page, route.heading);
+      await waitForVisibleImages(page);
+      await expect(page.getByRole('banner')).toHaveCSS('position', 'sticky');
+      expect
+        .soft(
+          await focusStopsUnderHeader(page),
+          `focus under the header at ${viewport.width}×${viewport.height}`
+        )
+        .toEqual([]);
+    }
+  });
+}
+
+/**
  * A state a page reaches only after interaction, such as an open dialog, and
  * how to reach it from a fresh browser.
  */
