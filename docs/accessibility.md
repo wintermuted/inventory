@@ -121,6 +121,20 @@ dialogs share a `ModalDialog` component that does this, and
 [`dialogs.spec.ts`](../apps/inventory-web-e2e/src/dialogs.spec.ts) checks each
 one's keyboard path.
 
+The ingredient, tool and leftovers dialogs scroll their form under a bar of
+Cancel and Add or Save buttons that sticks to the dialog's bottom. Each form's
+`scroll-padding-block-end` is as tall as the bar, one row or two stacked, so a
+focused field scrolls clear of it (WCAG 2.4.11 Focus Not Obscured). The hidden
+radio buttons in the quantity type and remaining-as choices are as tall as their
+option, so focusing one scrolls the whole option into view. In windows 480 CSS
+pixels tall or shorter, such as 400% zoom or a phone held sideways, the whole
+dialog scrolls instead, and the bar follows the fields, so the ingredient
+catalog isn't cut off (WCAG 1.4.10 Reflow). Tests in
+[`dialogs.spec.ts`](../apps/inventory-web-e2e/src/dialogs.spec.ts) press Tab
+through each add and edit dialog at 640 × 450, 915 × 412, 320 × 256, 375 × 667
+and 800 × 600 and fail if anything covers a focused field, and check that the
+catalog isn't cut off at 320 × 256 in English and both pseudo-locales.
+
 In windows wider than 760 CSS pixels, the footer is fixed to the bottom of the
 window. It wraps to more lines in narrow windows, long languages and large
 text, so `AppShell` measures it. The page's `scroll-padding-block-end` and the

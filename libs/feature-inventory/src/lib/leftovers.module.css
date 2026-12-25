@@ -142,6 +142,9 @@
   min-height: 0;
   padding: 1.25rem;
   overflow-y: auto;
+  /* Tab scrolls a field into view above the sticky actions bar, which is one
+     row of small buttons with its padding and border (WCAG 2.4.11). */
+  scroll-padding-block-end: 4rem;
 }
 
 .dialog label {
@@ -197,5 +200,26 @@
 
   .viewOptions {
     justify-content: flex-end;
+  }
+}
+
+/* In a short window, such as at 200% or 400% zoom or on a phone held
+   sideways, a sticky actions bar covers most of the form. The whole dialog
+   scrolls instead, with the actions after the fields (WCAG 2.4.11). */
+@media (max-height: 480px) {
+  .dialog {
+    overflow-y: auto;
+  }
+
+  .dialog > * {
+    flex-shrink: 0;
+  }
+
+  .dialog form {
+    overflow-y: visible;
+  }
+
+  .dialogActions {
+    position: static;
   }
 }
