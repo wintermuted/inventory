@@ -220,3 +220,180 @@ test('the meal idea preview keeps the keyboard in its dialog', async ({
     firstFocus: dialog.getByRole('button', { name: 'Close preview' }),
   });
 });
+
+/**
+ * Returns the focused element's name and how many of its centre and four
+ * corners, inset 3 pixels, something else covers or the window cuts off. For
+ * a transparent radio button, the points are on its label, which shows it.
+ * 0 means it shows in full.
+ */
+function focusedCoverage(page: Page): Promise<{
+  name: string;
+  covered: number;
+  inDialog: boolean;
+  isContainer: boolean;
+}> {
+  return page.evaluate(() => {
+    const focused = document.activeElement as HTMLElement;
+    const label = (focused as HTMLInputElement).labels?.[0];
+    const ownBox = focused.getBoundingClientRect();
+    const target =
+      label &&
+      (ownBox.width < 8 ||
+        ownBox.height < 8 ||
+        getComputedStyle(focused).opacity === '0')
+        ? label
+        : focused;
+    const box = target.getBoundingClientRect();
+    const points = [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + 3, box.top + 3],
+      [box.right - 3, box.top + 3],
+      [box.left + 3, box.bottom - 3],
+      [box.right - 3, box.bottom - 3],
+    ];
+    const name =
+      focused.getAttribute('aria-label') ??
+      (label ?? focused).textContent
+        ?.trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 40) ??
+      '';
+    return {
+      name,
+      inDialog: focused.closest('dialog[open]') !== null,
+      // Opening a dialog can focus the dialog or its scrolling form.
+      isContainer: ['dialog', 'form'].includes(focused.localName),
+      covered: points.filter(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return !hit || !(target.contains(hit) || focused.contains(hit));
+      }).length,
+    };
+  });
+}
+
+/**
+ * Presses Tab through an open dialog until focus reaches the button named
+ * `last`, and returns each stop on the way, that button included, that
+ * doesn't show in full.
+ */
+async function stopsNotShown(page: Page, last: RegExp): Promise<string[]> {
+  const notShown: string[] = [];
+  for (let press = 0; press < 120; press += 1) {
+    const stop = await focusedCoverage(page);
+    expect(stop.inDialog, `focus left the dialog at ${stop.name}`).toBe(true);
+    if (!stop.isContainer && stop.covered > 0) {
+      notShown.push(`${stop.name}: ${stop.covered} of 5 points hidden`);
+    }
+    if (!stop.isContainer && last.test(stop.name)) {
+      return notShown;
+    }
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`focus didn't reach ${last} within 120 Tab presses`);
+}
+
+/**
+ * The window sizes where the add dialogs' sticky actions bar used to cover a
+ * focused field: 200% zoom, a phone held sideways, 400% zoom, a phone, and a
+ * small window.
+ */
+const ACTION_BAR_VIEWPORTS = [
+  { width: 640, height: 450 },
+  { width: 915, height: 412 },
+  { width: 320, height: 256 },
+  { width: 375, height: 667 },
+  { width: 800, height: 600 },
+];
+
+/**
+ * The add and edit dialogs whose form has a sticky actions bar, with the page
+ * that has them, the button that opens each, and the tab to pick if any.
+ */
+const ACTION_BAR_DIALOGS: {
+  name: string;
+  path: string;
+  button: RegExp;
+  tab?: string;
+}[] = [
+  {
+    name: 'custom ingredient',
+    path: 'ingredients',
+    button: /^Add ingredient$/,
+    tab: 'Custom ingredient',
+  },
+  {
+    name: 'ingredient quantity',
+    path: 'ingredients',
+    // Narrow cards name the button "Set Butter quantity, currently …".
+    button: /^(Edit quantity for |Set .+ quantity, currently)/,
+  },
+  { name: 'add tool', path: 'tools', button: /^Add tool$/ },
+  // Ingredients share this image editor.
+  { name: 'tool image', path: 'tools', button: /^Edit image for / },
+  { name: 'container capacity', path: 'tools', button: /^Edit capacity for / },
+  { name: 'add leftovers', path: 'leftovers', button: /^Add leftovers$/ },
+  { name: 'edit leftovers', path: 'leftovers', button: /^Edit / },
+];
+
+// Tab scrolls each field into view above the dialog's Cancel and Add bar, and
+// in a short window the bar follows the fields (WCAG 2.4.11).
+for (const dialog of ACTION_BAR_DIALOGS) {
+  test(`the ${dialog.name} dialog keeps each focused field clear of its actions`, async ({
+    page,
+  }) => {
+    for (const viewport of ACTION_BAR_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(dialog.path);
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      await page.getByRole('button', { name: dialog.button }).first().click();
+      await expect(page.locator('dialog[open]')).toBeVisible();
+      if (dialog.tab) {
+        await page
+          .locator('dialog[open]')
+          .getByRole('tab', { name: dialog.tab })
+          .click();
+      }
+      expect
+        .soft(
+          await stopsNotShown(page, /^Cancel$/),
+          `${viewport.width}×${viewport.height}`
+        )
+        .toEqual([]);
+    }
+  });
+}
+
+// At 400% zoom the dialog is 224 pixels tall. Its heading and tabs fill most
+// of it, so the catalog and the Done button must scroll into view inside it
+// rather than lie under the Done bar or past the dialog's edge (WCAG 1.4.10).
+for (const locale of ['en', 'en-XA', 'en-Arab']) {
+  test(`the ingredient catalog can be reached at 320 × 256 in ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto(`ingredients?lng=${locale}`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    // The pseudo-locales accent each letter, as in "Ȧḓḓ īƞɠřḗḓīḗƞŧ", and en-Arab
+    // starts each run with a right-to-left override.
+    await page
+      .getByRole('button', {
+        name: /^\[?\u202e?(Add|Ȧḓḓ) (ingredient|īƞɠřḗḓīḗƞŧ)/,
+      })
+      .first()
+      .click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog).toBeVisible();
+
+    const hiddenContent = await dialog.evaluate((element) =>
+      getComputedStyle(element).overflowY === 'hidden'
+        ? element.scrollHeight - element.clientHeight
+        : 0
+    );
+    expect(hiddenContent, 'pixels cut off at the dialog edge').toBeLessThan(1);
+
+    await dialog.getByRole('tab').first().focus();
+    await page.keyboard.press('Tab');
+    expect(await stopsNotShown(page, /^\[?\u202e?(Done|Ḓǿƞḗ)/)).toEqual([]);
+  });
+}
