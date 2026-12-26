@@ -1,5 +1,8 @@
 # Inventory
 
+[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Fwintermuted.github.io%2Finventory%2Fbadges%2Faccessibility.json)](docs/accessibility.md)
+[![Manual accessibility check: not yet](https://img.shields.io/badge/manual_check-not_yet-6e7781)](docs/accessibility.md#manual-checks)
+
 A local-first cooking inventory that tracks ingredients and kitchen tools, then
 shows which manually authored recipes are ready to cook.
 
@@ -41,6 +44,14 @@ instructions tailored to your device.
 Installed and browser sessions use the same local-first web application. Without
 account sync, inventory data belongs to that browser or installed app and can be
 removed by clearing its site data.
+
+## Accessibility
+
+Inventory aims to meet WCAG 2.2 Level AA. The
+[accessibility statement](docs/accessibility.md) says what's checked, what
+doesn't work yet and how to report a barrier. The site publishes it at
+<https://wintermuted.github.io/inventory/accessibility/>, linked from the app's
+footer.
 
 ## Workspace
 
@@ -149,12 +160,15 @@ branches in this repository publish previews under
 request closes, and the PR comment links to both previews.
 
 Configure **Settings > Pages > Build and deployment** to use **GitHub Actions**.
-PR jobs stage preview files in `gh-pages`. The main-only Pages publisher runs
-after successful preview jobs and on pushes to `main`, combining the production
-app with all staged previews in one Pages artifact. This keeps the production
-URL unchanged, preserves previews across production releases, and respects the
-`github-pages` environment's main-only deployment policy. The workflow changes
-must be merged into `main` before automatic preview publication becomes active.
+PR jobs stage preview files in `gh-pages`. CI builds the production app and
+catalog on every run, and the Pages publisher runs after CI finishes on `main`
+and after successful preview jobs. It combines that build, the WCAG checks badge
+from the same CI run and all staged previews in one Pages artifact, so the live
+site always ships with the badge of the run that scanned it. This keeps the
+production URL unchanged, preserves previews across production releases, and
+respects the `github-pages` environment's main-only deployment policy. The
+publisher runs from `main`'s copy of its workflow, so workflow changes take
+effect once they're merged.
 
 ## Data model
 

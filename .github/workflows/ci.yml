@@ -45,6 +45,7 @@ jobs:
       - name: Test workflow helpers
         run: |
           node --test .github/scripts/pages-preview.spec.cjs
+          node --test .github/scripts/pages-source.spec.cjs
           node --test .github/scripts/stage-pages.spec.cjs
           node --test .github/scripts/playwright-image.spec.cjs
           npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
@@ -71,6 +72,51 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx nx e2e @inventory/inventory-web-e2e
+      # The page scans run with the other end-to-end tests, so the badge counts
+      # only accessibility.spec.ts and leaves out --outcome. With --exit-code
+      # the job fails whenever the badge would say failing, such as for a scan
+      # that failed and was then skipped on retry, which Playwright passes.
+      - name: Write the WCAG checks badge
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/a11y-badge.mjs
+          --report apps/inventory-web-e2e/test-output/playwright/report.json
+          --file 'accessibility\.spec\.ts$' --out badge/accessibility.json --exit-code
+      - name: Keep the badge for the site
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wcag-checks-badge
+          path: badge/accessibility.json
+
+  # Builds the Pages site, the app and the Storybook catalog under the
+  # repository's base path. The Pages deploy publishes main's with this run's
+  # WCAG checks badge, so the live site always ships with the badge of the run
+  # that scanned it. Pull requests build it too, so the deploy's site job can
+  # be checked on them.
+  pages-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the app and the catalog for Pages
+        run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Keep the site for the Pages deploy
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-site
+          path: |
+            apps/inventory-web/dist
+            apps/inventory-storybook/dist
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 90 || 7 }}
 
   pseudo-locale:
     runs-on: ubuntu-latest
@@ -96,7 +142,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [validate, e2e, pseudo-locale]
+    needs: [validate, e2e, pseudo-locale, pages-build]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to succeed or be skipped

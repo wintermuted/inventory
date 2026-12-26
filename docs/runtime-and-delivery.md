@@ -12,7 +12,7 @@ Inventory ships as static browser assets. Vite builds the React application,
 client-side routes, and GitHub Pages hosts production and pull-request builds
 under configurable base paths ([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1),
 [main.tsx:1](../apps/inventory-web/src/main.tsx#L1),
-[deploy-pages.yml:30](../.github/workflows/deploy-pages.yml#L30)).
+[ci.yml:110](../.github/workflows/ci.yml#L110)).
 
 Runtime state has two local persistence channels by default: IndexedDB holds
 inventory domain records and `localStorage` holds theme preferences
@@ -219,28 +219,30 @@ flowchart TD
     Format[Format check]
     Affected[Nx affected lint typecheck test build]
     E2E[Playwright Chromium]
+    Badge[WCAG checks badge]
+    Prod[Build app and Storybook with repository BASE_PATH]
     Gate[CI gate job]
-    Main{Push to main}
+    Combined[Site job: build and badge of the CI run plus all staged previews]
+    Main{CI run for a push to main}
     PR{Same-repository pull request}
-    Prod[Build with repository BASE_PATH]
     Preview[Build app preview and Storybook]
     Pages[GitHub Pages]
     PreviewBranch[gh-pages preview directory]
-    Combined[Production app and Storybook plus all staged previews]
 
     Change --> CI
     CI --> Format --> Gate
     CI --> Affected --> Gate
     CI --> E2E --> Gate
-    Change --> Main
+    CI --> Prod --> Gate
+    E2E --> Badge --> Combined
+    Prod -->|CI workflow_run| Combined
+    Combined --> Main -->|Deploy job| Pages
     Change --> PR
-    Main --> Prod --> Combined --> Pages
     PR --> Preview --> PreviewBranch
-    PreviewBranch -->|Successful preview workflow_run| Prod
-    PreviewBranch --> Combined
+    PreviewBranch -->|Successful preview workflow_run, with the newest CI run on main| Combined
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Change,CI,Format,Affected,E2E,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
+    class Change,CI,Format,Affected,E2E,Badge,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
 ```
 
 The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
@@ -413,10 +415,25 @@ Workflows that run on both push and pull request put the event in their
 concurrency group and cancel in progress only for pull requests, so a new commit
 cancels its pull request's superseded run while runs on `main` aren't cancelled.
 
-Production deployment builds the app and Storybook with the app's
-`BASE_PATH=/<repository>/`, copies `index.html` to `404.html` for client-side route
-fallback, and uploads the combined dist directory through the GitHub Pages action
-([deploy-pages.yml](../.github/workflows/deploy-pages.yml)).
+CI's `pages-build` job builds the app and Storybook with the app's
+`BASE_PATH=/<repository>/` on every run and keeps them as the `pages-site`
+artifact, and its `e2e` job keeps the WCAG checks badge from the page scans as
+`wcag-checks-badge` ([ci.yml](../.github/workflows/ci.yml)). The Pages publisher
+runs after every CI run that wasn't cancelled. Its `site` job downloads that
+run's two artifacts, puts the badge at `badges/accessibility.json`, copies
+`index.html` to `404.html` for client-side route fallback, and uploads the
+combined directory as the Pages artifact
+([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). If the badge is
+missing because the scans stopped before writing it, the job writes
+`failing · no scans ran` instead, so the site never ships without one; if the
+site is missing because the build failed, nothing deploys. The `site` job
+only reads artifacts and never runs the run's code, so a pull request can't
+reach the default branch's caches through it. It runs after pull requests' CI
+runs too, so their site artifact shows the badge they'd publish, but only a
+push to `main` deploys. The `deploy` job skips a run whose commit is no
+longer `main`'s head or whose run has a later attempt, so a slower, older run
+never replaces a newer site, and a re-run with another result publishes its
+own badge.
 The app remains at `/inventory/`; the stable catalog lives at
 `https://wintermuted.github.io/inventory/storybook/` after the updated publisher
 is merged and successfully deployed. The catalog keeps its independent
@@ -432,13 +449,14 @@ in the `gh-pages` branch only for branches in the same repository
 The preview directory includes a relative-base Storybook site under `storybook/`.
 The preview workflow stages static files and a small PR-number/action context
 artifact. A successful preview run triggers the Pages publisher on `main`;
-that publisher builds only main-branch app and catalog code, copies the staged
-preview directories, and deploys one complete Pages artifact. Main pushes use
+that publisher republishes the site and badge of CI's newest finished push run
+on `main`, never a pull request's build, copies the staged preview directories,
+and deploys one complete Pages artifact. It skips the deploy if a newer `main`
+run finishes first, whose own deploy includes the preview. Main's deploys use
 the same assembly, so production releases do not discard previews. Preview
-staging retains its per-PR concurrency; all Pages artifact deployments share
-the publisher's `pages` concurrency group with `queue: max`, retaining up to
-100 pending publishers rather than replacing the previous pending run.
-
+staging retains its per-PR concurrency; all Pages deployments share the
+`deploy` job's `pages` concurrency group with `queue: max`, retaining up to
+100 pending deploys rather than replacing the previous pending one.
 The publisher binds the context artifact to trusted workflow-run PR metadata
 or unique GitHub commit associations. PRs created after the run are excluded
 when a branch is reused; ambiguous associations fail rather than accepting the
@@ -448,14 +466,17 @@ The publisher verifies the deployed app and
 catalog with Playwright, and updates the PR's combined preview links. Closure
 removes the staged directory and triggers another complete publication plus
 removal checks. The `github-pages` environment still permits only `main`;
-the new `workflow_run` subscription becomes active only after it is merged.
+a `workflow_run` workflow runs from `main`'s copy, so changes to it take effect
+only after they're merged.
 An absent `gh-pages` ref permits production-only publication. Other API/ref or
 checkout failures still stop deployment.
 Staged previews containing symbolic links fail publication rather than allowing
 the artifact uploader to follow links into the publisher's checkout.
 
-Production service-worker navigation fallback excludes `/pr-preview/` and
-`/storybook/` paths. Every deployment verifies the stable catalog with the
+Production service-worker navigation fallback excludes `/pr-preview/`,
+`/storybook/` and the accessibility statement's `/accessibility/` paths. The
+statement is a page of its own that the app's build renders from
+[`docs/accessibility.md`](./accessibility.md). Every deployment verifies the stable catalog with the
 production app worker active, including slashless manager links, iframe/asset
 responses, and rendered story readiness after reload. The published checks
 accept `PAGES_PRODUCTION_URL` for the app root or `PAGES_PREVIEW_URL` for a PR root.
@@ -505,10 +526,10 @@ manifest ID, `start_url`, `scope`, icon URLs, and shortcut URLs
 resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 ([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
 
-| Environment input | Consumer                                        | Default or producer                                                                                                                                                                             |
-| ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_PATH`       | Vite base and PWA manifest                      | `/` locally; deployment workflows set repository-specific paths ([vite.config.ts:7](../apps/inventory-web/vite.config.ts#L7), [deploy-pages.yml:32](../.github/workflows/deploy-pages.yml#L32)) |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                                |
+| Environment input | Consumer                                        | Default or producer                                                                                                                                                           |
+| ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_PATH`       | Vite base and PWA manifest                      | `/` locally; deployment workflows set repository-specific paths ([vite.config.ts:7](../apps/inventory-web/vite.config.ts#L7), [ci.yml:110](../.github/workflows/ci.yml#L110)) |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                              |
 
 ### Test layers
 
@@ -520,7 +541,7 @@ resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 
 ### Static-host route fallback
 
-Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([deploy-pages.yml:34](../.github/workflows/deploy-pages.yml#L34), [preview-pages.yml:35](../.github/workflows/preview-pages.yml#L35)).
+Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([stage-pages.cjs:34](../.github/scripts/stage-pages.cjs#L34), [preview-pages.yml:35](../.github/workflows/preview-pages.yml#L35)).
 
 ## References
 

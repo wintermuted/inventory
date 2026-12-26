@@ -1,83 +1,86 @@
 name: Deploy Pages
 
+# Publishes one Pages artifact: the app and Storybook catalog a CI run built,
+# the WCAG checks badge from that run's page scans, and every staged pull
+# request preview. It runs after every CI run, so main's site always ships with
+# the badge of the run that scanned it, and after every preview staging run,
+# so a new preview goes live with main's current site.
 on:
-  push:
-    branches: [main]
   workflow_run:
-    workflows: [Deploy Pages preview]
+    workflows: [CI, Deploy Pages preview]
     types: [completed]
 
-permissions:
-  actions: read
-  contents: read
-  pages: write
-  id-token: write
-  pull-requests: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
-  queue: max
+permissions: {}
 
 jobs:
-  deploy:
+  # Assembles the site from the CI run's artifacts without running any of its
+  # code, because a pull request's code could otherwise reach this default
+  # branch context's caches. It also runs after pull requests' CI runs, so the
+  # badge in their site artifact can be checked; only `deploy` publishes. A
+  # cancelled CI run was superseded or stopped, so there's nothing to publish.
+  site:
     if: >-
-      github.event_name == 'push' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.name == 'CI' &&
+       github.event.workflow_run.conclusion != 'cancelled') ||
+      (github.event.workflow_run.name == 'Deploy Pages preview' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # The Playwright image for package-lock.json's @playwright/test has the
-    # browser that verifies the published site, so nothing installs through apt.
-    # Keep its tag the same as ci.yml's; the image check fails until it matches.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001 --ipc=host
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run-id: ${{ steps.source.outputs.runId }}
+      sha: ${{ steps.source.outputs.sha }}
+      attempt: ${{ steps.source.outputs.attempt }}
+      publish: ${{ steps.source.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
-      - name: Check the image has the lockfile's Playwright version
-        run: node .github/scripts/playwright-image.cjs
-      - name: Download preview context
-        if: github.event_name == 'workflow_run'
-        uses: actions/download-artifact@v4
-        with:
-          name: pages-preview-context
-          path: tmp/preview-context
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Validate preview context
-        id: context
-        if: github.event_name == 'workflow_run'
+      - name: Find the CI run to publish
+        id: source
         uses: actions/github-script@v8
         with:
           script: |
-            const { readFileSync } = require('node:fs');
-            const { resolvePreviewContext } = require('./.github/scripts/pages-preview.cjs');
-            const result = await resolvePreviewContext({
+            const { resolvePagesSource } = require('./.github/scripts/pages-source.cjs');
+            const source = await resolvePagesSource({
               github,
-              repository: { ...context.repo, id: context.payload.repository.id },
-              run: context.payload.workflow_run,
-              claimed: JSON.parse(readFileSync('tmp/preview-context/preview.json', 'utf8')),
+              repository: context.repo,
+              workflowRun: context.payload.workflow_run,
             });
-            for (const [key, value] of Object.entries(result)) core.setOutput(key, value);
-            if (!result.current) core.notice('Preview head or lifecycle changed; skipping its checks and comment update.');
-      - uses: actions/setup-node@v4
+            for (const [key, value] of Object.entries(source)) core.setOutput(key, value);
+            core.notice(`Assembling the site from CI run ${source.runId}, attempt ${source.attempt}, for ${source.sha}.`);
+      - name: Download the site
+        uses: actions/download-artifact@v4
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: actions/configure-pages@v5
-      - run: npm ci
-      - name: Build
-        run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          name: pages-site
+          path: tmp/site
+          run-id: ${{ steps.source.outputs.runId }}
+          github-token: ${{ github.token }}
+      - name: Download the WCAG checks badge
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: wcag-checks-badge
+          path: tmp/badge
+          run-id: ${{ steps.source.outputs.runId }}
+          github-token: ${{ github.token }}
+      # Without the badge, because the page scans stopped before writing it,
+      # the script reads a report that doesn't exist and writes "failing · no
+      # scans ran", so the site never ships without one.
+      - name: Add the badge to the site
+        shell: bash
+        run: |
+          if [ ! -f tmp/badge/accessibility.json ]; then
+            node scripts/a11y-badge.mjs --report tmp/badge/missing-report.json --out tmp/badge/accessibility.json
+          fi
+          mkdir -p tmp/site/inventory-web/dist/badges
+          cp tmp/badge/accessibility.json tmp/site/inventory-web/dist/badges/accessibility.json
+          cat tmp/site/inventory-web/dist/badges/accessibility.json
       - name: Find staged previews
         id: previews
         uses: actions/github-script@v8
@@ -95,21 +98,115 @@ jobs:
           path: tmp/pages-previews
           persist-credentials: false
       - name: Assemble app, production catalog, and staged previews
-        run: node .github/scripts/stage-pages.cjs apps/inventory-web/dist apps/inventory-storybook/dist tmp/pages-previews
+        run: node .github/scripts/stage-pages.cjs tmp/site/inventory-web/dist tmp/site/inventory-storybook/dist tmp/pages-previews
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/inventory-web/dist
+          path: tmp/site/inventory-web/dist
+
+  # Publishes main's site after a push to main, or after a preview is staged.
+  deploy:
+    needs: site
+    if: needs.site.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+      pull-requests: write
+    # Deploys queue in the order they arrive, and none that's waiting is
+    # canceled when another arrives.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
+    # The Playwright image for package-lock.json's @playwright/test has the
+    # browser that verifies the published site, so nothing installs through apt.
+    # Keep its tag the same as ci.yml's; the image check fails until it matches.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      PREVIEW: ${{ github.event.workflow_run.name == 'Deploy Pages preview' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check the image has the lockfile's Playwright version
+        run: node .github/scripts/playwright-image.cjs
+      - name: Check the CI run is still the one to publish
+        id: current
+        uses: actions/github-script@v8
+        env:
+          RUN_ID: ${{ needs.site.outputs.run-id }}
+          SHA: ${{ needs.site.outputs.sha }}
+          ATTEMPT: ${{ needs.site.outputs.attempt }}
+        with:
+          script: |
+            const { isCurrentSource } = require('./.github/scripts/pages-source.cjs');
+            const current = await isCurrentSource({
+              github,
+              repository: context.repo,
+              workflowRun: context.payload.workflow_run,
+              source: {
+                runId: Number(process.env.RUN_ID),
+                sha: process.env.SHA,
+                attempt: Number(process.env.ATTEMPT),
+              },
+            });
+            core.setOutput('current', current);
+            if (!current) core.notice('A newer commit or attempt will publish instead; skipping this deploy.');
+      - name: Download preview context
+        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-preview-context
+          path: tmp/preview-context
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Validate preview context
+        id: context
+        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const { resolvePreviewContext } = require('./.github/scripts/pages-preview.cjs');
+            const result = await resolvePreviewContext({
+              github,
+              repository: { ...context.repo, id: context.payload.repository.id },
+              run: context.payload.workflow_run,
+              claimed: JSON.parse(readFileSync('tmp/preview-context/preview.json', 'utf8')),
+            });
+            for (const [key, value] of Object.entries(result)) core.setOutput(key, value);
+            if (!result.current) core.notice('Preview head or lifecycle changed; skipping its checks and comment update.');
+      - uses: actions/setup-node@v4
+        if: steps.current.outputs.current == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/configure-pages@v5
+        if: steps.current.outputs.current == 'true'
+      - if: steps.current.outputs.current == 'true'
+        run: npm ci
       - name: Deploy to GitHub Pages
         id: deployment
+        if: steps.current.outputs.current == 'true'
         uses: actions/deploy-pages@v4
       - name: Verify published production catalog
+        if: steps.current.outputs.current == 'true'
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
         env:
           PAGES_PRODUCTION_URL: ${{ steps.deployment.outputs.page_url }}
       - name: Check preview freshness
         id: freshness
-        if: github.event_name == 'workflow_run' && steps.context.outputs.current == 'true'
+        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true' && steps.context.outputs.current == 'true'
         uses: actions/github-script@v8
         env:
           PR_NUMBER: ${{ steps.context.outputs.number }}
@@ -126,13 +223,13 @@ jobs:
             core.setOutput('current', current);
             if (!current) core.notice('Preview changed during publication; skipping stale checks and comments.');
       - name: Verify published preview
-        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
+        if: steps.freshness.outputs.current == 'true'
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
         env:
           PAGES_PREVIEW_URL: ${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}
           PAGES_PREVIEW_ACTION: ${{ steps.context.outputs.action }}
       - name: Update published preview links
-        if: github.event_name == 'workflow_run' && steps.freshness.outputs.current == 'true'
+        if: steps.freshness.outputs.current == 'true'
         uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
         with:
           number: ${{ steps.context.outputs.number }}
