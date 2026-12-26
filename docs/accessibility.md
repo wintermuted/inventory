@@ -187,6 +187,18 @@ navigation moves into the menu. A test in
 checks every width from 320 to 1280 CSS pixels in English and both
 pseudo-locales.
 
+In windows 480 CSS pixels tall or shorter, such as a phone in landscape or a
+desktop at 200% zoom, the top bar and footer scroll with the page instead of
+staying on screen, where together they took up to half the view (WCAG 1.4.10
+Reflow). The page's scroll padding goes back to the browser's default there,
+and the meal plan scrolls with the page, with its sidebar under the calendar,
+as it does in narrow windows. A test in
+[`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+loads every page at 915 × 412 and 640 × 450 and fails if the top bar or footer
+stays over the content once the main region is scrolled to the top of the
+window. Another checks that the meal plan's calendar gets at least half of a
+915 × 412 and a 1280 × 450 window.
+
 In windows 760 CSS pixels wide or narrower, the meal plan shows the week as a
 list of days, each with its breakfast, lunch and dinner stacked and named,
 instead of seven columns that scroll sideways (WCAG 1.4.10 Reflow). Tests in

@@ -1727,3 +1727,92 @@ for (const state of interactiveStates) {
     });
   }
 }
+
+/**
+ * Short windows, where the header and footer scroll with the page: a phone in
+ * landscape, and a 1280 × 900 window at 200% zoom.
+ */
+const SHORT_VIEWPORTS = [
+  { width: 915, height: 412 },
+  { width: 640, height: 450 },
+];
+
+/**
+ * Scrolls the main region to the top of the window, or as far as the page
+ * scrolls, and measures how much of the window the header and footer still
+ * take.
+ *
+ * @returns The header's and footer's height on screen in pixels, and `spare`,
+ * the room the main region leaves in the window, which they may fill without
+ * covering it.
+ */
+async function barsOverContent(
+  page: Page
+): Promise<{ shown: number; spare: number }> {
+  return page.evaluate(() => {
+    const main = document.querySelector('main');
+    const header = document.querySelector('header');
+    const footer = document.querySelector('footer');
+    if (!main || !header || !footer) {
+      throw new Error('Expected a header, main region and footer');
+    }
+    main.scrollIntoView({ block: 'start' });
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return Math.max(
+        0,
+        Math.min(box.bottom, innerHeight) - Math.max(box.top, 0)
+      );
+    };
+    return {
+      shown: shown(header) + shown(footer),
+      spare: innerHeight - main.getBoundingClientRect().height,
+    };
+  });
+}
+
+// WCAG 1.4.10: in a short window the header and footer scroll away with the
+// page, so the content gets the window rather than a strip between them.
+for (const route of appRoutes) {
+  test(`${route.name} page gives its content the whole of a short window`, async ({
+    page,
+  }) => {
+    const path = await resolveRoutePath(page, route);
+    for (const viewport of SHORT_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await expectHeading(page, route.heading);
+      await waitForVisibleImages(page);
+      const { shown, spare } = await barsOverContent(page);
+      expect
+        .soft(
+          shown,
+          `header and footer over the content at ${viewport.width}×${viewport.height}`
+        )
+        .toBeLessThanOrEqual(Math.max(0, spare) + 1);
+    }
+  });
+}
+
+test('the meal plan calendar gets at least half of a short window', async ({
+  page,
+}) => {
+  for (const viewport of [
+    { width: 915, height: 412 },
+    { width: 1280, height: 450 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await openMealPlan(page);
+    const calendar = page.getByRole('region', {
+      name: 'Seven day meal calendar',
+    });
+    await calendar.scrollIntoViewIfNeeded();
+    const box = await calendar.boundingBox();
+    expect
+      .soft(
+        box?.height ?? 0,
+        `calendar height at ${viewport.width}×${viewport.height}`
+      )
+      .toBeGreaterThanOrEqual(viewport.height / 2);
+  }
+});
