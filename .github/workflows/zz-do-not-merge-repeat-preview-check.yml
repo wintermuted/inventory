@@ -1,0 +1,43 @@
+name: DO NOT MERGE repeat the published-preview check
+
+# Temporary, for #218: repeats the published-preview check against #219's
+# live preview with main's spec and with #219's, without retries.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [main, fix]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Use main's spec
+        if: matrix.spec == 'main'
+        run: git checkout origin/main -- apps/inventory-storybook/tests/pages-preview.spec.ts
+      - name: Show the activation helper under test
+        run: sed -n '/function activateAppWorker/,/^}/p' apps/inventory-storybook/tests/pages-preview.spec.ts
+      - name: Repeat the check 30 times against the live preview
+        run: >-
+          npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
+          --repeat-each 30 --retries 0 --grep 'publishes the catalog'
+        env:
+          PAGES_PREVIEW_URL: https://wintermuted.github.io/inventory/pr-preview/pr-219/
+          PAGES_PREVIEW_ACTION: synchronize
