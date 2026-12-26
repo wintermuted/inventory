@@ -39,17 +39,46 @@ function findStoryId(index: unknown): string {
   throw new Error('Published catalog contains no renderable stories.');
 }
 
-async function activateAppWorker(page: Page, url: string) {
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+const recordingPages = new WeakSet<Page>();
+
+/**
+ * Records, in each document, the service worker that controlled it as it
+ * loaded, before the app could register its own.
+ */
+function recordLoadingWorker() {
+  Object.assign(window, {
+    loadingWorker: navigator.serviceWorker.controller?.scriptURL ?? null,
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect
-    .poll(() =>
-      page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)
-    )
-    .toBe(new URL('sw.js', url).href);
+}
+
+/**
+ * Opens the app at `url` and waits until its own service worker controls the
+ * page, failing after 30 seconds.
+ *
+ * The worker claims the page as it activates. If another app's worker
+ * controlled the page when it loaded, as the root app's worker does a
+ * preview's, the app then reloads itself, so this waits for the reloaded page
+ * instead of navigating while that reload starts.
+ */
+async function activateAppWorker(page: Page, url: string) {
+  if (!recordingPages.has(page)) {
+    recordingPages.add(page);
+    await page.addInitScript(recordLoadingWorker);
+  }
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    (scriptURL) => {
+      const { loadingWorker } = window as Window & {
+        loadingWorker?: string | null;
+      };
+      return (
+        navigator.serviceWorker.controller?.scriptURL === scriptURL &&
+        (loadingWorker === null || loadingWorker === scriptURL)
+      );
+    },
+    new URL('sw.js', url).href,
+    { timeout: 30_000 }
+  );
 }
 
 test('publishes the catalog beside the app without service-worker navigation fallback', async ({
