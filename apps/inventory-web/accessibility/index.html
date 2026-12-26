@@ -3,8 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- The statement is written in English only, like
-         docs/accessibility.md, which the build renders into <main>. -->
+    <!-- The page follows the reader's language like the app: src/statement.ts
+         sets lang, dir, the title, the description and the link back from the
+         app's catalog. The statement in <main>, which the build renders from
+         docs/accessibility.md, is written in English only, so it's marked
+         lang="en" and translate="no". -->
     <title>Accessibility statement | Inventory</title>
     <meta
       name="description"
@@ -31,11 +34,14 @@
       })();
     </script>
     <link rel="stylesheet" href="/src/statement.css" />
+    <script type="module" src="/src/statement.ts"></script>
   </head>
   <body>
     <header class="statement-header">
-      <a href="../">Back to Inventory</a>
+      <a id="statement-back" href="../">Back to Inventory</a>
     </header>
-    <main class="statement"><!-- accessibility statement --></main>
+    <main class="statement" lang="en" dir="ltr" translate="no">
+      <!-- accessibility statement -->
+    </main>
   </body>
 </html>
