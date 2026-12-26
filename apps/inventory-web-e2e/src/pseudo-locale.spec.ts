@@ -36,6 +36,43 @@ for (const route of appRoutes) {
   }
 }
 
+// The accessibility statement is a page of its own, outside the app's routes.
+// Its title, link back and <html lang> follow the reader's language like the
+// app's, while the statement is an English document, marked lang="en" and
+// translate="no".
+for (const locale of locales) {
+  for (const narrow of [false, true]) {
+    test(`accessibility statement page is localized around its English text and fits in ${locale}${narrow ? ' at 320px wide' : ''}`, async ({
+      page,
+    }) => {
+      if (narrow) await page.setViewportSize(NARROW_VIEWPORT);
+      await page.route('https://img.shields.io/**', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20"/>',
+        })
+      );
+      await expectPseudoLocalized(page, 'accessibility/', {
+        locale,
+        ready: async (readyPage) => {
+          await readyPage
+            .getByRole('heading', {
+              level: 1,
+              name: 'Accessibility statement for Inventory',
+            })
+            .waitFor();
+          await readyPage.waitForLoadState('networkidle');
+        },
+      });
+      const statement = page.getByRole('main');
+      await expect(statement).toHaveAttribute('lang', 'en');
+      await expect(statement).toHaveAttribute('dir', 'ltr');
+      await expect(statement).toHaveAttribute('translate', 'no');
+      expect(await generatedWords(page)).toEqual([]);
+    });
+  }
+}
+
 /**
  * Returns each `::before` and `::after` content string on the page that holds
  * a letter. The page check reads only the document's text, so words that CSS

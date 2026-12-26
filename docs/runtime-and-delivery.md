@@ -222,12 +222,13 @@ flowchart TD
     Badge[WCAG checks badge]
     Prod[Build app and Storybook with repository BASE_PATH]
     Gate[CI gate job]
-    Combined[Site job: build and badge of the CI run plus all staged previews]
+    Combined[Site job: build and badge of the CI run]
     Main{CI run for a push to main}
     PR{Same-repository pull request}
     Preview[Build app preview and Storybook]
     Pages[GitHub Pages]
     PreviewBranch[gh-pages preview directory]
+    Deploy[Deploy job, queued in order: adds the staged previews]
 
     Change --> CI
     CI --> Format --> Gate
@@ -236,13 +237,14 @@ flowchart TD
     CI --> Prod --> Gate
     E2E --> Badge --> Combined
     Prod -->|CI workflow_run| Combined
-    Combined --> Main -->|Deploy job| Pages
+    Combined --> Main --> Deploy --> Pages
     Change --> PR
     PR --> Preview --> PreviewBranch
     PreviewBranch -->|Successful preview workflow_run, with the newest CI run on main| Combined
+    PreviewBranch -.->|Read when the deploy runs| Deploy
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Change,CI,Format,Affected,E2E,Badge,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined architecture
+    class Change,CI,Format,Affected,E2E,Badge,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined,Deploy architecture
 ```
 
 The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
@@ -420,17 +422,19 @@ CI's `pages-build` job builds the app and Storybook with the app's
 artifact, and its `e2e` job keeps the WCAG checks badge from the page scans as
 `wcag-checks-badge` ([ci.yml](../.github/workflows/ci.yml)). The Pages publisher
 runs after every CI run that wasn't cancelled. Its `site` job downloads that
-run's two artifacts, puts the badge at `badges/accessibility.json`, copies
-`index.html` to `404.html` for client-side route fallback, and uploads the
-combined directory as the Pages artifact
+run's two artifacts, puts the badge at `badges/accessibility.json` and keeps
+the result as the `pages-main` artifact. The `deploy` job then adds the staged
+previews, copies `index.html` to `404.html` for client-side route fallback, and
+uploads the combined directory as the Pages artifact
 ([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). If the badge is
 missing because the scans stopped before writing it, the job writes
-`failing · no scans ran` instead, so the site never ships without one; if the
-site is missing because the build failed, nothing deploys. The `site` job
+`failing · no scans ran` instead, so the site never ships without one. If the
+run kept no `pages-site` artifact, because it ran before CI built the site or
+its build failed, the job skips with a notice and nothing deploys. The `site` job
 only reads artifacts and never runs the run's code, so a pull request can't
 reach the default branch's caches through it. It runs after pull requests' CI
-runs too, so their site artifact shows the badge they'd publish, but only a
-push to `main` deploys. The `deploy` job skips a run whose commit is no
+runs too, so their `pages-main` artifact shows the badge they'd publish, but
+only a push to `main` deploys. The `deploy` job skips a run whose commit is no
 longer `main`'s head or whose run has a later attempt, so a slower, older run
 never replaces a newer site, and a re-run with another result publishes its
 own badge.
@@ -450,13 +454,19 @@ The preview directory includes a relative-base Storybook site under `storybook/`
 The preview workflow stages static files and a small PR-number/action context
 artifact. A successful preview run triggers the Pages publisher on `main`;
 that publisher republishes the site and badge of CI's newest finished push run
-on `main`, never a pull request's build, copies the staged preview directories,
-and deploys one complete Pages artifact. It skips the deploy if a newer `main`
-run finishes first, whose own deploy includes the preview. Main's deploys use
+on `main` that kept a `pages-site` artifact, never a pull request's build,
+copies the staged preview directories, and deploys one complete Pages
+artifact. If no such run exists, it skips with a notice. It skips the deploy
+if a newer `main` run with a site finishes first, whose own deploy includes the
+preview. Main's deploys use
 the same assembly, so production releases do not discard previews. Preview
 staging retains its per-PR concurrency; all Pages deployments share the
 `deploy` job's `pages` concurrency group with `queue: max`, retaining up to
-100 pending deploys rather than replacing the previous pending one.
+100 pending deploys rather than replacing the previous pending one. The
+`deploy` job reads `gh-pages` inside that group, just before it deploys, so two
+overlapping publications can't deploy their snapshots in the wrong order: every
+`gh-pages` change starts another publication, which queues behind the current
+one and reads the newer commit.
 The publisher binds the context artifact to trusted workflow-run PR metadata
 or unique GitHub commit associations. PRs created after the run are excluded
 when a branch is reused; ambiguous associations fail rather than accepting the
