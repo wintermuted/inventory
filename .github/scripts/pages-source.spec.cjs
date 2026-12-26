@@ -14,7 +14,17 @@ const ciRun = {
 };
 const previewRun = { name: 'Deploy Pages preview', id: 9 };
 
-function fixture({ mainRuns = [], attempt = 1, head = 'main-sha' } = {}) {
+/**
+ * Fakes the GitHub API. `sites` lists the runs that kept a `pages-site`
+ * artifact, and `expired` those whose artifact has expired.
+ */
+function fixture({
+  mainRuns = [],
+  attempt = 1,
+  head = 'main-sha',
+  sites = [7, 11, 12, 13],
+  expired = [],
+} = {}) {
   return {
     rest: {
       actions: {
@@ -28,6 +38,16 @@ function fixture({ mainRuns = [], attempt = 1, head = 'main-sha' } = {}) {
             per_page: 20,
           });
           return { data: { workflow_runs: mainRuns } };
+        },
+        listWorkflowRunArtifacts: async ({ run_id: runId, ...parameters }) => {
+          assert.deepEqual(parameters, { ...repository, name: 'pages-site' });
+          const artifacts = [...sites, ...expired]
+            .filter((id) => id === runId)
+            .map((id) => ({
+              name: 'pages-site',
+              expired: expired.includes(id),
+            }));
+          return { data: { artifacts } };
         },
         getWorkflowRun: async () => ({ data: { run_attempt: attempt } }),
       },
@@ -45,7 +65,7 @@ test('publishes a CI run only for a push to main', async () => {
       repository,
       workflowRun: ciRun,
     }),
-    { runId: 7, sha: 'main-sha', attempt: 1, publish: true }
+    { runId: 7, sha: 'main-sha', attempt: 1, site: true, publish: true }
   );
   const pullRequestRun = {
     ...ciRun,
@@ -57,7 +77,20 @@ test('publishes a CI run only for a push to main', async () => {
     repository,
     workflowRun: pullRequestRun,
   });
+  assert.equal(source.site, true);
   assert.equal(source.publish, false);
+});
+
+test('skips a CI run that kept no site', async () => {
+  for (const github of [
+    fixture({ sites: [] }),
+    fixture({ sites: [], expired: [7] }),
+  ]) {
+    assert.deepEqual(
+      await resolvePagesSource({ github, repository, workflowRun: ciRun }),
+      { runId: 7, sha: 'main-sha', attempt: 1, site: false, publish: false }
+    );
+  }
 });
 
 test('republishes the newest finished main run after a preview', async () => {
@@ -80,8 +113,31 @@ test('republishes the newest finished main run after a preview', async () => {
     runId: 11,
     sha: 'live-sha',
     attempt: 2,
+    site: true,
     publish: true,
   });
+});
+
+test('republishes the newest main run that kept a site after a preview', async () => {
+  const mainRuns = [
+    { id: 14, head_sha: 'unbuilt-sha', run_attempt: 1, conclusion: 'failure' },
+    { id: 13, head_sha: 'expired-sha', run_attempt: 1, conclusion: 'success' },
+    { id: 11, head_sha: 'live-sha', run_attempt: 1, conclusion: 'success' },
+  ];
+  const resolve = (sites, expired) =>
+    resolvePagesSource({
+      github: fixture({ mainRuns, sites, expired }),
+      repository,
+      workflowRun: previewRun,
+    });
+  assert.deepEqual(await resolve([11], [13]), {
+    runId: 11,
+    sha: 'live-sha',
+    attempt: 1,
+    site: true,
+    publish: true,
+  });
+  assert.deepEqual(await resolve([], []), { site: false, publish: false });
 });
 
 test('skips a CI run once main moves on or the run is re-run', async () => {
@@ -109,5 +165,13 @@ test('skips a preview publish once a newer main run finishes', async () => {
       { id: 11, conclusion: 'success' },
     ]),
     false
+  );
+  // A newer run that kept no site doesn't replace the one being published.
+  assert.equal(
+    await check([
+      { id: 14, conclusion: 'failure' },
+      { id: 11, conclusion: 'success' },
+    ]),
+    true
   );
 });

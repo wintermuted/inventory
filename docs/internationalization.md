@@ -171,6 +171,16 @@ It also checks the top bar in English and both pseudo-locales, at every width
 from 320 to 1280 CSS pixels: nothing in it may run past the window or lie
 under another item, and the page mustn't scroll sideways.
 
+The accessibility statement at `/accessibility/` is a page of its own, outside
+the app's routes, so the spec loads it separately, in both pseudo-locales, in a
+desktop window and at 320 CSS pixels wide. Its title, description, link back to
+the app and `<html lang>` and `dir` come from the app's catalog through
+[`statement.ts`](../apps/inventory-web/src/statement.ts), which detects the
+language as the app does. The statement itself is an English document, so its
+`<main>` is `lang="en"`, `dir="ltr"` and `translate="no"`, and the spec checks
+those attributes. `translate="no"` also stops browser translation of the
+statement.
+
 The spec also checks that the layout mirrors: in both pseudo-locales, in a
 desktop window and at 320 CSS pixels wide, an ingredient card's buttons must
 sit on its inline-end half, the right in `en-XA` and the left in `en-Arab`, and
