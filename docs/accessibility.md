@@ -322,13 +322,14 @@ narrow windows, where the labels are hidden. A test in
 checks, in all 10 themes at 1280 and 320 CSS pixels, that only the selected
 flavor shows the check and that the check contrasts 3:1 with its button.
 
-The quantity type and "enter remaining as" options mark the checked option with
-a 2 pixel ring in the flavor's accent, not only with a fill and hue close to
-the group's own (WCAG 1.4.11 Non-text Contrast). In forced colors the ring is
-drawn in the system highlight color and the other options lose their borders.
-A test in
+The quantity type and "enter remaining as" options in an ingredient's quantity
+dialog, and the quantity type options in the shopping list's purchase quantity
+dialog, mark the checked option with a 2 pixel ring in the flavor's accent, not
+only with a fill and hue close to the group's own (WCAG 1.4.11 Non-text
+Contrast). In forced colors the ring is drawn in the system highlight color and
+the other options lose their borders. Tests in
 [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
-checks, in all 10 themes and in forced colors, that the ring contrasts 3:1 with
+check, in all 10 themes and in forced colors, that the ring contrasts 3:1 with
 the group, with the option's own fill and with an unchecked option's border.
 
 In windows wider than 760 CSS pixels, the top bar shows the brand, the

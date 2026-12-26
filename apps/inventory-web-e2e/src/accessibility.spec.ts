@@ -815,43 +815,55 @@ async function checkedOptionContrast(
   });
 }
 
-// WCAG 1.4.11: the checked quantity type and remaining-as options are marked
-// by a ring that meets 3:1 in every theme and in forced colors, not by a fill
-// and hue that sit close to the group's own.
-test('marks the checked quantity options with a 3:1 ring in every theme', async ({
-  page,
-}) => {
-  const dialog = await openButterQuantity(page);
-  const groupNames = ['Quantity type', 'Enter remaining as'];
-  const expectRings = async (theme: string) => {
-    for (const name of groupNames) {
-      const { ratio, detail } = await checkedOptionContrast(
-        dialog.getByRole('group', { name })
-      );
-      expect
-        .soft(ratio, `${theme}, ${name}: ${detail}`)
-        .toBeGreaterThanOrEqual(CHECKED_OPTION_CONTRAST);
+// WCAG 1.4.11: the checked options of the quantity dialogs' segmented groups
+// are marked by a ring that meets 3:1 in every theme and in forced colors,
+// not by a fill and hue that sit close to the group's own.
+for (const { name, open, groupNames } of [
+  {
+    name: 'quantity',
+    open: openButterQuantity,
+    groupNames: ['Quantity type', 'Enter remaining as'],
+  },
+  {
+    name: 'purchase quantity',
+    open: openShoppingQuantity,
+    groupNames: ['Quantity type'],
+  },
+]) {
+  test(`marks the checked ${name} options with a 3:1 ring in every theme`, async ({
+    page,
+  }) => {
+    const dialog = await open(page);
+    const expectRings = async (theme: string) => {
+      for (const groupName of groupNames) {
+        const { ratio, detail } = await checkedOptionContrast(
+          dialog.getByRole('group', { name: groupName })
+        );
+        expect
+          .soft(ratio, `${theme}, ${groupName}: ${detail}`)
+          .toBeGreaterThanOrEqual(CHECKED_OPTION_CONTRAST);
+      }
+    };
+    for (const scheme of colorSchemes) {
+      for (const flavor of flavors) {
+        // The open dialog makes the footer's theme buttons inert, and the app
+        // applies a theme only as these attributes, so set them directly.
+        await page.evaluate(
+          ([theme, id]) => {
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.dataset.flavor = id;
+          },
+          [scheme, flavor.id] as const
+        );
+        await expectRings(`${scheme} ${flavor.id}`);
+      }
     }
-  };
-  for (const scheme of colorSchemes) {
-    for (const flavor of flavors) {
-      // The open dialog makes the footer's theme buttons inert, and the app
-      // applies a theme only as these attributes, so set them directly.
-      await page.evaluate(
-        ([theme, id]) => {
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.dataset.flavor = id;
-        },
-        [scheme, flavor.id] as const
-      );
-      await expectRings(`${scheme} ${flavor.id}`);
+    for (const scheme of colorSchemes) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+      await expectRings(`forced colors, ${scheme}`);
     }
-  }
-  for (const scheme of colorSchemes) {
-    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
-    await expectRings(`forced colors, ${scheme}`);
-  }
-});
+  });
+}
 
 /**
  * The window sizes for the footer focus check: one where the fixed footer
