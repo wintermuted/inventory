@@ -139,6 +139,85 @@ test('editing a cookbook keeps the keyboard in its dialog', async ({
   });
 });
 
+// At 320 CSS pixels (400% zoom), the cookbook form and its chapter editor fit
+// the dialog instead of scrolling it sideways (WCAG 1.4.10).
+for (const locale of ['en', 'en-XA', 'en-Arab']) {
+  test(`the edit cookbook dialog fits a 320 pixel window in ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(`recipe-books/recipe-book-library-chinese?lng=${locale}`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    // The pseudo-locales accent each letter, as in "Ḗḓīŧ ƈǿǿķƀǿǿķ", and en-Arab
+    // starts each run with a right-to-left override.
+    await page
+      .getByRole('button', { name: /^\[?\u202e?(Edit cookbook|Ḗḓīŧ ƈǿǿķƀǿǿķ)/ })
+      .click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog).toBeVisible();
+
+    const layout = await dialog.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const controls = [
+        ...element.querySelectorAll('input, textarea, select, button'),
+      ].filter((control) => control.getBoundingClientRect().width > 0);
+      const name = (control: Element) =>
+        control.getAttribute('aria-label') ??
+        (control as HTMLInputElement).labels?.[0]?.textContent?.trim() ??
+        control.textContent?.trim() ??
+        '';
+      return {
+        scrollsSideways: [element, ...element.querySelectorAll('*')]
+          .filter(
+            (node) =>
+              !['input', 'textarea'].includes(node.localName) &&
+              getComputedStyle(node).overflowX !== 'visible' &&
+              node.scrollWidth > node.clientWidth + 1
+          )
+          .map(
+            (node) =>
+              `${node.localName} by ${node.scrollWidth - node.clientWidth}px`
+          ),
+        pastTheEdge: controls
+          .filter((control) => {
+            const { left, right } = control.getBoundingClientRect();
+            return left < box.left - 0.5 || right > box.right + 0.5;
+          })
+          .map(name),
+        overlapping: controls.flatMap((control, index) =>
+          controls.slice(index + 1).flatMap((other) => {
+            const a = control.getBoundingClientRect();
+            const b = other.getBoundingClientRect();
+            return a.left < b.right - 0.5 &&
+              b.left < a.right - 0.5 &&
+              a.top < b.bottom - 0.5 &&
+              b.top < a.bottom - 0.5
+              ? [`${name(control)} and ${name(other)}`]
+              : [];
+          })
+        ),
+      };
+    });
+    expect(layout).toEqual({
+      scrollsSideways: [],
+      pastTheEdge: [],
+      overlapping: [],
+    });
+
+    // The chapter editor's checkboxes and page fields still work. Recipe
+    // titles are data, so they stay as entered in every language.
+    await dialog
+      .getByRole('checkbox', { name: 'Kung Pao Chicken' })
+      .first()
+      .check();
+    const pageField = dialog
+      .getByRole('spinbutton', { name: /Kung Pao Chicken/ })
+      .first();
+    await pageField.fill('7');
+    await expect(pageField).toHaveValue('7');
+  });
+}
+
 test('the meal chooser keeps the keyboard in its dialog', async ({ page }) => {
   await openPage(page, 'meal-plan', 'Meal plan');
   const dialog = page.getByRole('dialog', { name: 'Add to Breakfast' });
