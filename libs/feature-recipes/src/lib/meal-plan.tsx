@@ -1743,7 +1743,12 @@ export function MealPlanPage({
 
     const root = document.documentElement;
     const previousOverflow = root.style.overflow;
-    const desktopQuery = window.matchMedia?.('(min-width: 901px)');
+    // Below either breakpoint the page scrolls instead: in a short window the
+    // header and footer scroll away, and fitting the planner between them left
+    // the calendar a few lines tall.
+    const desktopQuery = window.matchMedia?.(
+      '(min-width: 901px) and (min-height: 481px)'
+    );
     const main = layout.closest('main');
 
     const updateWorkspaceHeight = () => {
