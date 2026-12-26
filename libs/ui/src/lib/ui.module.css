@@ -804,6 +804,29 @@
   }
 }
 
+/* In short windows, such as a phone in landscape or a desktop at 200% zoom,
+   the sticky header and fixed footer together covered up to half the view,
+   so both scroll with the page instead (WCAG 1.4.10). The header stays
+   positioned so its menus still open over the page. */
+@media (max-height: 480px) {
+  .shell {
+    --footer-clearance: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  :global(html) {
+    scroll-padding-block: auto;
+  }
+
+  .header.header {
+    position: relative;
+  }
+
+  .footer {
+    position: static;
+    box-shadow: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pulse {
     animation: none;
