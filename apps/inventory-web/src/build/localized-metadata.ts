@@ -178,18 +178,22 @@ export function headTags(metadata: PageMetadata): HtmlTagDescriptor[] {
 
 /**
  * Returns a Vite plugin that writes the page's title, description and
- * link-preview tags into `index.html` in the source language, and a web
- * manifest for every other language the build loads, named by
+ * link-preview tags into the app's `index.html` in the source language, and a
+ * web manifest for every other language the build loads, named by
  * {@link manifestFileName}. vite-plugin-pwa writes the source language's
  * manifest from {@link sourcePage}. The app switches the tags and the manifest
- * link to the language it shows.
+ * link to the language it shows. Other pages, such as the accessibility
+ * statement, keep their own tags.
  *
  * @param localized - The build's pages, from {@link localizedPages}.
  */
 export function localizedMetadata(localized: LocalizedPages): Plugin {
   return {
     name: 'inventory-localized-metadata',
-    transformIndexHtml() {
+    transformIndexHtml(_html, { path }) {
+      if (path !== '/index.html') {
+        return undefined;
+      }
       return headTags(sourcePage(localized).metadata);
     },
     generateBundle() {

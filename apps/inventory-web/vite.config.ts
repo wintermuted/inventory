@@ -2,6 +2,10 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import {
+  accessibilityStatement,
+  STATEMENT_PAGE,
+} from './src/build/accessibility-statement';
+import {
   loadCatalogs,
   localizedMetadata,
   localizedPages,
@@ -14,6 +18,11 @@ export default defineConfig(async ({ mode }) => {
     configuredBase === '/'
       ? '/'
       : `/${configuredBase.replace(/^\/|\/$/g, '')}/`;
+  // The accessibility statement is a page of its own, outside the app's
+  // routes, so the service worker mustn't answer it with the app.
+  const statementPath = new RegExp(
+    `^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}accessibility(?:[/?]|$)`
+  );
   // The page metadata and web manifests come from the catalog. A catalog
   // without text for one of them fails here, before anything is built.
   const localized = localizedPages(
@@ -36,6 +45,11 @@ export default defineConfig(async ({ mode }) => {
     plugins: [
       react(),
       localizedMetadata(localized),
+      accessibilityStatement({
+        source: `${import.meta.dirname}/../../docs/accessibility.md`,
+        documentUrl:
+          'https://github.com/wintermuted/inventory/blob/main/docs/accessibility.md',
+      }),
       VitePWA({
         registerType: 'autoUpdate',
         // Registration is handled explicitly via the `virtual:pwa-register/react`
@@ -53,8 +67,12 @@ export default defineConfig(async ({ mode }) => {
           clientsClaim: true,
           navigateFallbackDenylist:
             process.env.STORYBOOK_PREVIEW === 'true'
-              ? [/\/storybook(?:[/?]|$)/]
-              : [/\/pr-preview(?:[/?]|$)/, /\/storybook(?:[/?]|$)/],
+              ? [/\/storybook(?:[/?]|$)/, statementPath]
+              : [
+                  /\/pr-preview(?:[/?]|$)/,
+                  /\/storybook(?:[/?]|$)/,
+                  statementPath,
+                ],
         },
         includeAssets: [
           'icon.svg',
@@ -80,6 +98,12 @@ export default defineConfig(async ({ mode }) => {
       // so -webkit-text-size-adjust stays.
       cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14.1', 'ios14.5'],
       outDir: './dist',
+      rolldownOptions: {
+        input: {
+          main: `${import.meta.dirname}/index.html`,
+          accessibility: `${import.meta.dirname}/${STATEMENT_PAGE}`,
+        },
+      },
       emptyOutDir: true,
       reportCompressedSize: true,
     },

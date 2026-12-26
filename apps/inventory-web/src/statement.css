@@ -1,0 +1,61 @@
+/*
+ * The accessibility statement page, which the build renders from
+ * docs/accessibility.md. It uses the app's themes and flavors.
+ */
+@import './styles.css';
+
+.statement-header,
+.statement {
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+.statement-header {
+  padding-block-start: 1rem;
+}
+
+.statement {
+  padding-block: 1.5rem 3rem;
+  overflow-wrap: break-word;
+}
+
+.statement :is(h1, h2, h3) {
+  margin-block: 2.25rem 0.75rem;
+}
+
+.statement h1 {
+  margin-block-start: 0;
+}
+
+.statement h2 {
+  font-size: 1.4rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.statement :is(p, ul, ol, table, pre) {
+  margin-block: 0 1rem;
+}
+
+.statement li + li {
+  margin-block-start: 0.35rem;
+}
+
+.statement img {
+  vertical-align: middle;
+}
+
+.statement :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+}
+
+/* Wraps long commands instead of scrolling them sideways (WCAG 1.4.10). */
+.statement pre {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--wm-color-border);
+  border-radius: var(--wm-radius-xs);
+  background: var(--wm-color-surface-strong);
+  white-space: pre-wrap;
+}
