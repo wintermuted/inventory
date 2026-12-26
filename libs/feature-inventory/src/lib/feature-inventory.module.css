@@ -208,8 +208,8 @@
   flex-direction: column;
   justify-content: center;
   min-height: 2.5rem;
-  padding: 0.45rem 0.65rem;
-  border: 1px solid transparent;
+  padding: calc(0.45rem - 1px) calc(0.65rem - 1px);
+  border: 2px solid transparent;
   border-radius: calc(var(--wm-radius-md) - 0.2rem);
   font-size: 0.85rem;
   font-weight: 800;
@@ -217,15 +217,30 @@
   overflow-wrap: break-word;
 }
 
+/* The soft fill and the hue are too close to the group's own to show the
+   selection, so a ring in the accent, which meets 3:1 against both fills in
+   every theme, marks it instead (WCAG 1.4.11). */
 .unitSystemOption input:checked + span {
   color: var(--wm-color-accent);
   background: var(--wm-color-accent-soft);
-  border-color: var(--wm-color-accent-border);
+  border-color: var(--wm-color-accent);
 }
 
 .unitSystemOption input:focus-visible + span {
   outline: 2px solid var(--wm-color-accent);
   outline-offset: 2px;
+}
+
+/* Forced colors draw every border, including transparent ones, in the same
+   color, which would hide the ring among the others. */
+@media (forced-colors: active) {
+  .unitSystemOption span {
+    border-color: Canvas;
+  }
+
+  .unitSystemOption input:checked + span {
+    border-color: Highlight;
+  }
 }
 
 .quantityEstimate {
