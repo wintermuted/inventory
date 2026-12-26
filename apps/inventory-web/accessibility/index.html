@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The statement is written in English only, like
+         docs/accessibility.md, which the build renders into <main>. -->
+    <title>Accessibility statement | Inventory</title>
+    <meta
+      name="description"
+      content="How accessible Inventory is, what it checks, what doesn't work yet and how to report a barrier."
+    />
+    <meta name="theme-color" content="#171b22" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script>
+      // Opens in the theme and flavor the app saved, or the system's color
+      // scheme, before the page paints, as the app does.
+      (function () {
+        var root = document.documentElement;
+        var theme = localStorage.getItem('inventory-theme');
+        var flavor = localStorage.getItem('inventory-theme-flavor');
+        root.dataset.theme =
+          theme === 'light' || theme === 'dark'
+            ? theme
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        if (['neutral', 'herb', 'citrus', 'tomato', 'oat'].includes(flavor)) {
+          root.dataset.flavor = flavor;
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/src/statement.css" />
+  </head>
+  <body>
+    <header class="statement-header">
+      <a href="../">Back to Inventory</a>
+    </header>
+    <main class="statement"><!-- accessibility statement --></main>
+  </body>
+</html>

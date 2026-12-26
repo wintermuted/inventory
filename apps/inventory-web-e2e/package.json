@@ -11,6 +11,7 @@
         "inputs": [
           "default",
           "^production",
+          "{workspaceRoot}/docs/accessibility.md",
           "^{projectRoot}/tsconfig*.json",
           {
             "json": "{workspaceRoot}/tsconfig.json",

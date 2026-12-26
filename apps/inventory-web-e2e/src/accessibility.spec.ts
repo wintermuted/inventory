@@ -562,6 +562,95 @@ for (const scheme of colorSchemes) {
   });
 }
 
+/**
+ * Answers the statement's badge images with a blank image, so its tests don't
+ * wait on img.shields.io.
+ */
+async function stubBadges(page: Page): Promise<void> {
+  await page.route('https://img.shields.io/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="20"/>',
+    })
+  );
+}
+
+// The accessibility statement is a page of its own, outside the app's routes,
+// that the build renders from docs/accessibility.md.
+test('the footer links to the accessibility statement', async ({ page }) => {
+  await stubBadges(page);
+  await page.goto('/');
+  await expectHeading(page, "Let's eat!");
+  const link = page
+    .getByRole('contentinfo')
+    .getByRole('link', { name: 'Accessibility', exact: true });
+  await expect(link).toHaveAttribute('hreflang', 'en');
+  await link.click();
+
+  await expect(page).toHaveURL(/\/accessibility\/$/);
+  await expect(page).toHaveTitle('Accessibility statement | Inventory');
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Accessibility statement for Inventory',
+    })
+  ).toBeVisible();
+  // Headings get GitHub's ids, so the manual check badge's link to its
+  // section works here as it does on GitHub.
+  await page
+    .getByRole('link', { name: 'Manual accessibility check: not yet' })
+    .click();
+  await expect(page).toHaveURL(/#manual-checks$/);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Manual checks' })
+  ).toBeInViewport();
+
+  await page.getByRole('link', { name: 'Back to Inventory' }).click();
+  await expectHeading(page, "Let's eat!");
+});
+
+for (const scheme of colorSchemes) {
+  test(`accessibility statement has no WCAG 2.2 AA violations and fits at 320px wide in ${scheme} themes`, async ({
+    page,
+  }) => {
+    test.slow();
+    await stubBadges(page);
+    await page.goto('accessibility/');
+    const heading = page.getByRole('heading', {
+      level: 1,
+      name: 'Accessibility statement for Inventory',
+    });
+    for (const viewport of [{ width: 1280, height: 720 }, NARROW_VIEWPORT]) {
+      await page.setViewportSize(viewport);
+      for (const flavor of flavors) {
+        // The statement opens in the theme and flavor the app saved.
+        await page.evaluate(
+          ([theme, id]) => {
+            localStorage.setItem('inventory-theme', theme);
+            localStorage.setItem('inventory-theme-flavor', id);
+          },
+          [scheme, flavor.id] as const
+        );
+        await page.reload();
+        await expect(heading).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          scheme
+        );
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-flavor',
+          flavor.id
+        );
+        const label = `${scheme} ${flavor.id} theme at ${viewport.width}px`;
+        expect
+          .soft(await sidewaysScroll(page), `${label}: sideways scroll`)
+          .toEqual([]);
+        expect.soft(await scan(page), label).toEqual([]);
+      }
+    }
+  });
+}
+
 /** The least contrast the selected flavor's check mark needs, WCAG 1.4.11. */
 const FLAVOR_CHECK_CONTRAST = 3;
 

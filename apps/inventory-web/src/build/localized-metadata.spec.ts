@@ -200,13 +200,21 @@ describe('headTags', () => {
 });
 
 describe('localizedMetadata', () => {
-  /** Runs the plugin's hooks and returns the head tags and emitted files. */
-  function runPlugin(build: BuildCatalogs) {
+  /**
+   * Runs the plugin's hooks and returns the head tags for the page at path
+   * and the emitted files.
+   */
+  function runPlugin(build: BuildCatalogs, path = '/index.html') {
     const localized = localizedPages(build, '/');
     const plugin = localizedMetadata(localized);
-    const call = (hook: unknown, context: object) =>
-      (hook as (this: object) => unknown).call(context);
-    const tags = call(plugin.transformIndexHtml, {}) as HtmlTagDescriptor[];
+    const call = (hook: unknown, context: object, ...args: unknown[]) =>
+      (hook as (this: object, ...args: unknown[]) => unknown).call(
+        context,
+        ...args
+      );
+    const tags = call(plugin.transformIndexHtml, {}, '', { path }) as
+      | HtmlTagDescriptor[]
+      | undefined;
     const files = new Map<string, unknown>();
     call(plugin.generateBundle, {
       emitFile: ({ fileName, source }: { fileName: string; source: string }) =>
@@ -233,5 +241,11 @@ describe('localizedMetadata', () => {
       lang: 'en-Arab',
       dir: 'rtl',
     });
+  });
+
+  it("leaves another page's own title and description alone", () => {
+    expect(runPlugin(sourceOnly, '/accessibility/index.html').tags).toBe(
+      undefined
+    );
   });
 });

@@ -190,7 +190,7 @@ This repo follows the wintermuted accessibility standard: WCAG 2.2 Level AA, des
 
 <!-- End accessibility instruction snippet -->
 
-[docs/accessibility.md](docs/accessibility.md) lists what this repo checks, how to run the checks and the known gaps.
+[docs/accessibility.md](docs/accessibility.md) is the accessibility statement: what this repo checks, its known limitations, how to report a barrier and, under For contributors, how to run the checks. Update it, and its `Last updated` date, in the pull request that changes what the checks cover or fixes or finds a barrier.
 
 <!-- Begin internationalization instruction snippet -->
 

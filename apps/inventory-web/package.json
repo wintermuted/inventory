@@ -9,6 +9,7 @@
         "inputs": [
           "production",
           "^production",
+          "{workspaceRoot}/docs/accessibility.md",
           {
             "env": "BASE_PATH"
           },

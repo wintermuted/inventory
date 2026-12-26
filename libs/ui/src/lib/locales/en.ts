@@ -41,6 +41,7 @@ export const uiMessages = {
     footerSummary:
       'Cook with what you have. Your inventory stays in this browser.',
     installApp: 'Install app',
+    accessibility: 'Accessibility',
     themeFlavor: 'Theme flavor',
     flavors: {
       neutral: 'Neutral',
