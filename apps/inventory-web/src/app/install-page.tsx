@@ -75,7 +75,9 @@ export function InstallPage({
         className="wm-card settings-card"
         aria-labelledby="install-status"
       >
-        <h2 id="install-status">{t('app.install.statusHeading')}</h2>
+        <h2 id="install-status" style={{ color: '#d4d4d4' }}>
+          {t('app.install.statusHeading')}
+        </h2>
         <InstallAction installApp={installApp} />
       </section>
 
