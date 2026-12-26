@@ -170,17 +170,33 @@ describe('sync runtime', () => {
     });
   });
 
-  it('previews guest imports with local counts and returns to the guest partition', async () => {
-    mockedLoadInventory.mockResolvedValue({
-      ingredients: [{ id: 'ingredient-one' }],
-      tools: [{ id: 'tool-one' }, { id: 'tool-two' }],
-      recipes: [],
-      recipeBooks: [],
-      leftovers: [],
-      locations: [{ id: 'location-one' }],
-      mealPlanEntries: [],
-      mealPlanCandidates: [],
-    } as unknown as Awaited<ReturnType<typeof loadInventory>>);
+  it('previews only the guest records the synced account lacks', async () => {
+    mockedLoadInventory
+      .mockResolvedValueOnce({
+        ingredients: [{ id: 'ingredient-one', normalizedName: 'salt' }],
+        tools: [
+          { id: 'tool-one', normalizedName: 'whisk' },
+          { id: 'tool-two', normalizedName: 'wok' },
+        ],
+        recipes: [],
+        recipeBooks: [],
+        leftovers: [],
+        locations: [{ id: 'location-one', normalizedName: 'pantry' }],
+        mealPlanEntries: [],
+        mealPlanCandidates: [],
+      } as unknown as Awaited<ReturnType<typeof loadInventory>>)
+      .mockResolvedValueOnce({
+        ingredients: [{ id: 'ingredient-one', normalizedName: 'salt' }],
+        tools: [{ id: 'tool-account', normalizedName: 'wok' }],
+        recipes: [],
+        recipeBooks: [],
+        leftovers: [],
+        locations: [],
+        mealPlanEntries: [],
+        mealPlanCandidates: [],
+      } as unknown as Awaited<ReturnType<typeof loadInventory>>);
+    mockedGetSyncMetadata.mockResolvedValue(accountMetadata);
+    mockedReadSyncOutbox.mockResolvedValue([]);
     const client: InventorySyncRuntimeClient = {
       registerDevice: vi.fn().mockResolvedValue({
         accountId: 'account-one',
@@ -192,8 +208,8 @@ describe('sync runtime', () => {
         importId: 'import-one',
         status: 'pending-confirmation',
         localCounts: {
-          ingredient: 1,
-          tool: 2,
+          ingredient: 0,
+          tool: 1,
           recipe: 0,
           recipeBook: 0,
           leftover: 0,
@@ -202,8 +218,8 @@ describe('sync runtime', () => {
           mealPlanCandidate: 0,
         },
         cloudCounts: {
-          ingredient: 0,
-          tool: 0,
+          ingredient: 1,
+          tool: 1,
           recipe: 0,
           recipeBook: 0,
           leftover: 0,
@@ -213,7 +229,11 @@ describe('sync runtime', () => {
         },
       }),
       push: vi.fn(),
-      pull: vi.fn(),
+      pull: vi.fn().mockResolvedValue({
+        records: [],
+        nextCursor: 'cursor-after-pull',
+        hasMore: false,
+      }),
       confirmImport: vi.fn(),
       cancelImport: vi.fn(),
     };
@@ -222,17 +242,113 @@ describe('sync runtime', () => {
       previewGuestInventoryImport(client, 'device-one', 'Web')
     ).resolves.toMatchObject({
       preview: { importId: 'import-one' },
+      existingCounts: expect.objectContaining({
+        ingredient: 1,
+        tool: 1,
+        location: 0,
+      }) as unknown,
     });
 
     expect(client.createImport).toHaveBeenCalledWith({
       deviceId: 'device-one',
       localCounts: expect.objectContaining({
-        ingredient: 1,
-        tool: 2,
+        ingredient: 0,
+        tool: 1,
         location: 1,
-      }),
+      }) as unknown,
     });
-    expect(mockedActivateGuestInventoryPartition).toHaveBeenCalled();
+    expect(vi.mocked(client.pull).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(client.createImport).mock.invocationCallOrder[0]
+    );
+    expect(
+      mockedActivateGuestInventoryPartition.mock.invocationCallOrder[0]
+    ).toBeLessThan(mockedLoadInventory.mock.invocationCallOrder[0]);
+    expect(mockedActivateGuestInventoryPartition).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no import when the account already has every guest record', async () => {
+    const snapshot = {
+      ingredients: [{ id: 'ingredient-one', normalizedName: 'salt' }],
+      tools: [],
+      recipes: [],
+      recipeBooks: [],
+      leftovers: [],
+      locations: [],
+      mealPlanEntries: [],
+      mealPlanCandidates: [],
+    } as unknown as Awaited<ReturnType<typeof loadInventory>>;
+    mockedLoadInventory.mockResolvedValue(snapshot);
+    mockedGetSyncMetadata.mockResolvedValue(accountMetadata);
+    mockedReadSyncOutbox.mockResolvedValue([]);
+    const client = createImportingClient();
+    vi.mocked(client.registerDevice).mockResolvedValue({
+      accountId: 'account-one',
+      deviceId: 'device-one',
+      cursor: null,
+      schemaVersion: 1,
+    });
+
+    await expect(
+      previewGuestInventoryImport(client, 'device-one')
+    ).resolves.toMatchObject({
+      preview: null,
+      existingCounts: expect.objectContaining({ ingredient: 1 }) as unknown,
+    });
+
+    expect(client.createImport).not.toHaveBeenCalled();
+    expect(mockedActivateGuestInventoryPartition).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no import when a guest record has the name of a different account record', async () => {
+    const snapshot = (ingredients: unknown[]) =>
+      ({
+        ingredients,
+        tools: [],
+        recipes: [],
+        recipeBooks: [],
+        leftovers: [],
+        locations: [],
+        mealPlanEntries: [],
+        mealPlanCandidates: [],
+      }) as unknown as Awaited<ReturnType<typeof loadInventory>>;
+    // An earlier import copied salt, and the account then renamed it Pepper.
+    const account = snapshot([
+      { id: 'salt', name: 'Pepper', normalizedName: 'pepper' },
+    ]);
+    mockedLoadInventory
+      .mockResolvedValueOnce(
+        snapshot([
+          { id: 'salt', name: 'Salt', normalizedName: 'salt' },
+          { id: 'pepper', name: 'Pepper', normalizedName: 'pepper' },
+        ])
+      )
+      .mockResolvedValue(account);
+    mockedGetSyncMetadata.mockResolvedValue(accountMetadata);
+    mockedReadSyncOutbox.mockResolvedValue([]);
+    const client = createImportingClient();
+    vi.mocked(client.registerDevice).mockResolvedValue({
+      accountId: 'account-one',
+      deviceId: 'device-one',
+      cursor: null,
+      schemaVersion: 1,
+    });
+
+    await expect(
+      previewGuestInventoryImport(client, 'device-one')
+    ).resolves.toMatchObject({
+      preview: null,
+      conflicts: [
+        {
+          entityType: 'ingredient',
+          guestId: 'pepper',
+          accountId: 'salt',
+          name: 'Pepper',
+        },
+      ],
+    });
+
+    expect(client.createImport).not.toHaveBeenCalled();
+    expect(mockedActivateGuestInventoryPartition).toHaveBeenCalledTimes(2);
   });
 
   it('confirms guest imports through the backend and then pulls account changes', async () => {
