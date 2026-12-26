@@ -12,7 +12,7 @@ Inventory should be usable by everyone, including people who use a keyboard, a
 screen reader, zoom or reduced motion. This statement says what we check, what
 we know doesn't work yet and how to tell us about a barrier.
 
-Last updated: December 25, 2026.
+Last updated: December 26, 2026.
 
 ## Target
 
@@ -31,8 +31,9 @@ them doesn't mean it conforms.
 
 ## Automated checks
 
-Every pull request runs these checks, and any violation fails it. The badge at
-the top shows the result on the default branch, and
+These checks run on every pull request and every push to `main`, and any
+violation fails the run. The checks badge at the top shows whether the page
+scans passed on `main`, and
 [the latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
 list each check. The repository is private, so that link opens only for people
 with access to it.
@@ -49,9 +50,9 @@ The page scans also check what axe can't measure:
   preview image" gradient (WCAG 1.4.3), in every theme;
 - the focus indicator of five controls (WCAG 2.4.7 and 1.4.11), and the text
   on three hovered controls (WCAG 1.4.3);
-- that the checked quantity type and "enter remaining as" options stand out by
-  3:1 (WCAG 1.4.11), and the selected theme flavor by more than its color (WCAG
-  1.4.1);
+- that the checked option in the ingredient and shopping list quantity dialogs
+  stands out by 3:1 (WCAG 1.4.11), and the selected theme flavor by more than
+  its color (WCAG 1.4.1);
 - that the sticky header, the fixed footer and the dialogs' Cancel and Add bars
   never cover a focused element (WCAG 2.4.11), at several window sizes;
 - that every page names itself in the browser tab (WCAG 2.4.2);
@@ -83,30 +84,34 @@ Automated checks find only some barriers. They don't check:
 
 ## Manual checks
 
-Not done yet.
+In December 2026, a session went through the manual checklist on all 31 pages
+and their states, in Chromium, at desktop width, at the sizes of 200% and 400%
+zoom and with a phone emulated. It checked contrast in all 10 themes, and
+everything else in light and dark with the Neutral flavor. It's recorded in
+[wintermuted/corpo#264](https://github.com/wintermuted/corpo/issues/264#issuecomment-8006161271),
+with the 14 issues it opened, all fixed since. That repository is private, so
+the link opens only for people with access to it. The session reviewed the
+browser's accessibility tree instead of using a screen reader, so it isn't a
+whole pass yet: someone still needs to try the main tasks with NVDA and
+VoiceOver and on a real phone. It didn't cover operating-system settings such
+as forced colors, the confirmation prompts the browser draws, or sync with a
+server either.
 
 ## Known limitations
 
-The issue links open only for people with access to the repository.
-
-- **The shopping list's quantity type.** In the shopping list's "How much …?"
-  dialog, the checked quantity type, Count, Metric or Imperial, is marked only
-  by a faint fill and border, so people with low vision or color blindness may
-  not see which one is selected. In forced colors nothing marks it. Screen
-  readers do announce the checked option. It fails WCAG 1.4.11 Non-text
-  Contrast. [#210](https://github.com/wintermuted/inventory/issues/210)
+None known.
 
 ## Tested with
 
-- **Browsers:** Chromium in the automated checks. There are no manual checks
-  yet.
+- **Browsers:** Chromium in the automated checks and the session pass.
 - **Themes and modes:** light and dark, each with the Neutral, Herb, Citrus,
-  Tomato and Oat flavors, and forced colors for the checked quantity type and
-  "enter remaining as" options.
+  Tomato and Oat flavors, and forced colors for the checked options in the
+  ingredient and shopping list quantity dialogs.
 - **Viewports:** 1280 by 720 CSS pixels and 320 CSS pixels wide; 375 by 667,
   800 by 600, 640 by 450, 915 by 412 and 320 by 256 for the checks that keep
   focus clear of the header, the footer and the dialogs' buttons; and a Pixel 5
-  phone for reflow, touch targets and the menu.
+  phone for reflow, touch targets and the menu. The session pass used 1280 by
+  900, 640 by 450, 320 by 256 and an emulated Pixel 7, upright and sideways.
 - **Assistive technology:** none yet. The manual checks will use NVDA with
   Firefox and VoiceOver with Safari.
 
