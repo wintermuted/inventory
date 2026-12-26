@@ -1207,6 +1207,312 @@ export function sortByName<T extends { name: string }>(
 }
 
 /**
+ * A guest record that an import can neither copy nor match, because a
+ * different account record has its name: one that another guest record
+ * matches by ID, usually because it was renamed in the account after an
+ * earlier import.
+ */
+export interface GuestImportConflict {
+  /** The type of the record. */
+  entityType: 'ingredient' | 'tool' | 'location' | 'recipeBook';
+  /** The guest record's ID. */
+  guestId: string;
+  /** The ID of the account record that has the same name. */
+  accountId: string;
+  /** The guest record's name, or a recipe book's title. */
+  name: string;
+}
+
+/**
+ * The guest records that importing the guest inventory into an account
+ * copies, the ones it leaves alone because the account already has them, the
+ * account records it adds to copied recipe books, and the ones it can't tell
+ * apart from a different account record.
+ */
+export interface GuestImportPlan {
+  /**
+   * The guest records the account doesn't have, ready to copy. References to
+   * guest records that the account has under another ID point at the
+   * account's records instead.
+   */
+  copy: InventorySnapshot;
+  /**
+   * The guest records the account already has and the import leaves
+   * unchanged.
+   */
+  existing: InventorySnapshot;
+  /**
+   * The account's own records that the import changes, ready to save. Only
+   * recipes: a recipe the account has that a copied recipe book lists, in
+   * its `bookIds` or a chapter, gets that book added to its `bookIds`, so the
+   * book shows it and its chapters list only recipes in the book. The
+   * account's other changes to the recipe are kept.
+   */
+  update: InventorySnapshot;
+  /**
+   * The guest records whose name a different account record has. They're in
+   * neither `copy` nor `existing`. Nothing should be imported while there
+   * are any: copying one would repeat a name that must be unique, and
+   * matching it would merge two different records.
+   */
+  conflicts: GuestImportConflict[];
+}
+
+/** How the guest records of one type match the account's records. */
+interface AccountMatches {
+  /** The ID of the account record that each matched guest record is. */
+  matches: Map<string, string>;
+  /**
+   * The ID of the account record that each conflicting guest record has the
+   * name of.
+   */
+  conflicts: Map<string, string>;
+}
+
+/**
+ * Returns the account records that guest records match: a record with the
+ * same ID, or else one with the same `key`, such as a normalized name. When
+ * a guest record matches by key an account record that another guest record
+ * matches by ID, the two guest records are different records, so the one
+ * matched by key is a conflict instead of a match.
+ */
+function matchAccountRecords<T extends { id: string }>(
+  guestRecords: T[],
+  accountRecords: T[],
+  key?: (record: T) => string
+): AccountMatches {
+  const accountIds = new Set(accountRecords.map(({ id }) => id));
+  const accountIdsByKey = new Map<string, string>(
+    key
+      ? accountRecords.map((record): [string, string] => [
+          key(record),
+          record.id,
+        ])
+      : []
+  );
+  const guestIds = new Set(guestRecords.map(({ id }) => id));
+  const matches = new Map<string, string>();
+  const conflicts = new Map<string, string>();
+  for (const record of guestRecords) {
+    if (accountIds.has(record.id)) {
+      matches.set(record.id, record.id);
+      continue;
+    }
+    const match = key && accountIdsByKey.get(key(record));
+    if (match && guestIds.has(match)) {
+      conflicts.set(record.id, match);
+    } else if (match) {
+      matches.set(record.id, match);
+    }
+  }
+  return { matches, conflicts };
+}
+
+/**
+ * Returns which guest records an import copies into an account, which it
+ * skips because the account already has them, and which conflict with a
+ * different account record.
+ *
+ * A guest record is in the account when the account has a record of its type
+ * with its ID. Ingredients, tools and locations also match an account record
+ * with the same normalized name, and recipe books one with the same
+ * normalized title, because a name can be used only once in an inventory.
+ * Copied recipes, leftovers and planned ingredients that refer to a record
+ * matched by name refer to the account's record instead. Records the account
+ * has aren't overwritten, so an import can be repeated to copy only the guest
+ * records added since. The one change is to recipes the account has that a
+ * copied recipe book lists: they're added to that book, because a book's
+ * chapters can list only recipes in the book.
+ *
+ * A guest record whose name belongs to an account record that another guest
+ * record matches by ID is a conflict, not a match, so two different guest
+ * records never become one account record.
+ *
+ * @param guest - The guest inventory.
+ * @param account - The account's inventory.
+ */
+export function planGuestImport(
+  guest: InventorySnapshot,
+  account: InventorySnapshot
+): GuestImportPlan {
+  const ingredients = matchAccountRecords(
+    guest.ingredients,
+    account.ingredients,
+    ({ normalizedName }) => normalizedName
+  );
+  const tools = matchAccountRecords(
+    guest.tools,
+    account.tools,
+    ({ normalizedName }) => normalizedName
+  );
+  const locations = matchAccountRecords(
+    guest.locations,
+    account.locations,
+    ({ normalizedName }) => normalizedName
+  );
+  const recipeBooks = matchAccountRecords(
+    guest.recipeBooks,
+    account.recipeBooks,
+    ({ normalizedTitle }) => normalizedTitle
+  );
+  const recipes = matchAccountRecords(guest.recipes, account.recipes);
+  const leftovers = matchAccountRecords(guest.leftovers, account.leftovers);
+  const mealPlanEntries = matchAccountRecords(
+    guest.mealPlanEntries,
+    account.mealPlanEntries
+  );
+  const mealPlanCandidates = matchAccountRecords(
+    guest.mealPlanCandidates,
+    account.mealPlanCandidates
+  );
+  const accountId = ({ matches }: AccountMatches, id: string) =>
+    matches.get(id) ?? id;
+  const missing = <T extends { id: string }>(
+    records: T[],
+    { matches, conflicts }: AccountMatches
+  ) => records.filter(({ id }) => !matches.has(id) && !conflicts.has(id));
+  const present = <T extends { id: string }>(
+    records: T[],
+    { matches }: AccountMatches
+  ) => records.filter(({ id }) => matches.has(id));
+  const conflicting = <T extends { id: string }>(
+    entityType: GuestImportConflict['entityType'],
+    records: T[],
+    { conflicts }: AccountMatches,
+    name: (record: T) => string
+  ) =>
+    records.flatMap((record): GuestImportConflict[] => {
+      const match = conflicts.get(record.id);
+      return match
+        ? [
+            {
+              entityType,
+              guestId: record.id,
+              accountId: match,
+              name: name(record),
+            },
+          ]
+        : [];
+    });
+  const copiedBooks = missing(guest.recipeBooks, recipeBooks);
+  const accountRecipes = new Map(
+    account.recipes.map((recipe): [string, Recipe] => [recipe.id, recipe])
+  );
+  const joinedRecipes = present(guest.recipes, recipes).flatMap(
+    (guestRecipe): Recipe[] => {
+      const accountRecipe = accountRecipes.get(
+        accountId(recipes, guestRecipe.id)
+      );
+      if (!accountRecipe) {
+        return [];
+      }
+      const addedBookIds = copiedBooks
+        .filter(
+          (book) =>
+            !accountRecipe.bookIds.includes(book.id) &&
+            (guestRecipe.bookIds.includes(book.id) ||
+              book.chapters.some(({ recipeIds }) =>
+                recipeIds.includes(guestRecipe.id)
+              ))
+        )
+        .map(({ id }) => id);
+      return addedBookIds.length > 0
+        ? [
+            {
+              ...accountRecipe,
+              bookIds: [...accountRecipe.bookIds, ...addedBookIds],
+            },
+          ]
+        : [];
+    }
+  );
+  const joinedRecipeIds = new Set(joinedRecipes.map(({ id }) => id));
+
+  return {
+    copy: {
+      ingredients: missing(guest.ingredients, ingredients),
+      tools: missing(guest.tools, tools),
+      recipes: missing(guest.recipes, recipes).map((recipe) => ({
+        ...recipe,
+        bookIds: recipe.bookIds.map((id) => accountId(recipeBooks, id)),
+        requiredIngredientIds: recipe.requiredIngredientIds.map((id) =>
+          accountId(ingredients, id)
+        ),
+        optionalIngredientIds: recipe.optionalIngredientIds.map((id) =>
+          accountId(ingredients, id)
+        ),
+        ingredientQuantities: recipe.ingredientQuantities.map((quantity) => ({
+          ...quantity,
+          ingredientId: accountId(ingredients, quantity.ingredientId),
+        })),
+        requiredToolIds: recipe.requiredToolIds.map((id) =>
+          accountId(tools, id)
+        ),
+      })),
+      recipeBooks: missing(guest.recipeBooks, recipeBooks),
+      leftovers: missing(guest.leftovers, leftovers).map((leftover) => ({
+        ...leftover,
+        containerToolId:
+          leftover.containerToolId === null
+            ? null
+            : accountId(tools, leftover.containerToolId),
+      })),
+      locations: missing(guest.locations, locations),
+      mealPlanEntries: missing(guest.mealPlanEntries, mealPlanEntries).map(
+        (entry) =>
+          entry.itemType === 'ingredient'
+            ? { ...entry, itemId: accountId(ingredients, entry.itemId) }
+            : entry
+      ),
+      mealPlanCandidates: missing(guest.mealPlanCandidates, mealPlanCandidates),
+    },
+    existing: {
+      ingredients: present(guest.ingredients, ingredients),
+      tools: present(guest.tools, tools),
+      recipes: present(guest.recipes, recipes).filter(
+        ({ id }) => !joinedRecipeIds.has(accountId(recipes, id))
+      ),
+      recipeBooks: present(guest.recipeBooks, recipeBooks),
+      leftovers: present(guest.leftovers, leftovers),
+      locations: present(guest.locations, locations),
+      mealPlanEntries: present(guest.mealPlanEntries, mealPlanEntries),
+      mealPlanCandidates: present(guest.mealPlanCandidates, mealPlanCandidates),
+    },
+    update: {
+      ingredients: [],
+      tools: [],
+      recipes: joinedRecipes,
+      recipeBooks: [],
+      leftovers: [],
+      locations: [],
+      mealPlanEntries: [],
+      mealPlanCandidates: [],
+    },
+    conflicts: [
+      ...conflicting(
+        'ingredient',
+        guest.ingredients,
+        ingredients,
+        ({ name }) => name
+      ),
+      ...conflicting('tool', guest.tools, tools, ({ name }) => name),
+      ...conflicting(
+        'location',
+        guest.locations,
+        locations,
+        ({ name }) => name
+      ),
+      ...conflicting(
+        'recipeBook',
+        guest.recipeBooks,
+        recipeBooks,
+        ({ title }) => title
+      ),
+    ],
+  };
+}
+
+/**
  * A reason an inventory operation was refused, which the UI turns into a
  * catalog message.
  *

@@ -123,6 +123,8 @@ export function SyncSettings({
     importId: string;
     session: AccountDeviceSession;
     localCounts: Record<string, number>;
+    existingCounts: Record<string, number>;
+    updateCounts: Record<string, number>;
     cloudCounts: Record<string, number>;
   }>();
 
@@ -183,10 +185,31 @@ export function SyncSettings({
         getOrCreateSyncDeviceId(),
         'Inventory web'
       );
+      if (result.conflicts.length > 0) {
+        setPendingImport(undefined);
+        setError(
+          t('app.sync.importConflicts', {
+            count: result.conflicts.length,
+            names: formatList(
+              result.conflicts.map(({ name }) => name),
+              { type: 'conjunction' }
+            ),
+          })
+        );
+        setStatus('');
+        return;
+      }
+      if (!result.preview) {
+        setPendingImport(undefined);
+        setStatus(t('app.sync.status.nothingToImport'));
+        return;
+      }
       setPendingImport({
         importId: result.preview.importId,
         session: result.session,
         localCounts: result.preview.localCounts,
+        existingCounts: result.existingCounts,
+        updateCounts: result.updateCounts,
         cloudCounts: result.preview.cloudCounts,
       });
       setStatus(t('app.sync.status.reviewImport'));
@@ -314,6 +337,28 @@ export function SyncSettings({
               summary: countSummary(t, formatList, pendingImport.localCounts),
             })}
           </p>
+          <p>
+            {t('app.sync.existingRecords', {
+              summary: countSummary(
+                t,
+                formatList,
+                pendingImport.existingCounts
+              ),
+            })}
+          </p>
+          {Object.values(pendingImport.updateCounts).some(
+            (count) => count > 0
+          ) ? (
+            <p>
+              {t('app.sync.joinedRecords', {
+                summary: countSummary(
+                  t,
+                  formatList,
+                  pendingImport.updateCounts
+                ),
+              })}
+            </p>
+          ) : null}
           <p>
             {t('app.sync.cloudRecords', {
               summary: countSummary(t, formatList, pendingImport.cloudCounts),

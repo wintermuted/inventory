@@ -8,6 +8,7 @@ import {
   addIngredient,
   addMealPlanEntry,
   addRecipeToCollection,
+  addTool,
   applyRemoteRecords,
   confirmGuestInventoryImport,
   deleteLocation,
@@ -16,11 +17,15 @@ import {
   loadInventory,
   readSyncOutbox,
   resetInventory,
+  saveLeftover,
   saveLocation,
+  saveRecipeBook,
   setIngredientPresent,
   setIngredientQuantity,
   setShoppingListItemQuantity,
   setSyncImportState,
+  updateIngredient,
+  updateRecipeBook,
   useAccountInventoryPartition,
   useGuestInventoryPartition,
 } from './data-access.js';
@@ -490,6 +495,184 @@ describe('data access contract', () => {
     ).toBe(true);
     expect(unresolved).toEqual([]);
     expect(await loadInventory()).toEqual(guestSnapshot);
+  });
+
+  it('imports only the guest records added since an earlier import', async () => {
+    await resetInventory();
+    const accountId = `account-${crypto.randomUUID()}`;
+    await confirmGuestInventoryImport(accountId, 'device-repeat');
+    const [starter] = (await loadInventory()).ingredients;
+    await setIngredientPresent(starter.id, !starter.present);
+    const changedStarter = (await loadInventory()).ingredients.find(
+      ({ id }) => id === starter.id
+    );
+    await addTool(
+      'Pickle crock',
+      'Containers',
+      'Pantry',
+      null,
+      'metric',
+      'L',
+      2
+    );
+    const accountCrock = (await loadInventory()).tools.find(
+      ({ name }) => name === 'Pickle crock'
+    );
+    await useGuestInventoryPartition();
+    await addTool(
+      'Pickle crock',
+      'Containers',
+      'Pantry',
+      null,
+      'metric',
+      'L',
+      2
+    );
+    const guestCrock = (await loadInventory()).tools.find(
+      ({ name }) => name === 'Pickle crock'
+    );
+    await saveLeftover({
+      name: 'Sauerkraut',
+      storage: 'fridge',
+      imageUrl: null,
+      quantity: 4,
+      unit: 'portion',
+      containerToolId: guestCrock?.id ?? null,
+      cookedOn: '2026-08-01',
+      eatBy: '2026-08-15',
+      defrostTimeMinutes: null,
+    });
+    await addIngredient(
+      'Juniper berries',
+      'Spices',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      20,
+      20,
+      null
+    );
+    await useAccountInventoryPartition(accountId, 'device-repeat');
+    const queuedBefore = await readSyncOutbox(1_000);
+    await useGuestInventoryPartition();
+
+    await confirmGuestInventoryImport(accountId, 'device-repeat');
+
+    const added = (await readSyncOutbox(1_000)).slice(queuedBefore.length);
+    expect(
+      added.map((mutation) =>
+        mutation.operation === 'put'
+          ? [mutation.entityType, mutation.payload]
+          : mutation
+      )
+    ).toEqual([
+      [
+        'ingredient',
+        expect.objectContaining({ name: 'Juniper berries' }) as unknown,
+      ],
+      [
+        'leftover',
+        expect.objectContaining({
+          name: 'Sauerkraut',
+          containerToolId: accountCrock?.id,
+        }) as unknown,
+      ],
+    ]);
+    const account = await loadInventory();
+    expect(account.tools.filter(({ name }) => name === 'Pickle crock')).toEqual(
+      [accountCrock]
+    );
+    expect(changedStarter?.present).toBe(!starter.present);
+    expect(account.ingredients.find(({ id }) => id === starter.id)).toEqual(
+      changedStarter
+    );
+    expect(await getSyncMetadata()).toMatchObject({ importState: 'confirmed' });
+
+    await useGuestInventoryPartition();
+    await resetInventory();
+  });
+
+  it('adds a recipe the account has to a new guest book that lists it', async () => {
+    await resetInventory();
+    const accountId = `account-${crypto.randomUUID()}`;
+    await confirmGuestInventoryImport(accountId, 'device-new-book');
+    const [starterRecipe] = (await loadInventory()).recipes;
+    const queuedBefore = await readSyncOutbox(1_000);
+    await useGuestInventoryPartition();
+    const chapters = [
+      {
+        title: 'Fast favorites',
+        recipeIds: [starterRecipe.id],
+        pageNumbers: {},
+      },
+    ];
+    const draft = {
+      title: 'Weeknight Wins',
+      description: 'Favorite recipes for busy weeknights.',
+      coverImageUrl: 'https://example.com/weeknight-wins.png',
+      category: 'Dinner',
+      tags: [],
+      chapters,
+      publication: null,
+    };
+    await saveRecipeBook(draft);
+    const guestBook = (await loadInventory()).recipeBooks.find(
+      ({ title }) => title === 'Weeknight Wins'
+    );
+
+    await confirmGuestInventoryImport(accountId, 'device-new-book');
+
+    const added = (await readSyncOutbox(1_000)).slice(queuedBefore.length);
+    expect(added.map(({ entityType }) => entityType)).toEqual([
+      'recipeBook',
+      'recipe',
+      'recipeBook',
+    ]);
+    const account = await loadInventory();
+    expect(
+      account.recipes.find(({ id }) => id === starterRecipe.id)?.bookIds
+    ).toEqual([...starterRecipe.bookIds, guestBook?.id]);
+    await expect(
+      updateRecipeBook(guestBook?.id ?? '', {
+        ...draft,
+        chapters: guestBook?.chapters ?? [],
+      })
+    ).resolves.toBeUndefined();
+
+    await useGuestInventoryPartition();
+    await resetInventory();
+  });
+
+  it('refuses to import a guest record with the name of a different account record', async () => {
+    await resetInventory();
+    const accountId = `account-${crypto.randomUUID()}`;
+    await confirmGuestInventoryImport(accountId, 'device-conflict');
+    const [starter] = (await loadInventory()).ingredients;
+    await updateIngredient(starter.id, { ...starter, name: 'Juniper berries' });
+    const queuedBefore = await readSyncOutbox(1_000);
+    await useGuestInventoryPartition();
+    await addIngredient(
+      'Juniper berries',
+      'Spices',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      20,
+      20,
+      null
+    );
+
+    await expect(
+      confirmGuestInventoryImport(accountId, 'device-conflict')
+    ).rejects.toThrow('Juniper berries');
+
+    expect(await readSyncOutbox(1_000)).toEqual(queuedBefore);
+    await useGuestInventoryPartition();
+    await resetInventory();
   });
 
   it('rolls back the entity write when its outbox write fails', async () => {

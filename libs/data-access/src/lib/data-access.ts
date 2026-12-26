@@ -19,6 +19,7 @@ import {
   ToolUpdateDraft,
   createId,
   normalizeName,
+  planGuestImport,
   sortByName,
   validateRecipeBookDraft,
   validateRecipeDraft,
@@ -1851,50 +1852,54 @@ export async function setSyncImportState(
 }
 
 /**
- * Copies every guest record into an account's inventory and queues them for
- * upload, then leaves the account partition active.
+ * Copies the guest records an account doesn't have into the account's
+ * inventory and queues them for upload, then leaves the account partition
+ * active.
  *
- * The records are queued so that every prefix of the queue refers only to
- * records earlier in it, because the API checks references after each pushed
- * batch: ingredients, tools and locations first, then recipe books without
- * their chapters, recipes, the books again with their chapters, leftovers and
- * meal plans. The import state becomes `confirmed`. Does nothing if the
- * account's import is already `confirmed` or `complete`, so calling it twice
- * is safe.
+ * {@link planGuestImport} decides which records to copy, so records the
+ * account already has, by ID or by name, are never duplicated or overwritten,
+ * and a later import copies only the guest records added since. A recipe the
+ * account has that a copied recipe book lists is added to that book. The
+ * records are queued so that every prefix of the queue refers only to records
+ * earlier in it or already in the account, because the API checks references
+ * after each pushed batch: ingredients, tools and locations first, then
+ * recipe books without their chapters, copied recipes, the account's recipes
+ * added to those books, the books again with their chapters, leftovers and
+ * meal plans. If anything is queued, the import state becomes `confirmed`.
+ * Calling it again queues nothing new, so retries are safe.
  *
- * @throws `Error` if an account partition is active, unless it is this
- *   account's and its import is already `confirmed` or `complete`.
+ * @throws `Error` if another account's partition is active.
  * @throws `Error` from {@link useAccountInventoryPartition} if the account
  *   partition can't be claimed for `deviceId`.
+ * @throws `Error` if a guest record has the name of a different account
+ *   record, a conflict from {@link planGuestImport}. Nothing is queued.
  */
 export async function confirmGuestInventoryImport(
   accountId: string,
   deviceId: string
 ): Promise<void> {
-  if (
-    activePartition.kind === 'account' &&
-    activePartition.accountId === accountId.trim()
-  ) {
-    const metadata = await getSyncMetadata();
-    if (
-      metadata?.importState === 'confirmed' ||
-      metadata?.importState === 'complete'
-    ) {
-      return;
+  if (activePartition.kind === 'account') {
+    if (activePartition.accountId !== accountId.trim()) {
+      throw new Error(
+        'Switch to guest inventory before confirming its import.'
+      );
     }
-  }
-  if (activePartition.kind !== 'guest') {
-    throw new Error('Switch to guest inventory before confirming its import.');
+    await useGuestInventoryPartition();
   }
   const guestSnapshot = await loadInventory();
   await useAccountInventoryPartition(accountId, deviceId);
-  const metadata = await getSyncMetadata();
-  if (
-    metadata?.importState === 'confirmed' ||
-    metadata?.importState === 'complete'
-  ) {
-    return;
+  const { copy, update, conflicts } = planGuestImport(
+    guestSnapshot,
+    await loadInventory()
+  );
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Rename the guest records that have the name of a different account record before importing: ${conflicts
+        .map(({ name }) => name)
+        .join(', ')}.`
+    );
   }
+  const timestamp = now();
   const put = <K extends SyncEntityType>(
     entityType: K,
     record: SyncEntityPayloadMap[K]
@@ -1906,21 +1911,22 @@ export async function confirmGuestInventoryImport(
       payload: record,
     }) as PendingLocalMutation;
   const mutations: PendingLocalMutation[] = [
-    ...guestSnapshot.ingredients.map((record) => put('ingredient', record)),
-    ...guestSnapshot.tools.map((record) => put('tool', record)),
-    ...guestSnapshot.locations.map((record) => put('location', record)),
-    ...guestSnapshot.recipeBooks.map((record) =>
+    ...copy.ingredients.map((record) => put('ingredient', record)),
+    ...copy.tools.map((record) => put('tool', record)),
+    ...copy.locations.map((record) => put('location', record)),
+    ...copy.recipeBooks.map((record) =>
       put('recipeBook', { ...record, chapters: [] })
     ),
-    ...guestSnapshot.recipes.map((record) => put('recipe', record)),
-    ...guestSnapshot.recipeBooks
+    ...copy.recipes.map((record) => put('recipe', record)),
+    ...update.recipes.map((record) =>
+      put('recipe', { ...record, updatedAt: timestamp })
+    ),
+    ...copy.recipeBooks
       .filter((record) => record.chapters.length > 0)
       .map((record) => put('recipeBook', record)),
-    ...guestSnapshot.leftovers.map((record) => put('leftover', record)),
-    ...guestSnapshot.mealPlanEntries.map((record) =>
-      put('mealPlanEntry', record)
-    ),
-    ...guestSnapshot.mealPlanCandidates.map((record) =>
+    ...copy.leftovers.map((record) => put('leftover', record)),
+    ...copy.mealPlanEntries.map((record) => put('mealPlanEntry', record)),
+    ...copy.mealPlanCandidates.map((record) =>
       put('mealPlanCandidate', record)
     ),
   ];
