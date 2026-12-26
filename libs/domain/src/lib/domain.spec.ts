@@ -1,7 +1,11 @@
 import {
   CookingTool,
   Ingredient,
+  InventorySnapshot,
+  Leftover,
+  MealPlanEntry,
   Recipe,
+  RecipeBook,
   buildMealPlanShoppingList,
   estimatedRecipeCost,
   evaluateRecipe,
@@ -9,6 +13,7 @@ import {
   ingredientQuantityStatus,
   normalizeName,
   orderedChapterRecipeIds,
+  planGuestImport,
   rankPartiallyMatchedRecipes,
   scaleRecipeIngredient,
   summarizeTags,
@@ -438,5 +443,228 @@ describe('inventory domain', () => {
     });
 
     expect(result.errors).toContain('duplicateBooks');
+  });
+});
+
+describe('planGuestImport', () => {
+  const emptySnapshot: InventorySnapshot = {
+    ingredients: [],
+    tools: [],
+    recipes: [],
+    recipeBooks: [],
+    leftovers: [],
+    locations: [],
+    mealPlanEntries: [],
+    mealPlanCandidates: [],
+  };
+  const book = (id: string, title: string): RecipeBook => ({
+    id,
+    title,
+    normalizedTitle: normalizeName(title),
+    description: '',
+    coverImageUrl: null,
+    category: 'Dinner',
+    tags: [],
+    chapters: [],
+    publication: null,
+    source: 'custom',
+    inCollection: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  it('copies only what the account lacks and points it at the account records', () => {
+    const guestPepper: Ingredient = {
+      ...ingredient('pepper-guest', true),
+      name: 'Pepper',
+      normalizedName: 'pepper',
+    };
+    const accountPepper = { ...guestPepper, id: 'pepper-account' };
+    const guestRecipe: Recipe = {
+      ...recipe,
+      id: 'recipe-guest',
+      bookIds: ['book-guest'],
+      requiredIngredientIds: ['flour', 'saffron'],
+      optionalIngredientIds: ['pepper-guest'],
+      ingredientQuantities: [
+        { ingredientId: 'flour', quantity: 1, unit: 'cup', estimatedCost: 3 },
+        {
+          ingredientId: 'pepper-guest',
+          quantity: 1,
+          unit: 'tsp',
+          estimatedCost: 0.5,
+        },
+      ],
+      requiredToolIds: ['pan-guest'],
+    };
+    const leftover: Leftover = {
+      id: 'leftover-guest',
+      name: 'Stew',
+      storage: 'fridge',
+      imageUrl: null,
+      quantity: 2,
+      unit: 'portion',
+      containerToolId: 'pan-guest',
+      cookedOn: '2026-01-01',
+      eatBy: '2026-01-04',
+      defrostTimeMinutes: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const plannedPepper: MealPlanEntry = {
+      id: 'entry-guest',
+      date: '2026-01-02',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      itemType: 'ingredient',
+      itemId: 'pepper-guest',
+    };
+    const guest: InventorySnapshot = {
+      ...emptySnapshot,
+      ingredients: [
+        ingredient('flour', true),
+        guestPepper,
+        ingredient('saffron', true),
+      ],
+      tools: [{ ...tool('pan-guest', true), normalizedName: 'pan' }],
+      recipes: [{ ...recipe, title: 'Edited as a guest' }, guestRecipe],
+      recipeBooks: [book('book-guest', 'Weeknights')],
+      leftovers: [leftover],
+      mealPlanEntries: [plannedPepper],
+    };
+    const account: InventorySnapshot = {
+      ...emptySnapshot,
+      ingredients: [ingredient('flour', false), accountPepper],
+      tools: [{ ...tool('pan-account', true), normalizedName: 'pan' }],
+      recipes: [recipe],
+      recipeBooks: [book('book-account', ' weeknights ')],
+    };
+
+    const plan = planGuestImport(guest, account);
+
+    expect(plan.copy).toEqual({
+      ...emptySnapshot,
+      ingredients: [ingredient('saffron', true)],
+      recipes: [
+        {
+          ...guestRecipe,
+          bookIds: ['book-account'],
+          optionalIngredientIds: ['pepper-account'],
+          ingredientQuantities: [
+            guestRecipe.ingredientQuantities[0],
+            {
+              ...guestRecipe.ingredientQuantities[1],
+              ingredientId: 'pepper-account',
+            },
+          ],
+          requiredToolIds: ['pan-account'],
+        },
+      ],
+      leftovers: [{ ...leftover, containerToolId: 'pan-account' }],
+      mealPlanEntries: [{ ...plannedPepper, itemId: 'pepper-account' }],
+    });
+    expect(plan.existing).toEqual({
+      ...emptySnapshot,
+      ingredients: [ingredient('flour', true), guestPepper],
+      tools: guest.tools,
+      recipes: [guest.recipes[0]],
+      recipeBooks: guest.recipeBooks,
+    });
+  });
+
+  it('reports a guest record with the name of a different account record instead of merging them', () => {
+    const salt: Ingredient = {
+      ...ingredient('salt', true),
+      name: 'Salt',
+      normalizedName: 'salt',
+    };
+    const pepper: Ingredient = {
+      ...ingredient('pepper', true),
+      name: 'Pepper',
+      normalizedName: 'pepper',
+    };
+    // An earlier import copied salt, and the account then renamed it Pepper.
+    const renamedSalt: Ingredient = {
+      ...salt,
+      name: 'Pepper',
+      normalizedName: 'pepper',
+    };
+    const seasoned: Recipe = {
+      ...recipe,
+      id: 'seasoned',
+      requiredIngredientIds: ['salt', 'pepper'],
+      optionalIngredientIds: [],
+      ingredientQuantities: [
+        { ingredientId: 'salt', quantity: 1, unit: 'tsp', estimatedCost: 0.1 },
+        {
+          ingredientId: 'pepper',
+          quantity: 2,
+          unit: 'tsp',
+          estimatedCost: 0.4,
+        },
+      ],
+    };
+
+    const plan = planGuestImport(
+      { ...emptySnapshot, ingredients: [salt, pepper], recipes: [seasoned] },
+      { ...emptySnapshot, ingredients: [renamedSalt] }
+    );
+
+    expect(plan.copy.recipes).toEqual([seasoned]);
+    expect(plan.conflicts).toEqual([
+      {
+        entityType: 'ingredient',
+        guestId: 'pepper',
+        accountId: 'salt',
+        name: 'Pepper',
+      },
+    ]);
+    expect(plan.existing.ingredients).toEqual([salt]);
+    expect(plan.copy.ingredients).toEqual([]);
+  });
+
+  it('adds a recipe the account has to a copied book that lists it', () => {
+    // An earlier import copied the recipe. The guest then made a book with a
+    // chapter for it, and the account changed the recipe's title.
+    const weeknights: RecipeBook = {
+      ...book('book-weeknights', 'Weeknights'),
+      chapters: [
+        {
+          id: 'chapter-fast',
+          title: 'Fast',
+          recipeIds: [recipe.id],
+          pageNumbers: {},
+        },
+      ],
+    };
+    const guestRecipe: Recipe = {
+      ...recipe,
+      bookIds: ['book-old', 'book-weeknights'],
+    };
+    const accountRecipe: Recipe = {
+      ...recipe,
+      title: 'Renamed in the account',
+      bookIds: ['book-old'],
+    };
+    const otherRecipe: Recipe = { ...recipe, id: 'recipe-other', bookIds: [] };
+
+    const plan = planGuestImport(
+      {
+        ...emptySnapshot,
+        recipes: [guestRecipe, otherRecipe],
+        recipeBooks: [book('book-old', 'Old favorites'), weeknights],
+      },
+      {
+        ...emptySnapshot,
+        recipes: [accountRecipe, otherRecipe],
+        recipeBooks: [book('book-old', 'Old favorites')],
+      }
+    );
+
+    expect(plan.copy.recipeBooks).toEqual([weeknights]);
+    expect(plan.update).toEqual({
+      ...emptySnapshot,
+      recipes: [{ ...accountRecipe, bookIds: ['book-old', 'book-weeknights'] }],
+    });
+    expect(plan.existing.recipes).toEqual([otherRecipe]);
   });
 });

@@ -747,16 +747,19 @@ interface FakeInventoryApiCalls {
   confirmedImportIds: string[];
   /** The number of mutations in each import confirmation. */
   confirmed: number[];
+  /** The entity type of each mutation, for each import confirmation. */
+  confirmedEntityTypes: string[][];
   /** The number of mutations in each push, including failed ones. */
   pushed: number[];
 }
 
 /**
- * Routes `https://inventory-api.test` to a fake Inventory API with an empty
- * account. Like the real API, it gives every import its own ID, and accepts a
- * repeated confirmation only if it carries mutations that were already
- * confirmed. The first `failedPushes` pushes fail as unavailable; the rest are
- * acknowledged.
+ * Routes `https://inventory-api.test` to a fake Inventory API for an account
+ * that starts empty. Like the real API, it gives every import its own ID,
+ * counts the records it has accepted as the account's cloud records, and
+ * accepts a repeated confirmation only if it carries mutations that were
+ * already confirmed. The first `failedPushes` pushes fail as unavailable; the
+ * rest are acknowledged.
  */
 async function routeFakeInventoryApi(
   page: Page,
@@ -765,9 +768,11 @@ async function routeFakeInventoryApi(
   const calls: FakeInventoryApiCalls = {
     confirmedImportIds: [],
     confirmed: [],
+    confirmedEntityTypes: [],
     pushed: [],
   };
   const accepted = new Set<string>();
+  const accountRecords = new Map<string, string>();
   const completedImportIds = new Set<string>();
   let importCount = 0;
   let remainingFailures = failedPushes;
@@ -806,6 +811,10 @@ async function routeFakeInventoryApi(
     ) => ({
       acknowledgements: mutations.map((mutation) => {
         serverVersion += 1;
+        accountRecords.set(
+          `${mutation.entityType}:${mutation.entityId}`,
+          mutation.entityType
+        );
         return {
           mutationId: mutation.mutationId,
           entityType: mutation.entityType,
@@ -834,6 +843,19 @@ async function routeFakeInventoryApi(
         localCounts: Record<string, number>;
       };
       importCount += 1;
+      const cloudCounts: Record<string, number> = {
+        ingredient: 0,
+        tool: 0,
+        recipe: 0,
+        recipeBook: 0,
+        leftover: 0,
+        location: 0,
+        mealPlanEntry: 0,
+        mealPlanCandidate: 0,
+      };
+      for (const entityType of accountRecords.values()) {
+        cloudCounts[entityType] += 1;
+      }
       await route.fulfill({
         status: 200,
         headers,
@@ -841,16 +863,7 @@ async function routeFakeInventoryApi(
           importId: `import-e2e-${importCount.toString()}`,
           status: 'pending-confirmation',
           localCounts: body.localCounts,
-          cloudCounts: {
-            ingredient: 0,
-            tool: 0,
-            recipe: 0,
-            recipeBook: 0,
-            leftover: 0,
-            location: 0,
-            mealPlanEntry: 0,
-            mealPlanCandidate: 0,
-          },
+          cloudCounts,
         }),
       });
       return;
@@ -864,6 +877,9 @@ async function routeFakeInventoryApi(
       };
       calls.confirmedImportIds.push(importId);
       calls.confirmed.push(mutations.length);
+      calls.confirmedEntityTypes.push(
+        mutations.map(({ entityType }) => entityType)
+      );
       if (
         completedImportIds.has(importId) &&
         mutations.some(({ mutationId }) => !accepted.has(mutationId))
@@ -976,7 +992,54 @@ test('finishes a large guest import when confirming again after a failure', asyn
   expect(api.pushed[1]).toBe(api.pushed[0]);
 });
 
-test('confirms a second guest import after the first one completes', async ({
+test('imports only the guest records added since an earlier import', async ({
+  page,
+}) => {
+  const api = await routeFakeInventoryApi(page);
+  await previewGuestImport(page);
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  const settings = page.getByRole('link', { name: 'Settings', exact: true });
+  const previewImport = page.getByRole('button', {
+    name: 'Preview guest import',
+  });
+
+  await page.reload();
+  await previewImport.click();
+
+  await expect(
+    page.getByText(
+      'Your account already has every local record, so there is nothing to import.'
+    )
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Confirm import' })
+  ).toHaveCount(0);
+
+  await navigateToKitchenPage(page, 'Locations');
+  await page.getByRole('button', { name: 'Add location' }).click();
+  const addDialog = page.getByRole('dialog', { name: 'Add location' });
+  await addDialog.getByLabel('Location name').fill('Spare shelf');
+  await addDialog.getByRole('button', { name: 'Save location' }).click();
+  await expect(addDialog).toBeHidden();
+  await settings.click();
+  await previewImport.click();
+
+  await expect(
+    page.getByText('Local records ready to import: 1 location.')
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      /^Local records already in your account, which the import leaves unchanged: .*\d+ locations/
+    )
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  expect(api.confirmedImportIds).toEqual(['import-e2e-1', 'import-e2e-2']);
+  expect(api.confirmedEntityTypes[1]).toEqual(['location']);
+});
+
+test('shows a name conflict instead of merging two different records', async ({
   page,
 }) => {
   const api = await routeFakeInventoryApi(page);
@@ -984,11 +1047,116 @@ test('confirms a second guest import after the first one completes', async ({
   await page.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page.getByText(/Import complete/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Preview guest import' }).click();
-  await page.getByRole('button', { name: 'Confirm import' }).click();
+  // The account partition stays active until the page reloads, so this
+  // renames the account's copy of the guest location.
+  await navigateToKitchenPage(page, 'Locations');
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Drawer' })
+    .getByRole('button', { name: 'Edit Drawer' })
+    .click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit location' });
+  await editDialog.getByLabel('Location name').fill('Utensil drawer');
+  await editDialog.getByRole('button', { name: 'Save location' }).click();
+  await expect(editDialog).toBeHidden();
 
+  await page.reload();
+  await page.getByRole('button', { name: 'Add location' }).click();
+  const addDialog = page.getByRole('dialog', { name: 'Add location' });
+  await addDialog.getByLabel('Location name').fill('Utensil drawer');
+  await addDialog.getByRole('button', { name: 'Save location' }).click();
+  await expect(addDialog).toBeHidden();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview guest import' }).click();
+
+  await expect(
+    page.getByText(
+      "Your account has a different record named Utensil drawer, so the import can't tell them apart. Rename the local one or the one in your account, then preview the import again."
+    )
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Confirm import' })
+  ).toHaveCount(0);
+  expect(api.confirmedImportIds).toEqual(['import-e2e-1']);
+});
+
+test('adds a recipe the account has to a new local cookbook that lists it', async ({
+  page,
+}) => {
+  const api = await routeFakeInventoryApi(page);
+  await previewGuestImport(page);
+  await page.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page.getByText(/Import complete/)).toBeVisible();
-  expect(api.confirmedImportIds).toEqual(['import-e2e-1', 'import-e2e-2']);
+
+  // Back in the guest inventory, the imported Kung Pao Chicken goes into a
+  // new cookbook and one of its chapters.
+  await page.reload();
+  await navigateToCookbooks(page);
+  await page
+    .getByRole('button', { name: 'Create cookbook', exact: true })
+    .click();
+  const create = page.getByRole('dialog', { name: 'Create cookbook' });
+  await create.getByLabel('Title').fill('Weeknight Wins');
+  await create
+    .getByLabel('Description')
+    .fill('Favorite recipes for busy weeknights.');
+  await create
+    .getByLabel('Cover image URL')
+    .fill('https://example.com/weeknight-wins.png');
+  await create.getByLabel('Category').fill('Dinner');
+  await create.getByRole('button', { name: 'Create recipe book' }).click();
+  await expect(create).toBeHidden();
+  await page.goto('/recipes/recipe-starter-kung-pao-chicken');
+  await page.getByRole('link', { name: 'Edit recipe' }).click();
+  await page
+    .getByRole('group', { name: 'Recipe books' })
+    .getByLabel('Weeknight Wins')
+    .check();
+  await page.getByRole('button', { name: 'Update recipe' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'My Recipes' })
+  ).toBeVisible();
+  await navigateToCookbooks(page);
+  await page.getByRole('link', { name: 'Weeknight Wins' }).first().click();
+  await page.getByRole('button', { name: 'Edit cookbook' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit cookbook' });
+  await edit.getByRole('button', { name: 'Add chapter' }).click();
+  await edit.getByLabel('Chapter title').fill('Fast favorites');
+  await edit.getByLabel('Kung Pao Chicken').check();
+  await edit.getByRole('button', { name: 'Save cookbook' }).click();
+  await expect(edit).toBeHidden();
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview guest import' }).click();
+
+  await expect(
+    page.getByText('Local records ready to import: 1 recipe book.')
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Local records already in your account that the import adds to the recipe books it copies: 1 recipe.'
+    )
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(page.getByText(/Import complete/)).toBeVisible();
+  expect(api.confirmedEntityTypes[1]).toEqual([
+    'recipeBook',
+    'recipe',
+    'recipeBook',
+  ]);
+
+  // The account partition stays active until the page reloads.
+  await navigateToCookbooks(page);
+  await page.getByRole('link', { name: 'Weeknight Wins' }).first().click();
+  await expect(
+    page.getByRole('heading', { name: 'Fast favorites' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Kung Pao Chicken' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Edit cookbook' }).click();
+  await edit.getByRole('button', { name: 'Save cookbook' }).click();
+  await expect(edit).toBeHidden();
 });
 
 test('includes baseline recipes by default', async ({ page }) => {

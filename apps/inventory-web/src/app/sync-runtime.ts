@@ -10,6 +10,11 @@ import {
   useGuestInventoryPartition as activateGuestInventoryPartition,
 } from '@inventory/data-access';
 import {
+  planGuestImport,
+  type GuestImportConflict,
+  type InventorySnapshot,
+} from '@inventory/domain';
+import {
   MAXIMUM_PUSH_BATCH_SIZE,
   type ImportPreview,
   type PullRequest,
@@ -78,14 +83,32 @@ export interface InventorySyncResult {
 export interface GuestImportPreviewResult {
   /** The device registration used for the import. */
   session: AccountDeviceSession;
-  /** The import's ID and the local and cloud record counts. */
-  preview: ImportPreview;
+  /**
+   * The import's ID, the counts of the guest records it copies, and the
+   * counts of records already in the account. `null` when the account already
+   * has every guest record, or when there are conflicts, in which case no
+   * import is started.
+   */
+  preview: ImportPreview | null;
+  /**
+   * The counts of the guest records the account already has and the import
+   * leaves unchanged.
+   */
+  existingCounts: SyncEntityCounts;
+  /**
+   * The counts of the account's records that the import changes: recipes it
+   * adds to the recipe books it copies.
+   */
+  updateCounts: SyncEntityCounts;
+  /**
+   * The guest records with the name of a different account record, which
+   * have to be renamed before anything can be imported.
+   */
+  conflicts: GuestImportConflict[];
 }
 
 /** Returns the number of records of each sync entity type in a snapshot. */
-function countSnapshotRecords(
-  snapshot: Awaited<ReturnType<typeof loadInventory>>
-): SyncEntityCounts {
+function countSnapshotRecords(snapshot: InventorySnapshot): SyncEntityCounts {
   return {
     ingredient: snapshot.ingredients.length,
     tool: snapshot.tools.length,
@@ -200,9 +223,13 @@ export async function synchronizeInventory(
 }
 
 /**
- * Registers the device and asks the API to preview copying the local guest
- * inventory into the account. Switches back to the guest partition
- * afterwards, even if the preview fails.
+ * Registers the device, syncs the account, and asks the API to preview
+ * copying the guest records the account doesn't have yet. Switches back to
+ * the guest partition afterwards, even if the preview fails.
+ *
+ * {@link planGuestImport} decides which guest records the import copies.
+ * When the account already has all of them, or a guest record has the name
+ * of a different account record, no import is started.
  *
  * @param client - The API client.
  * @param deviceId - This browser's sync device ID.
@@ -214,22 +241,44 @@ export async function previewGuestInventoryImport(
   deviceId: string,
   displayName?: string
 ): Promise<GuestImportPreviewResult> {
+  await activateGuestInventoryPartition();
   const guestSnapshot = await loadInventory();
   const session = await registerAccountDevice(client, deviceId, displayName);
   try {
+    await synchronizeInventory(client);
+    const { copy, existing, update, conflicts } = planGuestImport(
+      guestSnapshot,
+      await loadInventory()
+    );
+    const existingCounts = countSnapshotRecords(existing);
+    const updateCounts = countSnapshotRecords(update);
+    const localCounts = countSnapshotRecords(copy);
+    if (
+      conflicts.length > 0 ||
+      Object.values(localCounts).every((count) => count === 0)
+    ) {
+      return {
+        session,
+        preview: null,
+        existingCounts,
+        updateCounts,
+        conflicts,
+      };
+    }
     const preview = await client.createImport({
       deviceId: session.deviceId,
-      localCounts: countSnapshotRecords(guestSnapshot),
+      localCounts,
     });
-    return { session, preview };
+    return { session, preview, existingCounts, updateCounts, conflicts };
   } finally {
     await activateGuestInventoryPartition();
   }
 }
 
 /**
- * Copies the local guest inventory into the account partition, confirms the
- * import with the API, and then syncs. Leaves the account partition active.
+ * Copies the guest records the account doesn't have yet into the account
+ * partition, confirms the import with the API, and then syncs. Leaves the
+ * account partition active.
  *
  * The confirmation carries the first `MAXIMUM_PUSH_BATCH_SIZE` queued
  * changes. Once the API accepts it, `importId` is stored as the accepted
