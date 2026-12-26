@@ -168,6 +168,15 @@ too narrow for both labels. A test in
 in English and both pseudo-locales at 1280 and 320 CSS pixels, that none of
 them is cut off.
 
+The Edit cookbook dialog's fields share one column that can shrink to the
+dialog's width, and a chapter's recipe moves its page field and move buttons
+under its title when they don't fit beside it, so the dialog doesn't scroll
+sideways at 320 CSS pixels (WCAG 1.4.10 Reflow). A test in
+[`dialogs.spec.ts`](../apps/inventory-web-e2e/src/dialogs.spec.ts) checks, in
+English and both pseudo-locales, that nothing in the dialog scrolls sideways
+and no control runs past its edge or overlaps another, and then picks a recipe
+and fills in its page.
+
 Inventory has no sign-in, so every page is reachable without one. Pages for
 records with generated IDs, such as an ingredient or a location, are reached by
 following links from the seeded starter catalog.
