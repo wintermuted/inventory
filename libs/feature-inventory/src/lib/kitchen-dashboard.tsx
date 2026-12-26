@@ -7,7 +7,7 @@ import {
   ingredientQuantityStatus,
 } from '@inventory/domain';
 import { useFormatters } from '@inventory/i18n';
-import { PageHeader } from '@inventory/ui';
+import { PageHeader, usePresetText, userTextProps } from '@inventory/ui';
 import type { TFunction } from 'i18next';
 import { AlertCircle, Clock3 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -74,6 +74,7 @@ export function KitchenDashboard({
   tools,
 }: KitchenDashboardProps) {
   const { t } = useTranslation();
+  const presetText = usePresetText();
   const { compare, formatDate } = useFormatters();
   const kitchenIngredients = ingredients.filter(
     (ingredient) => ingredient.inKitchen
@@ -220,10 +221,12 @@ export function KitchenDashboard({
                         status: !ingredientIsInStock(ingredient)
                           ? t('inventory.dashboard.unavailable')
                           : t('inventory.dashboard.lowQuantity'),
-                        location: ingredient.location,
+                        location: presetText(ingredient.location),
                       }}
                       components={{
-                        location: <span dir="auto" translate="no" />,
+                        location: (
+                          <span {...userTextProps(ingredient.location)} />
+                        ),
                       }}
                     />
                   </span>

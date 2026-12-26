@@ -75,8 +75,19 @@ means adding a catalog; choosing which languages to ship is a product decision.
   the code, and any other error gets the caller's generic catalog message, so
   no `Error.message` reaches the UI. A failed local database load shows
   `app.errors.databaseUnavailable`.
+- **Presets.** The preset categories, rooms and locations, such as Dairy,
+  Kitchen and Fridge, and the defaults Other, Unclassified and Unassigned, are
+  stored as keys such as `preset:location.fridge`, not as English
+  ([ADR 0010](./adr/0010-store-preset-values-as-keys.md)). `libs/domain` owns
+  the ids in `presetIds`, and the `ui.presets` catalog in `libs/ui` owns their
+  text. `PresetText`, `presetText()` and `userTextProps()` show a preset's
+  catalog text, translated with the page, and anything else as typed, inside
+  `translate="no"`. Search and sorting use the text the reader sees, and the
+  editors turn a preset's text back into its key when it's saved. IndexedDB
+  version 12 turns stored English preset names into keys, and keeps any other
+  spelling as the user typed it.
 - **User data.** Names, notes, descriptions, instructions and the seeded
-  starter catalog are user data, not UI text. They're shown inside
+  starter catalog, apart from its presets, are user data, not UI text. They're shown inside
   `translate="no"` elements, which translation tools and the page check skip.
   Those elements also have `dir="auto"`, so each value takes the direction of
   its first strong letter: English on a right-to-left page reads left to
@@ -147,9 +158,13 @@ marks that `<title>` `translate="no"`, which the check skips.
 
 The page check reads only the document's text, so the spec also fails a page
 whose `::before` or `::after` content holds a letter: words must come from the
-catalog, in the markup. Another test checks, in `en-XA`, that an ingredient
-card's "Location:" label is pseudo-localized while the location itself stays
-as entered, inside `translate="no"`.
+catalog, in the markup, and a page that shows a preset's key, such as
+`preset:location.fridge`, instead of its text. Other tests check, in `en-XA`,
+that an ingredient card's "Location:" label and its preset location, Fridge,
+are pseudo-localized; that preset rooms and locations are pseudo-localized on
+the Locations page while a room and location the user added stay as typed,
+inside `translate="no"`; and that leftover search finds the freezer's
+leftovers by the storage area's pseudo-localized name.
 
 In `en-Arab`, the spec also loads every page and checks that user data keeps
 its own direction: visible `translate="no"` text that starts with a Latin
@@ -235,8 +250,9 @@ section, such as:
 
 - **Languages.** Only English ships. There's no language picker until there's
   a second language.
-- **User data.** Names, notes and the starter catalog stay as entered. The
-  starter catalog is English.
+- **User data.** Names, notes and the starter catalog, apart from its presets,
+  stay as entered. The starter catalog is English, including categories with
+  no preset, such as Protein, Main dish and every book category.
 - **Text outside the checks.** Lint can't see text in constants, ternaries or
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation
@@ -274,7 +290,4 @@ section, such as:
 
 Tracked in issues labeled `i18n`.
 
-- Preset values are stored as English text: recipe categories show a
-  translated label for presets, while ingredient categories, preset rooms and
-  default locations are shown as user data. Leftover search matches the stored
-  storage value, not the translated label.
+None known.

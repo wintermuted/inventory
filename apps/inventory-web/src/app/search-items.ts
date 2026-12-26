@@ -1,6 +1,6 @@
 import { InventorySnapshot, type LeftoverStorage } from '@inventory/domain';
 import type { Formatters } from '@inventory/i18n';
-import { SearchItem } from '@inventory/ui';
+import { SearchItem, presetText } from '@inventory/ui';
 import type { TFunction } from 'i18next';
 import {
   BookOpen,
@@ -81,6 +81,7 @@ function storageLabel(
 /**
  * Returns the search entries for every recipe, ingredient, tool, leftover,
  * location and cookbook in an inventory, each linking to its detail page.
+ * Preset categories, rooms and locations are given in the active language.
  *
  * @param snapshot - The inventory to search.
  * @param t - The translation function for type names and details.
@@ -101,7 +102,7 @@ export function createSearchItems(
       title: recipe.title,
       ...kind('recipe'),
       icon: ChefHat,
-      detail: recipe.category,
+      detail: presetText(t, recipe.category),
       to: `/recipes/${encodeURIComponent(recipe.id)}`,
       keywords: [recipe.description, ...recipe.tags],
     })),
@@ -111,8 +112,8 @@ export function createSearchItems(
       ...kind('ingredient'),
       icon: CookingPot,
       detail: t('app.search.detail', {
-        category: ingredient.category,
-        location: ingredient.location,
+        category: presetText(t, ingredient.category),
+        location: presetText(t, ingredient.location),
       }),
       to: `/ingredients/${encodeURIComponent(ingredient.id)}`,
       keywords: [ingredient.notes, ...ingredient.tags],
@@ -123,8 +124,8 @@ export function createSearchItems(
       ...kind('tool'),
       icon: Utensils,
       detail: t('app.search.detail', {
-        category: tool.category,
-        location: tool.location,
+        category: presetText(t, tool.category),
+        location: presetText(t, tool.location),
       }),
       to: `/tools/${encodeURIComponent(tool.id)}`,
       keywords: [tool.notes],
@@ -144,10 +145,10 @@ export function createSearchItems(
     })),
     ...snapshot.locations.map((location) => ({
       id: location.id,
-      title: location.name,
+      title: presetText(t, location.name),
       ...kind('location'),
       icon: MapPin,
-      detail: location.room,
+      detail: presetText(t, location.room),
       to: `/locations/${encodeURIComponent(location.id)}`,
       keywords: [],
     })),

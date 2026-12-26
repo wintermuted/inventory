@@ -1,4 +1,4 @@
-import { normalizeName } from '@inventory/domain';
+import { isFreezerLocation } from '@inventory/domain';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -11,11 +11,11 @@ interface DefrostTimeFieldProps {
 }
 
 /**
- * Returns whether an item kept in a storage location needs a defrost time,
- * which is only the case for the freezer (matched case-insensitively).
+ * Returns whether an item kept in a location needs a defrost time, which is
+ * only the case for the Freezer preset.
  */
-export function requiresDefrost(storageLocation: string): boolean {
-  return normalizeName(storageLocation) === 'freezer';
+export function requiresDefrost(location: string): boolean {
+  return isFreezerLocation(location);
 }
 
 /**

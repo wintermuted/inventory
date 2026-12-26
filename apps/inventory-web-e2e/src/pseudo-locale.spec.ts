@@ -31,6 +31,9 @@ for (const route of appRoutes) {
           },
         });
         expect(await generatedWords(page)).toEqual([]);
+        // A stored preset, such as `preset:location.fridge`, shows as its
+        // catalog text, never as the key.
+        await expect(page.locator('body')).not.toContainText('preset:');
       });
     }
   }
@@ -96,8 +99,9 @@ async function generatedWords(page: Page): Promise<string[]> {
 }
 
 // A card's location label is catalog text, translated with the rest of the
-// page, while the location is user data and stays as entered.
-test('an ingredient card labels its location in catalog text in en-XA', async ({
+// page, and so is a preset location such as Fridge, which is stored as a key
+// rather than as English text.
+test('an ingredient card shows its label and preset location in catalog text in en-XA', async ({
   page,
 }) => {
   await page.goto('ingredients?lng=en-XA');
@@ -105,13 +109,76 @@ test('an ingredient card labels its location in catalog text in en-XA', async ({
     has: page.getByRole('link', { name: 'Butter', exact: true }),
   });
   // The pseudo-locale wraps the value in invisible isolates, so the name
-  // isn't exactly "Fridge".
-  const location = butter.getByRole('link', { name: 'Fridge' });
-  await expect(location).toHaveAttribute('translate', 'no');
+  // isn't exactly "[Ƒřīḓɠḗŀǿ]", the en-XA text for Fridge.
+  const location = butter.getByRole('link', { name: '[Ƒřīḓɠḗŀǿ]' });
+  await expect(location).not.toHaveAttribute('translate', 'no');
   const line = location.locator('xpath=ancestor::small[1]');
   await expect(line).not.toHaveAttribute('translate', 'no');
   await expect(line.locator('strong')).toHaveText('Ŀǿƈȧŧīǿƞ:');
   await expect(line).not.toContainText('Location');
+  await expect(line).not.toContainText('Fridge');
+});
+
+// Preset rooms and locations are catalog text, translated with the page,
+// while a room and location the user named stay as typed and aren't marked
+// for translation.
+test("preset rooms and locations show catalog text, and the user's own as typed, in en-XA", async ({
+  page,
+}) => {
+  await page.goto('locations');
+  await page.getByRole('button', { name: 'Add location' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add location' });
+  await dialog.getByLabel('Location name').fill('Garage shelf');
+  await dialog
+    .getByRole('combobox', { name: 'Room', exact: true })
+    .selectOption({ label: 'Add a custom room...' });
+  await dialog
+    .getByRole('textbox', { name: 'Custom room', exact: true })
+    .fill('Shed');
+  await dialog.getByRole('button', { name: 'Save location' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto('locations?lng=en-XA');
+  // [Ķīŧƈħḗƞŀǿř] and [Ƥȧƞŧřẏŀǿ] are the en-XA text for Kitchen and Pantry.
+  const kitchen = page.getByRole('heading', {
+    level: 2,
+    name: '[Ķīŧƈħḗƞŀǿř]',
+    exact: true,
+  });
+  await expect(kitchen).toBeVisible();
+  await expect(kitchen).not.toHaveAttribute('translate', 'no');
+  const pantry = page.getByRole('link', { name: '[Ƥȧƞŧřẏŀǿ]', exact: true });
+  await expect(pantry).toBeVisible();
+  await expect(pantry.locator('[translate="no"]')).toHaveCount(0);
+
+  const shed = page.getByRole('heading', {
+    level: 2,
+    name: 'Shed',
+    exact: true,
+  });
+  await expect(shed).toHaveAttribute('translate', 'no');
+  const shelf = page.getByRole('link', { name: 'Garage shelf', exact: true });
+  await expect(shelf.locator('[translate="no"]')).toHaveText('Garage shelf');
+});
+
+// Leftover search matches the storage area's name as the reader sees it, not
+// the key it's stored as.
+test('leftover search matches the storage label shown in en-XA', async ({
+  page,
+}) => {
+  await page.goto('leftovers?lng=en-XA');
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  // Ƒřḗḗẑḗř is the en-XA text for Freezer.
+  await page.getByRole('main').getByRole('searchbox').fill('Ƒřḗḗẑḗř');
+  await expect(
+    page.getByRole('heading', { name: 'Vegetable Soup', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Easy Butter Cookies', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Garlic Butter Rice', exact: true })
+  ).toHaveCount(0);
 });
 
 for (const locale of locales) {
@@ -120,13 +187,14 @@ for (const locale of locales) {
       locale,
       ready: async (readyPage) => {
         await readyPage.getByRole('heading', { level: 1 }).first().waitFor();
+        // Pantry is a preset location, so its name is pseudo-localized too.
         const pantry = readyPage.getByRole('article').filter({
-          has: readyPage.getByRole('heading', { name: 'Pantry', exact: true }),
+          has: readyPage.getByRole('heading', { name: /Ƥȧƞŧřẏ/ }),
         });
         readyPage.once('dialog', (confirmation) => confirmation.accept());
         // The tile's buttons are Edit and then Delete, both named for it.
         await pantry
-          .getByRole('button', { name: /Pantry/ })
+          .getByRole('button', { name: /Ƥȧƞŧřẏ/ })
           .last()
           .click();
         // Pantry still has items, so deleting it is refused with an error.
