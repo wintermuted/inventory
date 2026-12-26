@@ -131,13 +131,23 @@ export const appMessages = {
     confirmImportButton: 'Confirm import',
     cancelImportButton: 'Cancel import',
     localRecords: 'Local records ready to import: {{summary}}.',
+    existingRecords:
+      'Local records already in your account, which the import leaves unchanged: {{summary}}.',
+    joinedRecords:
+      'Local records already in your account that the import adds to the recipe books it copies: {{summary}}.',
     cloudRecords: 'Cloud records already present: {{summary}}.',
+    importConflicts_one:
+      "Your account has a different record named {{names}}, so the import can't tell them apart. Rename the local one or the one in your account, then preview the import again.",
+    importConflicts_other:
+      "Your account has different records named {{names}}, so the import can't tell them apart. Rename the local ones or the ones in your account, then preview the import again.",
     noRecords: 'none',
     status: {
       connecting: 'Connecting to the Inventory API...',
       syncing: 'Syncing local changes and pulling remote updates...',
       preparingImport: 'Preparing local inventory import preview...',
       reviewImport: 'Review the import preview before copying local data.',
+      nothingToImport:
+        'Your account already has every local record, so there is nothing to import.',
       importing: 'Copying local inventory into your account...',
       importCancelled:
         'Import cancelled. Your local guest inventory is unchanged.',
