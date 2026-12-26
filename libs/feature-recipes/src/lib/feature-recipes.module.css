@@ -2653,6 +2653,33 @@
   }
 }
 
+/* In short windows the meal plan scrolls with the page, as it does in narrow
+   ones, instead of fitting between the header and the bottom of the window,
+   which left the calendar a strip a few lines tall. MealPlanPage only fits it
+   to the window above both breakpoints. */
+@media (max-height: 480px) {
+  .mealPlanLayout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .shoppingList {
+    align-self: stretch;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sidebarTabPanel {
+    overflow-y: visible;
+  }
+
+  .mealPlanCandidates {
+    max-height: none;
+  }
+}
+
 @media (max-width: 760px) {
   .recipeToolbar {
     display: grid;
