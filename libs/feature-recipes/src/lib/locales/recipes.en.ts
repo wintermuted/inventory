@@ -29,16 +29,6 @@ export const recipePageMessages = {
     none: 'None',
     separator: ', ',
   },
-  categories: {
-    breakfast: 'Breakfast',
-    lunch: 'Lunch',
-    dinner: 'Dinner',
-    snack: 'Snack',
-    dessert: 'Dessert',
-    sideDish: 'Side dish',
-    beverage: 'Beverage',
-    other: 'Other',
-  },
   validation: {
     recipe: {
       titleRequired: 'Recipe title is required.',

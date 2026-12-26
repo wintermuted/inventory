@@ -6,10 +6,21 @@ import {
   Recipe,
   ingredientIsInStock,
   ingredientQuantityStatus,
+  isContainerCategory,
   normalizeName,
+  presetValue,
+  presetValueForText,
+  presetValues,
 } from '@inventory/domain';
 import { inlineArrowStep, useFormatters } from '@inventory/i18n';
-import { PageHeader, PreviewImage, useErrorMessage } from '@inventory/ui';
+import {
+  PageHeader,
+  PresetText,
+  PreviewImage,
+  useErrorMessage,
+  usePresetText,
+  userTextProps,
+} from '@inventory/ui';
 import {
   CircleOff,
   Image as ImageIcon,
@@ -20,7 +31,14 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { FormEvent, KeyboardEvent, useMemo, useRef, useState } from 'react';
+import {
+  FormEvent,
+  KeyboardEvent,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import styles from './feature-inventory.module.css';
@@ -222,16 +240,9 @@ interface CatalogPageProps {
   onEditCapacity?: (item: CatalogItem) => void;
 }
 
-const presetCategories = {
-  ingredient: ['Baking', 'Dairy', 'Pantry', 'Produce', 'Spices', 'Other'],
-  tool: [
-    'Appliances',
-    'Containers',
-    'Cookware',
-    'Preparation',
-    'Utensils',
-    'Other',
-  ],
+const categoryFields = {
+  ingredient: 'ingredientCategory',
+  tool: 'toolCategory',
 } as const;
 const capacityUnits: Record<MeasurementSystem, string[]> = {
   metric: ['mL', 'L'],
@@ -285,7 +296,10 @@ function CatalogPage({
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
+  const presetText = usePresetText();
   const unassigned = t('inventory.catalog.unassigned');
+  const categoryField = categoryFields[noun];
+  const defaultCategory = presetValue(categoryField, 'other');
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<'tiles' | 'list'>('tiles');
   const [sortBy, setSortBy] = useState<CatalogSort>('name');
@@ -299,9 +313,12 @@ function CatalogPage({
   >('sections');
   const [activeGroup, setActiveGroup] = useState('all');
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<string>('Other');
+  const [category, setCategory] = useState<string>(defaultCategory);
   const [customCategory, setCustomCategory] = useState('');
-  const defaultLocation = noun === 'ingredient' ? 'Pantry' : 'Cabinet';
+  const defaultLocation = presetValue(
+    'location',
+    noun === 'ingredient' ? 'pantry' : 'cabinet'
+  );
   const [location, setLocation] = useState<string>(defaultLocation);
   const [customLocation, setCustomLocation] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -344,19 +361,27 @@ function CatalogPage({
       ? kitchenItems.filter(
           (item) =>
             item.name.toLocaleLowerCase().includes(normalizedQuery) ||
-            item.category.toLocaleLowerCase().includes(normalizedQuery) ||
-            item.location?.toLocaleLowerCase().includes(normalizedQuery) ||
+            presetText(item.category)
+              .toLocaleLowerCase()
+              .includes(normalizedQuery) ||
+            (item.location !== undefined &&
+              presetText(item.location)
+                .toLocaleLowerCase()
+                .includes(normalizedQuery)) ||
             item.tags?.some((tag) => tag.includes(normalizedQuery))
         )
       : kitchenItems;
-  }, [kitchenItems, query]);
+  }, [kitchenItems, presetText, query]);
   const sortedItems = useMemo(() => {
     const valueFor = (item: CatalogItem): string => {
       if (sortBy === 'status') {
         return String(Number(pendingSelections[item.id] ?? item.selected));
       }
       if (sortBy === 'location') {
-        return normalizeName(item.location ?? '');
+        return normalizeName(presetText(item.location ?? ''));
+      }
+      if (sortBy === 'category') {
+        return normalizeName(presetText(item.category));
       }
       return normalizeName(item[sortBy]);
     };
@@ -368,21 +393,35 @@ function CatalogPage({
       }
       return compare(normalizeName(left.name), normalizeName(right.name));
     });
-  }, [compare, filteredItems, pendingSelections, sortBy, sortDirection]);
+  }, [
+    compare,
+    filteredItems,
+    pendingSelections,
+    presetText,
+    sortBy,
+    sortDirection,
+  ]);
   const availableCatalogItems = items.filter(
     (item) => item.inKitchen === false && !(pendingSelections[item.id] ?? false)
+  );
+  // Lists and groups are keyed by the stored value and ordered by the text
+  // the reader sees.
+  const compareShown = useCallback(
+    (left: string, right: string) =>
+      compare(presetText(left), presetText(right)),
+    [compare, presetText]
   );
   const categories = useMemo(
     () =>
       [
         ...new Set([
-          ...presetCategories[noun],
+          ...presetValues(categoryField),
           ...items.map((item) => item.category),
         ]),
       ]
         .filter(Boolean)
-        .sort(compare),
-    [compare, items, noun]
+        .sort(compareShown),
+    [categoryField, compareShown, items]
   );
   const locations = useMemo(
     () =>
@@ -395,8 +434,8 @@ function CatalogPage({
               Boolean(itemLocation)
             ),
         ]),
-      ].sort(compare),
-    [compare, items, locationOptions]
+      ].sort(compareShown),
+    [compareShown, items, locationOptions]
   );
   const groupValues = useMemo(() => {
     if (groupBy === 'none') {
@@ -410,8 +449,8 @@ function CatalogPage({
       ),
     ]
       .filter(Boolean)
-      .sort(compare);
-  }, [compare, groupBy, kitchenItems, unassigned]);
+      .sort(compareShown);
+  }, [compareShown, groupBy, kitchenItems, unassigned]);
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
   // The selected group tab is the list's only Tab stop. If its group has gone,
   // such as after moving the group's last item, All takes its place.
@@ -425,7 +464,7 @@ function CatalogPage({
           )
         ),
       ]
-        .sort(compare)
+        .sort(compareShown)
         .map((groupLabel) => ({
           label: groupLabel,
           items: sortedItems.filter(
@@ -456,7 +495,7 @@ function CatalogPage({
     return [{ label: '', items: sortedItems }];
   }, [
     activeGroup,
-    compare,
+    compareShown,
     groupBy,
     groupPresentation,
     sortedItems,
@@ -548,9 +587,13 @@ function CatalogPage({
     setSaving(true);
     try {
       const resolvedCategory =
-        category === customCategoryValue ? customCategory : category;
+        category === customCategoryValue
+          ? presetValueForText(categoryField, customCategory, presetText)
+          : category;
       const resolvedLocation =
-        location === customLocationValue ? customLocation : location;
+        location === customLocationValue
+          ? presetValueForText('location', customLocation, presetText)
+          : location;
       await onAdd(
         name,
         resolvedCategory,
@@ -567,7 +610,7 @@ function CatalogPage({
         Number(capacity)
       );
       setName('');
-      setCategory('Other');
+      setCategory(defaultCategory);
       setCustomCategory('');
       setLocation(defaultLocation);
       setCustomLocation('');
@@ -850,7 +893,7 @@ function CatalogPage({
         ref={addDialog}
         onClose={() => {
           setName('');
-          setCategory('Other');
+          setCategory(defaultCategory);
           setCustomCategory('');
           setLocation(defaultLocation);
           setCustomLocation('');
@@ -939,8 +982,9 @@ function CatalogPage({
                             {item.name}
                           </Link>
                         </strong>
-                        <span dir="auto" translate="no">
-                          {item.category} · {item.location}
+                        <span>
+                          <PresetText value={item.category} /> ·{' '}
+                          <PresetText value={item.location ?? ''} />
                         </span>
                       </div>
                       <button
@@ -1015,8 +1059,8 @@ function CatalogPage({
               onChange={(event) => setCategory(event.target.value)}
             >
               {categories.map((option) => (
-                <option key={option} dir="auto" translate="no" value={option}>
-                  {option}
+                <option key={option} {...userTextProps(option)} value={option}>
+                  {presetText(option)}
                 </option>
               ))}
               <option value={customCategoryValue}>
@@ -1044,8 +1088,8 @@ function CatalogPage({
               onChange={(event) => setLocation(event.target.value)}
             >
               {locations.map((option) => (
-                <option key={option} dir="auto" translate="no" value={option}>
-                  {option}
+                <option key={option} {...userTextProps(option)} value={option}>
+                  {presetText(option)}
                 </option>
               ))}
               <option value={customLocationValue}>
@@ -1075,7 +1119,7 @@ function CatalogPage({
               placeholder={t('inventory.catalog.imageUrlPlaceholder')}
             />
           </label>
-          {noun === 'tool' && normalizeName(category) === 'containers' ? (
+          {noun === 'tool' && isContainerCategory(category) ? (
             <CapacityFields
               idPrefix="new-container"
               measurementSystem={capacityMeasurementSystem}
@@ -1107,7 +1151,9 @@ function CatalogPage({
           ) : null}
           {noun === 'ingredient' &&
           requiresDefrost(
-            location === customLocationValue ? customLocation : location
+            location === customLocationValue
+              ? presetValueForText('location', customLocation, presetText)
+              : location
           ) ? (
             <DefrostTimeField
               value={defrostTimeMinutes}
@@ -1274,21 +1320,10 @@ function CatalogPage({
               >
                 {tabGroup === 'all' ? (
                   t('inventory.catalog.allGroups')
+                ) : groupBy === 'location' && tabGroup === unassigned ? (
+                  tabGroup
                 ) : (
-                  <span
-                    dir={
-                      groupBy === 'location' && tabGroup === unassigned
-                        ? undefined
-                        : 'auto'
-                    }
-                    translate={
-                      groupBy === 'location' && tabGroup === unassigned
-                        ? undefined
-                        : 'no'
-                    }
-                  >
-                    {tabGroup}
-                  </span>
+                  <PresetText value={tabGroup} />
                 )}
                 <span aria-hidden="true" className="wm-badge">
                   {count}
@@ -1333,22 +1368,15 @@ function CatalogPage({
             {group.label ? (
               <div className={styles.groupHeading}>
                 <h2
-                  dir={
-                    groupBy === 'location' && group.label === unassigned
-                      ? undefined
-                      : 'auto'
-                  }
-                  translate={
-                    groupBy === 'location' && group.label === unassigned
-                      ? undefined
-                      : 'no'
-                  }
+                  {...(groupBy === 'location' && group.label === unassigned
+                    ? {}
+                    : userTextProps(group.label))}
                   id={`${noun}-group-${normalizeName(group.label).replace(
                     /\s+/g,
                     '-'
                   )}`}
                 >
-                  {group.label}
+                  {presetText(group.label)}
                 </h2>
                 <span className="wm-badge">{group.items.length}</span>
               </div>
@@ -1453,9 +1481,7 @@ function CatalogPage({
                             </Link>
                           </strong>
                           <small className={styles.itemCategory}>
-                            <span dir="auto" translate="no">
-                              {item.category}
-                            </span>
+                            <PresetText value={item.category} />
                             {item.source === 'custom'
                               ? t('inventory.catalog.customSource')
                               : ''}
@@ -1464,19 +1490,20 @@ function CatalogPage({
                             <small className={styles.itemLocation}>
                               <Trans
                                 i18nKey="inventory.catalog.itemLocation"
-                                values={{ location: item.location }}
+                                values={{
+                                  location: presetText(item.location),
+                                }}
                                 components={{
                                   strong: <strong />,
                                   location: managedLocation ? (
                                     <Link
-                                      dir="auto"
-                                      translate="no"
+                                      {...userTextProps(item.location)}
                                       to={`/locations/${encodeURIComponent(
                                         managedLocation.id
                                       )}`}
                                     />
                                   ) : (
-                                    <span dir="auto" translate="no" />
+                                    <span {...userTextProps(item.location)} />
                                   ),
                                 }}
                               />
@@ -1566,7 +1593,8 @@ function CatalogPage({
                             <Pencil aria-hidden="true" size={16} />
                           </button>
                         ) : null}
-                        {onEditCapacity && item.category === 'Containers' ? (
+                        {onEditCapacity &&
+                        isContainerCategory(item.category) ? (
                           <button
                             aria-label={t('inventory.catalog.editCapacity', {
                               name: item.name,
@@ -1919,13 +1947,9 @@ export function ToolInventory({
             category,
             location,
             imageUrl,
-            normalizeName(category) === 'containers'
-              ? containerMeasurementSystem
-              : null,
-            normalizeName(category) === 'containers'
-              ? containerCapacityUnit
-              : null,
-            normalizeName(category) === 'containers' ? containerCapacity : null
+            isContainerCategory(category) ? containerMeasurementSystem : null,
+            isContainerCategory(category) ? containerCapacityUnit : null,
+            isContainerCategory(category) ? containerCapacity : null
           )
         }
         onSetImage={onSetImage}

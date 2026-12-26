@@ -7,15 +7,23 @@ import {
   Recipe,
   RecipeBook,
   buildMealPlanShoppingList,
+  canonicalPresetValue,
   estimatedRecipeCost,
   evaluateRecipe,
   ingredientIsInStock,
   ingredientQuantityStatus,
+  isContainerCategory,
+  isFreezerLocation,
+  isPresetValue,
   normalizeName,
   orderedChapterRecipeIds,
   planGuestImport,
+  presetValue,
+  presetValueForText,
+  presetValues,
   rankPartiallyMatchedRecipes,
   scaleRecipeIngredient,
+  storageLocation,
   summarizeTags,
   validateRecipeBookDraft,
   validateRecipeDraft,
@@ -42,6 +50,108 @@ const ingredient = (id: string, present: boolean): Ingredient => ({
   present,
   source: 'custom',
   updatedAt: '2026-01-01T00:00:00.000Z',
+});
+
+describe('presets', () => {
+  it('stores each preset as a key that names its field', () => {
+    expect(presetValue('location', 'fridge')).toBe('preset:location.fridge');
+    expect(presetValue('recipeCategory', 'sideDish')).toBe(
+      'preset:recipeCategory.sideDish'
+    );
+    expect(presetValues('room')).toContain('preset:room.diningRoom');
+    expect(isPresetValue('room', 'preset:room.garage')).toBe(true);
+    expect(isPresetValue('room', 'preset:location.fridge')).toBe(false);
+    expect(isPresetValue('room', 'Garage')).toBe(false);
+  });
+
+  it('maps the English names old records stored to their keys', () => {
+    expect(canonicalPresetValue('ingredientCategory', 'Produce')).toBe(
+      'preset:ingredientCategory.produce'
+    );
+    expect(canonicalPresetValue('toolCategory', 'Other')).toBe(
+      'preset:toolCategory.other'
+    );
+    expect(canonicalPresetValue('recipeCategory', 'Side dish')).toBe(
+      'preset:recipeCategory.sideDish'
+    );
+    expect(canonicalPresetValue('room', 'Dining room')).toBe(
+      'preset:room.diningRoom'
+    );
+    expect(canonicalPresetValue('room', 'Unclassified')).toBe(
+      'preset:room.unclassified'
+    );
+    expect(canonicalPresetValue('location', 'Unassigned')).toBe(
+      'preset:location.unassigned'
+    );
+  });
+
+  it('matches location names and Containers whatever their case, as the app did', () => {
+    expect(canonicalPresetValue('location', ' fridge ')).toBe(
+      'preset:location.fridge'
+    );
+    expect(canonicalPresetValue('toolCategory', 'containers')).toBe(
+      'preset:toolCategory.containers'
+    );
+  });
+
+  it('keeps every other value as the user typed it', () => {
+    expect(canonicalPresetValue('room', 'garage')).toBe('garage');
+    expect(canonicalPresetValue('ingredientCategory', 'Protein')).toBe(
+      'Protein'
+    );
+    expect(canonicalPresetValue('recipeCategory', 'Dinner party')).toBe(
+      'Dinner party'
+    );
+    expect(canonicalPresetValue('location', 'Fridge door')).toBe('Fridge door');
+    // A category name in another field isn't that field's preset.
+    expect(canonicalPresetValue('ingredientCategory', 'Appliances')).toBe(
+      'Appliances'
+    );
+    expect(canonicalPresetValue('location', 'preset:location.fridge')).toBe(
+      'preset:location.fridge'
+    );
+  });
+
+  it('chooses the preset whose label or English name the user typed', () => {
+    const labels: Record<string, string> = {
+      'preset:location.fridge': 'Kühlschrank',
+    };
+    const labelFor = (value: string) => labels[value] ?? value;
+
+    expect(presetValueForText('location', ' kühlschrank', labelFor)).toBe(
+      'preset:location.fridge'
+    );
+    expect(presetValueForText('location', 'FRIDGE', labelFor)).toBe(
+      'preset:location.fridge'
+    );
+    expect(presetValueForText('room', 'utility  room', labelFor)).toBe(
+      'preset:room.utilityRoom'
+    );
+    expect(presetValueForText('location', 'Wine rack', labelFor)).toBe(
+      'Wine rack'
+    );
+    // Editing keeps the stored value while its text is unchanged.
+    expect(presetValueForText('location', 'fridge', labelFor, 'fridge')).toBe(
+      'fridge'
+    );
+    expect(
+      presetValueForText(
+        'location',
+        'Kühlschrank',
+        labelFor,
+        'preset:location.fridge'
+      )
+    ).toBe('preset:location.fridge');
+  });
+
+  it('recognizes the containers and freezer presets by key', () => {
+    expect(isContainerCategory('preset:toolCategory.containers')).toBe(true);
+    expect(isContainerCategory('Containers')).toBe(false);
+    expect(isFreezerLocation('preset:location.freezer')).toBe(true);
+    expect(isFreezerLocation('Freezer')).toBe(false);
+    expect(storageLocation('freezer')).toBe('preset:location.freezer');
+    expect(storageLocation('fridge')).toBe('preset:location.fridge');
+  });
 });
 
 describe('validateRecipeBookDraft', () => {

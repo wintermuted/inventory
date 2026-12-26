@@ -1,3 +1,5 @@
+import { presetIds } from '@inventory/domain';
+import { uiMessages } from '@inventory/ui';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { checkCatalogs, readSourceFiles } from './catalog-check';
@@ -28,4 +30,21 @@ test('every key the code uses is in English, and every locale matches English', 
       ignoreLanguages: ['en-XA', 'en-Arab'],
     })
   ).toEqual([]);
+});
+
+test('every stored preset has catalog text, and every preset text a preset', () => {
+  const sorted = (presets: Record<string, readonly string[]>) =>
+    Object.fromEntries(
+      Object.entries(presets).map(([field, ids]) => [field, [...ids].sort()])
+    );
+  expect(
+    sorted(
+      Object.fromEntries(
+        Object.entries(uiMessages.presets).map(([field, labels]) => [
+          field,
+          Object.keys(labels),
+        ])
+      )
+    )
+  ).toEqual(sorted(presetIds));
 });

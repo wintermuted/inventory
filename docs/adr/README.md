@@ -24,3 +24,4 @@ to this index.
 | [0007](./0007-separate-infrastructure-and-application-deployments.md) | Separate infrastructure and application deployments         | Accepted |
 | [0008](./0008-record-architecture-decisions.md)                       | Record architecture decisions                               | Accepted |
 | [0009](./0009-share-one-i18next-setup.md)                             | Share one i18next setup across the web app and UI libraries | Proposed |
+| [0010](./0010-store-preset-values-as-keys.md)                         | Store preset values as keys, not English text               | Proposed |

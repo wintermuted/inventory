@@ -1,8 +1,13 @@
 import 'fake-indexeddb/auto';
 
-import type { Ingredient, KitchenLocation } from '@inventory/domain';
+import type {
+  CookingTool,
+  Ingredient,
+  KitchenLocation,
+  Recipe,
+} from '@inventory/domain';
 import type { LocalMutation, RemoteRecord } from '@inventory/sync-contracts';
-import { openDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import {
   acknowledgeSyncMutations,
   addIngredient,
@@ -142,6 +147,170 @@ async function useUniqueAccount(): Promise<string> {
   return accountId;
 }
 
+/** Records as version 11 stored them, with presets as English names. */
+const versionElevenRecords = {
+  ingredients: [
+    {
+      ...migratedIngredient,
+      id: 'ingredient-milk',
+      name: 'Milk',
+      normalizedName: 'milk',
+      category: 'Dairy',
+      location: 'Fridge',
+    },
+    {
+      ...migratedIngredient,
+      id: 'ingredient-kimchi',
+      name: 'Kimchi',
+      normalizedName: 'kimchi',
+      category: 'Ferments',
+      location: 'fridge',
+    },
+    {
+      ...migratedIngredient,
+      id: 'ingredient-port',
+      name: 'Port',
+      normalizedName: 'port',
+      category: 'dairy',
+      location: 'Wine rack',
+    },
+  ] satisfies Ingredient[],
+  tools: [
+    {
+      id: 'tool-jar',
+      name: 'Jar',
+      normalizedName: 'jar',
+      category: 'containers',
+      location: 'Cabinet',
+      imageUrl: null,
+      capacityMeasurementSystem: 'metric',
+      capacityUnit: 'L',
+      capacity: 1,
+      notes: '',
+      owned: true,
+      source: 'custom',
+      updatedAt: '2026-08-26T00:00:00.000Z',
+    },
+    {
+      id: 'tool-smoker',
+      name: 'Smoker',
+      normalizedName: 'smoker',
+      category: 'Outdoor',
+      location: 'Garage shelf',
+      imageUrl: null,
+      capacityMeasurementSystem: null,
+      capacityUnit: null,
+      capacity: null,
+      notes: '',
+      owned: true,
+      source: 'custom',
+      updatedAt: '2026-08-26T00:00:00.000Z',
+    },
+  ] satisfies CookingTool[],
+  recipes: ['Side dish', 'Dinner party'].map((category, index): Recipe => ({
+    id: `recipe-version-eleven-${index}`,
+    title: category,
+    category,
+    description: '',
+    imageUrl: null,
+    instructions: ['Cook'],
+    servings: 2,
+    prepTimeMinutes: 10,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 3,
+    favorite: false,
+    inCollection: true,
+    bookIds: [],
+    requiredIngredientIds: [],
+    optionalIngredientIds: [],
+    ingredientQuantities: [],
+    requiredToolIds: [],
+    tags: [],
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  })),
+  locations: [
+    ['Fridge', 'Kitchen', 'starter'],
+    ['Cabinet', 'Kitchen', 'starter'],
+    ['Wine rack', 'Basement', 'custom'],
+    ['Garage shelf', 'garage', 'custom'],
+  ].map(([name, room, source]): KitchenLocation => ({
+    id: `location-${name.toLowerCase().replace(' ', '-')}`,
+    name,
+    normalizedName: name.toLowerCase(),
+    room,
+    source: source as KitchenLocation['source'],
+    createdAt: '2026-08-26T00:00:00.000Z',
+    updatedAt: '2026-08-26T00:00:00.000Z',
+  })),
+};
+
+/**
+ * Replaces the guest database with one at version 11, the last version that
+ * stored presets as English names, holding {@link versionElevenRecords} and
+ * a current starter catalog, then reopens the guest inventory so it upgrades.
+ */
+async function reopenGuestFromVersionEleven(): Promise<void> {
+  await useUniqueAccount();
+  await deleteDB('wintermuted-inventory');
+  const database = await openDB('wintermuted-inventory', 11, {
+    upgrade(db) {
+      for (const name of ['ingredients', 'tools', 'locations']) {
+        db.createObjectStore(name, { keyPath: 'id' }).createIndex(
+          'by-normalized-name',
+          'normalizedName',
+          { unique: true }
+        );
+      }
+      db.createObjectStore('recipes', { keyPath: 'id' }).createIndex(
+        'by-updated-at',
+        'updatedAt'
+      );
+      db.createObjectStore('recipeBooks', { keyPath: 'id' }).createIndex(
+        'by-normalized-title',
+        'normalizedTitle',
+        { unique: true }
+      );
+      db.createObjectStore('leftovers', { keyPath: 'id' }).createIndex(
+        'by-updated-at',
+        'updatedAt'
+      );
+      db.createObjectStore('mealPlanEntries', { keyPath: 'id' }).createIndex(
+        'by-date',
+        'date'
+      );
+      db.createObjectStore('mealPlanCandidates', { keyPath: 'id' });
+      db.createObjectStore('metadata', { keyPath: 'key' });
+      db.createObjectStore('syncOutbox', { keyPath: 'mutationId' }).createIndex(
+        'by-client-sequence',
+        'clientSequence',
+        { unique: true }
+      );
+      db.createObjectStore('syncTombstones', { keyPath: 'key' }).createIndex(
+        'by-entity',
+        ['entityType', 'entityId'],
+        { unique: true }
+      );
+      db.createObjectStore('syncMetadata', { keyPath: 'partitionKey' });
+    },
+  });
+  for (const [store, records] of Object.entries(versionElevenRecords)) {
+    for (const record of records) {
+      await database.put(store, record);
+    }
+  }
+  await database.put('metadata', {
+    key: 'starter-catalog-version',
+    value: '37',
+  });
+  await database.put('metadata', {
+    key: 'leftover-repair-version',
+    value: '1',
+  });
+  database.close();
+  await useGuestInventoryPartition();
+}
+
 const legacyLeftover = {
   id: 'leftover-legacy',
   name: 'Legacy chili',
@@ -225,8 +394,12 @@ describe('data access contract', () => {
     const snapshot = await loadInventory();
     const database = await openDB('wintermuted-inventory');
 
-    expect(snapshot.ingredients).toContainEqual(migratedIngredient);
-    expect(database.version).toBe(11);
+    expect(snapshot.ingredients).toContainEqual({
+      ...migratedIngredient,
+      category: 'preset:ingredientCategory.other',
+      location: 'preset:location.pantry',
+    });
+    expect(database.version).toBe(12);
     expect(
       snapshot.recipes.find((recipe) => recipe.id === 'recipe-existing')
         ?.inCollection
@@ -244,6 +417,112 @@ describe('data access contract', () => {
       expect.arrayContaining(['syncOutbox', 'syncMetadata', 'syncTombstones'])
     );
     database.close();
+  });
+
+  it('loads version 11 presets as keys and keeps what the user typed', async () => {
+    await reopenGuestFromVersionEleven();
+
+    const snapshot = await loadInventory();
+    const byId = <T extends { id: string }>(records: T[], id: string) =>
+      records.find((record) => record.id === id);
+
+    // Exact English names, and location names whatever their case, map to
+    // keys; the records keep their IDs and updatedAt.
+    expect(byId(snapshot.ingredients, 'ingredient-milk')).toEqual({
+      ...versionElevenRecords.ingredients[0],
+      category: 'preset:ingredientCategory.dairy',
+      location: 'preset:location.fridge',
+    });
+    expect(byId(snapshot.ingredients, 'ingredient-kimchi')).toMatchObject({
+      category: 'Ferments',
+      location: 'preset:location.fridge',
+    });
+    // Text the user typed keeps its spelling, even a preset's name in
+    // another case.
+    expect(byId(snapshot.ingredients, 'ingredient-port')).toMatchObject({
+      category: 'dairy',
+      location: 'Wine rack',
+    });
+    // Containers decides whether a tool holds leftovers, and the app always
+    // matched it in any case.
+    expect(byId(snapshot.tools, 'tool-jar')).toMatchObject({
+      category: 'preset:toolCategory.containers',
+      location: 'preset:location.cabinet',
+      capacity: 1,
+    });
+    expect(byId(snapshot.tools, 'tool-smoker')).toMatchObject({
+      category: 'Outdoor',
+      location: 'Garage shelf',
+    });
+    expect(snapshot.recipes.map(({ id, category }) => [id, category])).toEqual(
+      expect.arrayContaining([
+        ['recipe-version-eleven-0', 'preset:recipeCategory.sideDish'],
+        ['recipe-version-eleven-1', 'Dinner party'],
+      ])
+    );
+    expect(
+      [...snapshot.locations]
+        .sort((left, right) => (left.id < right.id ? -1 : 1))
+        .map(({ id, name, normalizedName, room, updatedAt }) => [
+          id,
+          name,
+          normalizedName,
+          room,
+          updatedAt,
+        ])
+    ).toEqual([
+      [
+        'location-cabinet',
+        'preset:location.cabinet',
+        'preset:location.cabinet',
+        'preset:room.kitchen',
+        '2026-08-26T00:00:00.000Z',
+      ],
+      [
+        'location-fridge',
+        'preset:location.fridge',
+        'preset:location.fridge',
+        'preset:room.kitchen',
+        '2026-08-26T00:00:00.000Z',
+      ],
+      [
+        'location-garage-shelf',
+        'Garage shelf',
+        'garage shelf',
+        'garage',
+        '2026-08-26T00:00:00.000Z',
+      ],
+      [
+        'location-wine-rack',
+        'Wine rack',
+        'wine rack',
+        'preset:room.basement',
+        '2026-08-26T00:00:00.000Z',
+      ],
+    ]);
+
+    // An English preset name typed later still means the preset.
+    await expect(
+      saveLocation({ name: 'FRIDGE', room: 'Kitchen' })
+    ).rejects.toMatchObject({ code: 'locationNameTaken' });
+    await addIngredient(
+      'Cream',
+      'Dairy',
+      'fridge',
+      null,
+      [],
+      'metric',
+      'mL',
+      1,
+      1,
+      null
+    );
+    expect(
+      (await loadInventory()).ingredients.find(({ name }) => name === 'Cream')
+    ).toMatchObject({
+      category: 'preset:ingredientCategory.dairy',
+      location: 'preset:location.fridge',
+    });
   });
 
   it('provides preview images for every starter item shown in discovery', async () => {
@@ -811,7 +1090,10 @@ describe('data access contract', () => {
     );
     await setSyncImportState('complete');
 
-    expect((await loadInventory()).locations).toEqual([location]);
+    // An older client sends presets as English names, stored as their keys.
+    expect((await loadInventory()).locations).toEqual([
+      { ...location, room: 'preset:room.garage' },
+    ]);
     expect(await readSyncOutbox()).toEqual([]);
     expect(await getSyncMetadata()).toMatchObject({
       pullCursor: 'cursor-5',

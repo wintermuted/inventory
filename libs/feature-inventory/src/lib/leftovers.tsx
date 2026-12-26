@@ -4,7 +4,9 @@ import {
   Leftover,
   LeftoverDraft,
   LeftoverStorage,
+  isContainerCategory,
   normalizeName,
+  storageLocation,
 } from '@inventory/domain';
 import { useFormatters } from '@inventory/i18n';
 import { PageHeader, PreviewImage, useErrorMessage } from '@inventory/ui';
@@ -20,11 +22,7 @@ import {
 import { FormEvent, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import {
-  DefrostTimeField,
-  formatDefrostTime,
-  requiresDefrost,
-} from './defrost-time';
+import { DefrostTimeField, formatDefrostTime } from './defrost-time';
 import { FilterPanel } from './filter-panel';
 import styles from './leftovers.module.css';
 import { unitLabel } from './quantity-fields';
@@ -111,11 +109,12 @@ export function LeftoversPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const containers = tools.filter(
-    (tool) =>
-      tool.owned && tool.category.trim().toLocaleLowerCase() === 'containers'
+    (tool) => tool.owned && isContainerCategory(tool.category)
   );
   const containerNames = new Map(tools.map((tool) => [tool.id, tool]));
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  // Search matches the text the reader sees: the storage area's and unit's
+  // labels and the dates as shown, in the active language.
   const filteredLeftovers = normalizedQuery
     ? leftovers.filter((leftover) => {
         const containerName = leftover.containerToolId
@@ -123,10 +122,14 @@ export function LeftoversPage({
           : '';
         return [
           leftover.name,
-          leftover.storage,
-          leftover.unit,
-          leftover.cookedOn,
-          leftover.eatBy,
+          t(`inventory.leftovers.${leftover.storage}`),
+          isLeftoverUnit(leftover.unit)
+            ? t(`inventory.leftovers.amounts.${leftover.unit}`, {
+                count: leftover.quantity,
+              })
+            : leftover.unit,
+          displayDate(leftover.cookedOn),
+          displayDate(leftover.eatBy),
           containerName,
         ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
       })
@@ -213,9 +216,8 @@ export function LeftoversPage({
           containerToolId: containerToolId || null,
           cookedOn,
           eatBy,
-          defrostTimeMinutes: requiresDefrost(storage)
-            ? Number(defrostTimeMinutes)
-            : null,
+          defrostTimeMinutes:
+            storage === 'freezer' ? Number(defrostTimeMinutes) : null,
         },
         editing?.id
       );
@@ -304,7 +306,9 @@ export function LeftoversPage({
               ? t('inventory.leftovers.inFridge')
               : t('inventory.leftovers.inFreezer');
           const managedLocation = locations.find(
-            (location) => location.normalizedName === normalizeName(storageArea)
+            (location) =>
+              location.normalizedName ===
+              normalizeName(storageLocation(storageArea))
           );
 
           return (
@@ -359,7 +363,7 @@ export function LeftoversPage({
                             eatBy: displayDate(leftover.eatBy),
                           })}
                         </p>
-                        {requiresDefrost(leftover.storage) ? (
+                        {leftover.storage === 'freezer' ? (
                           <p>
                             {t('inventory.defrost.summary', {
                               time: formatDefrostTime(
@@ -534,7 +538,7 @@ export function LeftoversPage({
               />
             </label>
           </div>
-          {requiresDefrost(storage) ? (
+          {storage === 'freezer' ? (
             <DefrostTimeField
               value={defrostTimeMinutes}
               onChange={setDefrostTimeMinutes}

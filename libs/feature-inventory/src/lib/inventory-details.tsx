@@ -10,7 +10,10 @@ import {
   MeasurementSystem,
   ToolUpdateDraft,
   ingredientIsInStock,
+  isContainerCategory,
   normalizeName,
+  presetValueForText,
+  storageLocation as locationOfStorage,
 } from '@inventory/domain';
 import {
   inlineArrowStep,
@@ -21,8 +24,12 @@ import {
   Breadcrumbs,
   DocumentTitle,
   PageHeader,
+  PresetText,
   PreviewImage,
+  presetText,
   useErrorMessage,
+  usePresetText,
+  userTextProps,
 } from '@inventory/ui';
 import type { TFunction } from 'i18next';
 import {
@@ -120,7 +127,10 @@ interface CategoryTabsProps {
   id: string;
   /** The accessible label of the tab list. */
   label: string;
-  /** The categories to show a tab for, with their item counts. */
+  /**
+   * The categories to show a tab for, as stored, with their item counts, in
+   * the order to show them.
+   */
   categories: Array<{ name: string; count: number }>;
   /** The name of the selected category, or `all`. */
   selected: string;
@@ -132,7 +142,8 @@ interface CategoryTabsProps {
 
 /**
  * Lets the user filter items by category with a row of tabs, including an
- * `All` tab, which the arrow, `Home` and `End` keys move between.
+ * `All` tab, which the arrow, `Home` and `End` keys move between. A preset
+ * category shows its catalog text, and any other its name as typed.
  */
 export function CategoryTabs({
   id,
@@ -197,13 +208,7 @@ export function CategoryTabs({
           onClick={() => onSelect(tab.name)}
           onKeyDown={(event) => moveFocus(event, index)}
         >
-          {tab.isUserData ? (
-            <span dir="auto" translate="no">
-              {tab.label}
-            </span>
-          ) : (
-            tab.label
-          )}{' '}
+          {tab.isUserData ? <PresetText value={tab.label} /> : tab.label}{' '}
           <span className="wm-badge">{tab.count}</span>
         </button>
       ))}
@@ -281,20 +286,14 @@ export function IngredientDetailPage({
   const contextBreadcrumb = resolvedIngredient.inKitchen
     ? {
         label: (
-          <span dir="auto" translate="no">
-            {location?.name ?? resolvedIngredient.location}
-          </span>
+          <PresetText value={location?.name ?? resolvedIngredient.location} />
         ),
         to: location
           ? `/locations/${encodeURIComponent(location.id)}`
           : undefined,
       }
     : {
-        label: (
-          <span dir="auto" translate="no">
-            {resolvedIngredient.category}
-          </span>
-        ),
+        label: <PresetText value={resolvedIngredient.category} />,
       };
   const quantityDescription =
     resolvedIngredient.quantity === null ||
@@ -501,19 +500,19 @@ export function IngredientDetailPage({
             </div>
             <div>
               <dt>{t('inventory.details.common.category')}</dt>
-              <dd dir="auto" translate="no">
-                {ingredient.category}
+              <dd>
+                <PresetText value={ingredient.category} />
               </dd>
             </div>
             <div>
               <dt>{t('inventory.details.common.location')}</dt>
-              <dd dir="auto" translate="no">
+              <dd>
                 {location ? (
                   <Link to={`/locations/${encodeURIComponent(location.id)}`}>
-                    {location.name}
+                    <PresetText value={location.name} />
                   </Link>
                 ) : (
-                  ingredient.location
+                  <PresetText value={ingredient.location} />
                 )}
               </dd>
             </div>
@@ -730,12 +729,15 @@ function EditableLeftoverDetail({
   );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const storageLocation = locationForName(leftover.storage, locations);
+  const storageLocation = locationForName(
+    locationOfStorage(leftover.storage),
+    locations
+  );
   const container = leftover.containerToolId
     ? tools.find((tool) => tool.id === leftover.containerToolId)
     : undefined;
   const containers = tools.filter(
-    (tool) => tool.owned && normalizeName(tool.category) === 'containers'
+    (tool) => tool.owned && isContainerCategory(tool.category)
   );
 
   function resetDraft() {
@@ -780,9 +782,8 @@ function EditableLeftoverDetail({
           containerToolId: containerToolId || null,
           cookedOn,
           eatBy,
-          defrostTimeMinutes: requiresDefrost(storage)
-            ? Number(defrostTimeMinutes)
-            : null,
+          defrostTimeMinutes:
+            storage === 'freezer' ? Number(defrostTimeMinutes) : null,
         },
         leftover.id
       );
@@ -805,11 +806,7 @@ function EditableLeftoverDetail({
           ...(storageLocation
             ? [
                 {
-                  label: (
-                    <span dir="auto" translate="no">
-                      {storageLocation.name}
-                    </span>
-                  ),
+                  label: <PresetText value={storageLocation.name} />,
                   to: `/locations/${encodeURIComponent(storageLocation.id)}`,
                 },
               ]
@@ -1045,7 +1042,7 @@ function EditableLeftoverDetail({
                     />
                   </dd>
                 </div>
-                {requiresDefrost(storage) ? (
+                {storage === 'freezer' ? (
                   <div>
                     <dt>{t('inventory.details.leftover.defrostTime')}</dt>
                     <dd>
@@ -1108,10 +1105,8 @@ function EditableLeftoverDetail({
                   {storageLocation ? (
                     <Link
                       to={`/locations/${encodeURIComponent(storageLocation.id)}`}
-                      dir="auto"
-                      translate="no"
                     >
-                      {storageLocation.name}
+                      <PresetText value={storageLocation.name} />
                     </Link>
                   ) : (
                     t(
@@ -1171,7 +1166,7 @@ function EditableLeftoverDetail({
                   </time>
                 </dd>
               </div>
-              {requiresDefrost(leftover.storage) ? (
+              {leftover.storage === 'freezer' ? (
                 <div>
                   <dt>{t('inventory.details.common.defrostTimeRequired')}</dt>
                   <dd>{formatDefrostTime(leftover.defrostTimeMinutes, t)}</dd>
@@ -1212,11 +1207,7 @@ function renderToolDetail(
           ...(location
             ? [
                 {
-                  label: (
-                    <span dir="auto" translate="no">
-                      {location.name}
-                    </span>
-                  ),
+                  label: <PresetText value={location.name} />,
                   to: `/locations/${encodeURIComponent(location.id)}`,
                 },
               ]
@@ -1245,9 +1236,11 @@ function renderToolDetail(
         documentSection={t('inventory.details.tool.breadcrumb')}
         description={
           <Trans
-            components={{ location: <span dir="auto" translate="no" /> }}
+            components={{
+              location: <span {...userTextProps(tool.location)} />,
+            }}
             i18nKey="inventory.details.tool.storedIn"
-            values={{ location: tool.location }}
+            values={{ location: presetText(t, tool.location) }}
           />
         }
         navigationPath="/tools"
@@ -1280,19 +1273,19 @@ function renderToolDetail(
             </div>
             <div>
               <dt>{t('inventory.details.common.category')}</dt>
-              <dd dir="auto" translate="no">
-                {tool.category}
+              <dd>
+                <PresetText value={tool.category} />
               </dd>
             </div>
             <div>
               <dt>{t('inventory.details.common.location')}</dt>
-              <dd dir="auto" translate="no">
+              <dd>
                 {location ? (
                   <Link to={`/locations/${encodeURIComponent(location.id)}`}>
-                    {location.name}
+                    <PresetText value={location.name} />
                   </Link>
                 ) : (
-                  tool.location
+                  <PresetText value={tool.location} />
                 )}
               </dd>
             </div>
@@ -1416,8 +1409,11 @@ export function IngredientEditPage({
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const navigate = useNavigate();
+  const presetText = usePresetText();
   const [name, setName] = useState(ingredient?.name ?? '');
-  const [category, setCategory] = useState(ingredient?.category ?? '');
+  const [category, setCategory] = useState(() =>
+    presetText(ingredient?.category ?? '')
+  );
   const [location, setLocation] = useState(ingredient?.location ?? '');
   const [imageUrl, setImageUrl] = useState(ingredient?.imageUrl ?? '');
   const [tags, setTags] = useState(ingredient?.tags.join(', ') ?? '');
@@ -1459,7 +1455,12 @@ export function IngredientEditPage({
     try {
       await onSave(ingredientId, {
         name,
-        category,
+        category: presetValueForText(
+          'ingredientCategory',
+          category,
+          presetText,
+          ingredient?.category
+        ),
         location,
         imageUrl: imageUrl || null,
         tags: tags.split(','),
@@ -1553,11 +1554,10 @@ export function IngredientEditPage({
               {locations.map((option) => (
                 <option
                   key={option.id}
-                  dir="auto"
-                  translate="no"
+                  {...userTextProps(option.name)}
                   value={option.name}
                 >
-                  {option.name}
+                  {presetText(option.name)}
                 </option>
               ))}
             </select>
@@ -1665,8 +1665,11 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const navigate = useNavigate();
+  const presetText = usePresetText();
   const [name, setName] = useState(tool?.name ?? '');
-  const [category, setCategory] = useState(tool?.category ?? '');
+  const [category, setCategory] = useState(() =>
+    presetText(tool?.category ?? '')
+  );
   const [location, setLocation] = useState(tool?.location ?? '');
   const [imageUrl, setImageUrl] = useState(tool?.imageUrl ?? '');
   const [measurementSystem, setMeasurementSystem] = useState<MeasurementSystem>(
@@ -1686,7 +1689,13 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
   }
   const toolId = tool.id;
   const toolLocation = locationForName(tool.location, locations);
-  const isContainer = normalizeName(category) === 'containers';
+  const storedCategory = presetValueForText(
+    'toolCategory',
+    category,
+    presetText,
+    tool.category
+  );
+  const isContainer = isContainerCategory(storedCategory);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1695,7 +1704,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
     try {
       await onSave(toolId, {
         name,
-        category,
+        category: storedCategory,
         location,
         imageUrl: imageUrl || null,
         capacityMeasurementSystem: isContainer ? measurementSystem : null,
@@ -1718,11 +1727,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           ...(toolLocation
             ? [
                 {
-                  label: (
-                    <span dir="auto" translate="no">
-                      {toolLocation.name}
-                    </span>
-                  ),
+                  label: <PresetText value={toolLocation.name} />,
                   to: `/locations/${encodeURIComponent(toolLocation.id)}`,
                 },
               ]
@@ -1784,11 +1789,10 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
               {locations.map((option) => (
                 <option
                   key={option.id}
-                  dir="auto"
-                  translate="no"
+                  {...userTextProps(option.name)}
                   value={option.name}
                 >
-                  {option.name}
+                  {presetText(option.name)}
                 </option>
               ))}
             </select>
@@ -1874,8 +1878,9 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const navigate = useNavigate();
-  const [name, setName] = useState(location?.name ?? '');
-  const [room, setRoom] = useState(location?.room ?? '');
+  const presetText = usePresetText();
+  const [name, setName] = useState(() => presetText(location?.name ?? ''));
+  const [room, setRoom] = useState(() => presetText(location?.room ?? ''));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -1889,7 +1894,18 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
     setSaving(true);
     setError('');
     try {
-      await onSave({ name, room }, locationId);
+      await onSave(
+        {
+          name: presetValueForText(
+            'location',
+            name,
+            presetText,
+            location?.name
+          ),
+          room: presetValueForText('room', room, presetText, location?.room),
+        },
+        locationId
+      );
       navigate(`/locations/${encodeURIComponent(locationId)}`);
     } catch (caught) {
       setError(errorMessage(caught, t('inventory.details.locationEdit.error')));
@@ -1907,11 +1923,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
             to: '/locations',
           },
           {
-            label: (
-              <span dir="auto" translate="no">
-                {location.name}
-              </span>
-            ),
+            label: <PresetText value={location.name} />,
             to: `/locations/${encodeURIComponent(location.id)}`,
           },
           { label: t('inventory.details.common.edit') },
@@ -1921,13 +1933,13 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
         eyebrow={t('inventory.details.locationEdit.eyebrow')}
         title={
           <Trans
-            components={{ name: <span dir="auto" translate="no" /> }}
+            components={{ name: <span {...userTextProps(location.name)} /> }}
             i18nKey="inventory.details.common.editTitle"
-            values={{ name: location.name }}
+            values={{ name: presetText(location.name) }}
           />
         }
         documentTitle={t('inventory.details.common.editDocumentTitle', {
-          name: location.name,
+          name: presetText(location.name),
         })}
         documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.locationEdit.description')}
@@ -2069,10 +2081,12 @@ function renderLocationDetail(
   const locationTools = tools.filter(
     (tool) => normalizeName(tool.location) === location.normalizedName
   );
+  const compareShown = (left: string, right: string) =>
+    formatters.compare(presetText(t, left), presetText(t, right));
   const ingredientCategories = [
     ...new Set(locationIngredients.map((ingredient) => ingredient.category)),
   ]
-    .sort(formatters.compare)
+    .sort(compareShown)
     .map((category) => ({
       name: category,
       count: locationIngredients.filter(
@@ -2082,7 +2096,7 @@ function renderLocationDetail(
   const toolCategories = [
     ...new Set(locationTools.map((tool) => tool.category)),
   ]
-    .sort(formatters.compare)
+    .sort(compareShown)
     .map((category) => ({
       name: category,
       count: locationTools.filter((tool) => tool.category === category).length,
@@ -2098,7 +2112,9 @@ function renderLocationDetail(
       ? locationTools
       : locationTools.filter((tool) => tool.category === toolCategory);
   const locationLeftovers = leftovers.filter(
-    (leftover) => normalizeName(leftover.storage) === location.normalizedName
+    (leftover) =>
+      normalizeName(locationOfStorage(leftover.storage)) ===
+      location.normalizedName
   );
   const containerNames = new Map(tools.map((tool) => [tool.id, tool.name]));
   const itemCount =
@@ -2115,26 +2131,14 @@ function renderLocationDetail(
             to: '/locations',
           },
           {
-            label: (
-              <span dir="auto" translate="no">
-                {location.name}
-              </span>
-            ),
+            label: <PresetText value={location.name} />,
           },
         ]}
       />
       <PageHeader
-        eyebrow={
-          <span dir="auto" translate="no">
-            {location.room}
-          </span>
-        }
-        title={
-          <span dir="auto" translate="no">
-            {location.name}
-          </span>
-        }
-        documentTitle={location.name}
+        eyebrow={<PresetText value={location.room} />}
+        title={<PresetText value={location.name} />}
+        documentTitle={presetText(t, location.name)}
         documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.location.itemsAssigned', {
           count: itemCount,
@@ -2219,8 +2223,8 @@ function renderLocationDetail(
                           {ingredient.name}
                         </strong>
                       </Link>
-                      <small dir="auto" translate="no">
-                        {ingredient.category}
+                      <small>
+                        <PresetText value={ingredient.category} />
                       </small>
                     </div>
                   </li>
@@ -2273,8 +2277,8 @@ function renderLocationDetail(
                           {tool.name}
                         </strong>
                       </Link>
-                      <small dir="auto" translate="no">
-                        {tool.category}
+                      <small>
+                        <PresetText value={tool.category} />
                       </small>
                     </div>
                   </li>

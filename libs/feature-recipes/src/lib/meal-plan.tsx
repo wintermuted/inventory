@@ -10,6 +10,7 @@ import {
   buildMealPlanShoppingList,
   evaluateRecipe,
   ingredientIsInStock,
+  isFreezerLocation,
   measurementUnits,
   recipeTotalTimeMinutes,
   normalizeName,
@@ -22,9 +23,12 @@ import {
 import {
   Breadcrumbs,
   PageHeader,
+  PresetText,
   PreviewImage,
   RecipePreviewImage,
   useErrorMessage,
+  usePresetText,
+  userTextProps,
 } from '@inventory/ui';
 import {
   AlertCircle,
@@ -240,16 +244,22 @@ const mealHourFormat: Intl.DateTimeFormatOptions = {
  * Returns a recipe's category and cooking times, such as "Dinner · 5 min prep · 10 min cook · 15 min total".
  *
  * @param t - The meal plan translation function.
+ * @param presetText - Returns the text the reader sees for a stored category,
+ *   from {@link usePresetText}.
  * @param recipe - The recipe to summarize.
  */
-function recipeSummary(t: MealPlanT, recipe: Recipe) {
+function recipeSummary(
+  t: MealPlanT,
+  presetText: (value: string) => string,
+  recipe: Recipe
+) {
   return (
     <Trans
-      components={{ category: <span dir="auto" translate="no" /> }}
+      components={{ category: <span {...userTextProps(recipe.category)} /> }}
       i18nKey="ideas.recipeSummary"
       t={t}
       values={{
-        category: recipe.category,
+        category: presetText(recipe.category),
         prep: recipe.prepTimeMinutes,
         cook: recipe.cookTimeMinutes,
         total: recipeTotalTimeMinutes(recipe),
@@ -555,7 +565,7 @@ function defrostTiming(
         (ingredient): ingredient is Ingredient =>
           ingredient !== undefined &&
           ingredientIsInStock(ingredient) &&
-          normalizeName(ingredient.location) === 'freezer'
+          isFreezerLocation(ingredient.location)
       ) ?? [];
   const knownDefrostTimes = frozenIngredients
     .map((ingredient) => ingredient.defrostTimeMinutes)
@@ -806,8 +816,8 @@ function MealIdeaPreviewDialog({
             <dl className={styles.mealIdeaPreviewDetails}>
               <div>
                 <dt>{t('preview.category')}</dt>
-                <dd dir="auto" translate="no">
-                  {preview.item.category}
+                <dd>
+                  <PresetText value={preview.item.category} />
                 </dd>
               </div>
               <div>
@@ -1471,8 +1481,8 @@ export function ShoppingListPage({
                   >
                     {ingredient.name}
                   </Link>
-                  <span dir="auto" translate="no">
-                    {ingredient.category}
+                  <span>
+                    <PresetText value={ingredient.category} />
                   </span>
                 </div>
                 <button
@@ -1655,6 +1665,7 @@ export function MealPlanPage({
   onScheduleCandidate,
 }: MealPlanPageProps) {
   const t = useMealPlanTranslation();
+  const presetText = usePresetText();
   const errorMessage = useErrorMessage();
   const formatters = useFormatters();
   const { compare } = formatters;
@@ -2115,12 +2126,12 @@ export function MealPlanPage({
             [
               recipe.title,
               recipe.description,
-              recipe.category,
+              presetText(recipe.category),
               ...recipe.tags,
             ].join(' ')
           ).includes(normalizedChooserQuery)
       ),
-    [recipes, normalizedChooserQuery]
+    [presetText, recipes, normalizedChooserQuery]
   );
   const filteredReadyRecipes = useMemo(
     () => filteredRecipes.filter((recipe) => readyRecipeIds.has(recipe.id)),
@@ -2138,13 +2149,13 @@ export function MealPlanPage({
           normalizeName(
             [
               ingredient.name,
-              ingredient.category,
-              ingredient.location,
+              presetText(ingredient.category),
+              presetText(ingredient.location),
               ...ingredient.tags,
             ].join(' ')
           ).includes(normalizedChooserQuery)
       ),
-    [ingredients, normalizedChooserQuery]
+    [ingredients, normalizedChooserQuery, presetText]
   );
   const mealIdeaSections = useMemo(() => {
     return [
@@ -2208,7 +2219,7 @@ export function MealPlanPage({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: recipeSummary(t, recipe),
+            description: recipeSummary(t, presetText, recipe),
             recipe,
           })),
       },
@@ -2222,7 +2233,7 @@ export function MealPlanPage({
             id: recipe.id,
             itemType: 'recipe' as const,
             title: recipe.title,
-            description: recipeSummary(t, recipe),
+            description: recipeSummary(t, presetText, recipe),
             recipe,
           })),
       },
@@ -2230,6 +2241,7 @@ export function MealPlanPage({
   }, [
     availableLeftovers,
     plannedLeftovers,
+    presetText,
     recipes,
     readyRecipeIds,
     remainingLeftoverQuantities,
@@ -4100,7 +4112,7 @@ export function MealPlanPage({
                         <h3 dir="auto" translate="no">
                           {recipe.title}
                         </h3>
-                        <p>{recipeSummary(t, recipe)}</p>
+                        <p>{recipeSummary(t, presetText, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
                           ingredientsById={ingredientsById}
@@ -4152,7 +4164,7 @@ export function MealPlanPage({
                         <h3 dir="auto" translate="no">
                           {recipe.title}
                         </h3>
-                        <p>{recipeSummary(t, recipe)}</p>
+                        <p>{recipeSummary(t, presetText, recipe)}</p>
                         <FoodTimingGuidance
                           date={addTarget.date}
                           ingredientsById={ingredientsById}
@@ -4205,8 +4217,9 @@ export function MealPlanPage({
                           <h3 dir="auto" translate="no">
                             {ingredient.name}
                           </h3>
-                          <p dir="auto" translate="no">
-                            {ingredient.category} · {ingredient.location}
+                          <p>
+                            <PresetText value={ingredient.category} /> ·{' '}
+                            <PresetText value={ingredient.location} />
                           </p>
                         </div>
                         <button
