@@ -4,9 +4,18 @@ import {
   KitchenLocation,
   KitchenLocationDraft,
   normalizeName,
+  presetValue,
+  presetValueForText,
+  presetValues,
 } from '@inventory/domain';
 import { useFormatters } from '@inventory/i18n';
-import { PageHeader, useErrorMessage } from '@inventory/ui';
+import {
+  PageHeader,
+  PresetText,
+  useErrorMessage,
+  usePresetText,
+  userTextProps,
+} from '@inventory/ui';
 import {
   LayoutGrid,
   List,
@@ -43,14 +52,12 @@ interface LocationsPageProps {
   onDelete: (id: string) => Promise<void>;
 }
 
-const presetRooms = [
-  'Kitchen',
-  'Dining room',
-  'Garage',
-  'Basement',
-  'Utility room',
-  'Other',
-];
+// The rooms offered in the editor. Unclassified is only given to locations
+// created from a name an item refers to.
+const presetRooms = presetValues('room').filter(
+  (room) => room !== presetValue('room', 'unclassified')
+);
+const defaultRoom = presetValue('room', 'kitchen');
 const customRoomValue = '__custom-room__';
 
 /**
@@ -67,10 +74,11 @@ export function LocationsPage({
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
+  const presetText = usePresetText();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<KitchenLocation>();
   const [name, setName] = useState('');
-  const [room, setRoom] = useState('Kitchen');
+  const [room, setRoom] = useState(defaultRoom);
   const [customRoom, setCustomRoom] = useState('');
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -96,22 +104,24 @@ export function LocationsPage({
           )
           .map((tool) => tool.name),
       ];
-      return [location.name, location.room, ...itemNames].some((value) =>
-        normalizeName(value).includes(query)
-      );
+      return [
+        presetText(location.name),
+        presetText(location.room),
+        ...itemNames,
+      ].some((value) => normalizeName(value).includes(query));
     });
-  }, [ingredients, locations, searchQuery, tools]);
+  }, [ingredients, locations, presetText, searchQuery, tools]);
   const roomGroups = useMemo(
     () =>
       [...new Set(filteredLocations.map((location) => location.room))]
-        .sort(compare)
+        .sort((left, right) => compare(presetText(left), presetText(right)))
         .map((roomName) => ({
           room: roomName,
           locations: filteredLocations.filter(
             (location) => location.room === roomName
           ),
         })),
-    [compare, filteredLocations]
+    [compare, filteredLocations, presetText]
   );
 
   function openEditor(location?: KitchenLocation) {
@@ -119,9 +129,9 @@ export function LocationsPage({
       ? presetRooms.includes(location.room)
       : true;
     setEditing(location);
-    setName(location?.name ?? '');
-    setRoom(usesPresetRoom ? (location?.room ?? 'Kitchen') : customRoomValue);
-    setCustomRoom(usesPresetRoom ? '' : (location?.room ?? ''));
+    setName(location ? presetText(location.name) : '');
+    setRoom(usesPresetRoom ? (location?.room ?? defaultRoom) : customRoomValue);
+    setCustomRoom(usesPresetRoom ? '' : presetText(location?.room ?? ''));
     setError('');
     dialog.current?.showModal();
   }
@@ -133,8 +143,16 @@ export function LocationsPage({
     try {
       await onSave(
         {
-          name,
-          room: room === customRoomValue ? customRoom : room,
+          name: presetValueForText('location', name, presetText, editing?.name),
+          room:
+            room === customRoomValue
+              ? presetValueForText(
+                  'room',
+                  customRoom,
+                  presetText,
+                  editing?.room
+                )
+              : room,
         },
         editing?.id
       );
@@ -149,7 +167,9 @@ export function LocationsPage({
   async function remove(location: KitchenLocation) {
     if (
       !window.confirm(
-        t('inventory.locations.confirmDelete', { name: location.name })
+        t('inventory.locations.confirmDelete', {
+          name: presetText(location.name),
+        })
       )
     ) {
       return;
@@ -246,11 +266,10 @@ export function LocationsPage({
             >
               <div className={styles.groupHeading}>
                 <h2
-                  dir="auto"
-                  translate="no"
+                  {...userTextProps(group.room)}
                   id={`room-${normalizeName(group.room).replace(/\s+/g, '-')}`}
                 >
-                  {group.room}
+                  {presetText(group.room)}
                 </h2>
                 <span className="wm-badge">{group.locations.length}</span>
               </div>
@@ -279,11 +298,9 @@ export function LocationsPage({
                           <h3>
                             <Link
                               className={styles.locationLink}
-                              dir="auto"
-                              translate="no"
                               to={`/locations/${encodeURIComponent(location.id)}`}
                             >
-                              {location.name}
+                              <PresetText value={location.name} />
                             </Link>
                           </h3>
                           <p>
@@ -297,7 +314,7 @@ export function LocationsPage({
                         <div className={styles.actions}>
                           <button
                             aria-label={t('inventory.locations.edit', {
-                              name: location.name,
+                              name: presetText(location.name),
                             })}
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
@@ -307,7 +324,7 @@ export function LocationsPage({
                           </button>
                           <button
                             aria-label={t('inventory.locations.delete', {
-                              name: location.name,
+                              name: presetText(location.name),
                             })}
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
@@ -428,13 +445,8 @@ export function LocationsPage({
               onChange={(event) => setRoom(event.currentTarget.value)}
             >
               {presetRooms.map((presetRoom) => (
-                <option
-                  key={presetRoom}
-                  dir="auto"
-                  translate="no"
-                  value={presetRoom}
-                >
-                  {presetRoom}
+                <option key={presetRoom} value={presetRoom}>
+                  {presetText(presetRoom)}
                 </option>
               ))}
               <option value={customRoomValue}>

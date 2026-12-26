@@ -30,9 +30,16 @@ export interface Ingredient {
   name: string;
   /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
-  /** The category the ingredient is grouped under, such as `Produce`. */
+  /**
+   * The category the ingredient is grouped under: a preset value, such as
+   * `preset:ingredientCategory.produce`, or text the user typed. See
+   * {@link presetValue}.
+   */
   category: string;
-  /** The name of the {@link KitchenLocation} it is stored in, not its ID. */
+  /**
+   * The name of the {@link KitchenLocation} it is stored in, not its ID: a
+   * preset value, such as `preset:location.fridge`, or text the user typed.
+   */
   location: string;
   /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
@@ -89,9 +96,16 @@ export interface CookingTool {
   name: string;
   /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
-  /** The category the tool is grouped under. */
+  /**
+   * The category the tool is grouped under: a preset value, such as
+   * `preset:toolCategory.containers`, or text the user typed. See
+   * {@link presetValue}.
+   */
   category: string;
-  /** The name of the {@link KitchenLocation} it is stored in, not its ID. */
+  /**
+   * The name of the {@link KitchenLocation} it is stored in, not its ID: a
+   * preset value, such as `preset:location.drawer`, or text the user typed.
+   */
   location: string;
   /** The URL of the preview image, or `null` for none. */
   imageUrl: string | null;
@@ -164,7 +178,10 @@ export interface Recipe {
   id: RecipeId;
   /** The display title. */
   title: string;
-  /** The category the recipe is grouped under. */
+  /**
+   * The category the recipe is grouped under: a preset value, such as
+   * `preset:recipeCategory.dinner`, or text the user typed.
+   */
   category: string;
   /** A short description of the dish. */
   description: string;
@@ -441,11 +458,17 @@ export interface MealPlanShoppingNeed {
 export interface KitchenLocation {
   /** The location's stable ID. */
   id: LocationId;
-  /** The display name, which ingredients and tools refer to. */
+  /**
+   * The name, which ingredients and tools refer to: a preset value, such as
+   * `preset:location.fridge`, or text the user typed. See {@link presetValue}.
+   */
   name: string;
   /** The name normalized with {@link normalizeName}, for finding duplicates. */
   normalizedName: string;
-  /** The room the location is in, such as `Kitchen`. */
+  /**
+   * The room the location is in: a preset value, such as
+   * `preset:room.kitchen`, or text the user typed.
+   */
   room: string;
   /**
    * Where the record came from.
@@ -462,9 +485,9 @@ export interface KitchenLocation {
 
 /** The editable fields of a {@link KitchenLocation}, as saved from a form. */
 export interface KitchenLocationDraft {
-  /** The display name. */
+  /** The name: a preset value or text the user typed. */
   name: string;
-  /** The room the location is in. */
+  /** The room the location is in: a preset value or text the user typed. */
   room: string;
 }
 
@@ -516,7 +539,10 @@ export interface InventorySnapshot {
 export interface RecipeDraft {
   /** The display title. */
   title: string;
-  /** The category the recipe is grouped under. */
+  /**
+   * The category the recipe is grouped under: a preset value, such as
+   * `preset:recipeCategory.dinner`, or text the user typed.
+   */
   category: string;
   /** A short description of the dish. */
   description: string;
@@ -831,6 +857,243 @@ export function buildMealPlanShoppingList(
  */
 export function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * The presets the app offers for each field, by stable ID, in the order it
+ * offers them. A record stores a preset as the key {@link presetValue}
+ * returns, and the UI shows catalog text for it; any other value is text the
+ * user typed, shown as typed.
+ */
+export const presetIds = {
+  ingredientCategory: [
+    'baking',
+    'dairy',
+    'pantry',
+    'produce',
+    'spices',
+    'other',
+  ],
+  toolCategory: [
+    'appliances',
+    'containers',
+    'cookware',
+    'preparation',
+    'utensils',
+    'other',
+  ],
+  recipeCategory: [
+    'breakfast',
+    'lunch',
+    'dinner',
+    'snack',
+    'dessert',
+    'sideDish',
+    'beverage',
+    'other',
+  ],
+  room: [
+    'kitchen',
+    'diningRoom',
+    'garage',
+    'basement',
+    'utilityRoom',
+    'other',
+    'unclassified',
+  ],
+  location: [
+    'cabinet',
+    'counter',
+    'drawer',
+    'freezer',
+    'fridge',
+    'pantry',
+    'unassigned',
+  ],
+} as const;
+
+/**
+ * A field whose value can be a preset: an ingredient's, tool's or recipe's
+ * category, a location's room, or a location's name, which ingredients and
+ * tools refer to.
+ */
+export type PresetField = keyof typeof presetIds;
+
+/** The ID of one of a field's presets, such as `fridge` for `location`. */
+export type PresetId<Field extends PresetField> =
+  (typeof presetIds)[Field][number];
+
+/**
+ * The English names presets were stored as before records stored keys.
+ * Records saved by older versions, and changes from older clients, still hold
+ * them.
+ */
+const legacyPresetNames: {
+  [Field in PresetField]: Record<PresetId<Field>, string>;
+} = {
+  ingredientCategory: {
+    baking: 'Baking',
+    dairy: 'Dairy',
+    pantry: 'Pantry',
+    produce: 'Produce',
+    spices: 'Spices',
+    other: 'Other',
+  },
+  toolCategory: {
+    appliances: 'Appliances',
+    containers: 'Containers',
+    cookware: 'Cookware',
+    preparation: 'Preparation',
+    utensils: 'Utensils',
+    other: 'Other',
+  },
+  recipeCategory: {
+    breakfast: 'Breakfast',
+    lunch: 'Lunch',
+    dinner: 'Dinner',
+    snack: 'Snack',
+    dessert: 'Dessert',
+    sideDish: 'Side dish',
+    beverage: 'Beverage',
+    other: 'Other',
+  },
+  room: {
+    kitchen: 'Kitchen',
+    diningRoom: 'Dining room',
+    garage: 'Garage',
+    basement: 'Basement',
+    utilityRoom: 'Utility room',
+    other: 'Other',
+    unclassified: 'Unclassified',
+  },
+  location: {
+    cabinet: 'Cabinet',
+    counter: 'Counter',
+    drawer: 'Drawer',
+    freezer: 'Freezer',
+    fridge: 'Fridge',
+    pantry: 'Pantry',
+    unassigned: 'Unassigned',
+  },
+};
+
+/** The text every stored preset value starts with. */
+export const PRESET_VALUE_PREFIX = 'preset:';
+
+/**
+ * Returns the value a record stores for a preset: `preset:`, the field, a dot
+ * and the ID, such as `preset:location.fridge`. User text never starts with
+ * `preset:` unless the user typed it.
+ */
+export function presetValue<Field extends PresetField>(
+  field: Field,
+  id: PresetId<Field>
+): string {
+  return `${PRESET_VALUE_PREFIX}${field}.${id}`;
+}
+
+/** Returns the stored values of a field's presets, in the order offered. */
+export function presetValues(field: PresetField): string[] {
+  return presetIds[field].map((id) => `${PRESET_VALUE_PREFIX}${field}.${id}`);
+}
+
+/** Returns whether a stored value is one of a field's presets. */
+export function isPresetValue(field: PresetField, value: string): boolean {
+  return presetValues(field).includes(value);
+}
+
+/**
+ * Returns the value to store for a value that may be a preset's English name,
+ * as records saved before presets were keys hold them.
+ *
+ * Categories and rooms match their English name exactly, as the app compared
+ * them. Location names, and the tool category `Containers`, match after
+ * {@link normalizeName}, because the app already treated those names as the
+ * same whatever their case and spacing. Anything else, including a preset
+ * key, is returned unchanged, so text the user typed keeps its spelling.
+ *
+ * @example
+ * canonicalPresetValue('location', 'fridge'); // 'preset:location.fridge'
+ * canonicalPresetValue('room', 'garage'); // 'garage'
+ */
+export function canonicalPresetValue(
+  field: PresetField,
+  value: string
+): string {
+  const names: Record<string, string> = legacyPresetNames[field];
+  const normalized = normalizeName(value);
+  for (const id of presetIds[field]) {
+    const name = names[id];
+    const matches =
+      field === 'location' || (field === 'toolCategory' && id === 'containers')
+        ? normalizeName(name) === normalized
+        : name === value;
+    if (matches) {
+      return `${PRESET_VALUE_PREFIX}${field}.${id}`;
+    }
+  }
+  return value;
+}
+
+/**
+ * Returns the value to store for text the user typed into a field: the preset
+ * whose label or English name it matches after {@link normalizeName}, or the
+ * text unchanged. Typing a preset's name chooses the preset rather than
+ * making a copy of it.
+ *
+ * @param field - The field the text was typed into.
+ * @param text - The text as typed.
+ * @param labelFor - Returns the label the reader sees for a stored preset
+ *   value, in the active language.
+ * @param original - The stored value the field started with, when editing.
+ *   While the text is still what the field showed for it, it is kept as it
+ *   is, so editing something else doesn't change its spelling.
+ */
+export function presetValueForText(
+  field: PresetField,
+  text: string,
+  labelFor: (value: string) => string,
+  original?: string
+): string {
+  if (original !== undefined && text === labelFor(original)) {
+    return original;
+  }
+  const names: Record<string, string> = legacyPresetNames[field];
+  const normalized = normalizeName(text);
+  for (const id of presetIds[field]) {
+    const value = `${PRESET_VALUE_PREFIX}${field}.${id}`;
+    if (
+      normalizeName(names[id]) === normalized ||
+      normalizeName(labelFor(value)) === normalized
+    ) {
+      return value;
+    }
+  }
+  return text;
+}
+
+/**
+ * Returns whether a tool category is the `Containers` preset, whose tools have
+ * a capacity and can hold leftovers.
+ */
+export function isContainerCategory(category: string): boolean {
+  return category === presetValue('toolCategory', 'containers');
+}
+
+/**
+ * Returns whether a location is the `Freezer` preset, whose items need a
+ * defrost time.
+ */
+export function isFreezerLocation(location: string): boolean {
+  return location === presetValue('location', 'freezer');
+}
+
+/**
+ * Returns the location that a leftover storage area is: the `Fridge` or
+ * `Freezer` preset.
+ */
+export function storageLocation(storage: LeftoverStorage): string {
+  return presetValue('location', storage);
 }
 
 /**
