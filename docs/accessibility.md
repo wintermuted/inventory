@@ -1,24 +1,179 @@
 ---
-title: 'Accessibility'
-description: 'What Inventory checks for accessibility, how to run the checks, and what they miss.'
+title: 'Accessibility statement'
+description: 'How accessible Inventory is, what it checks, what does not work yet and how to report a barrier.'
 ---
 
-# Accessibility
+# Accessibility statement for Inventory
 
-Inventory follows the wintermuted accessibility standard: WCAG 2.2 Level AA,
-described in `accessibility/STANDARD.md` in
-[wintermuted/corpo](https://github.com/wintermuted/corpo). The agent rules that
-go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
+[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Fwintermuted.github.io%2Finventory%2Fbadges%2Faccessibility.json)](https://wintermuted.github.io/inventory/badges/accessibility.json)
+[![Manual accessibility check: not yet](https://img.shields.io/badge/manual_check-not_yet-6e7781)](#manual-checks)
 
-## What's checked
+Inventory should be usable by everyone, including people who use a keyboard, a
+screen reader, zoom or reduced motion. This statement says what we check, what
+we know doesn't work yet and how to tell us about a barrier.
 
-Three automated checks run in CI. Each one fails the build on any finding.
+Last updated: December 25, 2026.
 
-| Check             | What it covers                                                                                                                                                                                                                                                                                                                                                                                 | Where                                                                                                                                                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static lint       | 27 `jsx-a11y` rules at `error` in every linted project, such as missing labels, alt text, invalid ARIA and click handlers without keyboard support.                                                                                                                                                                                                                                            | [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                                                      |
-| Storybook stories | The Storybook a11y addon runs axe after every story renders. `parameters.a11y.test` is `error`, and a Playwright test opens every story and fails if the addon reports a violation or the story fails to render. A second test switches each story through all 10 themes on desktop and checks every one. The pseudo-locale test fails on the addon's violations in `en-XA` and `en-Arab` too. | [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx), [`tests/accessibility.spec.ts`](../apps/inventory-storybook/tests/accessibility.spec.ts), [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts) |
-| Page scans        | `@axe-core/playwright` scans every route with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page is scanned in all 10 themes (light and dark, each with the Neutral, Herb, Citrus, Tomato and Oat flavors) and at 320 CSS pixels wide, where it also fails if the page scrolls sideways (WCAG 1.4.10). The open mobile menu, and the interactive states below, are scanned in all 10 themes.  | [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)                                                                                                                                                                          |
+## Target
+
+Inventory aims to meet the
+[Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
+at Level AA, following the wintermuted accessibility standard. That means every
+Level A and Level AA success criterion, on every page and in every state you
+can reach, in every theme: light and dark, each with the Neutral, Herb, Citrus,
+Tomato and Oat flavors.
+
+## Conformance status
+
+Inventory hasn't been evaluated against every WCAG 2.2 Level A and AA success
+criterion, so we don't claim that it conforms. Its checks are below. Passing
+them doesn't mean it conforms.
+
+## Automated checks
+
+Every pull request runs these checks, and any violation fails it. The badge at
+the top shows the result on the default branch, and
+[the latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
+list each check. The repository is private, so that link opens only for people
+with access to it.
+
+| Check       | What it covers                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint | The standard's 27 jsx-a11y rules, on every `.tsx` file.                                                                                                                                                                                                                                                                                                                                                                   |
+| Components  | Every Storybook story, checked with axe's default rules, which include the WCAG 2.2 Level A and AA rules, in all 10 themes on desktop and in the `en-XA` and `en-Arab` pseudo-locales.                                                                                                                                                                                                                                    |
+| Pages       | All 31 routes, none of which needs sign-in, checked with axe against the WCAG 2.0, 2.1 and 2.2 Level A and AA rules in all 10 themes, and at 320 CSS pixels wide, where a page also fails if it scrolls sideways. The open mobile menu, every dialog and popover, the search suggestions, validation errors and saved edits are checked in all 10 themes, and this statement in all 10 themes at 1280 and 320 CSS pixels. |
+
+The page scans also check what axe can't measure:
+
+- the contrast of form field borders (WCAG 1.4.11) and of text on the "No
+  preview image" gradient (WCAG 1.4.3), in every theme;
+- the focus indicator of five controls (WCAG 2.4.7 and 1.4.11), and the text
+  on three hovered controls (WCAG 1.4.3);
+- that the checked quantity type and "enter remaining as" options stand out by
+  3:1 (WCAG 1.4.11), and the selected theme flavor by more than its color (WCAG
+  1.4.1);
+- that the sticky header, the fixed footer and the dialogs' Cancel and Add bars
+  never cover a focused element (WCAG 2.4.11), at several window sizes;
+- that every page names itself in the browser tab (WCAG 2.4.2);
+- that pages, the top bar, the meal plan and the dialogs reflow without
+  scrolling sideways at 320 CSS pixels wide and in short windows (WCAG 1.4.10);
+- the keyboard paths through the tabs, the search suggestions and the dialogs.
+
+Automated checks find only some barriers. They don't check:
+
+- keyboard-only use beyond the paths above: focus order, no keyboard traps, and
+  that every action works without a pointer;
+- what a screen reader announces: that names, roles, states and live
+  announcements make sense in context;
+- 200% zoom, text spacing and reduced motion, and reflow at sizes other than
+  those above;
+- whether link and button text, headings, error messages and instructions make
+  sense, only that they exist;
+- the contrast of other hover states, of pressed and disabled states, and of
+  focus on controls other than the five checked;
+- messages the browser shows itself, such as for a missing required field or a
+  number below its minimum: the scans reach only the errors the app renders;
+- the interactive states at 320 CSS pixels wide: they're scanned at desktop
+  width only, and the Storybook theme check runs at desktop size only;
+- axe's best-practice rules, such as `region` and `heading-order`: the page
+  scans run only the WCAG rules, and the Storybook checks turn `region` off,
+  because stories render outside the app's landmarks;
+- props passed through wrapper components, which the static lint can't see
+  unless the wrappers are mapped in `settings.jsx-a11y`.
+
+## Manual checks
+
+Not done yet.
+
+## Known limitations
+
+The issue links open only for people with access to the repository.
+
+- **The shopping list's quantity type.** In the shopping list's "How much …?"
+  dialog, the checked quantity type, Count, Metric or Imperial, is marked only
+  by a faint fill and border, so people with low vision or color blindness may
+  not see which one is selected. In forced colors nothing marks it. Screen
+  readers do announce the checked option. It fails WCAG 1.4.11 Non-text
+  Contrast. [#210](https://github.com/wintermuted/inventory/issues/210)
+
+## Tested with
+
+- **Browsers:** Chromium in the automated checks. There are no manual checks
+  yet.
+- **Themes and modes:** light and dark, each with the Neutral, Herb, Citrus,
+  Tomato and Oat flavors, and forced colors for the checked quantity type and
+  "enter remaining as" options.
+- **Viewports:** 1280 by 720 CSS pixels and 320 CSS pixels wide; 375 by 667,
+  800 by 600, 640 by 450, 915 by 412 and 320 by 256 for the checks that keep
+  focus clear of the header, the footer and the dialogs' buttons; and a Pixel 5
+  phone for reflow, touch targets and the menu.
+- **Assistive technology:** none yet. The manual checks will use NVDA with
+  Firefox and VoiceOver with Safari.
+
+Inventory relies on HTML, CSS, JavaScript, WAI-ARIA and SVG to work with your
+browser and assistive technology.
+
+## Report a barrier
+
+If something in Inventory stops you from using it, please tell us:
+
+- [Open an issue](https://github.com/wintermuted/inventory/issues/new?labels=a11y&title=Accessibility%20barrier%3A%20),
+  if you have access to the repository. Say what you were trying to do, on
+  which page, and which browser and assistive technology you use.
+- If you don't, contact the owner through
+  [their GitHub profile](https://github.com/wintermuted).
+
+We'll add it to Known limitations and track the fix there.
+
+## For contributors
+
+The links in this section go to the repository, so they open only for people
+with access to it. Inventory follows the wintermuted accessibility standard,
+`accessibility/STANDARD.md` in
+[wintermuted/corpo](https://github.com/wintermuted/corpo), and the agent rules
+that go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
+
+### Where the checks are
+
+- **Static lint:** [`.oxlintrc.a11y.json`](../.oxlintrc.a11y.json), extended by
+  [`.oxlintrc.json`](../.oxlintrc.json). It turns 27 `jsx-a11y` rules on at
+  `error` in every linted project, such as missing labels, alt text, invalid
+  ARIA and click handlers without keyboard support.
+- **Components:** the Storybook a11y addon runs axe after every story renders,
+  with `parameters.a11y.test` set to `error` in
+  [`preview.tsx`](../apps/inventory-storybook/.storybook/preview.tsx).
+  [`tests/accessibility.spec.ts`](../apps/inventory-storybook/tests/accessibility.spec.ts)
+  opens every story and fails if the addon reports a violation or the story
+  fails to render, and then switches each story through all 10 themes on
+  desktop.
+  [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts)
+  fails on the addon's violations in `en-XA` and `en-Arab` too.
+- **Pages:** [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
+  scans every route in [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts)
+  with `@axe-core/playwright`, and the states and statement described below.
+- **This statement:** the app's build renders this file into
+  [`accessibility/index.html`](../apps/inventory-web/accessibility/index.html)
+  with
+  [`accessibility-statement.ts`](../apps/inventory-web/src/build/accessibility-statement.ts),
+  so it's published at <https://wintermuted.github.io/inventory/accessibility/>
+  for people without access to the repository, and the app's footer links to
+  it. Update it, and its `Last updated` date, in the pull request that changes
+  what the checks cover or fixes or finds a barrier.
+- **The checks badge:** CI's `e2e` job writes it from the page scans in
+  Playwright's JSON report with
+  [`scripts/a11y-badge.mjs`](../scripts/a11y-badge.mjs), a copy of the
+  standard's badge script that stays unchanged, and fails when it says failing.
+  [Deploy Pages](../.github/workflows/deploy-pages.yml) publishes it with main's
+  site, from the CI run that built and scanned that site, at
+  <https://wintermuted.github.io/inventory/badges/accessibility.json>.
+
+### What the checks cover
+
+The page scans run axe with the WCAG 2.0, 2.1 and 2.2 A and AA rules. Each page
+is scanned in all 10 themes and at 320 CSS pixels wide, where it also fails if
+the page scrolls sideways (WCAG 1.4.10). The open mobile menu and the
+interactive states below are scanned in all 10 themes, and this statement's page
+in all 10 themes at 1280 and 320 CSS pixels.
 
 The interactive states are every dialog and popover once it's open, the
 global search typeahead opened with the keyboard and a suggestion highlighted
@@ -236,7 +391,7 @@ CI runs the lint and Storybook checks through `nx affected -t lint test` in the
 `validate` job, and the page scans through `nx e2e @inventory/inventory-web-e2e`
 in the `e2e` job ([`ci.yml`](../.github/workflows/ci.yml)).
 
-## Run the checks locally
+### Run the checks locally
 
 From the repository root:
 
@@ -261,35 +416,3 @@ one page.
 A failing page scan lists each axe rule with its impact, the element's selector
 and the reason, for each theme. In Storybook, the Accessibility panel shows the
 same axe results for the story and theme you're looking at.
-
-## What isn't covered
-
-Automated checks find only part of what WCAG 2.2 AA asks for. These still need
-a person:
-
-- Keyboard-only use: focus order, visible focus, no keyboard traps, and that
-  every action works without a pointer.
-- Screen readers: that names, roles, states and live announcements make sense
-  in context.
-- 200% zoom and text spacing, and reflow beyond the 320 px scan.
-- Reduced motion, and animations or timeouts.
-- Content: link and button text, headings, error messages and instructions that
-  make sense.
-- Contrast of states the scans don't reach, such as hover, pressed, disabled
-  and error states, and focus on controls other than the five checked.
-
-## Known gaps
-
-- Validation the browser handles itself, such as a missing required field or
-  a number below its `min`, shows a native message the scans can't see. The
-  scans reach only the errors the app renders.
-- The interactive states are scanned at desktop width only, not at 320 CSS
-  pixels.
-- The page scans run only the WCAG rules, not axe's best-practice rules such as
-  `region` and `heading-order`.
-- The Storybook theme check runs at desktop size only, and both Storybook
-  checks use the addon's defaults, which turn off the `region` rule because
-  stories render outside the app's landmarks.
-- The static lint checks only JSX. It can't see props passed through wrapper
-  components unless the wrappers are mapped in `settings.jsx-a11y`.
-- No manual audit of the checks above has been done yet.

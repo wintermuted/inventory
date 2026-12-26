@@ -41,6 +41,8 @@ export default defineConfig({
           },
         ],
         ['blob', { outputDir: './test-output/playwright/blob-report' }],
+        // CI writes the WCAG checks badge from the page scans in this report.
+        ['json', { outputFile: './test-output/playwright/report.json' }],
       ]
     : [
         [

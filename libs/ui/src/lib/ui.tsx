@@ -755,6 +755,12 @@ export function AppShell({
           <div className={styles.footerSummary}>
             <p>{t('ui.shell.footerSummary')}</p>
             <Link to="/download">{t('ui.shell.installApp')}</Link>
+            {/* The accessibility statement is a page of its own, outside the
+                app's routes, written only in English. The relative URL
+                resolves against the <base> in the app's index.html. */}
+            <a href="accessibility/" hrefLang="en">
+              {t('ui.shell.accessibility')}
+            </a>
           </div>
           <div className={styles.footerControls}>
             <div
