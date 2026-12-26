@@ -143,4 +143,52 @@ export const uiMessages = {
     locationInUse_other:
       'Move {{count}} assigned items before deleting this location.',
   },
+  // The text of each preset a record can store, by field and ID. The keys
+  // match `presetIds` in @inventory/domain.
+  presets: {
+    ingredientCategory: {
+      baking: 'Baking',
+      dairy: 'Dairy',
+      pantry: 'Pantry',
+      produce: 'Produce',
+      spices: 'Spices',
+      other: 'Other',
+    },
+    toolCategory: {
+      appliances: 'Appliances',
+      containers: 'Containers',
+      cookware: 'Cookware',
+      preparation: 'Preparation',
+      utensils: 'Utensils',
+      other: 'Other',
+    },
+    recipeCategory: {
+      breakfast: 'Breakfast',
+      lunch: 'Lunch',
+      dinner: 'Dinner',
+      snack: 'Snack',
+      dessert: 'Dessert',
+      sideDish: 'Side dish',
+      beverage: 'Beverage',
+      other: 'Other',
+    },
+    room: {
+      kitchen: 'Kitchen',
+      diningRoom: 'Dining room',
+      garage: 'Garage',
+      basement: 'Basement',
+      utilityRoom: 'Utility room',
+      other: 'Other',
+      unclassified: 'Unclassified',
+    },
+    location: {
+      cabinet: 'Cabinet',
+      counter: 'Counter',
+      drawer: 'Drawer',
+      freezer: 'Freezer',
+      fridge: 'Fridge',
+      pantry: 'Pantry',
+      unassigned: 'Unassigned',
+    },
+  },
 };

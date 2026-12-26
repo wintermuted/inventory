@@ -12,7 +12,7 @@ import type {
   Recipe,
   RecipeBook,
 } from '@inventory/domain';
-import { InventoryError } from '@inventory/domain';
+import { InventoryError, presetValue } from '@inventory/domain';
 import { pseudoLocalize } from '@inventory/i18n';
 import { uiMessages } from '@inventory/ui';
 import i18next from 'i18next';
@@ -24,6 +24,7 @@ import {
   DiscoveryPage,
   HomePage,
   RecipeDetailPage,
+  RecipeEditorPage,
   RecipesDashboard,
   RecipesPage,
 } from './feature-recipes';
@@ -483,6 +484,54 @@ describe('DiscoveryPage', () => {
       'Unable to add the recipe.'
     );
     expect(screen.getByText('Available recipe')).toBeTruthy();
+  });
+});
+
+describe('RecipeEditorPage', () => {
+  it("keeps a custom category spelled like a preset's name when saving other changes", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <RecipeEditorPage
+          ingredients={[]}
+          tools={[]}
+          recipeBooks={[]}
+          recipe={{
+            id: 'recipe-late-supper',
+            title: 'Late supper',
+            category: 'dinner',
+            description: '',
+            imageUrl: null,
+            instructions: ['Cook'],
+            servings: 2,
+            prepTimeMinutes: 10,
+            cookTimeMinutes: 20,
+            estimatedCostPerServing: 3,
+            favorite: false,
+            bookIds: [],
+            requiredIngredientIds: [],
+            optionalIngredientIds: [],
+            ingredientQuantities: [],
+            requiredToolIds: [],
+            tags: [],
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          }}
+          onSave={onSave}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Recipe title' }), {
+      target: { value: 'Later supper' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update recipe' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      title: 'Later supper',
+      category: 'dinner',
+    });
   });
 });
 
@@ -1396,7 +1445,7 @@ describe('RecipesPage', () => {
                 name: 'Peas',
                 normalizedName: 'peas',
                 category: 'Produce',
-                location: 'Freezer',
+                location: presetValue('location', 'freezer'),
                 imageUrl: null,
                 tags: [],
                 measurementSystem: 'metric',

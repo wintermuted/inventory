@@ -1,5 +1,9 @@
 import { recipeTotalTimeMinutes, type Recipe } from '@inventory/domain';
-import { RecipePreviewImage } from '@inventory/ui';
+import {
+  RecipePreviewImage,
+  usePresetText,
+  userTextProps,
+} from '@inventory/ui';
 import type { ReactNode } from 'react';
 import { Trans } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -53,6 +57,7 @@ export function RecipeCard({
   children,
   actions,
 }: RecipeCardProps) {
+  const presetText = usePresetText();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const image = (
     <RecipePreviewImage
@@ -62,14 +67,14 @@ export function RecipeCard({
       recipe={recipe}
     />
   );
-  const category = <span dir="auto" translate="no" />;
+  const category = <span {...userTextProps(recipe.category)} />;
   const metadata = (
     <p>
       {variant === 'discovery' ? (
         <Trans
           i18nKey="recipes.card.discoveryMetadata"
           values={{
-            category: recipe.category,
+            category: presetText(recipe.category),
             minutes: recipeTotalTimeMinutes(recipe),
           }}
           components={{ category }}
@@ -78,7 +83,7 @@ export function RecipeCard({
         <Trans
           i18nKey="recipes.card.metadata"
           values={{
-            category: recipe.category,
+            category: presetText(recipe.category),
             servings: recipe.servings,
             prep: recipe.prepTimeMinutes,
             cook: recipe.cookTimeMinutes,

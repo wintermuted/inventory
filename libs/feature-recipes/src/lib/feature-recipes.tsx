@@ -14,6 +14,9 @@ import {
   ingredientQuantityStatus,
   normalizeName,
   orderedChapterRecipeIds,
+  presetValue,
+  presetValueForText,
+  presetValues,
   recipeTotalTimeMinutes,
   scaleRecipeIngredient,
   summarizeTags,
@@ -25,9 +28,12 @@ import {
   Breadcrumbs,
   DocumentTitle,
   PageHeader,
+  PresetText,
   PreviewImage,
   RecipePreviewImage,
+  presetText,
   useErrorMessage,
+  userTextProps,
 } from '@inventory/ui';
 import {
   AlertCircle,
@@ -290,20 +296,10 @@ export function RecipeBookMetadataFields({
   );
 }
 
-/**
- * The suggested recipe categories, stored in English as the recipe's category
- * and shown with a translated label from `recipes.categories`.
- */
-const presetRecipeCategories = [
-  { value: 'Breakfast', label: 'breakfast' },
-  { value: 'Lunch', label: 'lunch' },
-  { value: 'Dinner', label: 'dinner' },
-  { value: 'Snack', label: 'snack' },
-  { value: 'Dessert', label: 'dessert' },
-  { value: 'Side dish', label: 'sideDish' },
-  { value: 'Beverage', label: 'beverage' },
-  { value: 'Other', label: 'other' },
-] as const;
+// The preset recipe categories, in the order the editor offers them.
+const presetRecipeCategories: readonly string[] =
+  presetValues('recipeCategory');
+const defaultRecipeCategory = presetValue('recipeCategory', 'dinner');
 const customCategoryValue = '__custom-category__';
 /** The currency that recipe costs are entered and shown in. */
 const recipeCurrencyOptions: Intl.NumberFormatOptions = {
@@ -784,13 +780,9 @@ const cookingToolDescriptionKeys = {
   wok: 'wok',
 } as const;
 
-const cookingToolSectionOrder = [
-  'Preparation',
-  'Cookware',
-  'Appliances',
-  'Utensils',
-  'Containers',
-] as const;
+const cookingToolSectionOrder = (
+  ['preparation', 'cookware', 'appliances', 'utensils', 'containers'] as const
+).map((id) => presetValue('toolCategory', id));
 
 /**
  * Shows the wiki description of a tool: the curated description for its
@@ -817,8 +809,10 @@ function CookingToolDescription({ tool }: { tool: CookingTool }) {
     <p>
       <Trans
         i18nKey="recipes.cookingTools.genericDescription"
-        values={{ category: tool.category.toLocaleLowerCase() }}
-        components={{ category: <span dir="auto" translate="no" /> }}
+        values={{
+          category: presetText(t, tool.category).toLocaleLowerCase(),
+        }}
+        components={{ category: <span {...userTextProps(tool.category)} /> }}
       />
     </p>
   );
@@ -1175,9 +1169,12 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
       .sort(
         (left, right) =>
           sectionRank(left.title) - sectionRank(right.title) ||
-          formatters.compare(left.title, right.title)
+          formatters.compare(
+            presetText(t, left.title),
+            presetText(t, right.title)
+          )
       );
-  }, [formatters, tools]);
+  }, [formatters, t, tools]);
 
   return (
     <>
@@ -1200,9 +1197,9 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
               <h2>{t('recipes.wiki.onThisPage')}</h2>
               {sections.map((section) => (
                 <section key={section.id}>
-                  <h3 dir="auto" translate="no">
+                  <h3>
                     <Link to={`/cooking-tools#${section.id}`}>
-                      {section.title}
+                      <PresetText value={section.title} />
                     </Link>
                   </h3>
                   <ul>
@@ -1231,8 +1228,8 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
               key={section.id}
               tabIndex={-1}
             >
-              <h2 id={`${section.id}-title`} dir="auto" translate="no">
-                {section.title}
+              <h2 id={`${section.id}-title`} {...userTextProps(section.title)}>
+                {presetText(t, section.title)}
               </h2>
               <div className={styles.cookingActionItems}>
                 {section.tools.map((tool) => (
@@ -1478,12 +1475,16 @@ export function DiscoveryPage({
                       <Trans
                         i18nKey="recipes.discovery.ingredientMetadata"
                         values={{
-                          category: ingredient.category,
-                          location: ingredient.location,
+                          category: presetText(t, ingredient.category),
+                          location: presetText(t, ingredient.location),
                         }}
                         components={{
-                          category: <span dir="auto" translate="no" />,
-                          location: <span dir="auto" translate="no" />,
+                          category: (
+                            <span {...userTextProps(ingredient.category)} />
+                          ),
+                          location: (
+                            <span {...userTextProps(ingredient.location)} />
+                          ),
                         }}
                       />
                     </p>
@@ -1852,8 +1853,8 @@ export function RecipeDetailPage({
               <dl>
                 <div>
                   <dt>{t('recipes.detail.category')}</dt>
-                  <dd dir="auto" translate="no">
-                    {recipe.category}
+                  <dd>
+                    <PresetText value={recipe.category} />
                   </dd>
                 </div>
                 <div>
@@ -2445,7 +2446,7 @@ export function RecipesPage({
           [
             recipe.title,
             recipe.description,
-            recipe.category,
+            presetText(t, recipe.category),
             ...recipe.tags,
             ...recipe.requiredIngredientIds.map(
               (id) => ingredientNames.get(id) ?? ''
@@ -2494,8 +2495,10 @@ export function RecipesPage({
                 recipeGroupLabels(recipe, groupBy, untaggedLabel)
               )
             ),
-          ].sort((left, right) => formatters.compare(left, right)),
-    [displayedRecipes, formatters, groupBy, untaggedLabel]
+          ].sort((left, right) =>
+            formatters.compare(presetText(t, left), presetText(t, right))
+          ),
+    [displayedRecipes, formatters, groupBy, t, untaggedLabel]
   );
   const tabGroups = useMemo(() => ['all', ...groupValues], [groupValues]);
   // The selected group tab is the list's only Tab stop. If its group has gone,
@@ -3058,18 +3061,11 @@ export function RecipesPage({
                       t('recipes.list.allGroups')
                     ) : (
                       <span
-                        dir={
-                          groupBy === 'tag' && tabGroup === untaggedLabel
-                            ? undefined
-                            : 'auto'
-                        }
-                        translate={
-                          groupBy === 'tag' && tabGroup === untaggedLabel
-                            ? undefined
-                            : 'no'
-                        }
+                        {...(groupBy === 'tag' && tabGroup === untaggedLabel
+                          ? {}
+                          : userTextProps(tabGroup))}
                       >
-                        {tabGroup}
+                        {presetText(t, tabGroup)}
                       </span>
                     )}
                     <span aria-hidden="true" className="wm-badge">
@@ -3119,18 +3115,11 @@ export function RecipesPage({
                         /\s+/g,
                         '-'
                       )}`}
-                      dir={
-                        groupBy === 'tag' && group.label === untaggedLabel
-                          ? undefined
-                          : 'auto'
-                      }
-                      translate={
-                        groupBy === 'tag' && group.label === untaggedLabel
-                          ? undefined
-                          : 'no'
-                      }
+                      {...(groupBy === 'tag' && group.label === untaggedLabel
+                        ? {}
+                        : userTextProps(group.label))}
                     >
-                      {group.label}
+                      {presetText(t, group.label)}
                     </h2>
                     <span className="wm-badge">{group.recipes.length}</span>
                   </div>
@@ -3404,12 +3393,12 @@ export function TagExplorerPage({
         <Trans
           i18nKey="recipes.tags.ingredientDescription"
           values={{
-            category: ingredient.category,
-            location: ingredient.location,
+            category: presetText(t, ingredient.category),
+            location: presetText(t, ingredient.location),
           }}
           components={{
-            category: <span dir="auto" translate="no" />,
-            location: <span dir="auto" translate="no" />,
+            category: <span {...userTextProps(ingredient.category)} />,
+            location: <span {...userTextProps(ingredient.location)} />,
           }}
         />
       ),
@@ -3424,12 +3413,14 @@ export function TagExplorerPage({
         <Trans
           i18nKey="recipes.tags.recipeDescription"
           values={{
-            category: recipe.category,
+            category: presetText(t, recipe.category),
             prep: recipe.prepTimeMinutes,
             cook: recipe.cookTimeMinutes,
             total: recipeTotalTimeMinutes(recipe),
           }}
-          components={{ category: <span dir="auto" translate="no" /> }}
+          components={{
+            category: <span {...userTextProps(recipe.category)} />,
+          }}
         />
       ),
       tags: recipe.tags,
@@ -4230,7 +4221,7 @@ export function RecipeBookChapterPage({
 
 const emptyDraft: RecipeDraft = {
   title: '',
-  category: 'Dinner',
+  category: defaultRecipeCategory,
   description: '',
   imageUrl: null,
   instructions: [''],
@@ -4292,9 +4283,8 @@ export function RecipeEditorPage({
   const navigate = useNavigate();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftForRecipe(recipe));
   const [categoryChoice, setCategoryChoice] = useState<string>(
-    !recipe ||
-      presetRecipeCategories.some(({ value }) => value === recipe.category)
-      ? (recipe?.category ?? 'Dinner')
+    !recipe || presetRecipeCategories.includes(recipe.category)
+      ? (recipe?.category ?? defaultRecipeCategory)
       : customCategoryValue
   );
   const [tagInput, setTagInput] = useState('');
@@ -4315,7 +4305,20 @@ export function RecipeEditorPage({
     }
     setSaving(true);
     try {
-      await onSave(draft, recipe?.id);
+      await onSave(
+        categoryChoice === customCategoryValue
+          ? {
+              ...draft,
+              category: presetValueForText(
+                'recipeCategory',
+                draft.category,
+                (value) => presetText(t, value),
+                recipe?.category
+              ),
+            }
+          : draft,
+        recipe?.id
+      );
       navigate('/recipes/my-recipes');
     } catch (caught) {
       setError(errorMessage(caught, t('recipes.editor.saveError')));
@@ -4499,8 +4502,8 @@ export function RecipeEditorPage({
               }}
             >
               {presetRecipeCategories.map((category) => (
-                <option key={category.value} value={category.value}>
-                  {t(`recipes.categories.${category.label}`)}
+                <option key={category} value={category}>
+                  {presetText(t, category)}
                 </option>
               ))}
               <option value={customCategoryValue}>

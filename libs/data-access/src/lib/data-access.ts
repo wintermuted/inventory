@@ -16,11 +16,17 @@ import {
   RecipeBook,
   RecipeBookDraft,
   RecipeDraft,
+  PresetField,
   ToolUpdateDraft,
+  canonicalPresetValue,
   createId,
+  isContainerCategory,
+  isFreezerLocation,
   normalizeName,
   planGuestImport,
+  presetValue,
   sortByName,
+  storageLocation,
   validateRecipeBookDraft,
   validateRecipeDraft,
 } from '@inventory/domain';
@@ -33,7 +39,14 @@ import {
   SyncEntityType,
   validateRemoteRecord,
 } from '@inventory/sync-contracts';
-import { DBSchema, IDBPDatabase, IDBPTransaction, openDB } from 'idb';
+import {
+  DBSchema,
+  IDBPDatabase,
+  IDBPObjectStore,
+  IDBPTransaction,
+  StoreNames,
+  openDB,
+} from 'idb';
 
 /**
  * The inventory that repository operations read and write.
@@ -120,6 +133,8 @@ export interface SyncTombstone {
  * - `9`: adds the `syncOutbox`, `syncTombstones` and `syncMetadata` stores.
  * - `10`: backfills the purchase quantity and unit on shopping list items.
  * - `11`: backfills `inCollection` on recipes.
+ * - `12`: stores preset categories, rooms and location names as keys, such as
+ *   `preset:location.fridge`, instead of English names.
  */
 interface InventoryDatabase extends DBSchema {
   /** Ingredients, unique by normalized name. */
@@ -194,7 +209,7 @@ interface InventoryDatabase extends DBSchema {
 }
 
 const DATABASE_NAME = 'wintermuted-inventory';
-const DATABASE_VERSION = 11;
+const DATABASE_VERSION = 12;
 const STARTER_CATALOG_VERSION = 37;
 const LEFTOVER_REPAIR_VERSION = 1;
 let databasePromise: Promise<IDBPDatabase<InventoryDatabase>> | undefined;
@@ -442,27 +457,101 @@ const starterKitchenIngredientNames = new Set(
   ].map(normalizeName)
 );
 
-/** Returns the default location name for an ingredient category. */
+/**
+ * Returns the default location for an ingredient category as stored: the
+ * Freezer, Fridge or Pantry preset. The starter categories Frozen
+ * and Protein are English starter data, not presets.
+ */
 function defaultIngredientLocation(category: string): string {
   if (category === 'Frozen') {
-    return 'Freezer';
+    return presetValue('location', 'freezer');
   }
-  return category === 'Dairy' ||
-    category === 'Produce' ||
+  return category === presetValue('ingredientCategory', 'dairy') ||
+    category === presetValue('ingredientCategory', 'produce') ||
     category === 'Protein'
-    ? 'Fridge'
-    : 'Pantry';
+    ? presetValue('location', 'fridge')
+    : presetValue('location', 'pantry');
 }
 
-/** Returns the default location name for a tool category. */
+/**
+ * Returns the default location for a tool category as stored: the
+ * Counter, Drawer or Cabinet preset.
+ */
 function defaultToolLocation(category: string): string {
-  if (category === 'Appliances') {
-    return 'Counter';
+  if (category === presetValue('toolCategory', 'appliances')) {
+    return presetValue('location', 'counter');
   }
-  if (category === 'Utensils') {
-    return 'Drawer';
+  if (category === presetValue('toolCategory', 'utensils')) {
+    return presetValue('location', 'drawer');
   }
-  return 'Cabinet';
+  return presetValue('location', 'cabinet');
+}
+
+/**
+ * Returns the category to store for a category from a form or the starter
+ * catalog: the Other preset when it is blank, and the preset's key when it
+ * is a preset's English name. See {@link canonicalPresetValue}.
+ */
+function storedCategory(
+  field: 'ingredientCategory' | 'toolCategory' | 'recipeCategory',
+  category: string
+): string {
+  const trimmed = category.trim();
+  return trimmed
+    ? canonicalPresetValue(field, trimmed)
+    : presetValue(field, 'other');
+}
+
+/**
+ * The fields of each kind of record that can hold a preset, with the preset
+ * field each one takes its values from.
+ */
+const presetFieldsByEntity: Partial<
+  Record<SyncEntityType, Readonly<Record<string, PresetField>>>
+> = {
+  ingredient: { category: 'ingredientCategory', location: 'location' },
+  tool: { category: 'toolCategory', location: 'location' },
+  recipe: { category: 'recipeCategory' },
+  location: { name: 'location', room: 'room' },
+};
+
+/**
+ * Returns a record whose preset fields hold keys, such as
+ * `preset:location.fridge`, instead of the English names that records saved
+ * before database version 12, and changes from older clients, hold. See
+ * {@link canonicalPresetValue}. Text the user typed, and fields an old record
+ * doesn't have yet, are kept. A location's normalized name follows its name.
+ *
+ * @param entityType - The kind of record.
+ * @param record - The record as stored or received.
+ * @returns A copy with keys, or `record` itself when nothing changes.
+ */
+function withPresetKeys<T>(entityType: SyncEntityType, record: T): T {
+  const fields = presetFieldsByEntity[entityType];
+  if (!fields) {
+    return record;
+  }
+  const values = record as Record<string, unknown>;
+  let updated: Record<string, unknown> | undefined;
+  for (const [property, field] of Object.entries(fields)) {
+    const value = values[property];
+    if (typeof value !== 'string') {
+      continue;
+    }
+    const key = canonicalPresetValue(field, value);
+    if (key !== value) {
+      updated ??= { ...values };
+      updated[property] = key;
+    }
+  }
+  if (
+    updated &&
+    entityType === 'location' &&
+    typeof updated['name'] === 'string'
+  ) {
+    updated['normalizedName'] = normalizeName(updated['name']);
+  }
+  return (updated ?? record) as T;
 }
 
 const starterTools: Array<Pick<CookingTool, 'name' | 'category'>> = [
@@ -479,14 +568,9 @@ const starterTools: Array<Pick<CookingTool, 'name' | 'category'>> = [
   { name: 'Wok', category: 'Cookware' },
   { name: 'Food storage container', category: 'Containers' },
 ];
-const starterLocationNames = [
-  'Cabinet',
-  'Counter',
-  'Drawer',
-  'Freezer',
-  'Fridge',
-  'Pantry',
-];
+const starterLocationNames = (
+  ['cabinet', 'counter', 'drawer', 'freezer', 'fridge', 'pantry'] as const
+).map((id) => presetValue('location', id));
 
 const starterLeftovers: Array<
   Pick<Leftover, 'id' | 'name' | 'storage' | 'quantity' | 'unit'>
@@ -1545,6 +1629,22 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
             cursor = await cursor.continue();
           }
         }
+        if (oldVersion >= 1 && oldVersion < 12) {
+          // Version 12 stores presets as keys rather than English names. The
+          // rewritten records keep their updatedAt and aren't queued for sync.
+          await storePresetKeys(
+            transaction.objectStore('ingredients'),
+            'ingredient'
+          );
+          await storePresetKeys(transaction.objectStore('tools'), 'tool');
+          await storePresetKeys(transaction.objectStore('recipes'), 'recipe');
+          if (oldVersion >= 3) {
+            await storePresetKeys(
+              transaction.objectStore('locations'),
+              'location'
+            );
+          }
+        }
       },
     }
   );
@@ -1554,6 +1654,30 @@ async function getDatabase(): Promise<IDBPDatabase<InventoryDatabase>> {
     await seedStarterCatalog(database);
   }
   return database;
+}
+
+/**
+ * Rewrites the records in a store so that their presets hold keys rather than
+ * English names, during a version upgrade. See {@link withPresetKeys}.
+ *
+ * @param store - The store, in the upgrade transaction.
+ * @param entityType - The kind of record the store holds.
+ */
+async function storePresetKeys<
+  TxStores extends ArrayLike<StoreNames<InventoryDatabase>>,
+  Name extends 'ingredients' | 'tools' | 'recipes' | 'locations',
+>(
+  store: IDBPObjectStore<InventoryDatabase, TxStores, Name, 'versionchange'>,
+  entityType: 'ingredient' | 'tool' | 'recipe' | 'location'
+): Promise<void> {
+  let cursor = await store.openCursor();
+  while (cursor) {
+    const updated = withPresetKeys(entityType, cursor.value);
+    if (updated !== cursor.value) {
+      await cursor.update(updated);
+    }
+    cursor = await cursor.continue();
+  }
 }
 
 /**
@@ -2039,7 +2163,8 @@ export async function acknowledgeSyncMutations(
  * and stores the new pull cursor, in one transaction.
  *
  * Remote records replace local ones, deleted records are removed, and any
- * tombstones for them are cleared. The writes are not queued for upload.
+ * tombstones for them are cleared. Presets that an older client sent as
+ * English names are stored as keys. The writes are not queued for upload.
  *
  * @param records - The remote records, in the order to apply them.
  * @param pullCursor - The cursor to store for the next pull, or `null`.
@@ -2086,7 +2211,7 @@ export async function applyRemoteRecords(
           entityType: record.entityType,
           entityId: record.entityId,
           operation: 'put',
-          payload: record.payload,
+          payload: withPresetKeys(record.entityType, record.payload),
         } as PendingLocalMutation);
     await applyMutationToTransaction(transaction, mutation);
     await transaction
@@ -2139,45 +2264,52 @@ async function seedStarterCatalog(
     const updatedAt = now();
 
     await Promise.all([
-      ...starterIngredients.map(({ name, category, imageUrl }) =>
-        transaction.objectStore('ingredients').put({
-          id: createId('ingredient'),
-          name,
-          normalizedName: normalizeName(name),
-          category,
-          location: defaultIngredientLocation(category),
-          imageUrl,
-          tags: [],
-          measurementSystem: 'metric',
-          quantityUnit: 'g',
-          quantity: null,
-          remainingQuantity: null,
-          defrostTimeMinutes: null,
-          notes: '',
-          inKitchen: starterKitchenIngredientNames.has(normalizeName(name)),
-          present: false,
-          source: 'starter',
-          updatedAt,
-        })
+      ...starterIngredients.map(
+        ({ name, category: starterCategory, imageUrl }) => {
+          const category = storedCategory(
+            'ingredientCategory',
+            starterCategory
+          );
+          return transaction.objectStore('ingredients').put({
+            id: createId('ingredient'),
+            name,
+            normalizedName: normalizeName(name),
+            category,
+            location: defaultIngredientLocation(category),
+            imageUrl,
+            tags: [],
+            measurementSystem: 'metric',
+            quantityUnit: 'g',
+            quantity: null,
+            remainingQuantity: null,
+            defrostTimeMinutes: null,
+            notes: '',
+            inKitchen: starterKitchenIngredientNames.has(normalizeName(name)),
+            present: false,
+            source: 'starter',
+            updatedAt,
+          });
+        }
       ),
-      ...starterTools.map(({ name, category }) =>
-        transaction.objectStore('tools').put({
+      ...starterTools.map(({ name, category: starterCategory }) => {
+        const category = storedCategory('toolCategory', starterCategory);
+        const isContainer = isContainerCategory(category);
+        return transaction.objectStore('tools').put({
           id: createId('tool'),
           name,
           normalizedName: normalizeName(name),
           category,
           location: defaultToolLocation(category),
           imageUrl: null,
-          capacityMeasurementSystem:
-            category === 'Containers' ? 'metric' : null,
-          capacityUnit: category === 'Containers' ? 'L' : null,
-          capacity: category === 'Containers' ? 1 : null,
+          capacityMeasurementSystem: isContainer ? 'metric' : null,
+          capacityUnit: isContainer ? 'L' : null,
+          capacity: isContainer ? 1 : null,
           notes: '',
           owned: false,
           source: 'starter',
           updatedAt,
-        })
-      ),
+        });
+      }),
       transaction
         .objectStore('metadata')
         .put({ key: 'starter-catalog-version', value: '1' }),
@@ -2201,12 +2333,16 @@ async function seedStarterCatalog(
       ) {
         continue;
       }
+      const category = storedCategory(
+        'ingredientCategory',
+        ingredient.category
+      );
       await ingredients.add({
         id: createId('ingredient'),
         name: ingredient.name,
         normalizedName: normalizeName(ingredient.name),
-        category: ingredient.category,
-        location: defaultIngredientLocation(ingredient.category),
+        category,
+        location: defaultIngredientLocation(category),
         imageUrl: ingredient.imageUrl,
         tags: [],
         measurementSystem: 'metric',
@@ -2229,12 +2365,13 @@ async function seedStarterCatalog(
       ) {
         continue;
       }
+      const category = storedCategory('toolCategory', tool.category);
       await tools.add({
         id: createId('tool'),
         name: tool.name,
         normalizedName: normalizeName(tool.name),
-        category: tool.category,
-        location: defaultToolLocation(tool.category),
+        category,
+        location: defaultToolLocation(category),
         imageUrl: null,
         capacityMeasurementSystem: null,
         capacityUnit: null,
@@ -2380,7 +2517,10 @@ async function seedStarterCatalog(
       id: createId('location'),
       name,
       normalizedName,
-      room: starterLocationNames.includes(name) ? 'Kitchen' : 'Unclassified',
+      room: presetValue(
+        'room',
+        starterLocationNames.includes(name) ? 'kitchen' : 'unclassified'
+      ),
       source: starterLocationNames.includes(name) ? 'starter' : 'custom',
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -2463,7 +2603,9 @@ async function seedStarterCatalog(
       ];
       await transaction.objectStore('recipes').put({
         ...recipe,
-        category: recipe.category || starterRecipe?.category || 'Other',
+        category:
+          recipe.category ||
+          storedCategory('recipeCategory', starterRecipe?.category ?? ''),
         imageUrl: starterImageUrl,
         favorite: recipe.favorite === true,
         bookIds: Array.isArray(recipe.bookIds)
@@ -2530,8 +2672,8 @@ async function seedStarterCatalog(
       id: createId('tool'),
       name: 'Food storage container',
       normalizedName: normalizeName('Food storage container'),
-      category: 'Containers',
-      location: defaultToolLocation('Containers'),
+      category: presetValue('toolCategory', 'containers'),
+      location: defaultToolLocation(presetValue('toolCategory', 'containers')),
       imageUrl: null,
       capacityMeasurementSystem: 'metric',
       capacityUnit: 'L',
@@ -2550,7 +2692,7 @@ async function seedStarterCatalog(
     await transaction.objectStore('recipes').add({
       id: recipe.id,
       title: recipe.title,
-      category: recipe.category,
+      category: storedCategory('recipeCategory', recipe.category),
       description: recipe.description,
       imageUrl: recipe.imageUrl ?? null,
       instructions: recipe.instructions,
@@ -3369,14 +3511,18 @@ export async function resetLeftoverMealPlanAllocations(
  *
  * @param database - The open database for the active partition.
  * @param locationName - The location name. Matched by normalized name; a
- *   blank name means `Unassigned`.
+ *   preset's English name means the preset, and a blank name means the
+ *   `Unassigned` preset.
  * @returns The existing location's name, or the trimmed new name.
  */
 async function ensureLocation(
   database: IDBPDatabase<InventoryDatabase>,
   locationName: string
 ): Promise<string> {
-  const name = locationName.trim() || 'Unassigned';
+  const name = canonicalPresetValue(
+    'location',
+    locationName.trim() || presetValue('location', 'unassigned')
+  );
   const normalizedName = normalizeName(name);
   const existing = await database.getFromIndex(
     'locations',
@@ -3391,7 +3537,7 @@ async function ensureLocation(
     id: createId('location'),
     name,
     normalizedName,
-    room: 'Unclassified',
+    room: presetValue('room', 'unclassified'),
     source: 'custom',
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -3447,11 +3593,12 @@ function validateImageUrl(imageUrl: string | null): string | null {
  * Adds a custom ingredient to the kitchen and saves it to IndexedDB.
  *
  * The ingredient is present when `remainingQuantity` is above zero. Tags are
- * normalized and deduplicated, and a blank category becomes `Other`. Creates
- * the location if it doesn't exist yet.
+ * normalized and deduplicated, a blank category becomes the `Other` preset,
+ * and a preset's English name becomes its key. Creates the location if it
+ * doesn't exist yet.
  *
  * @param name - The ingredient name. Must be unique by normalized name.
- * @param category - The category, such as `Produce`.
+ * @param category - The category, such as `preset:ingredientCategory.produce`.
  * @param location - The name of the location it is stored in.
  * @param imageUrl - An HTTP or HTTPS preview image URL, or `null` for none.
  * @param tags - The ingredient tags.
@@ -3510,7 +3657,7 @@ export async function addIngredient(
     id: createId('ingredient'),
     name: name.trim(),
     normalizedName,
-    category: category.trim() || 'Other',
+    category: storedCategory('ingredientCategory', category),
     location: resolvedLocation,
     imageUrl: resolvedImageUrl,
     tags: [...new Set(tags.map((tag) => normalizeName(tag)).filter(Boolean))],
@@ -3787,7 +3934,7 @@ export async function updateIngredient(
     ...ingredient,
     name,
     normalizedName,
-    category: draft.category.trim() || 'Other',
+    category: storedCategory('ingredientCategory', draft.category),
     location,
     imageUrl: validateImageUrl(draft.imageUrl),
     tags: [
@@ -3817,11 +3964,12 @@ export async function updateIngredient(
 /**
  * Adds a custom tool that the user owns, and saves it to IndexedDB.
  *
- * Only tools in the `Containers` category keep a capacity. A blank category
- * becomes `Other`. Creates the location if it doesn't exist yet.
+ * Only tools in the `Containers` preset category keep a capacity. A blank
+ * category becomes the `Other` preset, and a preset's English name becomes
+ * its key. Creates the location if it doesn't exist yet.
  *
  * @param name - The tool name. Must be unique by normalized name.
- * @param category - The category, such as `Cookware`.
+ * @param category - The category, such as `preset:toolCategory.cookware`.
  * @param location - The name of the location it is stored in.
  * @param imageUrl - An HTTP or HTTPS preview image URL, or `null` for none.
  * @param capacityMeasurementSystem - The measurement system of the capacity.
@@ -3855,7 +4003,8 @@ export async function addTool(
       'A tool with this name already exists.'
     );
   }
-  const isContainer = normalizeName(category) === 'containers';
+  const storedToolCategory = storedCategory('toolCategory', category);
+  const isContainer = isContainerCategory(storedToolCategory);
   if (isContainer) {
     validateCapacity(capacity, capacityUnit);
   }
@@ -3866,7 +4015,7 @@ export async function addTool(
     id: createId('tool'),
     name: name.trim(),
     normalizedName,
-    category: category.trim() || 'Other',
+    category: storedToolCategory,
     location: resolvedLocation,
     imageUrl: resolvedImageUrl,
     capacityMeasurementSystem: isContainer
@@ -3932,7 +4081,7 @@ export async function setToolCapacity(
   if (!tool) {
     throw new InventoryError('toolNotFound', 'Tool not found.');
   }
-  if (normalizeName(tool.category) !== 'containers') {
+  if (!isContainerCategory(tool.category)) {
     throw new InventoryError(
       'capacityContainersOnly',
       'Only container tools can have a capacity.'
@@ -4013,8 +4162,10 @@ export async function setToolImage(
 /**
  * Updates a tool's details from a form draft, and saves it to IndexedDB.
  *
- * Only tools in the `Containers` category keep a capacity; it is cleared for
- * other categories. Creates the location if it doesn't exist yet.
+ * Only tools in the `Containers` preset category keep a capacity; it is
+ * cleared for other categories. A blank category becomes the `Other` preset,
+ * and a preset's English name becomes its key. Creates the location if it
+ * doesn't exist yet.
  *
  * @throws `InventoryError` if the tool doesn't exist.
  * @throws `InventoryError` if the name is blank or used by another tool.
@@ -4046,8 +4197,8 @@ export async function updateTool(
       'A tool with this name already exists.'
     );
   }
-  const category = draft.category.trim() || 'Other';
-  const isContainer = normalizeName(category) === 'containers';
+  const category = storedCategory('toolCategory', draft.category);
+  const isContainer = isContainerCategory(category);
   if (isContainer) {
     validateCapacity(draft.capacity, draft.capacityUnit);
   }
@@ -4117,7 +4268,7 @@ export async function saveRecipe(
   const recipeRecord: Recipe = {
     id: existing?.id ?? createId('recipe'),
     title: draft.title.trim(),
-    category: draft.category.trim(),
+    category: canonicalPresetValue('recipeCategory', draft.category.trim()),
     description: draft.description.trim(),
     imageUrl: draft.imageUrl?.trim() || null,
     instructions: draft.instructions
@@ -4606,25 +4757,26 @@ function validateLeftoverDraft(draft: LeftoverDraft): void {
       'Eat-by date cannot be before the cooked date.'
     );
   }
-  validateDefrostTime(draft.storage, draft.defrostTimeMinutes);
+  validateDefrostTime(storageLocation(draft.storage), draft.defrostTimeMinutes);
 }
 
 /**
  * Returns the defrost time to store for an item, which only freezer items
  * have.
  *
- * @param storageLocation - The item's location or storage. Only `freezer`,
- *   matched by normalized name, needs a defrost time.
+ * @param location - The item's location, or a leftover's storage area as
+ *   `storageLocation` returns it. Only the `Freezer` preset needs a defrost
+ *   time.
  * @param defrostTimeMinutes - The defrost time, in minutes.
  * @returns `defrostTimeMinutes` for freezer items, otherwise `null`.
  * @throws `InventoryError` if a freezer item's defrost time is `null` or not
  *   positive.
  */
 function validateDefrostTime(
-  storageLocation: string,
+  location: string,
   defrostTimeMinutes: number | null
 ): number | null {
-  if (normalizeName(storageLocation) !== 'freezer') {
+  if (!isFreezerLocation(location)) {
     return null;
   }
   if (
@@ -4665,7 +4817,7 @@ export async function saveLeftover(
   const timestamp = now();
   if (draft.containerToolId) {
     const container = await database.get('tools', draft.containerToolId);
-    if (!container || normalizeName(container.category) !== 'containers') {
+    if (!container || !isContainerCategory(container.category)) {
       throw new InventoryError(
         'containerNotFound',
         'Selected container was not found.'
@@ -4695,7 +4847,7 @@ export async function saveLeftover(
     cookedOn: draft.cookedOn,
     eatBy: draft.eatBy,
     defrostTimeMinutes: validateDefrostTime(
-      draft.storage,
+      storageLocation(draft.storage),
       draft.defrostTimeMinutes
     ),
     createdAt: existing?.createdAt ?? timestamp,
@@ -4755,7 +4907,8 @@ export async function deleteLeftover(id: string): Promise<void> {
  * transaction.
  *
  * Renaming a location also moves the ingredients and tools stored there to
- * the new name.
+ * the new name. A preset's English name, as the name or the room, becomes its
+ * key.
  *
  * @param draft - The location details.
  * @param existingId - The ID of the location to update. When left out, a new
@@ -4768,8 +4921,8 @@ export async function saveLocation(
   draft: KitchenLocationDraft,
   existingId?: string
 ): Promise<void> {
-  const name = draft.name.trim();
-  const room = draft.room.trim();
+  const name = canonicalPresetValue('location', draft.name.trim());
+  const room = canonicalPresetValue('room', draft.room.trim());
   if (!name) {
     throw new InventoryError(
       'locationNameRequired',
