@@ -428,10 +428,13 @@ for (const dialog of ACTION_BAR_DIALOGS) {
       await page.getByRole('button', { name: dialog.button }).first().click();
       await expect(page.locator('dialog[open]')).toBeVisible();
       if (dialog.tab) {
-        await page
+        const tab = page
           .locator('dialog[open]')
-          .getByRole('tab', { name: dialog.tab })
-          .click();
+          .getByRole('tab', { name: dialog.tab });
+        await tab.click();
+        // A click on the tab moves focus into its panel on the next frame, so
+        // the first stop is the panel's field, not the tab.
+        await expect(tab).not.toBeFocused();
       }
       expect
         .soft(
