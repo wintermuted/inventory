@@ -228,4 +228,12 @@ export const appMessages = {
       missing_reference: "Refers to {{expected}}, which doesn't exist.",
     },
   },
+  // The accessibility statement page around docs/accessibility.md, which
+  // stays in English; see src/statement.ts.
+  statement: {
+    documentTitle: 'Accessibility statement | Inventory',
+    description:
+      "How accessible Inventory is, what it checks, what doesn't work yet and how to report a barrier.",
+    backLink: 'Back to Inventory',
+  },
 };
