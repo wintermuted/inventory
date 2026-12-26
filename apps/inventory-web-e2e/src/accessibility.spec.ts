@@ -634,6 +634,136 @@ for (const viewport of [{ width: 1280, height: 720 }, NARROW_VIEWPORT]) {
   });
 }
 
+/** The least contrast the checked quantity option's ring needs, WCAG 1.4.11. */
+const CHECKED_OPTION_CONTRAST = 3;
+
+/**
+ * Measures how the checked option of a segmented radio group, such as Quantity
+ * type, stands out: the lowest contrast its border has against the group's
+ * fill, its own fill and an unchecked option's border.
+ *
+ * @returns The lowest ratio and what it was measured between, such as
+ * `border #d8d8d8 against the group's fill #f7f7f7, 1.33:1`.
+ */
+async function checkedOptionContrast(
+  group: Locator
+): Promise<{ ratio: number; detail: string }> {
+  await settleAnimations(group.page());
+  return group.evaluate((fieldset) => {
+    const ink = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true });
+    if (!ink) {
+      throw new Error('No 2D canvas context');
+    }
+    type Rgb = [number, number, number];
+    // Painting a color over what's behind it resolves any CSS color to sRGB
+    // and blends in its transparency.
+    const paint = (value: string, behind: Rgb): Rgb => {
+      ink.fillStyle = `rgb(${behind.join(' ')})`;
+      ink.fillRect(0, 0, 1, 1);
+      ink.fillStyle = value;
+      ink.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ink.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
+    };
+    const linear = (value: number) => {
+      const channel = value / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ([r, g, b]: Rgb) =>
+      0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    const contrast = (one: Rgb, other: Rgb) => {
+      const [lighter, darker] = [luminance(one), luminance(other)].sort(
+        (a, b) => b - a
+      );
+      return (lighter + 0.05) / (darker + 0.05);
+    };
+    const hex = (color: Rgb) =>
+      `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+    const radios = [
+      ...fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    const checked = radios.find((radio) => radio.checked);
+    const unchecked = radios.find((radio) => !radio.checked);
+    const options = checked?.closest('label')?.parentElement;
+    if (!checked || !unchecked || !options) {
+      throw new Error('Expected a checked and an unchecked option');
+    }
+    const groupFill = paint(
+      getComputedStyle(options).backgroundColor,
+      [255, 255, 255]
+    );
+    const edge = (radio: HTMLInputElement) => {
+      const style = getComputedStyle(radio.nextElementSibling as Element);
+      const fill = paint(style.backgroundColor, groupFill);
+      return {
+        fill,
+        border: paint(style.borderTopColor, fill),
+        width: Number.parseFloat(style.borderTopWidth),
+      };
+    };
+    const on = edge(checked);
+    const off = edge(unchecked);
+    if (!on.width) {
+      return { ratio: 1, detail: 'the checked option has no border' };
+    }
+    return [
+      { against: "the group's fill", color: groupFill },
+      { against: 'its own fill', color: on.fill },
+      { against: "an unchecked option's border", color: off.border },
+    ]
+      .map(({ against, color }) => {
+        const ratio = contrast(on.border, color);
+        return {
+          ratio,
+          detail: `border ${hex(on.border)} against ${against} ${hex(color)}, ${ratio.toFixed(2)}:1`,
+        };
+      })
+      .reduce((lowest, next) => (next.ratio < lowest.ratio ? next : lowest));
+  });
+}
+
+// WCAG 1.4.11: the checked quantity type and remaining-as options are marked
+// by a ring that meets 3:1 in every theme and in forced colors, not by a fill
+// and hue that sit close to the group's own.
+test('marks the checked quantity options with a 3:1 ring in every theme', async ({
+  page,
+}) => {
+  const dialog = await openButterQuantity(page);
+  const groupNames = ['Quantity type', 'Enter remaining as'];
+  const expectRings = async (theme: string) => {
+    for (const name of groupNames) {
+      const { ratio, detail } = await checkedOptionContrast(
+        dialog.getByRole('group', { name })
+      );
+      expect
+        .soft(ratio, `${theme}, ${name}: ${detail}`)
+        .toBeGreaterThanOrEqual(CHECKED_OPTION_CONTRAST);
+    }
+  };
+  for (const scheme of colorSchemes) {
+    for (const flavor of flavors) {
+      // The open dialog makes the footer's theme buttons inert, and the app
+      // applies a theme only as these attributes, so set them directly.
+      await page.evaluate(
+        ([theme, id]) => {
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.flavor = id;
+        },
+        [scheme, flavor.id] as const
+      );
+      await expectRings(`${scheme} ${flavor.id}`);
+    }
+  }
+  for (const scheme of colorSchemes) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    await expectRings(`forced colors, ${scheme}`);
+  }
+});
+
 /**
  * The window sizes for the footer focus check: one where the fixed footer
  * fits on one line, and one where it wraps to two.
