@@ -137,17 +137,18 @@ means adding a catalog; choosing which languages to ship is a product decision.
 
 Five automated checks run in CI. Each fails the build on any finding.
 
-| Check          | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Where                                                                                                                                                                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. `wintermuted-i18n/active-locale` at `error`: `toLocaleString()`, `toLocaleDateString()` and `toLocaleTimeString()`, and the `Intl` formatters, such as `Intl.Collator` and `Intl.NumberFormat`, called with no locale, `undefined` or `[]`, or with `en` or `en-US`. Tests, stories and files under `e2e/`, `tests/` and `__tests__/` are exempt. | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json) and [`tools/i18n-plugin.mjs`](../tools/i18n-plugin.mjs), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                                                                                               |
-| Stylelint      | Physical CSS in every `.css` file, which doesn't mirror right to left: `left` and `right` and the left and right forms of `margin`, `padding`, `scroll-margin`, `scroll-padding` and `border`; `left` and `right` as values of properties such as `float`, `text-align` and `background-position`; four-value shorthands such as `padding: 0 1rem 0 0` whose left and right differ; and `border-radius` corners that differ from their mirror images.                                           | [`.stylelintrc.i18n.json`](../.stylelintrc.i18n.json), extended by [`.stylelintrc.json`](../.stylelintrc.json)                                                                                                                                                                           |
-| Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                                                                                                                                                                                                                                                               | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                                                                                             |
-| Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab`, in a desktop window and at 320 CSS pixels wide, and fails on visible text, titles or user-facing attributes that aren't pseudo-localized or that have a date or number formatted for `en-US`, a wrong `<html lang>` or `dir`, sideways scrolling, and, in `en-Arab`, a value drawn out of the order it's written.                                                                          | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts), [`value-order.ts`](../apps/inventory-web-e2e/src/value-order.ts) |
-| Stories        | Every Storybook story is rendered in `en-XA` and `en-Arab`, at desktop and mobile sizes, and fails on the same findings as the pages, including values out of order in `en-Arab`, or if the story, its `play` function or its a11y addon check fails.                                                                                                                                                                                                                                           | [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts), [`story-text.tsx`](../apps/inventory-storybook/src/story-text.tsx)                                                                                                                             |
+| Check          | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Where                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static lint    | `react/jsx-no-literals` at `error`: text written directly in JSX, and string literals in `alt`, `aria-*`, `label`, `placeholder` and `title`. `wintermuted-i18n/active-locale` at `error`: `toLocaleString()`, `toLocaleDateString()` and `toLocaleTimeString()`, and the `Intl` formatters, such as `Intl.Collator` and `Intl.NumberFormat`, called with no locale, `undefined` or `[]`, or with `en` or `en-US`. Tests, stories and files under `e2e/`, `tests/` and `__tests__/` are exempt.                     | [`.oxlintrc.i18n.json`](../.oxlintrc.i18n.json) and [`tools/i18n-plugin.mjs`](../tools/i18n-plugin.mjs), extended by [`.oxlintrc.json`](../.oxlintrc.json)                                                             |
+| Stylelint      | Physical CSS in every `.css` file, which doesn't mirror right to left: `left` and `right` and the left and right forms of `margin`, `padding`, `scroll-margin`, `scroll-padding` and `border`; `left` and `right` as values of properties such as `float`, `text-align` and `background-position`; four-value shorthands such as `padding: 0 1rem 0 0` whose left and right differ; and `border-radius` corners that differ from their mirror images.                                                               | [`.stylelintrc.i18n.json`](../.stylelintrc.i18n.json), extended by [`.stylelintrc.json`](../.stylelintrc.json)                                                                                                         |
+| Catalog check  | Every key the app and the UI libraries use with a literal is in English, and every other language has English's keys, plural forms and variables.                                                                                                                                                                                                                                                                                                                                                                   | [`catalogs.spec.ts`](../apps/inventory-web/src/i18n/catalogs.spec.ts), [`catalog-check.ts`](../apps/inventory-web/src/i18n/catalog-check.ts)                                                                           |
+| Pseudo-locales | Every page reachable without signing in (the app has no sign-in) is loaded in `en-XA` and `en-Arab`, in a desktop window and at 320 CSS pixels wide, and fails on visible text, titles or user-facing attributes that aren't pseudo-localized or that have a date or number formatted for `en-US`, a wrong `<html lang>` or `dir`, sideways scrolling of the page or of a container that holds its main content, content such a container cuts off, and, in `en-Arab`, a value drawn out of the order it's written. | [`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts), [`pseudo-locale-page.ts`](../apps/inventory-web-e2e/src/pseudo-locale-page.ts), [`routes.ts`](../apps/inventory-web-e2e/src/routes.ts) |
+| Stories        | Every Storybook story is rendered in `en-XA` and `en-Arab`, at desktop and mobile sizes, and fails on the same findings as the pages, including values out of order in `en-Arab`, or if the story, its `play` function or its a11y addon check fails.                                                                                                                                                                                                                                                               | [`tests/pseudo-locale.spec.ts`](../apps/inventory-storybook/tests/pseudo-locale.spec.ts), [`story-text.tsx`](../apps/inventory-storybook/src/story-text.tsx)                                                           |
 
 `.oxlintrc.i18n.json`, `tools/i18n-plugin.mjs`, `.stylelintrc.i18n.json`,
-[`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts), `catalog-check.ts`
-and both copies of `pseudo-locale-page.ts` (in `apps/inventory-web-e2e/src` and
+[`pseudo-locale.ts`](../libs/i18n/src/lib/pseudo-locale.ts),
+[`isolate.ts`](../libs/i18n/src/lib/isolate.ts), `catalog-check.ts` and both
+copies of `pseudo-locale-page.ts` (in `apps/inventory-web-e2e/src` and
 `apps/inventory-storybook/tests`) are byte-identical copies of the corpo files.
 Don't edit them; they're in the Oxfmt ignore list, so don't pass them to the
 formatter by path either.
@@ -181,13 +182,21 @@ inside `translate="no"`; and that leftover search finds the freezer's
 leftovers by the storage area's pseudo-localized name.
 
 In `en-Arab`, every page check, the refused-change check and every story also
-fail if a value a message interpolates isn't drawn in the order it's written,
-such as `#C084FC` drawn as `C084FC#`. `findReorderedValues()` compares where
-each of the value's characters is drawn, a line at a time
-([`value-order.ts`](../apps/inventory-web-e2e/src/value-order.ts), with an
-identical copy in `apps/inventory-storybook/tests`). It skips a value that
-holds translated text, such as a preset's catalog text, which has
-right-to-left words of its own.
+fail if a value isn't drawn in the order it's written, such as `#C084FC` drawn
+as `C084FC#`: a value a message interpolates, or text the app writes without a
+message, such as a name. The page check runs corpo's `findReorderedValues()`,
+which compares where each of the value's characters is drawn, a line at a
+time, with where they're drawn isolated. It skips a value that holds
+translated text, such as a preset's catalog text, which has right-to-left
+words of its own. `en-Arab` also starts a price with a right-to-left mark
+(U+200F), as Arabic and Hebrew do, so the currency symbol stays before the
+number ([`config.spec.ts`](../apps/inventory-web/src/i18n/config.spec.ts)).
+
+The page check also fails a container that holds the main content, by
+containing `<main>` or by being at least 90% as wide as the window, when it
+scrolls sideways or cuts content off. The discovery page's recipe and
+ingredient cards wrap into as many columns as fit for that reason, rather than
+scrolling sideways in a row.
 
 The spec also loads every page in `en-Arab` and checks that user data keeps
 its own direction: visible `translate="no"` text whose first strong letter is
@@ -289,10 +298,11 @@ section, such as:
 - **User data.** Names, notes and the starter catalog, apart from its presets,
   stay as entered. The starter catalog is English, including categories with
   no preset, such as Protein, Main dish and every book category.
-- **Plain strings the browser draws.** The value-order check sees only text
-  drawn in the page, not the tab title, a `window.confirm()` message or a
-  closed `<select>`'s options. Those isolate each name, and a test checks the
-  isolates are there, but nothing checks how the browser draws them.
+- **Plain strings the browser draws.** The order check draws the tab title,
+  and each visible `title` and `placeholder`, as the browser would, but not a
+  `window.confirm()` message or a closed `<select>`'s options. Those isolate
+  each name, and a test checks the isolates are there, but nothing checks how
+  the browser draws them.
 - **Text outside the checks.** Lint can't see text in constants, ternaries or
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation
