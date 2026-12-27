@@ -129,6 +129,50 @@ test('an ingredient card shows its label and preset location in catalog text in 
   await expect(line).not.toContainText('Fridge');
 });
 
+// A tool's capacity on the Tools list is a number in the reader's format.
+for (const locale of ['en', ...locales]) {
+  test(`a tool's capacity on the Tools list is formatted in ${locale}`, async ({
+    page,
+  }) => {
+    const capacity: Record<string, string> = {
+      en: '1,500',
+      'en-XA': '1’500',
+      // en-Arab groups digits with a narrow no-break space (U+202F).
+      'en-Arab': '1\u202F500',
+    };
+    await page.goto('tools?lng=en');
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page
+      .getByRole('button', { name: 'Edit capacity for Food storage container' })
+      .click();
+    const capacityDialog = page.getByRole('dialog', {
+      name: 'Edit Food storage container capacity',
+    });
+    await capacityDialog
+      .getByRole('combobox', { name: 'Capacity unit' })
+      .selectOption('mL');
+    await capacityDialog
+      .getByRole('spinbutton', { name: 'Capacity', exact: true })
+      .fill('1500');
+    await capacityDialog.getByRole('button', { name: 'Save capacity' }).click();
+    // The dialog closes once the capacity is saved.
+    await expect(capacityDialog).toBeHidden();
+
+    await page.goto(`tools?lng=${locale}`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    const tool = page.getByRole('article').filter({
+      has: page.getByRole('checkbox', {
+        name: 'Food storage container',
+        exact: true,
+      }),
+    });
+    await expect(tool).toContainText(capacity[locale]);
+    if (locale === 'en') {
+      await expect(tool).toContainText('Capacity: 1,500 mL');
+    }
+  });
+}
+
 // Preset rooms and locations are catalog text, translated with the page,
 // while a room and location the user named stay as typed and aren't marked
 // for translation.
