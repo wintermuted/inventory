@@ -8,7 +8,7 @@ import {
   presetValueForText,
   presetValues,
 } from '@inventory/domain';
-import { useFormatters } from '@inventory/i18n';
+import { isolate, useFormatters } from '@inventory/i18n';
 import {
   PageHeader,
   PresetText,
@@ -168,7 +168,7 @@ export function LocationsPage({
     if (
       !window.confirm(
         t('inventory.locations.confirmDelete', {
-          name: presetText(location.name),
+          name: isolate(presetText(location.name)),
         })
       )
     ) {

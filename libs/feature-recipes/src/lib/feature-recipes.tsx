@@ -23,7 +23,7 @@ import {
   validateRecipeBookDraft,
   validateRecipeDraft,
 } from '@inventory/domain';
-import { inlineArrowStep, useFormatters } from '@inventory/i18n';
+import { inlineArrowStep, isolate, useFormatters } from '@inventory/i18n';
 import {
   Breadcrumbs,
   DocumentTitle,
@@ -3161,7 +3161,7 @@ export function RecipesPage({
                               if (
                                 window.confirm(
                                   t('recipes.common.deleteConfirm', {
-                                    title: recipe.title,
+                                    title: isolate(recipe.title),
                                   })
                                 )
                               ) {
@@ -3652,9 +3652,11 @@ export function RecipeBookDetailPage({
                 const confirmation =
                   book.source === 'library'
                     ? t('recipes.bookDetail.removeConfirm', {
-                        title: book.title,
+                        title: isolate(book.title),
                       })
-                    : t('recipes.common.deleteConfirm', { title: book.title });
+                    : t('recipes.common.deleteConfirm', {
+                        title: isolate(book.title),
+                      });
                 if (window.confirm(confirmation)) {
                   void onRemove(book.id).then(() =>
                     navigate('/recipes/cookbooks')
@@ -4451,7 +4453,9 @@ export function RecipeEditorPage({
         }
         documentTitle={
           recipe
-            ? t('recipes.editor.editDocumentTitle', { name: recipe.title })
+            ? t('recipes.editor.editDocumentTitle', {
+                name: isolate(recipe.title),
+              })
             : undefined
         }
         documentSection={t('recipes.common.recipes')}

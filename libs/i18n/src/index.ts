@@ -4,6 +4,7 @@ export { syncDocumentLanguage } from './lib/document-language';
 export { createFormatters, type Formatters } from './lib/formatters';
 export { useFormatters } from './lib/use-formatters';
 export { inlineArrowStep } from './lib/inline-arrow-step';
+export { isolate } from './lib/isolate';
 export type { Translation } from './lib/translation';
 export {
   PSEUDO_LOCALES,

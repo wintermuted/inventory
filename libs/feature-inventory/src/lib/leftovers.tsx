@@ -8,7 +8,7 @@ import {
   normalizeName,
   storageLocation,
 } from '@inventory/domain';
-import { useFormatters } from '@inventory/i18n';
+import { isolate, useFormatters } from '@inventory/i18n';
 import { PageHeader, PreviewImage, useErrorMessage } from '@inventory/ui';
 import {
   LayoutGrid,
@@ -398,7 +398,7 @@ export function LeftoversPage({
                             if (
                               window.confirm(
                                 t('inventory.leftovers.confirmDelete', {
-                                  name: leftover.name,
+                                  name: isolate(leftover.name),
                                 })
                               )
                             ) {
@@ -562,7 +562,7 @@ export function LeftoversPage({
                 >
                   {typeof container.capacity === 'number'
                     ? t('inventory.leftovers.containerOption', {
-                        name: container.name,
+                        name: isolate(container.name),
                         capacity: container.capacity,
                         unit: unitLabel(container.capacityUnit ?? '', t),
                       })
