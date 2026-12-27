@@ -3,7 +3,6 @@ import {
   findPseudoLocaleProblems,
   type PseudoLocale,
 } from './pseudo-locale-page';
-import { findReorderedValues, type ReorderedValue } from './value-order';
 
 /** A story entry in Storybook's `/index.json`. */
 interface IndexEntry {
@@ -96,7 +95,7 @@ async function checkStory(
   page: Page,
   storyId: string,
   locale: PseudoLocale
-): Promise<StoryOutcome & { problems: string[]; reordered: ReorderedValue[] }> {
+): Promise<StoryOutcome & { problems: string[] }> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       // `lng` picks the preview's starting locale, as `?lng=` does in the app.
@@ -106,12 +105,10 @@ async function checkStory(
       );
       const outcome = await storyOutcome(page, storyId);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      // In en-Arab, this also reports a value that isn't isolated, which
+      // moves as it would in Arabic, such as `#C084FC` drawn as `C084FC#`.
       const problems = await findPseudoLocaleProblems(page, { locale });
-      // In en-Arab, a value that isn't isolated moves as it would in Arabic,
-      // such as `#C084FC` drawn as `C084FC#`.
-      const reordered =
-        locale === 'en-Arab' ? await findReorderedValues(page) : [];
-      return { ...outcome, problems, reordered };
+      return { ...outcome, problems };
     } catch (error) {
       if (
         attempt === 3 ||
@@ -139,7 +136,7 @@ for (const locale of locales) {
 
     for (const story of stories) {
       const label = `${story.title} › ${story.name} (${story.id})`;
-      const { rendered, violations, problems, reordered } = await checkStory(
+      const { rendered, violations, problems } = await checkStory(
         page,
         story.id,
         locale
@@ -147,7 +144,6 @@ for (const locale of locales) {
       expect.soft(rendered, `${label} rendered and played`).toBe(true);
       expect.soft(violations, `${label} axe violations`).toEqual([]);
       expect.soft(problems, label).toEqual([]);
-      expect.soft(reordered, `${label} values out of order`).toEqual([]);
     }
   });
 }

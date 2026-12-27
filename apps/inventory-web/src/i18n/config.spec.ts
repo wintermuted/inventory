@@ -24,3 +24,15 @@ test('the pseudo-locales format dates and numbers unlike en-US', () => {
   expect(english.formatNumber(1234.5)).toBe('1,234.5');
   expect(english.formatDate(date, numeric)).toBe('12/20/2026');
 });
+
+test('en-Arab starts a price with a right-to-left mark', () => {
+  const usd = { style: 'currency', currency: 'USD' } as const;
+  // U+200F keeps the number European and the symbol before it in
+  // right-to-left text, as Arabic and Hebrew prices do.
+  const arab = createFormatters('en-Arab').formatNumber(1234.5, usd);
+  expect(arab).toMatch(/^\u200F/);
+  expect(arab).toMatch(/\$\s1\u202F234\.50$/);
+  expect(createFormatters('en-XA').formatNumber(1234.5, usd)).not.toMatch(
+    /^\u200F/
+  );
+});
