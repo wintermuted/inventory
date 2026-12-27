@@ -295,7 +295,7 @@ function CatalogPage({
 }: CatalogPageProps) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
-  const { compare } = useFormatters();
+  const { compare, formatNumber } = useFormatters();
   const presetText = usePresetText();
   const unassigned = t('inventory.catalog.unassigned');
   const categoryField = categoryFields[noun];
@@ -1563,7 +1563,7 @@ function CatalogPage({
                           item.capacity !== null ? (
                             <small className={styles.itemQuantity}>
                               {t('inventory.catalog.capacitySummary', {
-                                capacity: item.capacity,
+                                capacity: formatNumber(item.capacity),
                                 unit: unitLabel(item.capacityUnit ?? '', t),
                               })}
                             </small>
