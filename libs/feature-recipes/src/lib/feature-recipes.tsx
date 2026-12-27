@@ -1266,11 +1266,9 @@ export function CookingToolsWikiPage({ tools }: CookingToolsWikiPageProps) {
 /**
  * Scrolls the discovery card that holds a keyboard-focused element fully into
  * view, because Chromium leaves a focused element where it is while part of it
- * shows, even when most of the card is past the edge of its row.
- *
- * A card cut off by its row is aligned to the row's start, which is where the
- * row snaps; the nearest edge would snap straight back. Pointer focus is left
- * alone, so a click lands where it was aimed.
+ * shows, even when the rest of its card, such as its Add button, is past the
+ * edge of the window. Pointer focus is left alone, so a click lands where it
+ * was aimed.
  */
 function scrollFocusedCardIntoView(event: FocusEvent<HTMLElement>) {
   const target = event.target;
@@ -1278,16 +1276,7 @@ function scrollFocusedCardIntoView(event: FocusEvent<HTMLElement>) {
     target instanceof HTMLElement && target.matches(':focus-visible')
       ? target.closest('article')
       : null;
-  if (!card) {
-    return;
-  }
-  const row = event.currentTarget.getBoundingClientRect();
-  const bounds = card.getBoundingClientRect();
-  const cutOff = bounds.left < row.left - 1 || bounds.right > row.right + 1;
-  card.scrollIntoView({
-    block: 'nearest',
-    inline: cutOff ? 'start' : 'nearest',
-  });
+  card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Props for {@link DiscoveryPage}. */
@@ -1408,7 +1397,7 @@ export function DiscoveryPage({
         {discoveryRecipes.length > 0 ? (
           <div
             aria-label={t('recipes.discovery.recipesLabel')}
-            className={styles.discoveryScroller}
+            className={styles.discoveryCards}
             role="region"
             onFocus={scrollFocusedCardIntoView}
           >
@@ -1454,7 +1443,7 @@ export function DiscoveryPage({
         {discoveryIngredients.length > 0 ? (
           <div
             aria-label={t('recipes.discovery.ingredientsLabel')}
-            className={styles.discoveryScroller}
+            className={styles.discoveryCards}
             role="region"
             onFocus={scrollFocusedCardIntoView}
           >

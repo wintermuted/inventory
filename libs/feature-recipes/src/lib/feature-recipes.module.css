@@ -124,15 +124,13 @@
   color: var(--wm-color-accent);
 }
 
-.discoveryScroller {
+/* The cards wrap into as many columns as fit, so a row never scrolls
+   sideways, at any window size or zoom and in any language. */
+.discoveryCards {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(15rem, 20rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: 1rem;
-  padding: 0.125rem 0.125rem 1rem;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scroll-snap-type: inline proximity;
+  padding: 0.125rem;
 }
 
 .discoveryCard {
@@ -140,7 +138,6 @@
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
-  scroll-snap-align: start;
 }
 
 .discoveryCard:hover {
@@ -182,18 +179,6 @@
 
 .discoveryError {
   color: var(--wm-color-danger);
-}
-
-/* A row of cards that scrolls sideways doesn't fit a phone or a zoomed-in
-   window, so the cards wrap into columns there instead. */
-@media (max-width: 44rem) {
-  .discoveryScroller {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-    padding-bottom: 0.125rem;
-    overflow-x: visible;
-    scroll-snap-type: none;
-  }
 }
 
 .sectionHeading,

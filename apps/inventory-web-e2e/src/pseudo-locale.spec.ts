@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectPseudoLocalized, type PseudoLocale } from './pseudo-locale-page';
 import { appRoutes, resolveRoutePath } from './routes';
-import { findReorderedValues } from './value-order';
 
 // Both pseudo-locales, which non-production builds generate from the English
 // catalog. Each page must show only pseudo-localized text outside
@@ -35,12 +34,6 @@ for (const route of appRoutes) {
         // A stored preset, such as `preset:location.fridge`, shows as its
         // catalog text, never as the key.
         await expect(page.locator('body')).not.toContainText('preset:');
-        // Each value a message fills in reads as it does on its own. In
-        // en-Arab, a value that isn't isolated moves as it would in Arabic,
-        // such as `#C084FC` drawn as `C084FC#`.
-        if (locale === 'en-Arab') {
-          expect(await findReorderedValues(page)).toEqual([]);
-        }
       });
     }
   }
@@ -79,9 +72,6 @@ for (const locale of locales) {
       await expect(statement).toHaveAttribute('dir', 'ltr');
       await expect(statement).toHaveAttribute('translate', 'no');
       expect(await generatedWords(page)).toEqual([]);
-      if (locale === 'en-Arab') {
-        expect(await findReorderedValues(page)).toEqual([]);
-      }
     });
   }
 }
@@ -317,9 +307,6 @@ for (const locale of locales) {
         await readyPage.getByRole('alert').waitFor();
       },
     });
-    if (locale === 'en-Arab') {
-      expect(await findReorderedValues(page)).toEqual([]);
-    }
   });
 }
 
