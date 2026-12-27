@@ -377,38 +377,54 @@ describe('AppShell', () => {
         expect(document.title).toBe('Ingredients | Inventory');
       });
 
+      // The browser draws the title as plain text, so an item's name and its
+      // section, which can be a name too, are isolated (U+2068 and U+2069).
+      // Otherwise a right-to-left title reorders a name such as `#2 Pantry`.
       it('names an item, its section and the app, from plain text', () => {
         const { rerender } = render(
           <PageHeader
-            title={<span translate="no">{'Butter'}</span>}
-            documentTitle="Butter"
-            documentSection="Ingredients"
+            title={<span translate="no">{'#2 Pantry'}</span>}
+            documentTitle="#2 Pantry"
+            documentSection="Locations"
           />
         );
-        expect(document.title).toBe('Butter | Ingredients | Inventory');
+        expect(document.title).toBe(
+          '\u2068#2 Pantry\u2069 | \u2068Locations\u2069 | Inventory'
+        );
+
+        rerender(<DocumentTitle page="Weeknights" section="Rice (brown)" />);
+        expect(document.title).toBe(
+          '\u2068Weeknights\u2069 | \u2068Rice (brown)\u2069 | Inventory'
+        );
 
         rerender(<DocumentTitle page="Ingredient not found" />);
         expect(document.title).toBe('Ingredient not found | Inventory');
       });
 
-      it('follows language changes', async () => {
-        render(
-          <PageHeader
-            title={<span translate="no">{'Butter'}</span>}
-            documentTitle="Butter"
-            documentSection="Ingredients"
-          />
-        );
+      it.each(['en-XA', 'en-Arab'] as const)(
+        'follows language changes, keeping the name isolated, in %s',
+        async (language) => {
+          render(
+            <PageHeader
+              title={<span translate="no">{'Butter'}</span>}
+              documentTitle="Butter"
+              documentSection="Ingredients"
+            />
+          );
 
-        await act(() => i18next.changeLanguage('en-XA'));
+          await act(() => i18next.changeLanguage(language));
 
-        expect(document.title).toBe(
-          pseudoLocalize(uiMessages.documentTitle.item, 'en-XA')
-            .replace('{{item}}', 'Butter')
-            .replace('{{section}}', 'Ingredients')
-            .replace('{{app}}', pseudoLocalize(uiMessages.shell.brand, 'en-XA'))
-        );
-      });
+          expect(document.title).toBe(
+            pseudoLocalize(uiMessages.documentTitle.item, language)
+              .replace('{{item}}', '\u2068Butter\u2069')
+              .replace('{{section}}', '\u2068Ingredients\u2069')
+              .replace(
+                '{{app}}',
+                pseudoLocalize(uiMessages.shell.brand, language)
+              )
+          );
+        }
+      );
     });
   });
 });

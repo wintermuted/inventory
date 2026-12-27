@@ -1309,7 +1309,7 @@ test('names the recipe in each My Recipes Edit link and Delete button', async ({
     page.getByRole('heading', { name: 'Edit recipe', level: 1 })
   ).toBeVisible();
   await expect(page).toHaveTitle(
-    'Edit Garlic Butter Rice | Recipes | Inventory'
+    '\u2068Edit \u2068Garlic Butter Rice\u2069\u2069 | \u2068Recipes\u2069 | Inventory'
   );
 });
 
@@ -4049,7 +4049,7 @@ test('tracks prepared dishes in the fridge and freezer', async ({ page }) => {
   await addDialog.getByLabel('Eat by').fill('2026-08-24');
   await addDialog
     .getByRole('combobox', { name: 'Container', exact: true })
-    .selectOption({ label: 'Food storage container - 1.5 L' });
+    .selectOption({ label: '\u2068Food storage container\u2069 - 1.5 L' });
   await addDialog.getByRole('button', { name: 'Add leftovers' }).click();
 
   const fridge = page.getByRole('region', { name: 'In the fridge' });
