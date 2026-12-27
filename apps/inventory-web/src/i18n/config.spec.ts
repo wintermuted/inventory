@@ -10,9 +10,14 @@ test('the pseudo-locales format dates and numbers unlike en-US', () => {
     year: 'numeric',
     timeZone: 'UTC',
   } as const;
-  for (const language of ['en-XA', 'en-Arab']) {
+  // en-Arab groups with a narrow no-break space (U+202F), which keeps a
+  // number together in right-to-left text, where `’` would split it.
+  for (const [language, number] of [
+    ['en-XA', '1’234.5'],
+    ['en-Arab', '1\u202F234.5'],
+  ]) {
     const { formatNumber, formatDate } = createFormatters(language);
-    expect(formatNumber(1234.5)).toBe('1’234.5');
+    expect(formatNumber(1234.5)).toBe(number);
     expect(formatDate(date, numeric)).toBe('20.12.2026');
   }
   const english = createFormatters('en');

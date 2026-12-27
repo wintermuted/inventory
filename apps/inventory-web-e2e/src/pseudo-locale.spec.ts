@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectPseudoLocalized, type PseudoLocale } from './pseudo-locale-page';
 import { appRoutes, resolveRoutePath } from './routes';
+import { findReorderedValues } from './value-order';
 
 // Both pseudo-locales, which non-production builds generate from the English
 // catalog. Each page must show only pseudo-localized text outside
-// translate="no" user data, set <html lang> and dir, and not scroll sideways,
-// in a desktop window and at 320 CSS pixels wide (WCAG 1.4.10), where longer
-// text has the least room.
+// translate="no" user data, set <html lang> and dir, keep each value in its
+// own order in en-Arab, and not scroll sideways, in a desktop window and at 320
+// CSS pixels wide (WCAG 1.4.10), where longer text has the least room.
 const locales: PseudoLocale[] = ['en-XA', 'en-Arab'];
 
 /** The narrowest supported viewport: WCAG 1.4.10 reflow at 320 CSS pixels. */
@@ -34,6 +35,12 @@ for (const route of appRoutes) {
         // A stored preset, such as `preset:location.fridge`, shows as its
         // catalog text, never as the key.
         await expect(page.locator('body')).not.toContainText('preset:');
+        // Each value a message fills in reads as it does on its own. In
+        // en-Arab, a value that isn't isolated moves as it would in Arabic,
+        // such as `#C084FC` drawn as `C084FC#`.
+        if (locale === 'en-Arab') {
+          expect(await findReorderedValues(page)).toEqual([]);
+        }
       });
     }
   }
@@ -72,6 +79,9 @@ for (const locale of locales) {
       await expect(statement).toHaveAttribute('dir', 'ltr');
       await expect(statement).toHaveAttribute('translate', 'no');
       expect(await generatedWords(page)).toEqual([]);
+      if (locale === 'en-Arab') {
+        expect(await findReorderedValues(page)).toEqual([]);
+      }
     });
   }
 }
@@ -108,8 +118,8 @@ test('an ingredient card shows its label and preset location in catalog text in 
   const butter = page.getByRole('article').filter({
     has: page.getByRole('link', { name: 'Butter', exact: true }),
   });
-  // The pseudo-locale wraps the value in invisible isolates, so the name
-  // isn't exactly "[Ƒřīḓɠḗŀǿ]", the en-XA text for Fridge.
+  // The pseudo-locale marks the value with invisible tag characters, so the
+  // name isn't exactly "[Ƒřīḓɠḗŀǿ]", the en-XA text for Fridge.
   const location = butter.getByRole('link', { name: '[Ƒřīḓɠḗŀǿ]' });
   await expect(location).not.toHaveAttribute('translate', 'no');
   const line = location.locator('xpath=ancestor::small[1]');
@@ -201,6 +211,9 @@ for (const locale of locales) {
         await readyPage.getByRole('alert').waitFor();
       },
     });
+    if (locale === 'en-Arab') {
+      expect(await findReorderedValues(page)).toEqual([]);
+    }
   });
 }
 
@@ -431,8 +444,9 @@ for (const locale of locales) {
     await page.goto(`./?lng=${locale}`);
     const localized = await readMetadata(page);
 
+    // en-Arab writes each word right to left between Arabic letter marks.
     const pseudoLocalized =
-      locale === 'en-Arab' ? /^\[\u202e[^]+\u202c\]$/ : /^\[[^]+\]$/;
+      locale === 'en-Arab' ? /^\[\u061c\u202e[^]+\]$/ : /^\[[^]+\]$/;
     const texts: [string, string | null, string | null][] = [
       ...Object.keys(english.tags).map(
         (key): [string, string | null, string | null] => [
@@ -494,7 +508,8 @@ for (const locale of locales) {
 // right-to-left page, the English sample data inside translate="no" must read
 // left to right, so its punctuation stays at its end, and every text field
 // must take its direction from what's typed in it, keeping the page's while
-// its placeholder shows.
+// its placeholder shows. A field can also hold catalog text, such as a
+// preset category, which en-Arab writes right to left like an Arabic word.
 for (const route of appRoutes) {
   test(`${route.name} page shows user data in its own direction in en-Arab`, async ({
     page,
@@ -507,7 +522,10 @@ for (const route of appRoutes) {
 
     const problems = await page.evaluate(() => {
       const found: string[] = [];
-      const latin = /^[^\p{L}]*\p{Script=Latin}/u;
+      // Text whose first strong character is a Latin letter. en-Arab starts
+      // each catalog word with an Arabic letter mark (U+061C), which is
+      // strong and right to left.
+      const latin = /^[^\p{L}\u061c]*\p{Script=Latin}/u;
       for (const root of document.querySelectorAll('[translate="no"]')) {
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -149,9 +149,11 @@ for (const locale of ['en', 'en-XA', 'en-Arab']) {
     await page.goto(`recipe-books/recipe-book-library-chinese?lng=${locale}`);
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     // The pseudo-locales accent each letter, as in "Ḗḓīŧ ƈǿǿķƀǿǿķ", and en-Arab
-    // starts each run with a right-to-left override.
+    // puts each word between Arabic letter marks, in a right-to-left override.
     await page
-      .getByRole('button', { name: /^\[?\u202e?(Edit cookbook|Ḗḓīŧ ƈǿǿķƀǿǿķ)/ })
+      .getByRole('button', {
+        name: /^\[?[\u061c\u202e]*(Edit|Ḗḓīŧ)[\u202c\u061c]* [\u061c\u202e]*(cookbook|ƈǿǿķƀǿǿķ)/,
+      })
       .click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog).toBeVisible();
@@ -457,10 +459,10 @@ for (const locale of ['en', 'en-XA', 'en-Arab']) {
     await page.goto(`ingredients?lng=${locale}`);
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     // The pseudo-locales accent each letter, as in "Ȧḓḓ īƞɠřḗḓīḗƞŧ", and en-Arab
-    // starts each run with a right-to-left override.
+    // puts each word between Arabic letter marks, in a right-to-left override.
     await page
       .getByRole('button', {
-        name: /^\[?\u202e?(Add|Ȧḓḓ) (ingredient|īƞɠřḗḓīḗƞŧ)/,
+        name: /^\[?[\u061c\u202e]*(Add|Ȧḓḓ)[\u202c\u061c]* [\u061c\u202e]*(ingredient|īƞɠřḗḓīḗƞŧ)/,
       })
       .first()
       .click();
@@ -476,6 +478,8 @@ for (const locale of ['en', 'en-XA', 'en-Arab']) {
 
     await dialog.getByRole('tab').first().focus();
     await page.keyboard.press('Tab');
-    expect(await stopsNotShown(page, /^\[?\u202e?(Done|Ḓǿƞḗ)/)).toEqual([]);
+    expect(await stopsNotShown(page, /^\[?[\u061c\u202e]*(Done|Ḓǿƞḗ)/)).toEqual(
+      []
+    );
   });
 }
