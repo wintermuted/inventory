@@ -291,49 +291,50 @@ for (const locale of ['en', ...locales]) {
       /\u2068[^\u2069]*(Pantry|Ƥȧƞŧřẏ)[^\u2069]*\u2069/
     );
 
-    // Only an owned container is offered for leftovers.
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('wintermuted-inventory');
-          request.onerror = () => reject(request.error);
-          request.onsuccess = () => {
-            const database = request.result;
-            const transaction = database.transaction('tools', 'readwrite');
-            const tools = transaction.objectStore('tools');
-            const all = tools.getAll();
-            all.onsuccess = () => {
-              for (const tool of all.result) {
-                if (tool.name === 'Food storage container') {
-                  tools.put({ ...tool, owned: true });
-                }
-              }
-            };
-            transaction.oncomplete = () => {
-              database.close();
-              resolve();
-            };
-            transaction.onerror = () => reject(transaction.error);
-          };
-        })
-    );
-    await open('leftovers/leftover-starter-garlic-butter-rice');
+    // Only an owned container is offered for leftovers. The app saves the
+    // change after the box shows it, so the test moves on within the app,
+    // not by loading a page, which could cut the save off.
+    await open('tools');
+    await page
+      .getByRole('checkbox', { name: 'Food storage container', exact: true })
+      .check();
+    const navigation = page.getByRole('navigation', {
+      name: /Primary|Ƥřīḿȧřẏ/,
+    });
+    const kitchen = navigation.getByRole('button', { name: /Kitchen|Ķīŧƈħḗƞ/ });
+    await kitchen.hover();
+    if ((await kitchen.getAttribute('aria-expanded')) !== 'true') {
+      await kitchen.press('Enter');
+    }
+    await navigation
+      .getByRole('link', { name: /Leftovers|Ŀḗƒŧǿṽḗřş/ })
+      .first()
+      .click();
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /Add|Ȧḓḓ/ })
+      .first()
+      .click();
+    const addDialog = page.getByRole('dialog');
+    await expect(
+      addDialog.getByRole('option', { name: /Food storage container/ })
+    ).toContainText(isolated('Food storage container'));
+    await page.keyboard.press('Escape');
+    await expect(addDialog).toHaveCount(0);
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Garlic Butter Rice' })
+      .first()
+      .click();
     await page
       .getByRole('main')
       .getByRole('button', { name: /Edit|Ḗḓīŧ/ })
       .first()
       .click();
     await expect(
-      page.locator('#leftover-detail-container option[translate="no"]')
-    ).toContainText(isolated('Food storage container'));
-    await open('leftovers');
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: /Add|Ȧḓḓ/ })
-      .first()
-      .click();
-    await expect(
-      page.getByRole('dialog').locator('option[translate="no"]')
+      page
+        .getByRole('main')
+        .getByRole('option', { name: /Food storage container/ })
     ).toContainText(isolated('Food storage container'));
   });
 }
