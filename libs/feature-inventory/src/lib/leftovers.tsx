@@ -90,7 +90,7 @@ export function LeftoversPage({
 }: LeftoversPageProps) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
-  const { formatDate } = useFormatters();
+  const { formatDate, formatNumber } = useFormatters();
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<Leftover>();
   const [name, setName] = useState('');
@@ -153,7 +153,7 @@ export function LeftoversPage({
         i18nKey="inventory.leftovers.containerWithCapacity"
         values={{
           name: container.name,
-          capacity: container.capacity,
+          capacity: formatNumber(container.capacity),
           unit: unitLabel(container.capacityUnit ?? '', t),
         }}
         components={{ name: <span dir="auto" translate="no" /> }}
@@ -563,7 +563,7 @@ export function LeftoversPage({
                   {typeof container.capacity === 'number'
                     ? t('inventory.leftovers.containerOption', {
                         name: isolate(container.name),
-                        capacity: container.capacity,
+                        capacity: formatNumber(container.capacity),
                         unit: unitLabel(container.capacityUnit ?? '', t),
                       })
                     : container.name}

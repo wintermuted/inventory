@@ -301,6 +301,10 @@ section, such as:
   `Intl.Locale`, `localeCompare()` or `toLocaleUpperCase()`. The page and
   story checks catch a date or number formatted for `en-US` that reaches a
   checked page or story, but not one formatted for another hard-coded locale.
+  Nor do they catch a number passed to a message unformatted, which reads
+  the same in every language: `1500` isn't `en-US`'s `1,500`. One end-to-end
+  test checks a leftover container's capacity of 1,500 in the leftovers list
+  and the Edit leftovers dialog, in English and both pseudo-locales.
 - **CSS Stylelint can't see.** Stylelint doesn't check `style` props, styles
   set from script, `translateX()`, or a four-value or `border-radius`
   shorthand with nested functions.
