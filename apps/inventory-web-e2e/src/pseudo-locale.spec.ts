@@ -191,6 +191,68 @@ test('leftover search matches the storage label shown in en-XA', async ({
   ).toHaveCount(0);
 });
 
+// A container's capacity is a number in the reader's format, in the leftovers
+// list and in the Add and Edit leftovers dialog, as on a leftover's own page.
+const fifteenHundred: Record<string, string> = {
+  en: '1,500',
+  'en-XA': '1’500',
+  // en-Arab groups digits with a narrow no-break space (U+202F).
+  'en-Arab': '1\u202F500',
+};
+for (const locale of ['en', ...locales]) {
+  test(`a leftover's container capacity is formatted in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto('tools?lng=en');
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page
+      .getByRole('checkbox', { name: 'Food storage container', exact: true })
+      .check();
+    await page
+      .getByRole('button', { name: 'Edit capacity for Food storage container' })
+      .click();
+    const capacityDialog = page.getByRole('dialog', {
+      name: 'Edit Food storage container capacity',
+    });
+    await capacityDialog
+      .getByRole('combobox', { name: 'Capacity unit' })
+      .selectOption('mL');
+    await capacityDialog
+      .getByRole('spinbutton', { name: 'Capacity', exact: true })
+      .fill('1500');
+    await capacityDialog.getByRole('button', { name: 'Save capacity' }).click();
+    // The dialog closes once the capacity is saved, after the ownership change
+    // the app started first, so the next page loads both.
+    await expect(capacityDialog).toBeHidden();
+
+    const capacity = fifteenHundred[locale];
+    await page.goto(`leftovers?lng=${locale}`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    const rice = page.getByRole('article').filter({
+      has: page.getByRole('heading', { name: 'Garlic Butter Rice' }),
+    });
+    // A leftover's buttons are Edit and then Delete.
+    await rice.getByRole('button').first().click();
+    const editor = page.getByRole('dialog');
+    const option = editor.getByRole('option', {
+      name: /Food storage container/,
+    });
+    await expect(option).toContainText(capacity);
+    await editor
+      .getByRole('combobox')
+      .filter({ has: page.getByRole('option', { name: /Food storage/ }) })
+      .selectOption((await option.getAttribute('value')) ?? '');
+    await editor.getByRole('button', { name: /Update|Ŭƥḓȧŧḗ/ }).click();
+    await expect(editor).toBeHidden();
+    await expect(rice).toContainText(capacity);
+    if (locale === 'en') {
+      await expect(rice).toContainText(
+        'Container: Food storage container (1,500 mL)'
+      );
+    }
+  });
+}
+
 for (const locale of locales) {
   test(`a refused change shows catalog text in ${locale}`, async ({ page }) => {
     await expectPseudoLocalized(page, '/locations', {
