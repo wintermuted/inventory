@@ -217,6 +217,11 @@ editor, the confirmation for deleting a recipe, leftover or location and for
 removing a cookbook, and the container choices for a leftover. Each name in
 them must sit between U+2068 and U+2069.
 
+The page check can't tell a number passed to a message unformatted, which
+reads the same in every language, from one the locale formats the same way.
+So a test sets a container's capacity to 1,500 mL and checks that the Tools
+list shows it in the reader's format, in English and both pseudo-locales.
+
 The accessibility statement at `/accessibility/` is a page of its own, outside
 the app's routes, so the spec loads it separately, in both pseudo-locales, in a
 desktop window and at 320 CSS pixels wide. Its title, description, link back to
