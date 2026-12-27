@@ -266,15 +266,17 @@ the search. A Playwright flow test in
 [`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) checks
 that order, the highlight's outline and Enter.
 
-On Discovery, the rows of recipes and ingredients scroll sideways, with a
-scrollbar, only in windows wider than 44rem. In narrower windows the cards wrap
-(WCAG 1.4.10 Reflow). Chromium doesn't scroll a newly focused element that
-already partly shows, so when a card takes keyboard focus while part of it is
-outside its row or the window, the page scrolls the whole card into view.
-Tests in [`mobile-ux.spec.ts`](../apps/inventory-web-e2e/src/mobile-ux.spec.ts)
+On Discovery, the recipe and ingredient cards wrap into as many columns as fit
+the window, so they never scroll sideways, at any width or zoom (WCAG 1.4.10
+Reflow). Chromium doesn't scroll a newly focused element that already partly
+shows, so when a card takes keyboard focus while part of it is outside the
+window, the page scrolls the whole card into view. Tests in
+[`mobile-ux.spec.ts`](../apps/inventory-web-e2e/src/mobile-ux.spec.ts)
 and [`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts)
 check the wrapping at 320 CSS pixels in English and both pseudo-locales, and
-Tab through every card at 320 and 1280 CSS pixels.
+Tab through every card at 320 and 1280 CSS pixels. The pseudo-locale page
+check fails any container that holds the page's main content and scrolls
+sideways.
 
 Every page names itself in the browser tab (WCAG 2.4.2 Page Titled): the
 page's name and then the app's, such as "Meal plan | Inventory", or, on a page
