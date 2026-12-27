@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectPseudoLocalized, type PseudoLocale } from './pseudo-locale-page';
 import { appRoutes, resolveRoutePath } from './routes';
 import { findReorderedValues } from './value-order';
@@ -214,6 +214,127 @@ for (const locale of locales) {
     if (locale === 'en-Arab') {
       expect(await findReorderedValues(page)).toEqual([]);
     }
+  });
+}
+
+// The browser draws the tab title, a confirmation and a select's options as
+// plain text, with no <bdi> to hold a name. Each name in them sits between
+// U+2068 and U+2069 instead, so in right to left a name such as `#2 Pantry`
+// reads as typed rather than as `Pantry #2`.
+for (const locale of ['en', ...locales]) {
+  test(`names in the tab title, confirmations and container choices are isolated in ${locale}`, async ({
+    page,
+  }) => {
+    const isolated = (name: string) => `\u2068${name}\u2069`;
+    const confirmation = async (button: Locator) => {
+      const message = new Promise<string>((resolve) => {
+        page.once('dialog', (dialog) => {
+          resolve(dialog.message());
+          void dialog.dismiss();
+        });
+      });
+      await button.click();
+      return message;
+    };
+    const open = async (path: string) => {
+      await page.goto(`${path}?lng=${locale}`);
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+    };
+
+    await open('recipes/recipe-starter-vegetable-fried-rice');
+    await expect
+      .poll(() => page.title())
+      .toContain(isolated('Chinese Vegetable Fried Rice'));
+    await open(
+      'recipe-books/recipe-book-library-chinese/chapters/chapter-chinese-rice'
+    );
+    await expect
+      .poll(() => page.title())
+      .toContain(isolated('Rice and noodles'));
+    await expect
+      .poll(() => page.title())
+      .toContain(isolated('Chinese Favorites'));
+    await open('recipes/recipe-starter-vegetable-fried-rice/edit');
+    await expect
+      .poll(() => page.title())
+      .toContain(isolated('Chinese Vegetable Fried Rice'));
+
+    await open('recipes/my-recipes');
+    expect(
+      await confirmation(
+        page.getByRole('main').getByRole('button', { name: /Roasted Garlic/ })
+      )
+    ).toContain(isolated('Roasted Garlic'));
+
+    await open('recipe-books/recipe-book-library-chinese');
+    expect(
+      await confirmation(
+        page.getByRole('main').getByRole('button', { name: /Remove|Řḗḿǿṽḗ/ })
+      )
+    ).toContain(isolated('Chinese Favorites'));
+
+    await open('leftovers');
+    const rice = page.getByRole('article').filter({
+      has: page.getByRole('heading', { name: 'Garlic Butter Rice' }),
+    });
+    // A leftover's buttons are Edit and then Delete.
+    expect(await confirmation(rice.getByRole('button').last())).toContain(
+      isolated('Garlic Butter Rice')
+    );
+
+    await open('locations');
+    // Pantry is a preset location, so its name is the catalog's text.
+    const pantry = page.getByRole('article').filter({
+      has: page.getByRole('heading', { name: /Pantry|Ƥȧƞŧřẏ/ }),
+    });
+    expect(await confirmation(pantry.getByRole('button').last())).toMatch(
+      /\u2068[^\u2069]*(Pantry|Ƥȧƞŧřẏ)[^\u2069]*\u2069/
+    );
+
+    // Only an owned container is offered for leftovers.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('wintermuted-inventory');
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const database = request.result;
+            const transaction = database.transaction('tools', 'readwrite');
+            const tools = transaction.objectStore('tools');
+            const all = tools.getAll();
+            all.onsuccess = () => {
+              for (const tool of all.result) {
+                if (tool.name === 'Food storage container') {
+                  tools.put({ ...tool, owned: true });
+                }
+              }
+            };
+            transaction.oncomplete = () => {
+              database.close();
+              resolve();
+            };
+            transaction.onerror = () => reject(transaction.error);
+          };
+        })
+    );
+    await open('leftovers/leftover-starter-garlic-butter-rice');
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /Edit|Ḗḓīŧ/ })
+      .first()
+      .click();
+    await expect(
+      page.locator('#leftover-detail-container option[translate="no"]')
+    ).toContainText(isolated('Food storage container'));
+    await open('leftovers');
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /Add|Ȧḓḓ/ })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('dialog').locator('option[translate="no"]')
+    ).toContainText(isolated('Food storage container'));
   });
 }
 

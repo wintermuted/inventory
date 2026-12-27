@@ -17,6 +17,7 @@ import {
 } from '@inventory/domain';
 import {
   inlineArrowStep,
+  isolate,
   useFormatters,
   type Formatters,
 } from '@inventory/i18n';
@@ -962,7 +963,7 @@ function EditableLeftoverDetail({
                         >
                           {candidate.capacity !== null
                             ? t('inventory.details.leftover.containerOption', {
-                                name: candidate.name,
+                                name: isolate(candidate.name),
                                 capacity: formatNumber(candidate.capacity),
                                 unit: unitLabel(
                                   candidate.capacityUnit ?? '',
@@ -1512,7 +1513,7 @@ export function IngredientEditPage({
           />
         }
         documentTitle={t('inventory.details.common.editDocumentTitle', {
-          name: ingredient.name,
+          name: isolate(ingredient.name),
         })}
         documentSection={t('inventory.details.ingredient.breadcrumb')}
         description={t('inventory.details.ingredientEdit.description')}
@@ -1753,7 +1754,7 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           />
         }
         documentTitle={t('inventory.details.common.editDocumentTitle', {
-          name: tool.name,
+          name: isolate(tool.name),
         })}
         documentSection={t('inventory.details.tool.breadcrumb')}
         description={t('inventory.details.toolEdit.description')}
@@ -1939,7 +1940,7 @@ export function LocationEditPage({ location, onSave }: LocationEditPageProps) {
           />
         }
         documentTitle={t('inventory.details.common.editDocumentTitle', {
-          name: presetText(location.name),
+          name: isolate(presetText(location.name)),
         })}
         documentSection={t('inventory.details.location.breadcrumb')}
         description={t('inventory.details.locationEdit.description')}

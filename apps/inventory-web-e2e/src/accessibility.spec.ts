@@ -526,7 +526,9 @@ test('the browser tab follows the reader from a list page to a detail page and b
     .first()
     .click();
   await expectHeading(page, 'Butter');
-  await expect(page).toHaveTitle('Butter | Ingredients | Inventory');
+  await expect(page).toHaveTitle(
+    '\u2068Butter\u2069 | \u2068Ingredients\u2069 | Inventory'
+  );
 
   await page.goBack();
   await expectHeading(page, 'Ingredients');

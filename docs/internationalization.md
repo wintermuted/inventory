@@ -70,9 +70,12 @@ means adding a catalog; choosing which languages to ship is a product decision.
   left. `libs/domain` sorts with a `TextComparer` the caller passes in; it has
   no default language. A value whose direction can differ from the message's,
   such as a name, is isolated so a right-to-left message doesn't reorder it:
-  user data sits in an element with `dir="auto"`, which isolates it. Any other
-  value that moves with `?lng=en-Arab` goes in `<bdi>`, or between U+2068 and
-  U+2069 in a plain string; none does yet.
+  user data sits in an element with `dir="auto"`, which isolates it. Text the
+  browser draws itself has no element to hold a name, so the tab title, the
+  delete and remove confirmations and the leftover container choices put
+  each name between U+2068 and U+2069 with `isolate()` from
+  `@inventory/i18n`. Any other value that moves with `?lng=en-Arab` goes in
+  `<bdi>`.
 - **Codes, not English.** Recipe and recipe-book validation in `libs/domain`
   and the sync contract validators in `libs/sync-contracts` return codes with
   their values as data. The sync API sends them in `details.errors`, and the
@@ -126,7 +129,9 @@ means adding a catalog; choosing which languages to ship is a product decision.
   Each page then names itself in the tab with the `ui.documentTitle` messages,
   `{{page}} | {{app}}` or `{{item}} | {{section}} | {{app}}`, so a translator
   can reorder the parts. The page's or item's name is the interpolated value,
-  and the title is rebuilt whenever the language changes.
+  and the title is rebuilt whenever the language changes. An item and its
+  section are each isolated with `isolate()`, since a name such as `#2 Pantry`
+  would otherwise reorder with the separators in a right-to-left title.
 
 ## What's checked
 
@@ -206,6 +211,12 @@ It also checks the top bar in English and both pseudo-locales, at every width
 from 320 to 1280 CSS pixels: nothing in it may run past the window or lie
 under another item, and the page mustn't scroll sideways.
 
+Another test, in English and both pseudo-locales, reads the text the browser
+draws without the page: the tab title on a recipe, a chapter and the recipe
+editor, the confirmation for deleting a recipe, leftover or location and for
+removing a cookbook, and the container choices for a leftover. Each name in
+them must sit between U+2068 and U+2069.
+
 The accessibility statement at `/accessibility/` is a page of its own, outside
 the app's routes, so the spec loads it separately, in both pseudo-locales, in a
 desktop window and at 320 CSS pixels wide. Its title, description, link back to
@@ -274,7 +285,9 @@ section, such as:
   stay as entered. The starter catalog is English, including categories with
   no preset, such as Protein, Main dish and every book category.
 - **Plain strings the browser draws.** The value-order check sees only text
-  drawn in the page, not the tab title or a `window.confirm()` message.
+  drawn in the page, not the tab title, a `window.confirm()` message or a
+  closed `<select>`'s options. Those isolate each name, and a test checks the
+  isolates are there, but nothing checks how the browser draws them.
 - **Text outside the checks.** Lint can't see text in constants, ternaries or
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation

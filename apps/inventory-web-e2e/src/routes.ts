@@ -16,7 +16,10 @@ export interface AppRoute {
   path: string;
   /** The page's level-one heading in English. */
   heading: string;
-  /** The page's title in the browser tab in English. */
+  /**
+   * The page's title in the browser tab in English. On a detail page, the
+   * item's name and its section each sit between U+2068 and U+2069.
+   */
   title: string;
   /**
    * For records whose IDs are generated when the starter catalog is seeded:
@@ -74,14 +77,15 @@ export const appRoutes: AppRoute[] = [
     name: 'ingredient detail',
     path: 'ingredients',
     heading: 'Butter',
-    title: 'Butter | Ingredients | Inventory',
+    title: '\u2068Butter\u2069 | \u2068Ingredients\u2069 | Inventory',
     link: { name: 'Butter' },
   },
   {
     name: 'ingredient editor',
     path: 'ingredients',
     heading: 'Edit Butter',
-    title: 'Edit Butter | Ingredients | Inventory',
+    title:
+      '\u2068Edit \u2068Butter\u2069\u2069 | \u2068Ingredients\u2069 | Inventory',
     link: { name: 'Butter', suffix: '/edit' },
   },
   {
@@ -94,14 +98,14 @@ export const appRoutes: AppRoute[] = [
     name: 'tool detail',
     path: 'tools',
     heading: 'Whisk',
-    title: 'Whisk | Tools | Inventory',
+    title: '\u2068Whisk\u2069 | \u2068Tools\u2069 | Inventory',
     link: { name: 'Whisk' },
   },
   {
     name: 'tool editor',
     path: 'tools',
     heading: 'Edit Whisk',
-    title: 'Edit Whisk | Tools | Inventory',
+    title: '\u2068Edit \u2068Whisk\u2069\u2069 | \u2068Tools\u2069 | Inventory',
     link: { name: 'Whisk', suffix: '/edit' },
   },
   {
@@ -114,14 +118,15 @@ export const appRoutes: AppRoute[] = [
     name: 'location detail',
     path: 'locations',
     heading: 'Pantry',
-    title: 'Pantry | Locations | Inventory',
+    title: '\u2068Pantry\u2069 | \u2068Locations\u2069 | Inventory',
     link: { name: 'Pantry' },
   },
   {
     name: 'location editor',
     path: 'locations',
     heading: 'Edit Pantry',
-    title: 'Edit Pantry | Locations | Inventory',
+    title:
+      '\u2068Edit \u2068Pantry\u2069\u2069 | \u2068Locations\u2069 | Inventory',
     link: { name: 'Pantry', suffix: '/edit' },
   },
   {
@@ -134,7 +139,7 @@ export const appRoutes: AppRoute[] = [
     name: 'leftover detail',
     path: 'leftovers/leftover-starter-garlic-butter-rice',
     heading: 'Garlic Butter Rice',
-    title: 'Garlic Butter Rice | Leftovers | Inventory',
+    title: '\u2068Garlic Butter Rice\u2069 | \u2068Leftovers\u2069 | Inventory',
   },
   {
     name: 'recipes',
@@ -158,31 +163,34 @@ export const appRoutes: AppRoute[] = [
     name: 'new recipe',
     path: 'recipes/new',
     heading: 'New recipe',
-    title: 'New recipe | Recipes | Inventory',
+    title: '\u2068New recipe\u2069 | \u2068Recipes\u2069 | Inventory',
   },
   {
     name: 'recipe detail',
     path: 'recipes/recipe-starter-vegetable-fried-rice',
     heading: 'Chinese Vegetable Fried Rice',
-    title: 'Chinese Vegetable Fried Rice | Recipes | Inventory',
+    title:
+      '\u2068Chinese Vegetable Fried Rice\u2069 | \u2068Recipes\u2069 | Inventory',
   },
   {
     name: 'recipe editor',
     path: 'recipes/recipe-starter-vegetable-fried-rice/edit',
     heading: 'Edit recipe',
-    title: 'Edit Chinese Vegetable Fried Rice | Recipes | Inventory',
+    title:
+      '\u2068Edit \u2068Chinese Vegetable Fried Rice\u2069\u2069 | \u2068Recipes\u2069 | Inventory',
   },
   {
     name: 'recipe book',
     path: 'recipe-books/recipe-book-library-chinese',
     heading: 'Chinese Favorites',
-    title: 'Chinese Favorites | Cookbooks | Inventory',
+    title: '\u2068Chinese Favorites\u2069 | \u2068Cookbooks\u2069 | Inventory',
   },
   {
     name: 'recipe book chapter',
     path: 'recipe-books/recipe-book-library-chinese/chapters/chapter-chinese-rice',
     heading: 'Rice and noodles',
-    title: 'Rice and noodles | Chinese Favorites | Inventory',
+    title:
+      '\u2068Rice and noodles\u2069 | \u2068Chinese Favorites\u2069 | Inventory',
   },
   {
     name: 'meal plan',
@@ -201,7 +209,7 @@ export const appRoutes: AppRoute[] = [
     name: 'tag',
     path: 'tags/quick',
     heading: 'Tags',
-    title: 'quick | Tags | Inventory',
+    title: '\u2068quick\u2069 | \u2068Tags\u2069 | Inventory',
   },
   {
     name: 'download',
