@@ -221,9 +221,22 @@ jobs:
           ref: gh-pages
           path: tmp/pages-previews
           persist-credentials: false
+      # Only open pull requests' previews are published, so a preview that
+      # gh-pages still holds after its pull request closes can't stay live.
+      - name: List open pull requests
+        id: open
+        if: steps.current.outputs.current == 'true'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { openPullRequestNumbers } = require('./.github/scripts/pages-preview.cjs');
+            const numbers = await openPullRequestNumbers(github, context.repo);
+            core.setOutput('numbers', numbers.join(' '));
       - name: Assemble app, production catalog, and staged previews
         if: steps.current.outputs.current == 'true'
-        run: node .github/scripts/stage-pages.cjs tmp/site/inventory-web/dist tmp/site/inventory-storybook/dist tmp/pages-previews
+        env:
+          OPEN_PULL_REQUESTS: ${{ steps.open.outputs.numbers }}
+        run: node .github/scripts/stage-pages.cjs tmp/site/inventory-web/dist tmp/site/inventory-storybook/dist tmp/pages-previews "$OPEN_PULL_REQUESTS"
       - name: Upload Pages artifact
         if: steps.current.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v3
