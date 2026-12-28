@@ -1,0 +1,51 @@
+name: DO NOT MERGE repeat the discovery title contrast checks
+
+# Temporary, for #239: repeats the dark-theme discovery scan and the new
+# theme-switch title contrast check with main's code and with the fix,
+# without retries.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001 --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - code: main
+            grep: discovery page has no WCAG 2.2 AA violations in dark themes
+          - code: main-styles
+            grep: discovery card titles keep their contrast
+          - code: fix
+            grep: discovery page has no WCAG 2.2 AA violations in dark themes|discovery card titles keep their contrast
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Use main's styles and checks
+        if: matrix.code == 'main'
+        run: git checkout origin/main -- libs/feature-recipes/src/lib/feature-recipes.module.css apps/inventory-web-e2e/src/accessibility.spec.ts
+      - name: Use main's styles
+        if: matrix.code == 'main-styles'
+        run: git checkout origin/main -- libs/feature-recipes/src/lib/feature-recipes.module.css
+      - name: Show the card link styles under test
+        run: sed -n '/^\.discoveryCardLink {/,/^}/p' libs/feature-recipes/src/lib/feature-recipes.module.css
+      - name: Repeat the checks 20 times without retries
+        run: >-
+          npx playwright test --config apps/inventory-web-e2e/playwright.config.ts
+          --project chromium --repeat-each 20 --retries 0 --reporter list
+          --grep '${{ matrix.grep }}'
