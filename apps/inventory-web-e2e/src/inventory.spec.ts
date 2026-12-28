@@ -373,6 +373,31 @@ test('adds out-of-stock ingredient suggestions to the shopping list', async ({
   ).toContainText('2 lb');
 });
 
+test('moves the shopping list on to the next seven days at midnight', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2027, 0, 7, 23, 58) });
+  await page.goto('/meal-plan/shopping-list');
+  const suggestions = page.getByRole('region', {
+    name: 'Out-of-stock suggestions',
+  });
+  const addEggs = suggestions.getByRole('button', {
+    name: 'Add Eggs to shopping list',
+  });
+  await addEggs.click();
+  const eggs = page
+    .getByRole('region', { name: 'Shopping list' })
+    .getByRole('link', { name: 'Eggs', exact: true });
+  await expect(eggs).toBeVisible();
+
+  // The eggs are planned for January 7, which the list stops covering at
+  // midnight, as it would after a reload.
+  await page.clock.runFor('03:00');
+
+  await expect(eggs).toHaveCount(0);
+  await expect(addEggs).toBeVisible();
+});
+
 test('uses Recipes as a dashboard for recipe and cookbook pages', async ({
   page,
 }) => {
@@ -1311,6 +1336,109 @@ test('names the recipe in each My Recipes Edit link and Delete button', async ({
   await expect(page).toHaveTitle(
     '\u2068Edit \u2068Garlic Butter Rice\u2069\u2069 | \u2068Recipes\u2069 | Inventory'
   );
+});
+
+/** Makes every write to the browser database fail, as a full disk would. */
+async function failDatabaseWrites(page: Page) {
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (
+      this: IDBDatabase,
+      ...args: Parameters<IDBDatabase['transaction']>
+    ) {
+      if (args[1] === 'readwrite') {
+        throw new DOMException('The disk is full.', 'QuotaExceededError');
+      }
+      return Reflect.apply(transaction, this, args);
+    };
+  });
+}
+
+test('shows an error when a recipe or cookbook change cannot be saved', async ({
+  page,
+}) => {
+  await navigateToMyRecipes(page);
+  await failDatabaseWrites(page);
+
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await page
+    .getByRole('button', { name: 'Delete Roasted Garlic', exact: true })
+    .click();
+  await expect(page.getByRole('alert')).toHaveText('Unable to delete recipe.');
+  await expect(
+    page.getByRole('heading', { name: 'Roasted Garlic' })
+  ).toBeVisible();
+
+  await navigateToCookbooks(page);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const tabs = page.getByRole('tablist', { name: 'Recipe sections' });
+  await tabs.getByRole('tab', { name: 'Cookbook library' }).click();
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Breakfast & Brunch' })
+    .getByRole('button', { name: 'Add to collection' })
+    .click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Unable to add the cookbook to your collection.'
+  );
+
+  await tabs.getByRole('tab', { name: 'Cookbooks' }).click();
+  await page.getByRole('link', { name: 'Chinese Favorites' }).click();
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await page.getByRole('button', { name: 'Remove from collection' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Unable to remove the cookbook from your collection.'
+  );
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Chinese Favorites' })
+  ).toBeVisible();
+
+  await page
+    .getByRole('link', { name: 'Chinese Vegetable Fried Rice' })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Favorite' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Unable to update favorites.'
+  );
+  await expect(page.getByRole('button', { name: 'Favorite' })).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
+});
+
+test('says no recipes match when a time limit hides them all', async ({
+  page,
+}) => {
+  await navigateToMyRecipes(page);
+  await page.getByLabel('Maximum minutes').fill('1');
+
+  await expect(
+    page
+      .getByRole('tabpanel', { name: /All recipes/ })
+      .getByRole('heading', { level: 2, name: 'No matching recipes' })
+  ).toBeVisible();
+});
+
+test('says there are no recipes once every recipe is deleted', async ({
+  page,
+}) => {
+  await navigateToMyRecipes(page);
+  const panel = page.getByRole('tabpanel', { name: /All recipes/ });
+  page.on('dialog', (confirmation) => confirmation.accept());
+  const deleteButtons = panel.getByRole('button', { name: /^Delete / });
+  for (let count = await deleteButtons.count(); count > 0; count -= 1) {
+    await deleteButtons.first().click();
+    await expect(deleteButtons).toHaveCount(count - 1);
+  }
+
+  await expect(
+    panel.getByRole('heading', { level: 2, name: 'No recipes yet' })
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    panel.getByRole('heading', { level: 2, name: 'No recipes yet' })
+  ).toBeVisible();
 });
 
 test('organizes cooking actions into a grouped list with a sidebar index', async ({

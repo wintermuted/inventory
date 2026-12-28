@@ -79,6 +79,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import type { recipePageMessages } from './locales/recipes.en';
 import { currentMealPlanDateKeys } from './meal-plan';
+import { useToday } from './use-today';
 import { ModalDialog } from './modal-dialog';
 import { RecipeCard } from './recipe-card';
 import { TagLinks } from './tag-links';
@@ -399,7 +400,11 @@ export function HomePage({
       ).length,
     [ingredients, recipes, tools]
   );
-  const currentDateKeys = useMemo(() => currentMealPlanDateKeys(), []);
+  const today = useToday();
+  const currentDateKeys = useMemo(
+    () => currentMealPlanDateKeys(today),
+    [today]
+  );
   const currentEntries = useMemo(
     () => mealPlanEntries.filter((entry) => currentDateKeys.has(entry.date)),
     [currentDateKeys, mealPlanEntries]
@@ -1564,7 +1569,14 @@ export function RecipeDetailPage({
     recipe?.servings ?? 1
   );
   const [bookNavigationCollapsed, setBookNavigationCollapsed] = useState(false);
+  // Tagged with its recipe, so it doesn't follow the reader to another recipe
+  // opened from the cookbook sidebar, which keeps this page mounted.
+  const [favoriteError, setFavoriteError] = useState<{
+    recipeId: string;
+    message: string;
+  }>();
   const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const formatters = useFormatters();
 
   useEffect(() => {
@@ -1804,9 +1816,19 @@ export function RecipeDetailPage({
                   aria-pressed={recipe.favorite}
                   className="btn btn-sm btn-secondary-neutral"
                   type="button"
-                  onClick={() =>
-                    void onToggleFavorite?.(recipe.id, !recipe.favorite)
-                  }
+                  onClick={() => {
+                    setFavoriteError(undefined);
+                    void onToggleFavorite?.(recipe.id, !recipe.favorite).catch(
+                      (caught: unknown) =>
+                        setFavoriteError({
+                          recipeId: recipe.id,
+                          message: errorMessage(
+                            caught,
+                            t('recipes.detail.favoriteError')
+                          ),
+                        })
+                    );
+                  }}
                 >
                   <Heart
                     aria-hidden="true"
@@ -1842,6 +1864,11 @@ export function RecipeDetailPage({
               </div>
             }
           />
+          {favoriteError?.recipeId === recipe.id ? (
+            <p className={styles.error} role="alert">
+              {favoriteError.message}
+            </p>
+          ) : null}
           <div className={styles.recipeHero}>
             <RecipePreviewImage
               className={styles.recipeHeroImage}
@@ -2361,6 +2388,7 @@ export function RecipesPage({
   const [bookDraft, setBookDraft] =
     useState<RecipeBookDraft>(emptyRecipeBookDraft);
   const [bookError, setBookError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     if (previousModeRef.current === mode) {
@@ -2368,6 +2396,7 @@ export function RecipesPage({
     }
     previousModeRef.current = mode;
     setActivePageTab(mode === 'cookbooks' ? 'cookbooks' : 'all');
+    setActionError('');
     setActiveGroup('all');
     setFiltersExpanded(false);
     if (filtersExpanded) {
@@ -2595,10 +2624,38 @@ export function RecipesPage({
     // focus can stay on the tabs.
     setActivePageTab(recipesPageTabs[nextIndex].id);
     setActiveGroup('all');
+    setActionError('');
     event.currentTarget.parentElement
       ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
       .item(nextIndex)
       ?.focus();
+  }
+
+  async function deleteRecipe(recipe: Recipe) {
+    if (
+      !window.confirm(
+        t('recipes.common.deleteConfirm', { title: isolate(recipe.title) })
+      )
+    ) {
+      return;
+    }
+    setActionError('');
+    try {
+      await onDelete(recipe.id);
+    } catch (caught) {
+      setActionError(errorMessage(caught, t('recipes.list.deleteError')));
+    }
+  }
+
+  async function addLibraryBook(bookId: string) {
+    setActionError('');
+    try {
+      await onAddLibraryBook(bookId);
+    } catch (caught) {
+      setActionError(
+        errorMessage(caught, t('recipes.list.addToCollectionError'))
+      );
+    }
   }
 
   return (
@@ -2720,6 +2777,7 @@ export function RecipesPage({
                   onClick={() => {
                     setActivePageTab(tab.id);
                     setActiveGroup('all');
+                    setActionError('');
                     setFiltersExpanded(false);
                   }}
                   onKeyDown={(event) => handlePageTabKeyDown(event, index)}
@@ -2843,6 +2901,12 @@ export function RecipesPage({
           </span>
         ) : null}
       </div>
+
+      {actionError ? (
+        <p className={styles.error} role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       {activePageTab === 'cookbooks' ? (
         <section
@@ -3004,7 +3068,7 @@ export function RecipesPage({
                   <button
                     className="btn btn-sm btn-primary-neutral"
                     type="button"
-                    onClick={() => void onAddLibraryBook(book.id)}
+                    onClick={() => void addLibraryBook(book.id)}
                   >
                     {t('recipes.list.addToCollection')}
                   </button>
@@ -3157,17 +3221,7 @@ export function RecipesPage({
                           <button
                             className="btn btn-sm btn-secondary-neutral"
                             type="button"
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  t('recipes.common.deleteConfirm', {
-                                    title: isolate(recipe.title),
-                                  })
-                                )
-                              ) {
-                                void onDelete(recipe.id);
-                              }
-                            }}
+                            onClick={() => void deleteRecipe(recipe)}
                           >
                             <Trash2 aria-hidden="true" size={16} />{' '}
                             <Trans
@@ -3201,19 +3255,25 @@ export function RecipesPage({
 
           {filteredRecipes.length === 0 ? (
             <div className="wm-empty-state">
+              {/* A search or time limit that hides every recipe on the tab
+                  is a filter with no matches, not an empty tab. */}
               <h2>
-                {query
+                {query || displayedRecipes.length > 0
                   ? t('recipes.list.noMatchesTitle')
                   : activePageTab === 'favorites'
                     ? t('recipes.list.noFavoritesTitle')
-                    : t('recipes.list.noReadyTitle')}
+                    : activePageTab === 'ready'
+                      ? t('recipes.list.noReadyTitle')
+                      : t('recipes.list.noRecipesTitle')}
               </h2>
               <p>
-                {query
+                {query || displayedRecipes.length > 0
                   ? t('recipes.list.noMatchesMessage')
                   : activePageTab === 'favorites'
                     ? t('recipes.list.noFavoritesMessage')
-                    : t('recipes.list.noReadyMessage')}
+                    : activePageTab === 'ready'
+                      ? t('recipes.list.noReadyMessage')
+                      : t('recipes.list.noRecipesMessage')}
               </p>
             </div>
           ) : null}
@@ -3542,6 +3602,12 @@ export function RecipeBookDetailPage({
     recipeBookDraftFor(book)
   );
   const [saveError, setSaveError] = useState('');
+  // Tagged with its book, so it doesn't follow the reader to another cookbook
+  // opened from the header search, which keeps this page mounted.
+  const [removeError, setRemoveError] = useState<{
+    bookId: string;
+    message: string;
+  }>();
   const bookRecipes = recipes.filter((recipe) =>
     recipe.bookIds.includes(book.id)
   );
@@ -3658,8 +3724,19 @@ export function RecipeBookDetailPage({
                         title: isolate(book.title),
                       });
                 if (window.confirm(confirmation)) {
-                  void onRemove(book.id).then(() =>
-                    navigate('/recipes/cookbooks')
+                  setRemoveError(undefined);
+                  void onRemove(book.id).then(
+                    () => navigate('/recipes/cookbooks'),
+                    (caught: unknown) =>
+                      setRemoveError({
+                        bookId: book.id,
+                        message: errorMessage(
+                          caught,
+                          book.source === 'library'
+                            ? t('recipes.bookDetail.removeError')
+                            : t('recipes.bookDetail.deleteError')
+                        ),
+                      })
                   );
                 }
               }}
@@ -3670,6 +3747,11 @@ export function RecipeBookDetailPage({
           </div>
         }
       />
+      {removeError?.bookId === book.id ? (
+        <p className={styles.error} role="alert">
+          {removeError.message}
+        </p>
+      ) : null}
       <div className={styles.bookOverview}>
         <PreviewImage
           className={styles.bookDetailCover}
