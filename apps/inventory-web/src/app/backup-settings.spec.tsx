@@ -1,7 +1,9 @@
 import {
   exportInventoryBackup,
+  getActiveInventoryPartition,
   restoreInventoryBackup,
   type InventoryBackup,
+  type InventoryPartition,
 } from '@inventory/data-access';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { BackupSettings } from './backup-settings';
@@ -9,6 +11,7 @@ import { BackupSettings } from './backup-settings';
 vi.mock('@inventory/data-access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@inventory/data-access')>()),
   exportInventoryBackup: vi.fn(),
+  getActiveInventoryPartition: vi.fn(() => ({ kind: 'guest' })),
   restoreInventoryBackup: vi.fn(async () => undefined),
 }));
 
@@ -77,7 +80,39 @@ describe('BackupSettings', () => {
   afterEach(() => {
     vi.mocked(exportInventoryBackup).mockReset();
     vi.mocked(restoreInventoryBackup).mockClear();
+    vi.mocked(getActiveInventoryPartition).mockImplementation(() => ({
+      kind: 'guest',
+    }));
     vi.restoreAllMocks();
+  });
+
+  it("says an account's inventory isn't backed up while it's active", async () => {
+    let partition: InventoryPartition = {
+      kind: 'account',
+      accountId: 'account-1',
+    };
+    vi.mocked(getActiveInventoryPartition).mockImplementation(() => partition);
+    vi.mocked(exportInventoryBackup).mockImplementation(async () => {
+      partition = { kind: 'guest' };
+      return backup;
+    });
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:backup'),
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+      () => undefined
+    );
+    const note =
+      "You're using your account's inventory, which isn't in backups: the Inventory API keeps it, so sync to save your changes there. Backing up and restoring use this browser's own inventory, and switch to it.";
+    renderSection();
+    expect(screen.getByText(note)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back up all data' }));
+    });
+
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('downloads a backup named for the day and says its file name', async () => {

@@ -136,6 +136,7 @@ vi.mock('@inventory/data-access', () => ({
   deleteLeftover: vi.fn(),
   deleteLocation: vi.fn(),
   getSyncMetadata: vi.fn(),
+  getActiveInventoryPartition: vi.fn(() => ({ kind: 'guest' })),
   removeRecipeBookFromCollection: vi.fn(),
   readSyncOutbox: vi.fn(),
   resetInventory: vi.fn(),
