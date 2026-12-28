@@ -3,7 +3,6 @@ import {
   Ingredient,
   KitchenLocation,
   MeasurementSystem,
-  Recipe,
   ingredientIsInStock,
   ingredientQuantityStatus,
   isContainerCategory,
@@ -56,10 +55,6 @@ interface IngredientInventoryProps {
   ingredients: Ingredient[];
   /** All storage locations, offered as ingredient locations. */
   locations: KitchenLocation[];
-  /** All cooking tools. Not currently used by the page. */
-  tools: CookingTool[];
-  /** All recipes. Not currently used by the page. */
-  recipes: Recipe[];
   /**
    * Called when the user adds a custom ingredient, with its details. The
    * quantities are in `quantityUnit`, and `defrostTimeMinutes` is `null` unless
