@@ -101,6 +101,8 @@ stands out by 3:1 (WCAG 1.4.11), and the selected theme flavor by more than
 its color (WCAG 1.4.1);</li>
 <li>that the sticky header, the fixed footer and the dialogs&#39; Cancel and Add bars
 never cover a focused element (WCAG 2.4.11), at several window sizes;</li>
+<li>that a save error in the ingredient, tool and leftovers dialogs shows in full
+above their Cancel and Add bar (WCAG 3.3.1), at several window sizes;</li>
 <li>that every page names itself in the browser tab (WCAG 2.4.2);</li>
 <li>that pages, the top bar, the meal plan and the dialogs reflow without
 scrolling sideways at 320 CSS pixels wide and in short windows (WCAG 1.4.10);</li>
@@ -291,15 +293,17 @@ highlighted one, Enter opens it, and Enter with nothing highlighted submits
 the search. A Playwright flow test in
 <a href="https://github.com/wintermuted/inventory/blob/main/apps/inventory-web-e2e/src/inventory.spec.ts"><code>inventory.spec.ts</code></a> checks
 that order, the highlight&#39;s outline and Enter.</p>
-<p>On Discovery, the rows of recipes and ingredients scroll sideways, with a
-scrollbar, only in windows wider than 44rem. In narrower windows the cards wrap
-(WCAG 1.4.10 Reflow). Chromium doesn&#39;t scroll a newly focused element that
-already partly shows, so when a card takes keyboard focus while part of it is
-outside its row or the window, the page scrolls the whole card into view.
-Tests in <a href="https://github.com/wintermuted/inventory/blob/main/apps/inventory-web-e2e/src/mobile-ux.spec.ts"><code>mobile-ux.spec.ts</code></a>
+<p>On Discovery, the recipe and ingredient cards wrap into as many columns as fit
+the window, so they never scroll sideways, at any width or zoom (WCAG 1.4.10
+Reflow). Chromium doesn&#39;t scroll a newly focused element that already partly
+shows, so when a card takes keyboard focus while part of it is outside the
+window, the page scrolls the whole card into view. Tests in
+<a href="https://github.com/wintermuted/inventory/blob/main/apps/inventory-web-e2e/src/mobile-ux.spec.ts"><code>mobile-ux.spec.ts</code></a>
 and <a href="https://github.com/wintermuted/inventory/blob/main/apps/inventory-web-e2e/src/inventory.spec.ts"><code>inventory.spec.ts</code></a>
 check the wrapping at 320 CSS pixels in English and both pseudo-locales, and
-Tab through every card at 320 and 1280 CSS pixels.</p>
+Tab through every card at 320 and 1280 CSS pixels. The pseudo-locale page
+check fails any container that holds the page&#39;s main content and scrolls
+sideways.</p>
 <p>Every page names itself in the browser tab (WCAG 2.4.2 Page Titled): the
 page&#39;s name and then the app&#39;s, such as &quot;Meal plan | Inventory&quot;, or, on a page
 that shows one item, the item&#39;s name, its section and the app&#39;s, such as
@@ -329,6 +333,14 @@ catalog isn&#39;t cut off (WCAG 1.4.10 Reflow). Tests in
 through each add and edit dialog at 640 × 450, 915 × 412, 320 × 256, 375 × 667
 and 800 × 600 and fail if anything covers a focused field, and check that the
 catalog isn&#39;t cut off at 320 × 256 in English and both pseudo-locales.</p>
+<p>A save error appears at the end of the dialog&#39;s form, under the bar. When it
+appears, <code>revealDialogError</code> scrolls the form to its end, so the error shows
+just above the bar, or scrolls it into view where the whole dialog scrolls
+(WCAG 3.3.1 Error Identification). The error stays outside the bar, so the bar
+keeps the height that the form&#39;s <code>scroll-padding-block-end</code> allows for. Tests in
+<code>dialogs.spec.ts</code> make a save fail in each add and edit dialog with a preview
+image URL that isn&#39;t HTTP or HTTPS, at 1280 × 800, 393 × 851, 640 × 450 and
+320 × 256, and fail if anything covers part of the error.</p>
 <p>In windows wider than 760 CSS pixels, the footer is fixed to the bottom of the
 window. It wraps to more lines in narrow windows, long languages and large
 text, so <code>AppShell</code> measures it. The page&#39;s <code>scroll-padding-block-end</code> and the
@@ -342,6 +354,12 @@ tall field, such as a recipe&#39;s instructions, out from under the footer. A te
 presses Tab through every page at 1280 × 720, where the footer is one line,
 and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
 element.</p>
+<p>The meal plan&#39;s ideas don&#39;t use <code>content-visibility: auto</code>. With it, Chromium
+laid out an idea it hadn&#39;t drawn yet at a placeholder height, so when focus
+moved to an idea, the ideas around it grew a frame later and could push the
+focused one under the footer or out of the sidebar&#39;s view. Another test there
+moves focus to the last idea and fails if any idea changes height or the
+focused one doesn&#39;t show in full.</p>
 <p>The header sticks to the top of the window at every width, and it wraps to
 more rows in narrow windows and long languages. <code>AppShell</code> measures it the
 same way, and the page&#39;s <code>scroll-padding-block-start</code> follows its height, so
