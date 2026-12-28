@@ -11,13 +11,13 @@ import {
   localizedPages,
   sourcePage,
 } from './src/build/localized-metadata';
+import { basePath, siteUrl, siteUrlTag } from './src/build/site';
 
 export default defineConfig(async ({ mode }) => {
-  const configuredBase = process.env.BASE_PATH ?? '/';
-  const base =
-    configuredBase === '/'
-      ? '/'
-      : `/${configuredBase.replace(/^\/|\/$/g, '')}/`;
+  // Deploy settings say where the build is served; without them it works at a
+  // domain's root.
+  const site = siteUrl(process.env.SITE_URL);
+  const base = basePath(process.env);
   // The accessibility statement is a page of its own, outside the app's
   // routes, so the service worker mustn't answer it with the app.
   const statementPath = new RegExp(
@@ -45,6 +45,7 @@ export default defineConfig(async ({ mode }) => {
     plugins: [
       react(),
       localizedMetadata(localized),
+      siteUrlTag(site),
       accessibilityStatement({
         source: `${import.meta.dirname}/../../docs/accessibility.md`,
         documentUrl:

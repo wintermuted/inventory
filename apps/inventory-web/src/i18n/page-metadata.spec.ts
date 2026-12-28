@@ -18,7 +18,7 @@ beforeEach(() => {
     <meta name="twitter:title" content="English title" />
     <meta name="twitter:description" content="English description" />
     <meta name="apple-mobile-web-app-title" content="English short name" />
-    <link rel="manifest" href="/inventory/manifest.webmanifest" />`;
+    <link rel="manifest" href="/kitchen/manifest.webmanifest" />`;
 });
 
 afterAll(() => i18n.changeLanguage('en'));
@@ -40,11 +40,11 @@ test('shows the metadata and switches the manifest, then switches back to the so
     'app.documentTitle',
     'app.documentTitle',
   ]);
-  expect(manifestHref()).toBe('/inventory/manifest.en-XA.webmanifest');
+  expect(manifestHref()).toBe('/kitchen/manifest.en-XA.webmanifest');
   showPageMetadata(document, metadata, manifestFileName('en-Arab'));
-  expect(manifestHref()).toBe('/inventory/manifest.en-Arab.webmanifest');
+  expect(manifestHref()).toBe('/kitchen/manifest.en-Arab.webmanifest');
   showPageMetadata(document, metadata, undefined);
-  expect(manifestHref()).toBe('/inventory/manifest.webmanifest');
+  expect(manifestHref()).toBe('/kitchen/manifest.webmanifest');
 });
 
 test('leaves a page without a manifest link alone', () => {
@@ -64,9 +64,9 @@ test('keeps the page metadata and manifest in the language the app shows', async
   expect(meta('property="og:site_name"')).toBe(app.name);
   expect(meta('name="twitter:title"')).toBe(app.documentTitle);
   expect(meta('name="apple-mobile-web-app-title"')).toBe(app.shortName);
-  expect(manifestHref()).toBe('/inventory/manifest.en-Arab.webmanifest');
+  expect(manifestHref()).toBe('/kitchen/manifest.en-Arab.webmanifest');
   await i18n.changeLanguage('en-GB');
   expect(meta('name="description"')).toBe(english.description);
   expect(meta('name="apple-mobile-web-app-title"')).toBe(english.shortName);
-  expect(manifestHref()).toBe('/inventory/manifest.webmanifest');
+  expect(manifestHref()).toBe('/kitchen/manifest.webmanifest');
 });
