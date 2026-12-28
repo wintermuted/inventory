@@ -1,5 +1,6 @@
 import {
   exportInventoryBackup,
+  getActiveInventoryPartition,
   InventoryBackupError,
   readInventoryBackup,
   restoreInventoryBackup,
@@ -139,9 +140,10 @@ function backupSummary(
  * guest inventory with a backup file, after reviewing what the file holds.
  *
  * Both work on the inventory this browser keeps without an account, and
- * switch to it if an account's inventory is showing. Restoring a file another
- * app made, or a newer version of Inventory, is refused with a message saying
- * why, and nothing changes.
+ * switch to it if an account's inventory is showing. While one is, the
+ * section says so, and that the account's changes are kept by syncing them,
+ * not in a backup. Restoring a file another app made, or a newer version of
+ * Inventory, is refused with a message saying why, and nothing changes.
  */
 export function BackupSettings({ onInventoryChange }: BackupSettingsProps) {
   const { t } = useTranslation();
@@ -294,6 +296,9 @@ export function BackupSettings({ onInventoryChange }: BackupSettingsProps) {
       <h2 id="backup-inventory">{t('app.backup.heading')}</h2>
       <p>{t('app.backup.description')}</p>
       <p>{t('app.backup.excluded')}</p>
+      {getActiveInventoryPartition().kind === 'account' ? (
+        <p>{t('app.backup.accountInventory')}</p>
+      ) : null}
       <button
         className="btn btn-sm btn-primary"
         type="button"

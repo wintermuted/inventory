@@ -122,6 +122,8 @@ export const appMessages = {
     description:
       "Save everything in this browser's inventory to a file, or replace it with a backup you saved. Use a backup to move your inventory to another browser, device, or web address.",
     excluded: 'Backups leave out your theme and any cloud sync settings.',
+    accountInventory:
+      "You're using your account's inventory, which isn't in backups: the Inventory API keeps it, so sync to save your changes there. Backing up and restoring use this browser's own inventory, and switch to it.",
     backupButton: 'Back up all data',
     restoreButton: 'Restore from backup',
     saved: 'Your backup is downloading as <file>{{fileName}}</file>.',

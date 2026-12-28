@@ -50,6 +50,49 @@ async function chooseBackup(
   await (await chooser).setFiles(file);
 }
 
+/** The address the fake Inventory API answers at. */
+const fakeApiUrl = 'https://inventory-api.test';
+
+/**
+ * Routes {@link fakeApiUrl} to a fake Inventory API for an empty account,
+ * which registers a device and has nothing to pull.
+ */
+async function routeEmptyAccount(page: Page): Promise<void> {
+  await page.route(`${fakeApiUrl}/**`, async (route) => {
+    const headers = {
+      'access-control-allow-headers': 'authorization,content-type',
+      'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
+      'access-control-allow-origin': '*',
+      'content-type': 'application/json',
+    };
+    const { pathname } = new URL(route.request().url());
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers });
+    } else if (pathname === '/v1/devices/register') {
+      await route.fulfill({
+        headers,
+        body: JSON.stringify({
+          deviceId: 'device-e2e',
+          accountId: 'account-e2e',
+          cursor: null,
+          schemaVersion: 1,
+        }),
+      });
+    } else if (pathname === '/v1/sync/pull') {
+      await route.fulfill({
+        headers,
+        body: JSON.stringify({
+          records: [],
+          nextCursor: 'v1:0',
+          hasMore: false,
+        }),
+      });
+    } else {
+      await route.fulfill({ status: 404, headers, body: '{}' });
+    }
+  });
+}
+
 test('backs up every record and restores them in place of later changes', async ({
   page,
 }) => {
@@ -165,4 +208,37 @@ test('refuses a file Inventory cannot restore and keeps the inventory', async ({
   await expect(section.getByRole('group')).toHaveCount(0);
 
   await expect(await locationLink(page, 'Garage shelf')).toBeVisible();
+});
+
+test("says an account's inventory isn't in backups, and backs up this browser's own", async ({
+  page,
+}) => {
+  await addLocation(page, 'Garage shelf', 'Shed');
+  await routeEmptyAccount(page);
+  const section = await openBackupSection(page);
+  const note = section.getByText("You're using your account's inventory");
+  await expect(
+    section.getByRole('button', { name: 'Back up all data' })
+  ).toBeVisible();
+  await expect(note).toHaveCount(0);
+
+  // Syncing switches to the account's inventory, which starts empty, until
+  // the page reloads.
+  await page.getByLabel('API base URL').fill(fakeApiUrl);
+  await page.getByLabel('Access token').fill('dev:e2e-user');
+  await page.getByRole('button', { name: 'Connect and sync' }).click();
+  await expect(page.getByText(/^Synced inventory:/)).toBeVisible();
+  await expect(note).toHaveText(
+    "You're using your account's inventory, which isn't in backups: the Inventory API keeps it, so sync to save your changes there. Backing up and restoring use this browser's own inventory, and switch to it."
+  );
+
+  const download = page.waitForEvent('download');
+  await section.getByRole('button', { name: 'Back up all data' }).click();
+  const contents = JSON.parse(
+    await readFile(await (await download).path(), 'utf8')
+  );
+  expect(contents.data.locations).toContainEqual(
+    expect.objectContaining({ name: 'Garage shelf', room: 'Shed' })
+  );
+  await expect(note).toHaveCount(0);
 });
