@@ -10,12 +10,10 @@
     />
     <!-- The title, description, app name and link-preview text come from the
          catalog: the build adds them with localizedMetadata() in
-         src/build/localized-metadata.ts. -->
+         src/build/localized-metadata.ts. og:url isn't here either: the build
+         adds it from the site's address, SITE_URL (src/build/site.ts), so the
+         page names no host itself. -->
     <meta property="og:type" content="website" />
-    <meta
-      property="og:url"
-      content="https://wintermuted.github.io/inventory/"
-    />
     <meta name="twitter:card" content="summary" />
     <meta name="theme-color" content="#171b22" />
     <meta name="mobile-web-app-capable" content="yes" />

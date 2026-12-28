@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pages: read
   pull-requests: write
 
 concurrency:
@@ -27,11 +28,18 @@ jobs:
       - name: Install dependencies
         if: github.event.action != 'closed'
         run: npm ci
+      # A preview is served below the site's own path, and its link previews
+      # name the site, as the production build's do.
+      - name: Read the site's address
+        id: pages
+        if: github.event.action != 'closed'
+        uses: actions/configure-pages@v5
       - name: Build
         if: github.event.action != 'closed'
         run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/pr-preview/pr-${{ github.event.pull_request.number }}/
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/pr-preview/pr-${{ github.event.pull_request.number }}/
           STORYBOOK_PREVIEW: 'true'
       - name: Add Pages files
         if: github.event.action != 'closed'

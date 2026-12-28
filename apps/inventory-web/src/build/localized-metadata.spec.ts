@@ -69,8 +69,14 @@ describe('the entry page', () => {
       meta('description'),
       meta('description'),
     ]);
-    expect(meta('og:url')).toBe('https://wintermuted.github.io/inventory/');
     expect(meta('twitter:card')).toBe('summary');
+  });
+
+  it("names no host, so the build can give it any site's address", () => {
+    expect(readFileSync(join(appRoot, 'index.html'), 'utf8')).not.toMatch(
+      /\bhttps?:\/\//
+    );
+    expect(meta('og:url')).toBeUndefined();
   });
 
   it('has one of each tag, so the plugin is their only source', () => {
@@ -113,7 +119,7 @@ describe('localizedPages', () => {
   it.each(['en-XA', 'en-Arab'] as const)(
     "gives %s its own metadata and manifest, from that language's catalog",
     (language) => {
-      const localized = localizedPages(withPseudoLocales, '/inventory/');
+      const localized = localizedPages(withPseudoLocales, '/kitchen/');
       const page = localized.pages.find(
         (candidate) => candidate.language === language
       );
@@ -135,18 +141,18 @@ describe('localizedPages', () => {
         expect(page?.metadata[field], field).not.toBe(source[field]);
       }
       expect(page?.manifest).toMatchObject({
-        id: '/inventory/',
+        id: '/kitchen/',
         name: app.name,
         short_name: app.shortName,
         description: app.description,
         lang: language,
         dir: language === 'en-Arab' ? 'rtl' : 'ltr',
-        start_url: '/inventory/',
+        start_url: '/kitchen/',
         shortcuts: [
-          { name: app.shortcuts.home, url: '/inventory/' },
-          { name: app.shortcuts.ingredients, url: '/inventory/ingredients' },
-          { name: app.shortcuts.recipes, url: '/inventory/recipes' },
-          { name: app.shortcuts.mealPlan, url: '/inventory/meal-plan' },
+          { name: app.shortcuts.home, url: '/kitchen/' },
+          { name: app.shortcuts.ingredients, url: '/kitchen/ingredients' },
+          { name: app.shortcuts.recipes, url: '/kitchen/recipes' },
+          { name: app.shortcuts.mealPlan, url: '/kitchen/meal-plan' },
         ],
       });
     }
