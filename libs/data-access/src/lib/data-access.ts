@@ -3506,19 +3506,23 @@ export async function resetLeftoverMealPlanAllocations(
 }
 
 /**
- * Returns the name of the location matching a name, creating a custom
- * location in IndexedDB if there is none.
+ * Returns the name of the location matching a name, and the mutation that
+ * creates a custom location when there is none.
+ *
+ * Saves nothing. The caller commits `mutations` with the record that uses the
+ * location, so a save that fails a later check leaves no unused location.
  *
  * @param database - The open database for the active partition.
  * @param locationName - The location name. Matched by normalized name; a
  *   preset's English name means the preset, and a blank name means the
  *   `Unassigned` preset.
- * @returns The existing location's name, or the trimmed new name.
+ * @returns The existing location's name, or the trimmed new name, and the
+ *   mutations that create it, which are empty when the location exists.
  */
-async function ensureLocation(
+async function resolveLocation(
   database: IDBPDatabase<InventoryDatabase>,
   locationName: string
-): Promise<string> {
+): Promise<{ name: string; mutations: PendingLocalMutation[] }> {
   const name = canonicalPresetValue(
     'location',
     locationName.trim() || presetValue('location', 'unassigned')
@@ -3530,7 +3534,7 @@ async function ensureLocation(
     normalizedName
   );
   if (existing) {
-    return existing.name;
+    return { name: existing.name, mutations: [] };
   }
   const timestamp = now();
   const location: KitchenLocation = {
@@ -3542,15 +3546,17 @@ async function ensureLocation(
     createdAt: timestamp,
     updatedAt: timestamp,
   };
-  await commitLocalMutations(database, [
-    {
-      entityType: 'location',
-      entityId: location.id,
-      operation: 'put',
-      payload: location,
-    },
-  ]);
-  return name;
+  return {
+    name,
+    mutations: [
+      {
+        entityType: 'location',
+        entityId: location.id,
+        operation: 'put',
+        payload: location,
+      },
+    ],
+  };
 }
 
 /**
@@ -3595,7 +3601,8 @@ function validateImageUrl(imageUrl: string | null): string | null {
  * The ingredient is present when `remainingQuantity` is above zero. Tags are
  * normalized and deduplicated, a blank category becomes the `Other` preset,
  * and a preset's English name becomes its key. Creates the location if it
- * doesn't exist yet.
+ * doesn't exist yet, in the same transaction as the ingredient, so a rejected
+ * add creates no location.
  *
  * @param name - The ingredient name. Must be unique by normalized name.
  * @param category - The category, such as `preset:ingredientCategory.produce`.
@@ -3646,9 +3653,9 @@ export async function addIngredient(
     );
   }
   validateQuantity(quantity, remainingQuantity, quantityUnit);
-  const resolvedLocation = await ensureLocation(database, location);
+  const resolvedLocation = await resolveLocation(database, location);
   const resolvedDefrostTime = validateDefrostTime(
-    resolvedLocation,
+    resolvedLocation.name,
     defrostTimeMinutes
   );
   const resolvedImageUrl = validateImageUrl(imageUrl);
@@ -3658,7 +3665,7 @@ export async function addIngredient(
     name: name.trim(),
     normalizedName,
     category: storedCategory('ingredientCategory', category),
-    location: resolvedLocation,
+    location: resolvedLocation.name,
     imageUrl: resolvedImageUrl,
     tags: [...new Set(tags.map((tag) => normalizeName(tag)).filter(Boolean))],
     measurementSystem,
@@ -3673,6 +3680,7 @@ export async function addIngredient(
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
+    ...resolvedLocation.mutations,
     {
       entityType: 'ingredient',
       entityId: ingredient.id,
@@ -3874,7 +3882,8 @@ export async function setIngredientImage(
  * Quantities are optional, but the total and remaining quantity must be set
  * or left empty together. When they are set, the ingredient is present if the
  * remaining quantity is above zero; otherwise its presence is unchanged.
- * Creates the location if it doesn't exist yet.
+ * Creates the location if it doesn't exist yet, in the same transaction as
+ * the ingredient, so a rejected update creates no location.
  *
  * @throws `InventoryError` if the ingredient doesn't exist.
  * @throws `InventoryError` if the name is blank or used by another ingredient.
@@ -3925,9 +3934,9 @@ export async function updateIngredient(
       draft.quantityUnit
     );
   }
-  const location = await ensureLocation(database, draft.location);
+  const location = await resolveLocation(database, draft.location);
   const defrostTimeMinutes = validateDefrostTime(
-    location,
+    location.name,
     draft.defrostTimeMinutes
   );
   const updatedIngredient: Ingredient = {
@@ -3935,7 +3944,7 @@ export async function updateIngredient(
     name,
     normalizedName,
     category: storedCategory('ingredientCategory', draft.category),
-    location,
+    location: location.name,
     imageUrl: validateImageUrl(draft.imageUrl),
     tags: [
       ...new Set(draft.tags.map((tag) => normalizeName(tag)).filter(Boolean)),
@@ -3952,6 +3961,7 @@ export async function updateIngredient(
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
+    ...location.mutations,
     {
       entityType: 'ingredient',
       entityId: id,
@@ -3966,7 +3976,8 @@ export async function updateIngredient(
  *
  * Only tools in the `Containers` preset category keep a capacity. A blank
  * category becomes the `Other` preset, and a preset's English name becomes
- * its key. Creates the location if it doesn't exist yet.
+ * its key. Creates the location if it doesn't exist yet, in the same
+ * transaction as the tool, so a rejected add creates no location.
  *
  * @param name - The tool name. Must be unique by normalized name.
  * @param category - The category, such as `preset:toolCategory.cookware`.
@@ -4008,7 +4019,7 @@ export async function addTool(
   if (isContainer) {
     validateCapacity(capacity, capacityUnit);
   }
-  const resolvedLocation = await ensureLocation(database, location);
+  const resolvedLocation = await resolveLocation(database, location);
   const resolvedImageUrl = validateImageUrl(imageUrl);
 
   const tool: CookingTool = {
@@ -4016,7 +4027,7 @@ export async function addTool(
     name: name.trim(),
     normalizedName,
     category: storedToolCategory,
-    location: resolvedLocation,
+    location: resolvedLocation.name,
     imageUrl: resolvedImageUrl,
     capacityMeasurementSystem: isContainer
       ? (capacityMeasurementSystem ?? 'metric')
@@ -4029,6 +4040,7 @@ export async function addTool(
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
+    ...resolvedLocation.mutations,
     {
       entityType: 'tool',
       entityId: tool.id,
@@ -4165,7 +4177,8 @@ export async function setToolImage(
  * Only tools in the `Containers` preset category keep a capacity; it is
  * cleared for other categories. A blank category becomes the `Other` preset,
  * and a preset's English name becomes its key. Creates the location if it
- * doesn't exist yet.
+ * doesn't exist yet, in the same transaction as the tool, so a rejected
+ * update creates no location.
  *
  * @throws `InventoryError` if the tool doesn't exist.
  * @throws `InventoryError` if the name is blank or used by another tool.
@@ -4202,13 +4215,13 @@ export async function updateTool(
   if (isContainer) {
     validateCapacity(draft.capacity, draft.capacityUnit);
   }
-  const location = await ensureLocation(database, draft.location);
+  const location = await resolveLocation(database, draft.location);
   const updatedTool: CookingTool = {
     ...tool,
     name,
     normalizedName,
     category,
-    location,
+    location: location.name,
     imageUrl: validateImageUrl(draft.imageUrl),
     capacityMeasurementSystem: isContainer
       ? (draft.capacityMeasurementSystem ?? 'metric')
@@ -4218,6 +4231,7 @@ export async function updateTool(
     updatedAt: now(),
   };
   await commitLocalMutations(database, [
+    ...location.mutations,
     {
       entityType: 'tool',
       entityId: id,
@@ -4236,9 +4250,11 @@ export async function updateTool(
  * taken out of. A new recipe starts in the collection.
  *
  * @param draft - The recipe details.
- * @param existingId - The ID of the recipe to update. When left out, or when
- *   no recipe has this ID, a new recipe is created.
+ * @param existingId - The ID of the recipe to update. When left out, a new
+ *   recipe is created.
  * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if no recipe has `existingId`, such as when it was
+ *   deleted in another tab.
  * @throws `InventoryError` if a selected recipe book is missing or not in the
  *   collection.
  */
@@ -4255,6 +4271,9 @@ export async function saveRecipe(
   const existing = existingId
     ? await database.get('recipes', existingId)
     : undefined;
+  if (existingId && !existing) {
+    throw new InventoryError('recipeNotFound', 'Recipe not found.');
+  }
   const selectedBooks = await Promise.all(
     draft.bookIds.map((id) => database.get('recipeBooks', id))
   );
@@ -4796,9 +4815,11 @@ function validateDefrostTime(
  * Creates or updates a leftover from a form draft, and saves it to IndexedDB.
  *
  * @param draft - The leftover details.
- * @param existingId - The ID of the leftover to update. When left out, or
- *   when no leftover has this ID, a new leftover is created.
+ * @param existingId - The ID of the leftover to update. When left out, a new
+ *   leftover is created.
  * @throws `InventoryError` if the draft is invalid.
+ * @throws `InventoryError` if no leftover has `existingId`, such as when it
+ *   was deleted in another tab.
  * @throws `InventoryError` if the selected container doesn't exist or isn't in the
  *   `Containers` category.
  * @throws `InventoryError` if an updated quantity is less than the portions already
@@ -4814,6 +4835,9 @@ export async function saveLeftover(
   const existing = existingId
     ? await database.get('leftovers', existingId)
     : undefined;
+  if (existingId && !existing) {
+    throw new InventoryError('leftoverNotFound', 'Leftover not found.');
+  }
   const timestamp = now();
   if (draft.containerToolId) {
     const container = await database.get('tools', draft.containerToolId);

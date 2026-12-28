@@ -753,7 +753,8 @@ export function recipeTotalTimeMinutes(
  * recipe or hand-added ingredient no longer exists are skipped.
  *
  * Needs for the same ingredient and unit are merged into one item and their
- * quantities added up. Recipe quantities are not scaled.
+ * quantities added up. The total is `null` when any merged need has no
+ * quantity, whatever the entry order. Recipe quantities are not scaled.
  *
  * @param entries - The meal-plan entries to shop for.
  * @param recipes - Every recipe, to look up recipe entries.
@@ -793,12 +794,7 @@ export function buildMealPlanShoppingList(
       shoppingItems.set(key, {
         ingredientId: ingredient.id,
         name: ingredient.name,
-        quantity:
-          existing === undefined
-            ? quantity
-            : existing.quantity !== null && quantity !== null
-              ? existing.quantity + quantity
-              : null,
+        quantity: mergeShoppingQuantity(existing, quantity),
         unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
@@ -832,12 +828,7 @@ export function buildMealPlanShoppingList(
       shoppingItems.set(key, {
         ingredientId,
         name: ingredient?.name ?? null,
-        quantity:
-          existing?.quantity !== undefined &&
-          existing.quantity !== null &&
-          amount
-            ? existing.quantity + amount.quantity
-            : (amount?.quantity ?? null),
+        quantity: mergeShoppingQuantity(existing, amount?.quantity ?? null),
         unit,
         neededBy: existing ? [...existing.neededBy, neededBy] : [neededBy],
       });
@@ -849,6 +840,26 @@ export function buildMealPlanShoppingList(
       compare(left.name ?? '', right.name ?? '') ||
       compare(left.unit ?? '', right.unit ?? '')
   );
+}
+
+/**
+ * Returns a shopping item's total quantity after merging one more need into
+ * it.
+ *
+ * @param existing - The item so far, or `undefined` for its first need.
+ * @param quantity - The new need's quantity, or `null` when it has none.
+ * @returns The sum, or `null` when any merged need has no quantity.
+ */
+function mergeShoppingQuantity(
+  existing: MealPlanShoppingItem | undefined,
+  quantity: number | null
+): number | null {
+  if (existing === undefined) {
+    return quantity;
+  }
+  return existing.quantity !== null && quantity !== null
+    ? existing.quantity + quantity
+    : null;
 }
 
 /**

@@ -433,6 +433,43 @@ describe('inventory domain', () => {
     ).toMatchObject({ quantity: null, unit: null });
   });
 
+  it('leaves a merged total unknown in either order when a need has no quantity', () => {
+    const blankUnitRecipe: Recipe = {
+      ...recipe,
+      ingredientQuantities: [
+        { ingredientId: 'flour', quantity: 2, unit: '', estimatedCost: 0 },
+      ],
+    };
+    const recipeEntry: MealPlanEntry = {
+      id: 'meal-recipe',
+      date: '2026-08-24',
+      itemType: 'recipe',
+      itemId: recipe.id,
+      mealTime: 'dinner',
+      createdAt: '2026-08-22T00:00:00.000Z',
+    };
+    const handAddedEntry: MealPlanEntry = {
+      id: 'meal-manual',
+      date: '2026-08-24',
+      itemType: 'ingredient',
+      itemId: 'flour',
+      createdAt: '2026-08-22T00:00:00.000Z',
+    };
+    for (const entries of [
+      [recipeEntry, handAddedEntry],
+      [handAddedEntry, recipeEntry],
+    ]) {
+      expect(
+        buildMealPlanShoppingList(
+          entries,
+          [blankUnitRecipe],
+          [ingredient('flour', false)],
+          compare
+        )
+      ).toMatchObject([{ ingredientId: 'flour', quantity: null }]);
+    }
+  });
+
   it('leaves the name of a deleted planned ingredient empty for the UI to label', () => {
     expect(
       buildMealPlanShoppingList(
