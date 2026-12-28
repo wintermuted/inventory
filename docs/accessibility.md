@@ -12,7 +12,7 @@ Inventory should be usable by everyone, including people who use a keyboard, a
 screen reader, zoom or reduced motion. This statement says what we check, what
 we know doesn't work yet and how to tell us about a barrier.
 
-Last updated: December 26, 2026.
+Last updated: December 28, 2026.
 
 ## Target
 
@@ -50,6 +50,8 @@ The page scans also check what axe can't measure:
   preview image" gradient (WCAG 1.4.3), in every theme;
 - the focus indicator of five controls (WCAG 2.4.7 and 1.4.11), and the text
   on three hovered controls (WCAG 1.4.3);
+- that the discovery page's recipe card titles keep 4.5:1 against their cards
+  on every frame of a theme switch, not only once it ends (WCAG 1.4.3);
 - that the checked option in the ingredient and shopping list quantity dialogs
   stands out by 3:1 (WCAG 1.4.11), and the selected theme flavor by more than
   its color (WCAG 1.4.1);
@@ -187,6 +189,17 @@ and recipe forms, and pages after a saved quantity or ingredient edit. Each
 state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.
+
+Switching theme fades text colors for 0.2 seconds, so before each scan the
+test jumps every fade to its end, and repeats until none is left. A link that
+takes its color from its parent also fades it itself, and when the parent's
+fade is jumped to its end, the link starts a new fade from wherever it had got
+to. The scans see only the final colors, so on the discovery page a separate
+check switches to dark and back and records, on every frame until the fades
+end, the contrast of each recipe card's title against its card. It fails below
+4.5:1 (WCAG 1.4.3). A card's fill switches at once, and the titles used to
+inherit their color through that second fade, which left them dark on a dark
+card for about a fifth of a second. They now switch with the card.
 
 axe doesn't measure non-text contrast, so in every theme the page scans and
 the interactive states also check each visible, enabled field: text inputs,
