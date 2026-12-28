@@ -448,6 +448,131 @@ for (const dialog of ACTION_BAR_DIALOGS) {
   });
 }
 
+/**
+ * Returns how many of five points across an element, its center and four
+ * corners, something else covers or the window cuts off.
+ */
+function hiddenPoints(element: Locator): Promise<number> {
+  return element.evaluate((target) => {
+    const box = target.getBoundingClientRect();
+    const points = [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + 3, box.top + 3],
+      [box.right - 3, box.top + 3],
+      [box.left + 3, box.bottom - 3],
+      [box.right - 3, box.bottom - 3],
+    ];
+    return points.filter(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return !hit || !target.contains(hit);
+    }).length;
+  });
+}
+
+/**
+ * The window sizes at which a dialog's save error must show in full: a
+ * desktop window, a phone, 200% zoom and 400% zoom.
+ */
+const SAVE_ERROR_VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 393, height: 851 },
+  { width: 640, height: 450 },
+  { width: 320, height: 256 },
+];
+
+/**
+ * The dialogs with a sticky actions bar in which a reader can make a save
+ * fail, with a preview image URL that isn't HTTP or HTTPS. Each has the page
+ * that has it, the button that opens it, the tab to pick and the name field to
+ * fill if any, and its save button.
+ */
+const SAVE_ERROR_DIALOGS: {
+  name: string;
+  path: string;
+  button: RegExp;
+  tab?: string;
+  nameField?: string;
+  save: string;
+}[] = [
+  {
+    name: 'custom ingredient',
+    path: 'ingredients',
+    button: /^Add ingredient$/,
+    tab: 'Custom ingredient',
+    nameField: 'Name',
+    save: 'Add ingredient',
+  },
+  {
+    name: 'add tool',
+    path: 'tools',
+    button: /^Add tool$/,
+    nameField: 'Name',
+    save: 'Add tool',
+  },
+  // Ingredients share this image editor.
+  {
+    name: 'tool image',
+    path: 'tools',
+    button: /^Edit image for /,
+    save: 'Save image',
+  },
+  {
+    name: 'add leftovers',
+    path: 'leftovers',
+    button: /^Add leftovers$/,
+    nameField: 'Dish name',
+    save: 'Add leftovers',
+  },
+  {
+    name: 'edit leftovers',
+    path: 'leftovers',
+    button: /^Edit /,
+    save: 'Update',
+  },
+];
+
+// A save error appears at the end of the form, where the dialog's Cancel and
+// Add bar would cover it, so the form scrolls it into view above the bar
+// (WCAG 3.3.1).
+for (const dialog of SAVE_ERROR_DIALOGS) {
+  test(`the ${dialog.name} dialog shows a save error clear of its actions`, async ({
+    page,
+  }) => {
+    for (const viewport of SAVE_ERROR_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto(dialog.path);
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      await page.getByRole('button', { name: dialog.button }).first().click();
+      const open = page.locator('dialog[open]');
+      await expect(open).toBeVisible();
+      if (dialog.tab) {
+        await open.getByRole('tab', { name: dialog.tab }).click();
+      }
+      if (dialog.nameField) {
+        await open
+          .getByLabel(dialog.nameField, { exact: true })
+          .fill('Error check');
+      }
+      await open
+        .getByLabel('Preview image URL')
+        .fill('ftp://example.com/image.png');
+      await open
+        .getByRole('button', { name: dialog.save, exact: true })
+        .click();
+      const error = open.getByRole('alert');
+      await expect(error).toHaveText(
+        'Preview image URL must use HTTP or HTTPS.'
+      );
+      expect
+        .soft(
+          await hiddenPoints(error),
+          `${viewport.width}×${viewport.height}: points of the error hidden`
+        )
+        .toBe(0);
+    }
+  });
+}
+
 // At 400% zoom the dialog is 224 pixels tall. Its heading and tabs fill most
 // of it, so the catalog and the Done button must scroll into view inside it
 // rather than lie under the Done bar or past the dialog's edge (WCAG 1.4.10).

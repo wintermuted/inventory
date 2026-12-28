@@ -23,6 +23,7 @@ import { FormEvent, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DefrostTimeField, formatDefrostTime } from './defrost-time';
+import { revealDialogError } from './dialog-error';
 import { FilterPanel } from './filter-panel';
 import styles from './leftovers.module.css';
 import { unitLabel } from './quantity-fields';
@@ -592,7 +593,7 @@ export function LeftoversPage({
             <p>{t('inventory.leftovers.noContainersHelp')}</p>
           ) : null}
           {error ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {error}
             </p>
           ) : null}
