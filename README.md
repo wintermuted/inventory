@@ -192,7 +192,8 @@ Configure **Settings > Pages > Build and deployment** to use **GitHub Actions**.
 PR jobs stage preview files in `gh-pages`. CI builds the production app and
 catalog on every run, and the Pages publisher runs after CI finishes on `main`
 and after successful preview jobs. It combines that build, the WCAG checks badge
-from the same CI run and all staged previews in one Pages artifact, so the live
+from the same CI run and the staged previews of open pull requests in one Pages
+artifact, so the live
 site always ships with the badge of the run that scanned it. This keeps the
 production URL unchanged, preserves previews across production releases, and
 respects the `github-pages` environment's main-only deployment policy. The

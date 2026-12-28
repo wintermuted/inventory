@@ -43,14 +43,37 @@ jobs:
           cp -a apps/inventory-storybook/dist/. apps/inventory-web/dist/storybook/
       - name: Stage preview
         id: preview
+        if: github.event.action != 'closed'
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: apps/inventory-web/dist
           preview-branch: gh-pages
           umbrella-dir: pr-preview
-          action: ${{ github.event.action == 'closed' && 'remove' || 'deploy' }}
+          action: deploy
           qr-code: false
           comment: false
+      # The action's own removal keeps the preview's `.nojekyll`, because its
+      # rsync excludes that name from deletion, so the folder stayed. Each
+      # closing pull request instead removes every staged preview whose pull
+      # request isn't open, including any that an earlier run missed.
+      - name: List open pull requests
+        id: open
+        if: github.event.action == 'closed'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { openPullRequestNumbers } = require('./.github/scripts/pages-preview.cjs');
+            const closing = context.payload.pull_request.number;
+            const numbers = await openPullRequestNumbers(github, context.repo);
+            core.setOutput('numbers', numbers.filter((number) => number !== closing).join(' '));
+      - name: Remove previews of closed pull requests
+        if: github.event.action == 'closed'
+        env:
+          OPEN_PULL_REQUESTS: ${{ steps.open.outputs.numbers }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node .github/scripts/prune-previews.cjs
       - name: Record preview context
         shell: bash
         env:
