@@ -310,6 +310,79 @@ for (const locale of locales) {
   });
 }
 
+// Settings' backup section shows its messages and its review only after the
+// reader backs up or chooses a file. The backup's file name and the app that
+// made a refused file are isolated, so neither moves in en-Arab.
+const backupStates: {
+  name: string;
+  reach: (page: Page, backup: Locator, restore: Locator) => Promise<void>;
+}[] = [
+  {
+    name: 'a downloading backup',
+    reach: async (page, backup) => {
+      await backup.click();
+      await page
+        .getByRole('status')
+        .filter({ hasText: /\.json/ })
+        .waitFor();
+    },
+  },
+  {
+    name: "a backup's review",
+    reach: async (page, backup, restore) => {
+      const download = page.waitForEvent('download');
+      await backup.click();
+      const file = await (await download).path();
+      const chooser = page.waitForEvent('filechooser');
+      await restore.click();
+      await (await chooser).setFiles(file);
+      await page.getByRole('group').getByRole('heading').waitFor();
+    },
+  },
+  {
+    name: "another app's backup",
+    reach: async (page, _backup, restore) => {
+      const chooser = page.waitForEvent('filechooser');
+      await restore.click();
+      await (
+        await chooser
+      ).setFiles({
+        name: 'backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+          JSON.stringify({
+            app: '#2 sub-killer',
+            schemaVersion: 1,
+            exportedAt: '2027-01-04T09:30:00.000Z',
+            data: {},
+          })
+        ),
+      });
+      await page.getByRole('alert').filter({ hasText: 'sub-killer' }).waitFor();
+    },
+  },
+];
+
+for (const state of backupStates) {
+  for (const locale of locales) {
+    test(`Settings shows ${state.name} in catalog text in ${locale}`, async ({
+      page,
+    }) => {
+      await expectPseudoLocalized(page, '/settings', {
+        locale,
+        ready: async (readyPage) => {
+          await readyPage.getByRole('heading', { level: 1 }).first().waitFor();
+          const section = readyPage.locator('section', {
+            has: readyPage.locator('input[type="file"]'),
+          });
+          const buttons = section.getByRole('button');
+          await state.reach(readyPage, buttons.nth(0), buttons.nth(1));
+        },
+      });
+    });
+  }
+}
+
 // The browser draws the tab title, a confirmation and a select's options as
 // plain text, with no <bdi> to hold a name. Each name in them sits between
 // U+2068 and U+2069 instead, so in right to left a name such as `#2 Pantry`

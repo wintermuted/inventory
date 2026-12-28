@@ -13,6 +13,7 @@ import { deleteDB, openDB } from 'idb';
 import {
   acknowledgeSyncMutations,
   addIngredient,
+  addMealPlanCandidate,
   addMealPlanEntry,
   addRecipeToCollection,
   addTool,
@@ -21,11 +22,15 @@ import {
   deleteLeftover,
   deleteLocation,
   deleteRecipe,
+  exportInventoryBackup,
   getActiveInventoryPartition,
   getSyncMetadata,
+  InventoryBackupError,
   loadInventory,
+  readInventoryBackup,
   readSyncOutbox,
   resetInventory,
+  restoreInventoryBackup,
   saveLeftover,
   saveLocation,
   saveRecipe,
@@ -1356,5 +1361,306 @@ describe('starter catalog leftover repair', () => {
       key: 'leftover-repair-version',
       value: '1',
     });
+  });
+});
+
+describe('inventory backup', () => {
+  afterEach(async () => {
+    await useGuestInventoryPartition();
+  });
+
+  /** Starts a fresh guest inventory with a record of each kind the user adds. */
+  async function addUserRecords(): Promise<void> {
+    await resetInventory();
+    await addIngredient(
+      'Runner beans',
+      'Beans I grew',
+      'Garden shed',
+      null,
+      ['saved'],
+      'metric',
+      'g',
+      400,
+      250,
+      null
+    );
+    await saveLocation({ name: 'Cellar', room: 'Basement' });
+    await addTool('Bean pot', 'Cookware', 'Garden shed', null);
+    await addTool('Bean tub', 'Containers', 'Cellar', null, 'metric', 'L', 2);
+    const added = await loadInventory();
+    const beans = added.ingredients.find(({ name }) => name === 'Runner beans');
+    const pot = added.tools.find(({ name }) => name === 'Bean pot');
+    const tub = added.tools.find(({ name }) => name === 'Bean tub');
+    await saveRecipe({
+      title: 'Runner bean stew',
+      category: 'Dinner',
+      description: 'From the garden.',
+      imageUrl: null,
+      instructions: ['Simmer the beans.'],
+      servings: 2,
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 40,
+      estimatedCostPerServing: 2,
+      bookIds: [],
+      requiredIngredientIds: [beans?.id ?? ''],
+      optionalIngredientIds: [],
+      ingredientQuantities: [
+        {
+          ingredientId: beans?.id ?? '',
+          quantity: 200,
+          unit: 'g',
+          estimatedCost: 1,
+        },
+      ],
+      requiredToolIds: [pot?.id ?? ''],
+      tags: ['garden'],
+    });
+    await saveLeftover({
+      name: 'Bean stew',
+      storage: 'fridge',
+      imageUrl: null,
+      quantity: 2,
+      unit: 'portion',
+      containerToolId: tub?.id ?? null,
+      cookedOn: '2027-01-02',
+      eatBy: '2027-01-05',
+      defrostTimeMinutes: null,
+    });
+    const { recipes, leftovers } = await loadInventory();
+    const stew = recipes.find(({ title }) => title === 'Runner bean stew');
+    const leftover = leftovers.find(({ name }) => name === 'Bean stew');
+    await addMealPlanEntry('2027-01-04', 'recipe', stew?.id ?? '', 'dinner');
+    await addMealPlanCandidate('leftover', leftover?.id ?? '');
+  }
+
+  /** Returns the error `read` threw, or `undefined` if it didn't throw. */
+  function refusalOf(read: () => unknown): unknown {
+    try {
+      read();
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  }
+
+  it('restores the same data after the browser storage is cleared', async () => {
+    await addUserRecords();
+    const before = await loadInventory();
+    const backup = await exportInventoryBackup();
+    const file = JSON.stringify(backup);
+
+    expect(backup).toMatchObject({ app: 'inventory', schemaVersion: 1 });
+    expect(new Date(backup.exportedAt).toISOString()).toBe(backup.exportedAt);
+    expect(Object.keys(backup.data).sort()).toEqual([
+      'ingredients',
+      'leftovers',
+      'locations',
+      'mealPlanCandidates',
+      'mealPlanEntries',
+      'metadata',
+      'recipeBooks',
+      'recipes',
+      'tools',
+    ]);
+
+    // Switching to an account closes the guest database, so it can be deleted.
+    await useUniqueAccount();
+    await deleteDB('wintermuted-inventory');
+    await useGuestInventoryPartition();
+    expect(await loadInventory()).not.toEqual(before);
+
+    await restoreInventoryBackup(readInventoryBackup(file));
+
+    expect(await loadInventory()).toEqual(before);
+    expect((await exportInventoryBackup()).data).toEqual(backup.data);
+  });
+
+  it('backs up and restores the guest inventory while an account is active', async () => {
+    await addUserRecords();
+    const guest = await loadInventory();
+    const backup = await exportInventoryBackup();
+    await useUniqueAccount();
+    await addTool('Account pan', 'Cookware', 'Pantry', null);
+
+    const fromAccount = await exportInventoryBackup();
+    expect(getActiveInventoryPartition()).toEqual({ kind: 'guest' });
+    expect(fromAccount.data).toEqual(backup.data);
+
+    await resetInventory();
+    await useUniqueAccount();
+    await restoreInventoryBackup(backup);
+    expect(getActiveInventoryPartition()).toEqual({ kind: 'guest' });
+    expect(await loadInventory()).toEqual(guest);
+  });
+
+  it('refuses a malformed file, another app’s file and a newer format without changing anything', async () => {
+    await addUserRecords();
+    const before = await loadInventory();
+    const backup = await exportInventoryBackup();
+    const [ingredient, other] = backup.data.ingredients;
+    const [leftover] = backup.data.leftovers;
+    const [entry] = backup.data.mealPlanEntries;
+    const [candidate] = backup.data.mealPlanCandidates;
+    const recipe = backup.data.recipes.find(
+      ({ title }) => title === 'Runner bean stew'
+    );
+    const withData = (data: Record<string, unknown>) =>
+      JSON.stringify({ ...backup, data: { ...backup.data, ...data } });
+    const cases: Array<[string, string]> = [
+      ['not a backup', 'malformed'],
+      ['[]', 'malformed'],
+      [JSON.stringify({ ...backup, app: 7 }), 'malformed'],
+      [JSON.stringify({ ...backup, schemaVersion: '1' }), 'malformed'],
+      [JSON.stringify({ ...backup, exportedAt: 'yesterday' }), 'malformed'],
+      [JSON.stringify({ ...backup, data: [] }), 'malformed'],
+      [JSON.stringify({ ...backup, app: 'sub-killer' }), 'otherApp'],
+      [JSON.stringify({ ...backup, schemaVersion: 2 }), 'newerSchema'],
+      [withData({ tools: undefined }), 'invalidRecords'],
+      [
+        withData({ ingredients: [{ ...ingredient, name: 7 }] }),
+        'invalidRecords',
+      ],
+      [withData({ ingredients: [ingredient, ingredient] }), 'invalidRecords'],
+      // The leftovers and meal plan pages format these dates, which throws
+      // for a date that isn't real.
+      [
+        withData({ leftovers: [{ ...leftover, cookedOn: 'not-a-date' }] }),
+        'invalidRecords',
+      ],
+      [
+        withData({ leftovers: [{ ...leftover, eatBy: '2027-02-30' }] }),
+        'invalidRecords',
+      ],
+      [
+        withData({ mealPlanEntries: [{ ...entry, date: '01/04/2027' }] }),
+        'invalidRecords',
+      ],
+      // Each reference must belong to a record in the backup.
+      [
+        withData({ mealPlanEntries: [{ ...entry, itemId: 'recipe-gone' }] }),
+        'invalidRecords',
+      ],
+      [
+        withData({
+          mealPlanCandidates: [{ ...candidate, itemId: 'leftover-gone' }],
+        }),
+        'invalidRecords',
+      ],
+      [
+        withData({
+          recipes: backup.data.recipes.map((record) =>
+            record.id === recipe?.id
+              ? { ...record, requiredToolIds: ['tool-gone'] }
+              : record
+          ),
+        }),
+        'invalidRecords',
+      ],
+      [
+        withData({
+          leftovers: [{ ...leftover, containerToolId: 'tool-gone' }],
+        }),
+        'invalidRecords',
+      ],
+      [
+        withData({
+          ingredients: [
+            ingredient,
+            { ...other, normalizedName: ingredient.normalizedName },
+          ],
+        }),
+        'invalidRecords',
+      ],
+      [
+        withData({
+          metadata: backup.data.metadata.filter(
+            ({ key }) => key !== 'starter-catalog-version'
+          ),
+        }),
+        'invalidRecords',
+      ],
+      // Too large to convert to a number exactly, so the seeder would refuse
+      // it after the restore had replaced everything.
+      ...['starter-catalog-version', 'leftover-repair-version'].map(
+        (versionKey): [string, string] => [
+          withData({
+            metadata: [
+              ...backup.data.metadata.filter(({ key }) => key !== versionKey),
+              { key: versionKey, value: '9'.repeat(309) },
+            ],
+          }),
+          'invalidRecords',
+        ]
+      ),
+    ];
+
+    const refusals = cases.map(([text]) =>
+      refusalOf(() => readInventoryBackup(text))
+    );
+    expect(
+      refusals.every((error) => error instanceof InventoryBackupError)
+    ).toBe(true);
+    expect(
+      refusals.map((error) => (error as InventoryBackupError).problem)
+    ).toEqual(cases.map(([, problem]) => problem));
+    expect(refusals[6]).toMatchObject({ app: 'sub-killer' });
+    for (const [text] of cases.slice(1)) {
+      await expect(
+        restoreInventoryBackup(JSON.parse(text))
+      ).rejects.toBeInstanceOf(InventoryBackupError);
+    }
+
+    expect(await loadInventory()).toEqual(before);
+    expect((await exportInventoryBackup()).data).toEqual(backup.data);
+  });
+
+  it('keeps the starter catalog where the backup left it and stores English presets as keys', async () => {
+    await addUserRecords();
+    const backup = await exportInventoryBackup();
+    const used = new Set([
+      ...backup.data.recipes.flatMap(({ requiredToolIds }) => requiredToolIds),
+      ...backup.data.leftovers.map(({ containerToolId }) => containerToolId),
+    ]);
+    const starter = backup.data.tools.find(
+      ({ id, source }) => source === 'starter' && !used.has(id)
+    );
+    expect(starter).toBeDefined();
+    const beans = backup.data.ingredients.find(
+      ({ name }) => name === 'Runner beans'
+    );
+    const tools = backup.data.tools.filter(({ id }) => id !== starter?.id);
+    const ingredients = backup.data.ingredients.map((record) =>
+      record.id === beans?.id ? { ...record, location: 'Pantry' } : record
+    );
+    const names = async () =>
+      (await loadInventory()).tools.map(({ name }) => name);
+
+    const restored = readInventoryBackup(
+      JSON.stringify({
+        ...backup,
+        data: { ...backup.data, ingredients, tools },
+      })
+    );
+    expect(
+      restored.data.ingredients.find(({ id }) => id === beans?.id)
+    ).toMatchObject({
+      category: 'Beans I grew',
+      location: 'preset:location.pantry',
+    });
+    await restoreInventoryBackup(restored);
+    expect(await names()).not.toContain(starter?.name);
+
+    await restoreInventoryBackup({
+      ...restored,
+      data: {
+        ...restored.data,
+        metadata: restored.data.metadata.map((setting) =>
+          setting.key === 'starter-catalog-version'
+            ? { ...setting, value: '36' }
+            : setting
+        ),
+      },
+    });
+    expect(await names()).toContain(starter?.name);
   });
 });

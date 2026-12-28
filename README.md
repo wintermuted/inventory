@@ -45,6 +45,35 @@ Installed and browser sessions use the same local-first web application. Without
 account sync, inventory data belongs to that browser or installed app and can be
 removed by clearing its site data.
 
+## Back up and restore
+
+Inventory keeps its data in the browser, for one web address. To keep a copy,
+or to move your inventory to another browser, device or web address, use
+**Settings > Back up and restore**:
+
+1. Choose **Back up all data**. Inventory downloads a file named like
+   `inventory-backup-2026-12-28.json`.
+2. Open Inventory where you want the data, and choose **Restore from backup**
+   with that file.
+3. Check the backup's date and what it holds, then choose **Replace
+   inventory**.
+
+Restoring replaces everything in that browser's inventory, and can't be
+undone, so back up there first if you might want its current inventory again.
+Restoring never merges: a backup's records can share IDs or names with
+different records. Inventory refuses a file that isn't an Inventory backup, was
+made by another app, is damaged, or was made by a newer version of Inventory,
+and leaves the inventory unchanged.
+
+A backup holds every ingredient, tool, recipe, recipe book, leftover, location,
+meal plan entry and meal plan candidate as they are, so starter records you
+changed or deleted stay that way when the same version of Inventory restores
+it. It leaves out your theme, and
+cloud sync's device, access token and pending changes. Backups cover the inventory the browser keeps without an
+account: an account's inventory is kept by the Inventory API, so sync before
+you move, and sync again from the new address. The format is in
+[Domain and data architecture](docs/domain-and-data.md#backup-files).
+
 ## Accessibility
 
 Inventory aims to meet WCAG 2.2 Level AA. The
