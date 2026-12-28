@@ -253,6 +253,26 @@ function allowedMethodsFor(path: string): string[] | undefined {
 }
 
 /**
+ * Returns the import ID from its percent-encoded path segment.
+ *
+ * @throws `BackendApplicationError` with code `validation_failed` if the
+ *   segment is not valid percent-encoding.
+ */
+function decodeImportId(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    if (error instanceof URIError) {
+      throw new BackendApplicationError(
+        'validation_failed',
+        'The import ID in the path is not validly percent-encoded.'
+      );
+    }
+    throw error;
+  }
+}
+
+/**
  * Handles an authenticated API request with the matching {@link InventoryApi}
  * method.
  *
@@ -263,7 +283,8 @@ function allowedMethodsFor(path: string): string[] | undefined {
  * @throws `HttpRouteError` with status `405` if the route does not support
  *   the method, or `404` if there is no such route.
  * @throws `BackendApplicationError` with code `validation_failed` if an
- *   import cancellation has no string `deviceId`.
+ *   import ID in the path is not validly percent-encoded, or an import
+ *   cancellation has no string `deviceId`.
  */
 async function routeRequest(
   context: RouteContext,
@@ -300,11 +321,12 @@ async function routeRequest(
   if (method === 'POST' && importMatch?.[2] === 'confirm') {
     return api.confirmImport(
       identity,
-      decodeURIComponent(importMatch[1]),
+      decodeImportId(importMatch[1]),
       await readJsonBody(request, maximumBodyBytes)
     );
   }
   if (method === 'POST' && importMatch?.[2] === 'cancel') {
+    const importId = decodeImportId(importMatch[1]);
     const body = await readJsonBody(request, maximumBodyBytes);
     if (
       typeof body !== 'object' ||
@@ -317,11 +339,7 @@ async function routeRequest(
         'deviceId must be a non-empty string.'
       );
     }
-    await api.cancelImport(
-      identity,
-      decodeURIComponent(importMatch[1]),
-      body.deviceId
-    );
+    await api.cancelImport(identity, importId, body.deviceId);
     return { status: 'cancelled' };
   }
   if (method === 'GET' && path === '/v1/account/export') {

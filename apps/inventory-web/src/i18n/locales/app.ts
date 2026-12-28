@@ -125,6 +125,8 @@ export const appMessages = {
       'Enter an Inventory API URL to test account-backed sync. Production builds can preconfigure this with <code>{{variable}}</code>.',
     apiUrlLabel: 'API base URL',
     accessTokenLabel: 'Access token',
+    accessTokenHint:
+      "This browser doesn't save the token. Enter it again after the page reloads.",
     syncButton: 'Connect and sync',
     syncingButton: 'Syncing...',
     previewImportButton: 'Preview guest import',

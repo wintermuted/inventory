@@ -92,9 +92,13 @@ infrastructure changes
 
 The web app includes an opt-in cloud sync panel on Settings when
 `VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from
-the configured identity provider, registers a stable browser device, switches
-the local data-access layer into the returned account partition, pushes queued
-local mutations, and pulls remote records back into IndexedDB. Builds without
+the configured identity provider and keeps it in memory only, as
+[ADR 0003](./adr/0003-oidc-account-scope.md) requires, so the reader enters it
+again after the page reloads; at startup the app removes a token that an
+earlier version saved in `localStorage`. The panel registers a stable browser
+device, switches the local data-access layer into the returned account
+partition, pushes queued local mutations, and pulls remote records back into
+IndexedDB. Builds without
 `VITE_INVENTORY_API_URL` keep the Settings page local-only and do not call the
 backend ([sync-settings.tsx](../apps/inventory-web/src/app/sync-settings.tsx),
 [sync-runtime.ts](../apps/inventory-web/src/app/sync-runtime.ts),

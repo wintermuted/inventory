@@ -112,13 +112,16 @@ function readPositiveInteger(
 }
 
 /**
- * Parses a `true` or `false` setting, returning `defaultValue` when the value
- * is missing or empty.
+ * Parses a `true` or `false` setting.
  *
+ * @param value - The environment variable's value.
+ * @param name - The environment variable's name, used in the error message.
+ * @param defaultValue - The value used when `value` is missing or empty.
  * @throws `Error` if the value is anything else.
  */
 function readBoolean(
   value: string | undefined,
+  name: string,
   defaultValue: boolean
 ): boolean {
   if (value === undefined || value === '') {
@@ -130,15 +133,7 @@ function readBoolean(
   if (value === 'false') {
     return false;
   }
-  throw new Error('Boolean configuration values must be "true" or "false".');
-}
-
-/** Returns the non-empty, trimmed origins in a comma-separated list. */
-function readOrigins(value: string | undefined): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  throw new Error(`${name} must be "true" or "false".`);
 }
 
 /** Returns the non-empty, trimmed items in a comma-separated list. */
@@ -214,11 +209,13 @@ export function parseInventoryServerConfig(
   );
   const logRequests = readBoolean(
     env['INVENTORY_API_LOG_REQUESTS'],
+    'INVENTORY_API_LOG_REQUESTS',
     mode === 'production'
   );
+  const configuredOrigins = readList(env['INVENTORY_API_ALLOWED_ORIGINS']);
   const allowedOrigins =
-    readOrigins(env['INVENTORY_API_ALLOWED_ORIGINS']).length > 0
-      ? readOrigins(env['INVENTORY_API_ALLOWED_ORIGINS'])
+    configuredOrigins.length > 0
+      ? configuredOrigins
       : mode === 'development'
         ? DEFAULT_DEV_ORIGINS
         : [];

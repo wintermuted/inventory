@@ -1,3 +1,6 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import {
   createLocalJWKSet,
   exportJWK,
@@ -131,6 +134,61 @@ describe('OidcIdentityVerifier', () => {
       verifier.verify(await signToken(keys, { scp: ['inventory.sync'] }))
     ).resolves.toMatchObject({ subject: 'subject-one' });
     await expect(verifier.verify(await signToken(keys))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+
+  it('reports a JWKS URL that answers with an error as unavailable, not as a bad token', async () => {
+    const keys = await createTestKeys();
+    const jwksServer = createServer((_request, response) => {
+      response.writeHead(500).end();
+    });
+    await new Promise<void>((resolve) =>
+      jwksServer.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = jwksServer.address() as AddressInfo;
+    const verifier = new OidcIdentityVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      jwksUrl: `http://127.0.0.1:${port.toString()}/jwks.json`,
+    });
+
+    try {
+      await expect(
+        verifier.verify(await signToken(keys))
+      ).rejects.toMatchObject({ code: 'service_unavailable' });
+    } finally {
+      jwksServer.close();
+    }
+  });
+
+  it('reports signing keys that cannot be fetched as unavailable, not as a bad token', async () => {
+    const keys = await createTestKeys();
+    const verifier = new OidcIdentityVerifier({
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      jwksUrl: JWKS_URL,
+      getKey: () => Promise.reject(new TypeError('fetch failed')),
+    });
+
+    await expect(verifier.verify(await signToken(keys))).rejects.toMatchObject({
+      code: 'service_unavailable',
+    });
+  });
+
+  it('rejects a token whose key is not in the key set', async () => {
+    const keys = await createTestKeys();
+    const verifier = createVerifier(keys);
+    const token = await new SignJWT()
+      .setProtectedHeader({ alg: 'RS256', kid: 'retired-key' })
+      .setIssuer(ISSUER)
+      .setAudience(AUDIENCE)
+      .setSubject('subject-one')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(keys.privateKey);
+
+    await expect(verifier.verify(token)).rejects.toMatchObject({
       code: 'authentication_required',
     });
   });

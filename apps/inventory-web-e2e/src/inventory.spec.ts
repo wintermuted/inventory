@@ -986,6 +986,34 @@ test('previews and confirms guest inventory import from settings', async ({
   expect(api.confirmed[0]).toBeGreaterThan(0);
 });
 
+test('keeps the sync access token out of local storage', async ({ page }) => {
+  const savedValues = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage).map((key) => localStorage.getItem(key))
+    );
+  await page.evaluate(() =>
+    localStorage.setItem('inventory-api-access-token', 'dev:older-version')
+  );
+  await page.reload();
+  await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
+  expect(await savedValues()).not.toContain('dev:older-version');
+
+  await routeFakeInventoryApi(page);
+  await previewGuestImport(page);
+  expect(await savedValues()).not.toContain('dev:e2e-user');
+
+  const accessToken = page.getByLabel('Access token');
+  await navigateToKitchenPage(page, 'Locations');
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(accessToken).toHaveValue('dev:e2e-user');
+
+  await page.reload();
+  await expect(accessToken).toHaveValue('');
+  await expect(accessToken).toHaveAccessibleDescription(
+    "This browser doesn't save the token. Enter it again after the page reloads."
+  );
+});
+
 test('finishes a large guest import when confirming again after a failure', async ({
   page,
 }) => {
@@ -1030,6 +1058,7 @@ test('imports only the guest records added since an earlier import', async ({
   });
 
   await page.reload();
+  await page.getByLabel('Access token').fill('dev:e2e-user');
   await previewImport.click();
 
   await expect(
@@ -1092,6 +1121,7 @@ test('shows a name conflict instead of merging two different records', async ({
   await addDialog.getByRole('button', { name: 'Save location' }).click();
   await expect(addDialog).toBeHidden();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
 
   await expect(
@@ -1152,6 +1182,7 @@ test('adds a recipe the account has to a new local cookbook that lists it', asyn
   await expect(edit).toBeHidden();
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
 
   await expect(
