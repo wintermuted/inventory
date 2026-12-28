@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
+import { fakeInventoryApiUrl, localOnlyPort } from './src/test-builds';
+
 // For CI, you may want to set BASE_URL to the deployed application. The
 // pseudo-locale checks need a non-production build, so they can't run against
 // a production deployment.
@@ -14,6 +16,7 @@ const useExistingBaseUrl = Boolean(process.env['BASE_URL']);
 // `e2e` mode build. It goes under node_modules so it never replaces the
 // production build in apps/inventory-web/dist.
 const e2eOutDir = '../../node_modules/.cache/inventory-web-e2e';
+const localOnlyOutDir = '../../node_modules/.cache/inventory-web-local-only';
 
 /**
  * Read environment variables from file.
@@ -62,13 +65,26 @@ export default defineConfig({
   /* Run your local dev server before starting the tests */
   webServer: useExistingBaseUrl
     ? undefined
-    : {
-        command: `npx vite build --mode e2e --outDir ${e2eOutDir} --emptyOutDir && npx vite preview --outDir ${e2eOutDir} --port 4300 --strictPort`,
-        url: 'http://localhost:4300',
-        reuseExistingServer: !process.env['CI'],
-        cwd: `${workspaceRoot}/apps/inventory-web`,
-        timeout: 240_000,
-      },
+    : [
+        {
+          command: `npx vite build --mode e2e --outDir ${e2eOutDir} --emptyOutDir && npx vite preview --outDir ${e2eOutDir} --port 4300 --strictPort`,
+          url: 'http://localhost:4300',
+          reuseExistingServer: !process.env['CI'],
+          cwd: `${workspaceRoot}/apps/inventory-web`,
+          env: { VITE_INVENTORY_API_URL: fakeInventoryApiUrl },
+          timeout: 240_000,
+        },
+        // Builds without an Inventory API URL, such as the public site, leave
+        // Cloud sync out of Settings. This build lets a test check that.
+        {
+          command: `npx vite build --outDir ${localOnlyOutDir} --emptyOutDir && npx vite preview --outDir ${localOnlyOutDir} --port ${localOnlyPort.toString()} --strictPort`,
+          url: `http://localhost:${localOnlyPort.toString()}`,
+          reuseExistingServer: !process.env['CI'],
+          cwd: `${workspaceRoot}/apps/inventory-web`,
+          env: { VITE_INVENTORY_API_URL: '' },
+          timeout: 240_000,
+        },
+      ],
   projects: [
     {
       name: 'chromium',

@@ -6,6 +6,7 @@ import {
   resolveRoutePath,
   type AppRoute,
 } from './routes';
+import { skipWithoutCloudSync } from './test-builds';
 
 /** The axe rule tags for WCAG 2.2 Level AA, the accessibility standard's target. */
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -1976,7 +1977,11 @@ const interactiveStates: InteractiveState[] = [
   },
   {
     name: 'hovered Primary button',
-    open: (page) => openPage(page, 'settings', 'Settings'),
+    open: async (page) => {
+      await openPage(page, 'settings', 'Settings');
+      // Cloud sync has the page's only primary buttons.
+      await skipWithoutCloudSync(page);
+    },
     hovered: (page) => page.getByRole('button', { name: 'Connect and sync' }),
   },
   {

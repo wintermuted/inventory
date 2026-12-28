@@ -950,8 +950,9 @@ function RecipeEditorRoute({
 }
 
 /**
- * Shows the settings page, where the user can set up cloud sync, install the
- * app, back up and restore the inventory, and reset local data.
+ * Shows the settings page, where the user can install the app, back up and
+ * restore the inventory, reset local data and, in builds with an Inventory
+ * API URL, set up cloud sync.
  */
 function SettingsPage({
   installApp,
