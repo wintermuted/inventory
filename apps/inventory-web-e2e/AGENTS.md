@@ -15,20 +15,32 @@ The root `AGENTS.md` still applies. This file adds rules for
 
 By default, Playwright builds the app with `vite build --mode e2e`, which keeps
 the pseudo-locales, and serves it with the Vite preview server at
-`http://localhost:4300`. Set `BASE_URL` to test an already deployed application;
-the pseudo-locale project needs a non-production build. Three browser projects
-are configured: `chromium` (desktop) runs every spec except `mobile-ux.spec.ts`
-and `pseudo-locale.spec.ts`, `mobile-chromium` (Pixel 5) runs only
-`mobile-ux.spec.ts`, and `pseudo-locale` runs only `pseudo-locale.spec.ts`.
+`http://localhost:4300`. That build sets `VITE_INVENTORY_API_URL` to the fake
+API in `src/test-builds.ts`, so Settings shows Cloud sync and the sync tests
+answer its requests with `page.route`. Playwright also serves a production build
+without `VITE_INVENTORY_API_URL`, like the public site, at
+`http://localhost:4302`, for the test that Settings leaves Cloud sync out. Set
+`BASE_URL` to test an already deployed application; that skips the tests that
+need Playwright's own builds: the one that Settings leaves Cloud sync out and
+the one that it shows the fake API's URL. The sync tests type the fake API's
+URL into Settings, so they run against a deployment with any Inventory API URL,
+and `skipWithoutCloudSync` skips them against one without. The pseudo-locale
+project needs a non-production build.
+
+Three browser projects are configured: `chromium` (desktop) runs every spec
+except `mobile-ux.spec.ts` and `pseudo-locale.spec.ts`, `mobile-chromium`
+(Pixel 5) runs only `mobile-ux.spec.ts`, and `pseudo-locale` runs only
+`pseudo-locale.spec.ts`.
 
 ## Structure
 
 ```text
-playwright.config.ts       Base URL, preview server, tracing, and browser projects
+playwright.config.ts       Base URL, preview servers, tracing, and browser projects
 src/accessibility.spec.ts  axe WCAG 2.2 AA scans of every page in every theme
 src/backup.spec.ts         Backing up, restoring and refusing a backup in Settings
 src/dialogs.spec.ts        Keyboard paths through the cookbook and meal plan dialogs
 src/routes.ts              Every page reachable without signing in, shared by page checks
+src/test-builds.ts         The fake Inventory API URL and the build without one
 src/pseudo-locale.spec.ts  Every page in both pseudo-locales
 src/pseudo-locale-page.ts  Corpo's pseudo-locale page and order checks; copy, don't edit
 src/inventory.spec.ts      Critical inventory, recipe, meal-plan, and layout flows

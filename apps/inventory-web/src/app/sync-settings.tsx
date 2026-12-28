@@ -19,7 +19,6 @@ import {
  * {@link forgetSavedAccessToken} uses it now.
  */
 const ACCESS_TOKEN_STORAGE_KEY = 'inventory-api-access-token';
-const API_URL_STORAGE_KEY = 'inventory-api-base-url';
 const DEVICE_ID_STORAGE_KEY = 'inventory-sync-device-id';
 
 /**
@@ -113,12 +112,12 @@ function countSummary(
 /**
  * Lets the user connect this browser to the Inventory API, sync inventory
  * changes, and preview, confirm or cancel copying local guest data into
- * their account.
+ * their account. Shows nothing in builds without `VITE_INVENTORY_API_URL`,
+ * such as the public GitHub Pages site.
  *
- * Saves the API URL in local storage when a sync or import starts, and keeps
- * the access token in memory only, so the reader enters it again after the
- * page reloads. Calls `onSyncComplete` after a sync or import changes local
- * data.
+ * Keeps the access token in memory only, so the reader enters it again after
+ * the page reloads, and calls `onSyncComplete` after a sync or import changes
+ * local data.
  */
 export function SyncSettings({
   onSyncComplete,
@@ -128,10 +127,7 @@ export function SyncSettings({
   const { t } = useTranslation();
   const { formatList } = useFormatters();
   const configuredApiBaseUrl = useMemo(getConfiguredSyncApiBaseUrl, []);
-  const [apiBaseUrl, setApiBaseUrl] = useState(
-    () =>
-      configuredApiBaseUrl ?? localStorage.getItem(API_URL_STORAGE_KEY) ?? ''
-  );
+  const [apiBaseUrl, setApiBaseUrl] = useState(configuredApiBaseUrl ?? '');
   const [accessToken, setAccessToken] = useState(() => accessTokenInMemory);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -159,7 +155,6 @@ export function SyncSettings({
         'Enter an access token before syncing.'
       );
     }
-    localStorage.setItem(API_URL_STORAGE_KEY, trimmedApiBaseUrl);
     return new InventorySyncClient({
       baseUrl: trimmedApiBaseUrl,
       accessToken,
@@ -288,26 +283,20 @@ export function SyncSettings({
     }
   }
 
+  if (!configuredApiBaseUrl) {
+    return null;
+  }
+
   return (
     <section className="wm-card settings-card" aria-labelledby="cloud-sync">
       <h2 id="cloud-sync">{t('app.sync.heading')}</h2>
-      {configuredApiBaseUrl ? (
-        <p>
-          <Trans
-            i18nKey="app.sync.configuredDescription"
-            values={{ url: configuredApiBaseUrl }}
-            components={{ code: <code dir="auto" translate="no" /> }}
-          />
-        </p>
-      ) : (
-        <p>
-          <Trans
-            i18nKey="app.sync.unconfiguredDescription"
-            values={{ variable: 'VITE_INVENTORY_API_URL' }}
-            components={{ code: <code dir="auto" translate="no" /> }}
-          />
-        </p>
-      )}
+      <p>
+        <Trans
+          i18nKey="app.sync.configuredDescription"
+          values={{ url: configuredApiBaseUrl }}
+          components={{ code: <code dir="auto" translate="no" /> }}
+        />
+      </p>
       <label className="field-label" htmlFor="inventory-api-url">
         {t('app.sync.apiUrlLabel')}
       </label>

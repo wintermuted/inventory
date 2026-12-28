@@ -18,12 +18,13 @@ This documentation describes the code that exists today. Provider-neutral sync
 contracts, sync-capable browser persistence, an independently tested backend
 application core, a production OIDC/JWKS runtime, PostgreSQL persistence, and an
 opt-in browser sync panel now exist. The application remains local-first: builds
-without a configured API URL keep using the guest browser partition, while
-configured deployments can connect the Settings sync flow to the backend
+without a configured API URL keep using the guest browser partition and show no
+sync panel, while configured deployments show the Settings sync panel, which
+connects to the backend
 ([sync-contracts.ts:1](../libs/sync-contracts/src/lib/sync-contracts.ts#L1),
 [production-runtime.ts:40](../apps/inventory-api/src/lib/production-runtime.ts#L40),
 [postgres-backend-store.ts:201](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L201),
-[sync-settings.tsx:18](../apps/inventory-web/src/app/sync-settings.tsx#L18)).
+[sync-settings.tsx:25](../apps/inventory-web/src/app/sync-settings.tsx#L25)).
 
 ## Documentation map
 

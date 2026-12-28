@@ -102,7 +102,7 @@ networking, and controlled rollouts.
 
 | Layer    | Service                                       | Why it fits                                                                                                                                                                                                                  |
 | -------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend | Azure Static Web Apps                         | The web app builds to static Vite assets and only needs the API base URL at build or runtime ([sync-settings.tsx:18](../apps/inventory-web/src/app/sync-settings.tsx#L18)).                                                  |
+| Frontend | Azure Static Web Apps                         | The web app builds to static Vite assets and only needs the API base URL at build or runtime ([sync-settings.tsx:25](../apps/inventory-web/src/app/sync-settings.tsx#L25)).                                                  |
 | API      | Azure Container Apps                          | The API already has a container entry point and can use `/ready` as the release/readiness gate ([Dockerfile:23](../apps/inventory-api/Dockerfile#L23), [http-host.ts:320](../apps/inventory-api/src/lib/http-host.ts#L320)). |
 | Database | Azure Database for PostgreSQL Flexible Server | The backend store accepts a PostgreSQL connection string and owns a pool for runtime operations ([postgres-backend-store.ts:201](../libs/backend-data-access/src/lib/postgres-backend-store.ts#L201)).                       |
 | Identity | Entra ID or Entra External ID                 | The verifier expects standard OIDC issuer, audience, JWKS URL, and optional scopes ([server-config.ts:172](../apps/inventory-api/src/lib/server-config.ts#L172)).                                                            |
@@ -335,8 +335,10 @@ the HTTP adapter ([http-host.ts:344](../apps/inventory-api/src/lib/http-host.ts#
 5. Run `npm run db:migrate` before shifting traffic.
 6. Verify `GET /health`, `GET /ready`, and at least one authenticated `/v1`
    route before enabling the frontend sync panel.
-7. Configure the frontend with `VITE_INVENTORY_API_URL` or use the runtime URL
-   input while validating a new environment ([sync-settings.tsx:204](../apps/inventory-web/src/app/sync-settings.tsx#L204)).
+7. Build the frontend with `VITE_INVENTORY_API_URL`. Builds without it show no
+   sync panel. While validating another environment, the panel's API base URL
+   field can point a sync from a configured build at it until the reader leaves
+   Settings ([sync-settings.tsx:284](../apps/inventory-web/src/app/sync-settings.tsx#L284)).
 
 ## Pricing references to verify before purchase
 
