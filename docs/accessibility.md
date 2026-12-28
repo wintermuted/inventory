@@ -12,7 +12,7 @@ Inventory should be usable by everyone, including people who use a keyboard, a
 screen reader, zoom or reduced motion. This statement says what we check, what
 we know doesn't work yet and how to tell us about a barrier.
 
-Last updated: December 26, 2026.
+Last updated: December 27, 2026.
 
 ## Target
 
@@ -308,6 +308,13 @@ tall field, such as a recipe's instructions, out from under the footer. A test i
 presses Tab through every page at 1280 × 720, where the footer is one line,
 and at 800 × 600, where it wraps. It fails if the footer overlaps any focused
 element.
+
+The meal plan's ideas don't use `content-visibility: auto`. With it, Chromium
+laid out an idea it hadn't drawn yet at a placeholder height, so when focus
+moved to an idea, the ideas around it grew a frame later and could push the
+focused one under the footer or out of the sidebar's view. Another test there
+moves focus to the last idea and fails if any idea changes height or the
+focused one doesn't show in full.
 
 The header sticks to the top of the window at every width, and it wraps to
 more rows in narrow windows and long languages. `AppShell` measures it the

@@ -971,6 +971,70 @@ for (const route of appRoutes) {
 }
 
 /**
+ * Returns how many pixels of the focused element's height don't show, two
+ * frames after focus moved: under the fixed footer, or past the edge of a
+ * scrolling ancestor that clips it.
+ */
+function hiddenFocusPixels(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    );
+    const focused = document.activeElement;
+    const footer = document.querySelector('footer');
+    if (!focused || !footer) {
+      throw new Error('Nothing is focused, or the page has no footer');
+    }
+    const rect = focused.getBoundingClientRect();
+    let top = rect.top;
+    let bottom = Math.min(rect.bottom, footer.getBoundingClientRect().top);
+    for (
+      let ancestor = focused.parentElement;
+      ancestor && ancestor !== document.body;
+      ancestor = ancestor.parentElement
+    ) {
+      if (getComputedStyle(ancestor).overflowY !== 'visible') {
+        const clip = ancestor.getBoundingClientRect();
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+    }
+    return Math.round(rect.height - Math.max(0, bottom - top));
+  });
+}
+
+// Focus can jump far into the meal ideas, as Shift+Tab from the footer or a
+// screen reader does. Every idea must already have its real height when it
+// does, or the ideas around the focused one grow a frame later and can push
+// it out of view (WCAG 2.4.11).
+test('the meal ideas keep their height when focus jumps into them', async ({
+  page,
+}) => {
+  for (const viewport of FIXED_FOOTER_VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.goto('meal-plan');
+    await expectHeading(page, 'Meal plan');
+    await waitForVisibleImages(page);
+    const ideas = page
+      .getByRole('complementary')
+      .getByRole('tabpanel', { name: 'Meal ideas' })
+      .getByRole('article');
+    const heights = () =>
+      ideas.evaluateAll((articles) =>
+        articles.map((article) =>
+          Math.round(article.getBoundingClientRect().height)
+        )
+      );
+    const before = await heights();
+    await ideas.last().getByRole('link').focus();
+    const hidden = await hiddenFocusPixels(page);
+    const size = `${viewport.width}×${viewport.height}`;
+    expect.soft(await heights(), `idea heights at ${size}`).toEqual(before);
+    expect.soft(hidden, `pixels of the focused idea hidden at ${size}`).toBe(0);
+  }
+});
+
+/**
  * The window sizes for the header focus check: a phone, where the menu
  * replaces the navigation, and a window where the header shows it.
  */
