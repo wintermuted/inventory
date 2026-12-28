@@ -28,6 +28,7 @@ import {
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { revealDialogError } from './dialog-error';
 import { FilterPanel } from './filter-panel';
 import styles from './locations.module.css';
 
@@ -467,7 +468,7 @@ export function LocationsPage({
             </label>
           ) : null}
           {error ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {error}
             </p>
           ) : null}

@@ -57,6 +57,8 @@ The page scans also check what axe can't measure:
   its color (WCAG 1.4.1);
 - that the sticky header, the fixed footer and the dialogs' Cancel and Add bars
   never cover a focused element (WCAG 2.4.11), at several window sizes;
+- that a save error in the ingredient, tool and leftovers dialogs shows in full
+  above their Cancel and Add bar (WCAG 3.3.1), at several window sizes;
 - that every page names itself in the browser tab (WCAG 2.4.2);
 - that pages, the top bar, the meal plan and the dialogs reflow without
   scrolling sideways at 320 CSS pixels wide and in short windows (WCAG 1.4.10);
@@ -309,6 +311,15 @@ catalog isn't cut off (WCAG 1.4.10 Reflow). Tests in
 through each add and edit dialog at 640 × 450, 915 × 412, 320 × 256, 375 × 667
 and 800 × 600 and fail if anything covers a focused field, and check that the
 catalog isn't cut off at 320 × 256 in English and both pseudo-locales.
+
+A save error appears at the end of the dialog's form, under the bar. When it
+appears, `revealDialogError` scrolls the form to its end, so the error shows
+just above the bar, or scrolls it into view where the whole dialog scrolls
+(WCAG 3.3.1 Error Identification). The error stays outside the bar, so the bar
+keeps the height that the form's `scroll-padding-block-end` allows for. Tests in
+`dialogs.spec.ts` make a save fail in each add and edit dialog with a preview
+image URL that isn't HTTP or HTTPS, at 1280 × 800, 393 × 851, 640 × 450 and
+320 × 256, and fail if anything covers part of the error.
 
 In windows wider than 760 CSS pixels, the footer is fixed to the bottom of the
 window. It wraps to more lines in narrow windows, long languages and large

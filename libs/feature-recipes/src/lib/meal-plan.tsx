@@ -67,6 +67,7 @@ import {
 } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
+import { revealDialogError } from './dialog-error';
 import type { mealPlanMessages } from './locales/meal-plan.en';
 import { ModalDialog } from './modal-dialog';
 import { useToday } from './use-today';
@@ -1605,7 +1606,7 @@ export function ShoppingListPage({
             </label>
           </div>
           {quantityError ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {quantityError}
             </p>
           ) : null}
@@ -4331,7 +4332,7 @@ export function MealPlanPage({
               </label>
             </div>
             {error ? (
-              <p className={styles.error} role="alert">
+              <p className={styles.error} ref={revealDialogError} role="alert">
                 {error}
               </p>
             ) : null}

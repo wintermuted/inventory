@@ -46,6 +46,7 @@ import {
   formatDefrostTime,
   requiresDefrost,
 } from './defrost-time';
+import { revealDialogError } from './dialog-error';
 import { FilterPanel } from './filter-panel';
 import { QuantityFields, measurementUnits, unitLabel } from './quantity-fields';
 
@@ -1005,7 +1006,11 @@ function CatalogPage({
                 </div>
               )}
               {addError ? (
-                <p className={styles.error} role="alert">
+                <p
+                  className={styles.error}
+                  ref={revealDialogError}
+                  role="alert"
+                >
                   {addError}
                 </p>
               ) : null}
@@ -1195,7 +1200,7 @@ function CatalogPage({
             </div>
           ) : null}
           {addError ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {addError}
             </p>
           ) : null}
@@ -1257,7 +1262,7 @@ function CatalogPage({
             />
           </label>
           {imageError ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {imageError}
             </p>
           ) : null}
@@ -1822,7 +1827,7 @@ export function IngredientInventory({
             onRemainingQuantityChange={setRemainingQuantity}
           />
           {quantityError ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {quantityError}
             </p>
           ) : null}
@@ -1988,7 +1993,7 @@ export function ToolInventory({
             onCapacityUnitChange={setCapacityUnit}
           />
           {capacityError ? (
-            <p className={styles.error} role="alert">
+            <p className={styles.error} ref={revealDialogError} role="alert">
               {capacityError}
             </p>
           ) : null}
