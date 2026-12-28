@@ -38,6 +38,7 @@ import {
   SyncEntityPayloadMap,
   SyncEntityType,
   validateRemoteRecord,
+  validateSyncEntityPayload,
 } from '@inventory/sync-contracts';
 import {
   DBSchema,
@@ -5178,5 +5179,550 @@ export async function resetInventory(): Promise<void> {
     transaction.objectStore('syncTombstones').clear(),
   ]);
   await transaction.done;
+  await seedStarterCatalog(database);
+}
+
+/** The `app` value of an inventory backup file: the repository's name. */
+export const INVENTORY_BACKUP_APP = 'inventory';
+
+/**
+ * The version of the backup format this app writes, and the newest it can
+ * restore. Version 1 holds records as database version 12 stores them. Raise
+ * it when a database upgrade changes what records hold, and convert older
+ * backups the same way when restoring them.
+ */
+export const INVENTORY_BACKUP_SCHEMA_VERSION = 1;
+
+/** A setting from the `metadata` store, such as the starter catalog version. */
+export interface InventoryBackupSetting {
+  /** The setting's name, such as `starter-catalog-version`. */
+  key: string;
+  /** The setting's value. */
+  value: string;
+}
+
+/**
+ * The records in a backup: everything in each of the guest inventory's user
+ * stores, as stored. Sync state, the device ID and the API token aren't in
+ * it.
+ */
+export interface InventoryBackupData {
+  /** Every ingredient. */
+  ingredients: Ingredient[];
+  /** Every cooking tool. */
+  tools: CookingTool[];
+  /** Every recipe. */
+  recipes: Recipe[];
+  /** Every recipe book. */
+  recipeBooks: RecipeBook[];
+  /** Every leftover. */
+  leftovers: Leftover[];
+  /** Every kitchen location. */
+  locations: KitchenLocation[];
+  /** Every planned meal and shopping list item. */
+  mealPlanEntries: MealPlanEntry[];
+  /** Every recipe and leftover waiting to be planned. */
+  mealPlanCandidates: MealPlanCandidate[];
+  /**
+   * The `metadata` store's settings, which record how far the starter catalog
+   * and leftover repairs have brought the records, so restoring doesn't
+   * repeat or skip them.
+   */
+  metadata: InventoryBackupSetting[];
+}
+
+/**
+ * A backup of the guest inventory in the format every wintermuted app shares,
+ * which a backup file holds as JSON.
+ */
+export interface InventoryBackup {
+  /** The app that made the backup. */
+  app: typeof INVENTORY_BACKUP_APP;
+  /** The version of the backup format. */
+  schemaVersion: typeof INVENTORY_BACKUP_SCHEMA_VERSION;
+  /** When the backup was made, as an ISO 8601 timestamp. */
+  exportedAt: string;
+  /** The records. */
+  data: InventoryBackupData;
+}
+
+/**
+ * Why a backup can't be restored.
+ *
+ * - `malformed`: the file isn't JSON, or isn't a backup.
+ * - `otherApp`: another app made it.
+ * - `newerSchema`: a newer version of Inventory made it, in a format this
+ *   version can't read.
+ * - `invalidRecords`: a record is damaged, two records have the same ID or
+ *   name, or the catalog settings are missing or damaged.
+ */
+export type InventoryBackupProblem =
+  | 'malformed'
+  | 'otherApp'
+  | 'newerSchema'
+  | 'invalidRecords';
+
+/**
+ * The error thrown when a backup can't be restored. The UI shows catalog text
+ * for its `problem`; `message` is English for developers and logs.
+ */
+export class InventoryBackupError extends Error {
+  /** Why the backup can't be restored. */
+  readonly problem: InventoryBackupProblem;
+  /** The app that made the backup, for `otherApp`, or `null`. */
+  readonly app: string | null;
+
+  /**
+   * Creates the error.
+   *
+   * @param problem - Why the backup can't be restored.
+   * @param message - An English description for developers and logs.
+   * @param app - The app that made the backup, for `otherApp`. Defaults to
+   *   `null`.
+   */
+  constructor(
+    problem: InventoryBackupProblem,
+    message: string,
+    app: string | null = null
+  ) {
+    super(message);
+    this.name = 'InventoryBackupError';
+    this.problem = problem;
+    this.app = app;
+  }
+}
+
+/** Each record store a backup holds, with the kind of record it holds. */
+const backupRecordStores = {
+  ingredients: 'ingredient',
+  tools: 'tool',
+  recipes: 'recipe',
+  recipeBooks: 'recipeBook',
+  leftovers: 'leftover',
+  locations: 'location',
+  mealPlanEntries: 'mealPlanEntry',
+  mealPlanCandidates: 'mealPlanCandidate',
+} as const satisfies Record<
+  (typeof synchronizedStoreNames)[number],
+  SyncEntityType
+>;
+
+/** The stores a backup holds, which restoring replaces. */
+const backupStoreNames = [...synchronizedStoreNames, 'metadata'] as const;
+
+/** Returns whether a value is a plain object rather than `null` or a list. */
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Returns whether a date is a real calendar date in `YYYY-MM-DD` format, as
+ * {@link validateDateOnly} requires.
+ */
+function isDateOnly(date: string): boolean {
+  try {
+    validateDateOnly(date);
+    return true;
+  } catch (error) {
+    if (error instanceof InventoryError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Returns the dates in a record that saving it requires to be real calendar
+ * dates: a leftover's cooked and eat-by dates and a meal plan entry's date.
+ * The pages that show them format them, which throws for anything else.
+ */
+function recordDates(
+  entityType: SyncEntityType,
+  record: SyncEntityPayloadMap[SyncEntityType]
+): string[] {
+  switch (entityType) {
+    case 'leftover': {
+      const { cookedOn, eatBy } = record as Leftover;
+      return [cookedOn, eatBy];
+    }
+    case 'mealPlanEntry':
+      return [(record as MealPlanEntry).date];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Returns the records in a backup's store list, checked with the sync
+ * contract's validation and with their presets as keys.
+ *
+ * @throws `InventoryBackupError` with `invalidRecords` if the list is missing,
+ *   holds a damaged record, such as a leftover whose eat-by date isn't a real
+ *   date, or repeats an ID.
+ */
+function backupRecords<K extends keyof typeof backupRecordStores>(
+  data: Record<string, unknown>,
+  store: K
+): Array<SyncEntityPayloadMap[(typeof backupRecordStores)[K]]> {
+  const entityType = backupRecordStores[store];
+  const list = data[store];
+  if (!Array.isArray(list)) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      `The backup's ${store} aren't a list.`
+    );
+  }
+  const ids = new Set<string>();
+  return list.map((record: unknown, index) => {
+    const result = validateSyncEntityPayload(entityType, record);
+    if (
+      !result.valid ||
+      !recordDates(entityType, result.value).every(isDateOnly)
+    ) {
+      throw new InventoryBackupError(
+        'invalidRecords',
+        `The backup's ${store}[${index}] isn't a valid ${entityType}.`
+      );
+    }
+    if (ids.has(result.value.id)) {
+      throw new InventoryBackupError(
+        'invalidRecords',
+        `The backup has two ${store} with the ID ${result.value.id}.`
+      );
+    }
+    ids.add(result.value.id);
+    return withPresetKeys(
+      entityType,
+      result.value
+    ) as SyncEntityPayloadMap[(typeof backupRecordStores)[K]];
+  });
+}
+
+/**
+ * Checks that no two records in a backup's store share a unique name, which
+ * the store's index would refuse.
+ *
+ * @throws `InventoryBackupError` with `invalidRecords` if two records do.
+ */
+function requireUniqueNames(store: string, names: string[]): void {
+  if (new Set(names).size !== names.length) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      `The backup has two ${store} with the same name.`
+    );
+  }
+}
+
+/**
+ * Checks that every ID a backup's records refer to belongs to a record in the
+ * backup, as the Inventory API requires of an account's records: a recipe's
+ * ingredients, tools and books, a book chapter's recipes, a leftover's
+ * container, and the item of each planned meal and candidate. The app keeps
+ * these whole, because deleting a record removes the references to it, and
+ * ingredients and tools can't be deleted.
+ *
+ * @throws `InventoryBackupError` with `invalidRecords` if one doesn't.
+ */
+function requireReferences(data: InventoryBackupData): void {
+  const ids = {
+    ingredient: new Set(data.ingredients.map(({ id }) => id)),
+    tool: new Set(data.tools.map(({ id }) => id)),
+    recipe: new Set(data.recipes.map(({ id }) => id)),
+    recipeBook: new Set(data.recipeBooks.map(({ id }) => id)),
+    leftover: new Set(data.leftovers.map(({ id }) => id)),
+  };
+  type Reference = [keyof typeof ids, string];
+  const references: Reference[] = [
+    ...data.recipes.flatMap((recipe): Reference[] => [
+      ...[
+        ...recipe.requiredIngredientIds,
+        ...recipe.optionalIngredientIds,
+        ...recipe.ingredientQuantities.map(({ ingredientId }) => ingredientId),
+      ].map((id): Reference => ['ingredient', id]),
+      ...recipe.requiredToolIds.map((id): Reference => ['tool', id]),
+      ...recipe.bookIds.map((id): Reference => ['recipeBook', id]),
+    ]),
+    ...data.recipeBooks.flatMap(({ chapters }) =>
+      chapters.flatMap(({ recipeIds }) =>
+        recipeIds.map((id): Reference => ['recipe', id])
+      )
+    ),
+    ...data.leftovers.flatMap(({ containerToolId }): Reference[] =>
+      containerToolId ? [['tool', containerToolId]] : []
+    ),
+    ...[...data.mealPlanEntries, ...data.mealPlanCandidates].map(
+      ({ itemType, itemId }): Reference => [itemType, itemId]
+    ),
+  ];
+  const missing = references.find(([type, id]) => !ids[type].has(id));
+  if (missing) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      `The backup refers to the ${missing[0]} ${missing[1]}, which it doesn't hold.`
+    );
+  }
+}
+
+/**
+ * Returns whether a version setting is a whole number of at least `minimum`
+ * that converts to a number exactly, as the starter catalog seeder and the
+ * leftover repair read it.
+ */
+function isVersion(value: string, minimum: number): boolean {
+  return (
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) >= minimum
+  );
+}
+
+/**
+ * Returns the `metadata` settings in a backup, checked.
+ *
+ * @throws `InventoryBackupError` with `invalidRecords` if the list is missing,
+ *   holds anything but text settings, repeats a key, lacks a starter catalog
+ *   version of 1 or more, or holds a version too large to read. Restoring
+ *   brings the starter catalog up to date from that version.
+ */
+function backupSettings(
+  data: Record<string, unknown>
+): InventoryBackupSetting[] {
+  const list = data['metadata'];
+  if (
+    !Array.isArray(list) ||
+    !list.every(
+      (setting: unknown) =>
+        isObject(setting) &&
+        typeof setting['key'] === 'string' &&
+        setting['key'] !== '' &&
+        typeof setting['value'] === 'string'
+    )
+  ) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      "The backup's metadata isn't a list of settings."
+    );
+  }
+  const settings = (list as InventoryBackupSetting[]).map(({ key, value }) => ({
+    key,
+    value,
+  }));
+  const values = new Map(settings.map(({ key, value }) => [key, value]));
+  if (values.size !== settings.length) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      'The backup repeats a metadata setting.'
+    );
+  }
+  const catalogVersion = values.get('starter-catalog-version') ?? '';
+  const repairVersion = values.get('leftover-repair-version') ?? '0';
+  if (!isVersion(catalogVersion, 1) || !isVersion(repairVersion, 0)) {
+    throw new InventoryBackupError(
+      'invalidRecords',
+      "The backup's catalog versions are missing or invalid."
+    );
+  }
+  return settings;
+}
+
+/**
+ * Checks that a value is a backup this version of Inventory can restore, and
+ * returns it with every record checked and its presets as keys.
+ *
+ * @throws `InventoryBackupError` if it isn't. See
+ *   {@link InventoryBackupProblem}.
+ */
+function checkInventoryBackup(value: unknown): InventoryBackup {
+  if (!isObject(value) || typeof value['app'] !== 'string') {
+    throw new InventoryBackupError('malformed', 'The file is not a backup.');
+  }
+  if (value['app'] !== INVENTORY_BACKUP_APP) {
+    throw new InventoryBackupError(
+      'otherApp',
+      `The backup is from ${value['app']}, not ${INVENTORY_BACKUP_APP}.`,
+      value['app']
+    );
+  }
+  const schemaVersion = value['schemaVersion'];
+  if (!Number.isSafeInteger(schemaVersion) || Number(schemaVersion) < 1) {
+    throw new InventoryBackupError(
+      'malformed',
+      'The backup has no valid schema version.'
+    );
+  }
+  if (Number(schemaVersion) > INVENTORY_BACKUP_SCHEMA_VERSION) {
+    throw new InventoryBackupError(
+      'newerSchema',
+      `The backup's schema version ${String(schemaVersion)} is newer than ${INVENTORY_BACKUP_SCHEMA_VERSION}.`
+    );
+  }
+  const exportedAt = value['exportedAt'];
+  const data = value['data'];
+  if (
+    typeof exportedAt !== 'string' ||
+    Number.isNaN(Date.parse(exportedAt)) ||
+    !isObject(data)
+  ) {
+    throw new InventoryBackupError(
+      'malformed',
+      'The backup has no valid export time or data.'
+    );
+  }
+  const records: InventoryBackupData = {
+    ingredients: backupRecords(data, 'ingredients'),
+    tools: backupRecords(data, 'tools'),
+    recipes: backupRecords(data, 'recipes'),
+    recipeBooks: backupRecords(data, 'recipeBooks'),
+    leftovers: backupRecords(data, 'leftovers'),
+    locations: backupRecords(data, 'locations'),
+    mealPlanEntries: backupRecords(data, 'mealPlanEntries'),
+    mealPlanCandidates: backupRecords(data, 'mealPlanCandidates'),
+    metadata: backupSettings(data),
+  };
+  requireUniqueNames(
+    'ingredients',
+    records.ingredients.map(({ normalizedName }) => normalizedName)
+  );
+  requireUniqueNames(
+    'tools',
+    records.tools.map(({ normalizedName }) => normalizedName)
+  );
+  requireUniqueNames(
+    'locations',
+    records.locations.map(({ normalizedName }) => normalizedName)
+  );
+  requireUniqueNames(
+    'recipeBooks',
+    records.recipeBooks.map(({ normalizedTitle }) => normalizedTitle)
+  );
+  requireReferences(records);
+  return {
+    app: INVENTORY_BACKUP_APP,
+    schemaVersion: INVENTORY_BACKUP_SCHEMA_VERSION,
+    exportedAt,
+    data: records,
+  };
+}
+
+/**
+ * Returns a backup of every record in the guest inventory and the settings
+ * that describe them, read in one transaction. Switches to the guest
+ * inventory first if an account's is active, because an account's records
+ * are kept by the Inventory API.
+ */
+export async function exportInventoryBackup(): Promise<InventoryBackup> {
+  await useGuestInventoryPartition();
+  const database = await getDatabase();
+  const transaction = database.transaction(backupStoreNames, 'readonly');
+  const [
+    ingredients,
+    tools,
+    recipes,
+    recipeBooks,
+    leftovers,
+    locations,
+    mealPlanEntries,
+    mealPlanCandidates,
+    metadata,
+  ] = await Promise.all([
+    transaction.objectStore('ingredients').getAll(),
+    transaction.objectStore('tools').getAll(),
+    transaction.objectStore('recipes').getAll(),
+    transaction.objectStore('recipeBooks').getAll(),
+    transaction.objectStore('leftovers').getAll(),
+    transaction.objectStore('locations').getAll(),
+    transaction.objectStore('mealPlanEntries').getAll(),
+    transaction.objectStore('mealPlanCandidates').getAll(),
+    transaction.objectStore('metadata').getAll(),
+  ]);
+  await transaction.done;
+  return {
+    app: INVENTORY_BACKUP_APP,
+    schemaVersion: INVENTORY_BACKUP_SCHEMA_VERSION,
+    exportedAt: now(),
+    data: {
+      ingredients,
+      tools,
+      recipes,
+      recipeBooks,
+      leftovers,
+      locations,
+      mealPlanEntries,
+      mealPlanCandidates,
+      metadata,
+    },
+  };
+}
+
+/**
+ * Reads a backup file's text, so the UI can say what restoring it replaces
+ * before {@link restoreInventoryBackup} does. Presets that an older version
+ * saved as English names are returned as keys.
+ *
+ * @throws `InventoryBackupError` if the text isn't a backup this version of
+ *   Inventory can restore. See {@link InventoryBackupProblem}.
+ */
+export function readInventoryBackup(text: string): InventoryBackup {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    throw new InventoryBackupError('malformed', 'The file is not JSON.');
+  }
+  return checkInventoryBackup(value);
+}
+
+/**
+ * Replaces everything in the guest inventory with a backup's records and
+ * settings, in one transaction, then brings the starter catalog up to date
+ * from the backup's catalog version. Switches to the guest inventory first if
+ * an account's is active. Sync state, the device ID and the API token are
+ * left as they are.
+ *
+ * Merging isn't offered: a backup's records can have the IDs or names of
+ * different records here.
+ *
+ * @throws `InventoryBackupError` if the backup can't be restored, before
+ *   anything is changed. See {@link InventoryBackupProblem}.
+ */
+export async function restoreInventoryBackup(
+  backup: InventoryBackup
+): Promise<void> {
+  const { data } = checkInventoryBackup(backup);
+  await useGuestInventoryPartition();
+  const database = await getDatabase();
+  const transaction = database.transaction(backupStoreNames, 'readwrite');
+  await Promise.all([
+    ...backupStoreNames.map((store) => transaction.objectStore(store).clear()),
+    ...data.ingredients.map((record) =>
+      transaction.objectStore('ingredients').put(record)
+    ),
+    ...data.tools.map((record) => transaction.objectStore('tools').put(record)),
+    ...data.recipes.map((record) =>
+      transaction.objectStore('recipes').put(record)
+    ),
+    ...data.recipeBooks.map((record) =>
+      transaction.objectStore('recipeBooks').put(record)
+    ),
+    ...data.leftovers.map((record) =>
+      transaction.objectStore('leftovers').put(record)
+    ),
+    ...data.locations.map((record) =>
+      transaction.objectStore('locations').put(record)
+    ),
+    ...data.mealPlanEntries.map((record) =>
+      transaction.objectStore('mealPlanEntries').put(record)
+    ),
+    ...data.mealPlanCandidates.map((record) =>
+      transaction.objectStore('mealPlanCandidates').put(record)
+    ),
+    ...data.metadata.map((setting) =>
+      transaction.objectStore('metadata').put(setting)
+    ),
+    transaction.done,
+  ]);
   await seedStarterCatalog(database);
 }

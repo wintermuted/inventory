@@ -1979,6 +1979,24 @@ const interactiveStates: InteractiveState[] = [
     open: (page) => openPage(page, 'settings', 'Settings'),
     hovered: (page) => page.getByRole('button', { name: 'Connect and sync' }),
   },
+  {
+    name: 'backup restore review',
+    open: async (page) => {
+      await openPage(page, 'settings', 'Settings');
+      const section = page.getByRole('region', { name: 'Back up and restore' });
+      const download = page.waitForEvent('download');
+      await section.getByRole('button', { name: 'Back up all data' }).click();
+      const backup = await (await download).path();
+      const chooser = page.waitForEvent('filechooser');
+      await section
+        .getByRole('button', { name: 'Restore from backup' })
+        .click();
+      await (await chooser).setFiles(backup);
+      await expect(
+        section.getByRole('group', { name: 'Replace your inventory?' })
+      ).toBeVisible();
+    },
+  },
 ];
 
 for (const state of interactiveStates) {
