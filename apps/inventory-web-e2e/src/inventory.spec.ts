@@ -2984,6 +2984,65 @@ test('adds and edits leftover preview images with a fallback', async ({
   ).toBeVisible();
 });
 
+// Each tab keeps the records it loaded, so another tab can delete the recipe or
+// leftover that one is editing.
+test('refuses to save a recipe or leftover deleted in another tab', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/recipes/recipe-starter-vegetable-fried-rice/edit');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Edit recipe' })
+  ).toBeVisible();
+  const otherTab = await context.newPage();
+  await otherTab.goto('/');
+  await navigateToMyRecipes(otherTab);
+  const recipes = otherTab.getByRole('tabpanel', { name: /All recipes/ });
+  const deletedRecipe = recipes.getByRole('heading', {
+    name: 'Chinese Vegetable Fried Rice',
+  });
+  otherTab.once('dialog', (confirmation) => confirmation.accept());
+  await recipes
+    .getByRole('button', {
+      name: 'Delete Chinese Vegetable Fried Rice',
+      exact: true,
+    })
+    .click();
+  await expect(deletedRecipe).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Update recipe' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Recipe not found.');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Edit recipe' })
+  ).toBeVisible();
+  await otherTab.reload();
+  await expect(
+    otherTab.getByRole('heading', { name: 'My Recipes', level: 1 })
+  ).toBeVisible();
+  await expect(deletedRecipe).toHaveCount(0);
+
+  await navigateToKitchenPage(page, 'Leftovers');
+  await page.getByRole('button', { name: 'Edit Garlic Butter Rice' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit leftovers' });
+  await navigateToKitchenPage(otherTab, 'Leftovers');
+  const deletedLeftover = otherTab.getByRole('heading', {
+    name: 'Garlic Butter Rice',
+  });
+  otherTab.once('dialog', (confirmation) => confirmation.accept());
+  await otherTab
+    .getByRole('button', { name: 'Delete Garlic Butter Rice' })
+    .click();
+  await expect(deletedLeftover).toHaveCount(0);
+
+  await editDialog.getByRole('button', { name: 'Update' }).click();
+  await expect(editDialog.getByRole('alert')).toHaveText('Leftover not found.');
+  await otherTab.reload();
+  await expect(
+    otherTab.getByRole('heading', { name: 'Leftovers', level: 1 })
+  ).toBeVisible();
+  await expect(deletedLeftover).toHaveCount(0);
+});
+
 test('edits every leftover field inline from its detail page', async ({
   page,
 }) => {
@@ -3259,6 +3318,50 @@ test('adds custom catalog items from a modal', async ({ page }) => {
   await expect(tomato.locator('..')).toContainText('Root cellar');
   await expect(tomato.locator('..')).toContainText('fresh');
   await expect(tomato.locator('..')).toContainText('4 of 5 kg remaining');
+});
+
+test('creates a new location only when the tool stored there is added', async ({
+  page,
+}) => {
+  await navigateToKitchenPage(page, 'Tools');
+  await page.getByRole('button', { name: 'Add tool' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a custom tool' });
+  await dialog.getByLabel('Name').fill('Pasta roller');
+  await dialog
+    .getByLabel('Location')
+    .selectOption({ label: 'Add a custom location...' });
+  await dialog
+    .getByLabel('Custom location', { exact: true })
+    .fill('Hanging rack');
+  await dialog
+    .getByLabel('Preview image URL')
+    .fill('ftp://example.com/pasta-roller.png');
+  await dialog.getByRole('button', { name: 'Add tool' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Preview image URL must use HTTP or HTTPS.'
+  );
+
+  await page.reload();
+  await navigateToKitchenPage(page, 'Locations');
+  const deleteHangingRack = page.getByRole('button', {
+    name: 'Delete Hanging rack',
+  });
+  await expect(deleteHangingRack).toHaveCount(0);
+
+  await navigateToKitchenPage(page, 'Tools');
+  await page.getByRole('button', { name: 'Add tool' }).click();
+  await dialog.getByLabel('Name').fill('Pasta roller');
+  await dialog
+    .getByLabel('Location')
+    .selectOption({ label: 'Add a custom location...' });
+  await dialog
+    .getByLabel('Custom location', { exact: true })
+    .fill('Hanging rack');
+  await dialog.getByRole('button', { name: 'Add tool' }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await navigateToKitchenPage(page, 'Locations');
+  await expect(deleteHangingRack).toBeVisible();
 });
 
 test('switches ingredient layouts and groups either view by category', async ({

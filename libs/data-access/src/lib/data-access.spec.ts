@@ -4,7 +4,9 @@ import type {
   CookingTool,
   Ingredient,
   KitchenLocation,
+  LeftoverDraft,
   Recipe,
+  RecipeDraft,
 } from '@inventory/domain';
 import type { LocalMutation, RemoteRecord } from '@inventory/sync-contracts';
 import { deleteDB, openDB } from 'idb';
@@ -16,7 +18,9 @@ import {
   addTool,
   applyRemoteRecords,
   confirmGuestInventoryImport,
+  deleteLeftover,
   deleteLocation,
+  deleteRecipe,
   getActiveInventoryPartition,
   getSyncMetadata,
   loadInventory,
@@ -24,6 +28,7 @@ import {
   resetInventory,
   saveLeftover,
   saveLocation,
+  saveRecipe,
   saveRecipeBook,
   setIngredientPresent,
   setIngredientQuantity,
@@ -31,6 +36,7 @@ import {
   setSyncImportState,
   updateIngredient,
   updateRecipeBook,
+  updateTool,
   useAccountInventoryPartition,
   useGuestInventoryPartition,
 } from './data-access.js';
@@ -1142,6 +1148,145 @@ describe('data access contract', () => {
       nextClientSequence: 2,
       acceptedImportId: 'import-overlap',
     });
+  });
+
+  it('refuses to update a recipe or leftover that was deleted', async () => {
+    await useUniqueAccount();
+    const recipeDraft: RecipeDraft = {
+      title: 'Toast',
+      category: 'Breakfast',
+      description: '',
+      imageUrl: null,
+      instructions: ['Toast the bread.'],
+      servings: 1,
+      prepTimeMinutes: 1,
+      cookTimeMinutes: 2,
+      estimatedCostPerServing: 1,
+      bookIds: [],
+      requiredIngredientIds: [],
+      optionalIngredientIds: [],
+      ingredientQuantities: [],
+      requiredToolIds: [],
+      tags: [],
+    };
+    const leftoverDraft: LeftoverDraft = {
+      name: 'Soup',
+      storage: 'fridge',
+      imageUrl: null,
+      quantity: 2,
+      unit: 'portion',
+      containerToolId: null,
+      cookedOn: '2026-08-01',
+      eatBy: '2026-08-05',
+      defrostTimeMinutes: null,
+    };
+    await saveRecipe(recipeDraft);
+    await saveLeftover(leftoverDraft);
+    const {
+      recipes: [recipe],
+      leftovers: [leftover],
+    } = await loadInventory();
+    await deleteRecipe(recipe.id);
+    await deleteLeftover(leftover.id);
+    const queued = await readSyncOutbox(1_000);
+
+    await expect(saveRecipe(recipeDraft, recipe.id)).rejects.toMatchObject({
+      code: 'recipeNotFound',
+    });
+    await expect(
+      saveLeftover(leftoverDraft, leftover.id)
+    ).rejects.toMatchObject({ code: 'leftoverNotFound' });
+
+    expect(await loadInventory()).toMatchObject({ recipes: [], leftovers: [] });
+    expect(await readSyncOutbox(1_000)).toEqual(queued);
+  });
+
+  it('creates a new location only when the add or update is saved', async () => {
+    await useUniqueAccount();
+    await addIngredient(
+      'Peas',
+      'Produce',
+      'Pantry',
+      null,
+      [],
+      'metric',
+      'g',
+      100,
+      100,
+      null
+    );
+    await addTool('Skillet', 'Cookware', 'Pantry', null);
+    const before = await loadInventory();
+    const [ingredient] = before.ingredients;
+    const [tool] = before.tools;
+    const queued = await readSyncOutbox(1_000);
+    const badImageUrl = 'ftp://example.com/image.png';
+
+    await expect(
+      addIngredient(
+        'Ice cream',
+        'Dairy',
+        'Freezer',
+        null,
+        [],
+        'metric',
+        'mL',
+        500,
+        500,
+        null
+      )
+    ).rejects.toMatchObject({ code: 'defrostTimeInvalid' });
+    await expect(
+      addIngredient(
+        'Kale',
+        'Produce',
+        'Crisper drawer',
+        badImageUrl,
+        [],
+        'metric',
+        'g',
+        200,
+        200,
+        null
+      )
+    ).rejects.toMatchObject({ code: 'imageUrlProtocol' });
+    await expect(
+      updateIngredient(ingredient.id, {
+        ...ingredient,
+        location: 'Cold room',
+        imageUrl: badImageUrl,
+      })
+    ).rejects.toMatchObject({ code: 'imageUrlProtocol' });
+    await expect(
+      addTool('Wok', 'Cookware', 'Garage shelf', badImageUrl)
+    ).rejects.toMatchObject({ code: 'imageUrlProtocol' });
+    await expect(
+      updateTool(tool.id, { ...tool, location: 'Shed', imageUrl: badImageUrl })
+    ).rejects.toMatchObject({ code: 'imageUrlProtocol' });
+
+    expect(await loadInventory()).toEqual(before);
+    expect(await readSyncOutbox(1_000)).toEqual(queued);
+
+    await addIngredient(
+      'Kale',
+      'Produce',
+      'Crisper drawer',
+      null,
+      [],
+      'metric',
+      'g',
+      200,
+      200,
+      null
+    );
+    const added = (await readSyncOutbox(1_000)).slice(queued.length);
+    expect(added.map(({ entityType }) => entityType)).toEqual([
+      'location',
+      'ingredient',
+    ]);
+    expect((await loadInventory()).locations).toContainEqual(
+      expect.objectContaining({ name: 'Crisper drawer' })
+    );
   });
 });
 
