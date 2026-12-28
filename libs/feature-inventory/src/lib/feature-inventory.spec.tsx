@@ -1,4 +1,4 @@
-import { Ingredient } from '@inventory/domain';
+import { CookingTool, Ingredient, KitchenLocation } from '@inventory/domain';
 import {
   fireEvent,
   render,
@@ -7,10 +7,15 @@ import {
   within,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { IngredientInventory } from './feature-inventory';
-import { IngredientDetailPage } from './inventory-details';
+import {
+  IngredientDetailPage,
+  IngredientEditPage,
+  ToolEditPage,
+} from './inventory-details';
 import { KitchenDashboard } from './kitchen-dashboard';
+import { LeftoversPage } from './leftovers';
 
 const detailIngredient: Ingredient = {
   id: 'ingredient-detail',
@@ -264,6 +269,175 @@ describe('IngredientDetailPage', () => {
       expect(onAddToKitchen).toHaveBeenCalledWith('ingredient-detail')
     );
   });
+
+  it('shows a failed quantity save once, in the dialog', async () => {
+    const onSetQuantity = vi.fn(async () => {
+      throw new Error('The disk is full.');
+    });
+    render(
+      <MemoryRouter>
+        <IngredientDetailPage
+          ingredient={detailIngredient}
+          locations={[]}
+          onAddToKitchen={async () => undefined}
+          onAddToShoppingList={async () => undefined}
+          onSetQuantity={onSetQuantity}
+        />
+      </MemoryRouter>
+    );
+    const dialogElement = document.querySelector('dialog') as HTMLDialogElement;
+    dialogElement.showModal = vi.fn(() =>
+      dialogElement.setAttribute('open', '')
+    );
+    dialogElement.close = vi.fn(() => dialogElement.removeAttribute('open'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update quantity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
+
+    await waitFor(() => expect(onSetQuantity).toHaveBeenCalled());
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.map((alert) => alert.textContent)).toEqual([
+      'Unable to update quantity.',
+    ]);
+    expect(dialogElement.contains(alerts[0])).toBe(true);
+  });
+});
+
+/** Managed locations for the edit page tests. */
+const editLocations: KitchenLocation[] = ['Fridge', 'Pantry'].map((name) => ({
+  id: `location-${name.toLowerCase()}`,
+  name,
+  normalizedName: name.toLowerCase(),
+  room: 'Kitchen',
+  source: 'custom',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}));
+
+/** Returns the text of each option in the Location dropdown. */
+function locationOptions(): string[] {
+  return Array.from(
+    (screen.getByLabelText('Location') as HTMLSelectElement).options,
+    (option) => option.textContent ?? ''
+  );
+}
+
+describe('IngredientEditPage', () => {
+  it('shows a location no managed location has, rather than the first one', () => {
+    render(
+      <MemoryRouter>
+        <IngredientEditPage
+          ingredient={{ ...detailIngredient, location: 'Garage shelf' }}
+          locations={editLocations}
+          onSave={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Location')).toHaveProperty(
+      'value',
+      'Garage shelf'
+    );
+    expect(locationOptions()).toEqual(['Garage shelf', 'Fridge', 'Pantry']);
+  });
+
+  it('chooses the managed location whose name differs only in case', () => {
+    render(
+      <MemoryRouter>
+        <IngredientEditPage
+          ingredient={{ ...detailIngredient, location: 'pantry' }}
+          locations={editLocations}
+          onSave={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Location')).toHaveProperty('value', 'Pantry');
+    expect(locationOptions()).toEqual(['Fridge', 'Pantry']);
+  });
+});
+
+describe('ToolEditPage', () => {
+  it('shows a location no managed location has, rather than the first one', () => {
+    const tool: CookingTool = {
+      id: 'tool-pan',
+      name: 'Pan',
+      normalizedName: 'pan',
+      category: 'Cookware',
+      location: 'Garage shelf',
+      imageUrl: null,
+      capacityMeasurementSystem: null,
+      capacityUnit: null,
+      capacity: null,
+      notes: '',
+      owned: true,
+      source: 'custom',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    render(
+      <MemoryRouter>
+        <ToolEditPage
+          tool={tool}
+          locations={editLocations}
+          onSave={async () => undefined}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Location')).toHaveProperty(
+      'value',
+      'Garage shelf'
+    );
+    expect(locationOptions()).toEqual(['Garage shelf', 'Fridge', 'Pantry']);
+  });
+});
+
+describe('LeftoversPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows an error when deleting a leftover fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onDelete = vi.fn(async () => {
+      throw new Error('The disk is full.');
+    });
+    render(
+      <MemoryRouter>
+        <LeftoversPage
+          leftovers={[
+            {
+              id: 'leftover-soup',
+              name: 'Vegetable soup',
+              storage: 'fridge',
+              imageUrl: null,
+              quantity: 2,
+              unit: 'servings',
+              containerToolId: null,
+              cookedOn: '2026-01-01',
+              eatBy: '2026-01-04',
+              defrostTimeMinutes: null,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ]}
+          locations={[]}
+          tools={[]}
+          onSave={async () => undefined}
+          onDelete={onDelete}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Vegetable soup' })
+    );
+
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith('leftover-soup'));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Unable to delete leftovers.'
+    );
+  });
 });
 
 describe('IngredientInventory', () => {
@@ -279,8 +453,6 @@ describe('IngredientInventory', () => {
               present: false,
             },
           ]}
-          tools={[]}
-          recipes={[]}
           onAdd={async () => undefined}
           onAddFromCatalog={async () => undefined}
           onSetImage={async () => undefined}
@@ -388,8 +560,6 @@ describe('IngredientInventory', () => {
               present: false,
             },
           ]}
-          tools={[]}
-          recipes={[]}
           onAdd={async () => undefined}
           onAddFromCatalog={async () => undefined}
           onSetImage={async () => undefined}
@@ -418,190 +588,5 @@ describe('IngredientInventory', () => {
       screen.getByRole('link', { name: 'Pantry' }).getAttribute('href')
     ).toBe('/locations/location-pantry');
     expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
-  });
-
-  it('does not render partial recipe suggestions', () => {
-    const ingredients: Ingredient[] = [
-      {
-        id: 'flour',
-        name: 'Flour',
-        normalizedName: 'flour',
-        category: 'Baking',
-        location: 'Pantry',
-        imageUrl: null,
-        tags: [],
-        measurementSystem: 'metric',
-        quantityUnit: 'g',
-        quantity: 1,
-        remainingQuantity: 1,
-        defrostTimeMinutes: null,
-        notes: '',
-        inKitchen: true,
-        present: true,
-        source: 'starter' as const,
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-      {
-        id: 'eggs',
-        name: 'Eggs',
-        normalizedName: 'eggs',
-        category: 'Dairy',
-        location: 'Fridge',
-        imageUrl: null,
-        tags: [],
-        measurementSystem: 'metric',
-        quantityUnit: 'g',
-        quantity: 1,
-        remainingQuantity: 1,
-        defrostTimeMinutes: null,
-        notes: '',
-        inKitchen: true,
-        present: true,
-        source: 'starter' as const,
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-      {
-        id: 'butter',
-        name: 'Butter',
-        normalizedName: 'butter',
-        category: 'Dairy',
-        location: 'Fridge',
-        imageUrl: null,
-        tags: [],
-        measurementSystem: 'metric',
-        quantityUnit: 'g',
-        quantity: 1,
-        remainingQuantity: 1,
-        defrostTimeMinutes: null,
-        notes: '',
-        inKitchen: false,
-        present: false,
-        source: 'starter' as const,
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-    ];
-    const recipeDefaults = {
-      category: 'Dinner',
-      description: '',
-      imageUrl: null,
-      instructions: ['Cook'],
-      servings: 2,
-      prepTimeMinutes: 10,
-      cookTimeMinutes: 30,
-      estimatedCostPerServing: 2.5,
-      favorite: false,
-      bookIds: [],
-      optionalIngredientIds: [],
-      ingredientQuantities: [],
-      requiredToolIds: [],
-      tags: [],
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    };
-
-    render(
-      <MemoryRouter>
-        <IngredientInventory
-          locations={[]}
-          ingredients={ingredients}
-          tools={[]}
-          recipes={[
-            {
-              ...recipeDefaults,
-              id: 'recipe-one',
-              title: 'One available',
-              requiredIngredientIds: ['flour', 'butter'],
-            },
-            {
-              ...recipeDefaults,
-              id: 'recipe-two',
-              title: 'Two available',
-              requiredIngredientIds: ['flour', 'eggs', 'butter'],
-            },
-          ]}
-          onAdd={async () => undefined}
-          onAddFromCatalog={async () => undefined}
-          onSetImage={async () => undefined}
-          onSetQuantity={async () => undefined}
-          onToggle={async () => undefined}
-        />
-      </MemoryRouter>
-    );
-
-    expect(
-      screen.queryByRole('heading', {
-        name: 'Recipes from your ingredients',
-      })
-    ).toBeNull();
-    expect(screen.queryByText('Still needed:')).toBeNull();
-  });
-
-  it('does not render ready recipe links', () => {
-    render(
-      <MemoryRouter>
-        <IngredientInventory
-          locations={[]}
-          ingredients={[
-            {
-              id: 'flour',
-              name: 'Flour',
-              normalizedName: 'flour',
-              category: 'Baking',
-              location: 'Pantry',
-              imageUrl: null,
-              tags: [],
-              measurementSystem: 'metric',
-              quantityUnit: 'g',
-              quantity: 1,
-              remainingQuantity: 1,
-              defrostTimeMinutes: null,
-              notes: '',
-              inKitchen: true,
-              present: true,
-              source: 'starter',
-              updatedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ]}
-          tools={[]}
-          recipes={[
-            {
-              id: 'recipe-ready',
-              title: 'Ready recipe',
-              category: 'Dinner',
-              description: '',
-              imageUrl: null,
-              instructions: ['Cook'],
-              servings: 2,
-              prepTimeMinutes: 10,
-              cookTimeMinutes: 30,
-              estimatedCostPerServing: 2.5,
-              favorite: false,
-              bookIds: [],
-              requiredIngredientIds: ['flour'],
-              optionalIngredientIds: [],
-              ingredientQuantities: [
-                {
-                  ingredientId: 'flour',
-                  quantity: 1,
-                  unit: 'cup',
-                  estimatedCost: 1,
-                },
-              ],
-              requiredToolIds: [],
-              tags: [],
-              createdAt: '2026-01-01T00:00:00.000Z',
-              updatedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ]}
-          onAdd={async () => undefined}
-          onAddFromCatalog={async () => undefined}
-          onSetImage={async () => undefined}
-          onSetQuantity={async () => undefined}
-          onToggle={async () => undefined}
-        />
-      </MemoryRouter>
-    );
-
-    expect(screen.queryByRole('link', { name: 'Ready to cook' })).toBeNull();
   });
 });
