@@ -293,4 +293,51 @@ describe('App', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Open your browser menu and choose/)).toBeTruthy();
   });
+
+  describe('Cloud sync in Settings', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('is left out of builds without an Inventory API URL', async () => {
+      vi.stubEnv('VITE_INVENTORY_API_URL', '');
+      window.history.pushState({}, '', '/settings');
+      render(
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      );
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Install Inventory',
+          level: 2,
+        })
+      ).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Cloud sync' })).toBeNull();
+      expect(screen.queryByLabelText('API base URL')).toBeNull();
+      expect(screen.queryByLabelText('Access token')).toBeNull();
+    });
+
+    it('connects to the Inventory API URL the build sets', async () => {
+      vi.stubEnv('VITE_INVENTORY_API_URL', 'https://inventory-api.test/');
+      window.history.pushState({}, '', '/settings');
+      render(
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      );
+
+      const cloudSync = await screen.findByRole('region', {
+        name: 'Cloud sync',
+      });
+      expect(cloudSync.textContent).toContain(
+        'Connect this browser to the configured Inventory API at https://inventory-api.test.'
+      );
+      expect(
+        within(cloudSync).getByLabelText<HTMLInputElement>('API base URL').value
+      ).toBe('https://inventory-api.test');
+      expect(within(cloudSync).getByLabelText('Access token')).toBeTruthy();
+    });
+  });
 });

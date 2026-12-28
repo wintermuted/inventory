@@ -21,10 +21,10 @@ shows which manually authored recipes are ready to cook.
   shopping list collects the missing required ingredients of planned recipes
   plus ingredients you add. Leftovers record whether they are in the fridge or
   freezer, when they were cooked, and an eat-by date.
-- The shipped PWA stores data in IndexedDB. The public build does not connect
-  to an account or synchronization service on its own; Settings includes an
-  opt-in **Cloud sync** panel for testing account-backed sync against an
-  Inventory API URL with an access token.
+- The shipped PWA stores data in IndexedDB. The public build has no account or
+  synchronization: only builds that set `VITE_INVENTORY_API_URL` show the
+  opt-in **Cloud sync** panel in Settings, for account-backed sync with that
+  Inventory API using an access token.
 - The responsive application is installable as a PWA and uses
   `@wintermuted/ui-theme`.
 
@@ -220,6 +220,6 @@ sync contracts, sync-capable local persistence, a provider-neutral backend
 application core, a local development HTTP host, and a production API server
 that validates OIDC/JWKS access tokens and stores data in PostgreSQL are
 implemented. The browser syncs only when someone uses the **Cloud sync** panel
-in Settings with an API URL and an access token. There is no sign-in flow,
-background synchronization, or backend connected to the public GitHub Pages
-app.
+in Settings with an access token, and only builds that set
+`VITE_INVENTORY_API_URL` show that panel. There is no sign-in flow, background
+synchronization, sync panel or backend in the public GitHub Pages app.

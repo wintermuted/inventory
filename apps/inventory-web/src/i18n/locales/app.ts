@@ -173,8 +173,6 @@ export const appMessages = {
     heading: 'Cloud sync',
     configuredDescription:
       'Connect this browser to the configured Inventory API at <code>{{url}}</code>. The app remains local-first: edits are saved locally first, then pushed when you sync.',
-    unconfiguredDescription:
-      'Enter an Inventory API URL to test account-backed sync. Production builds can preconfigure this with <code>{{variable}}</code>.',
     apiUrlLabel: 'API base URL',
     accessTokenLabel: 'Access token',
     accessTokenHint:
