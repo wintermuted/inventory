@@ -86,6 +86,7 @@ import { useFormatters } from '@inventory/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { BackupSettings } from './backup-settings';
 import { useInstallApp, type InstallAppViewModel } from './install-app';
 import { InstallAction, InstallPage } from './install-page';
 import { SyncSettings } from './sync-settings';
@@ -665,6 +666,7 @@ export function App() {
             element={
               <SettingsPage
                 installApp={installApp}
+                onInventoryChange={refresh}
                 onReset={() =>
                   mutate(async () => {
                     if (window.confirm(t('app.settings.resetConfirm'))) {
@@ -949,14 +951,16 @@ function RecipeEditorRoute({
 
 /**
  * Shows the settings page, where the user can set up cloud sync, install the
- * app and reset local data.
+ * app, back up and restore the inventory, and reset local data.
  */
 function SettingsPage({
   installApp,
+  onInventoryChange,
   onReset,
   onSyncComplete,
 }: {
   installApp: InstallAppViewModel;
+  onInventoryChange: () => Promise<void>;
   onReset: () => Promise<void>;
   onSyncComplete: () => Promise<void>;
 }) {
@@ -982,6 +986,7 @@ function SettingsPage({
         <h2 id="install-inventory">{t('app.settings.installHeading')}</h2>
         <InstallAction installApp={installApp} />
       </section>
+      <BackupSettings onInventoryChange={onInventoryChange} />
       <section className="wm-card settings-card">
         <h2>{t('app.settings.resetHeading')}</h2>
         <p>{t('app.settings.resetDescription')}</p>

@@ -187,7 +187,8 @@ in all 10 themes at 1280 and 320 CSS pixels.
 The interactive states are every dialog and popover once it's open, the
 global search typeahead opened with the keyboard and a suggestion highlighted
 with the arrow keys, validation errors from the ingredient quantity, location
-and recipe forms, and pages after a saved quantity or ingredient edit. Each
+and recipe forms, pages after a saved quantity or ingredient edit, and the
+review of a backup before it replaces the inventory in Settings. Each
 state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.

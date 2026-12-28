@@ -117,6 +117,56 @@ export const appMessages = {
     resetButton: 'Reset inventory',
     resetConfirm: 'Reset all ingredients, tools, and recipes on this device?',
   },
+  backup: {
+    heading: 'Back up and restore',
+    description:
+      "Save everything in this browser's inventory to a file, or replace it with a backup you saved. Use a backup to move your inventory to another browser, device, or web address.",
+    excluded: 'Backups leave out your theme and any cloud sync settings.',
+    backupButton: 'Back up all data',
+    restoreButton: 'Restore from backup',
+    saved: 'Your backup is downloading as <file>{{fileName}}</file>.',
+    reviewHeading: 'Replace your inventory?',
+    review: 'This backup was made on {{date}} and holds {{summary}}.',
+    replaceWarning:
+      "Restoring it replaces everything in this browser's inventory, and can't be undone. Back up first if you might want your current inventory again.",
+    replaceButton: 'Replace inventory',
+    cancelButton: 'Cancel',
+    restored: 'Restored the backup made on {{date}}.',
+    cancelled: 'Restore cancelled. Your inventory is unchanged.',
+    noRecords: 'no records',
+    records: {
+      ingredient_one: '{{count}} ingredient',
+      ingredient_other: '{{count}} ingredients',
+      tool_one: '{{count}} tool',
+      tool_other: '{{count}} tools',
+      recipe_one: '{{count}} recipe',
+      recipe_other: '{{count}} recipes',
+      recipeBook_one: '{{count}} recipe book',
+      recipeBook_other: '{{count}} recipe books',
+      leftover_one: '{{count}} leftover',
+      leftover_other: '{{count}} leftovers',
+      location_one: '{{count}} location',
+      location_other: '{{count}} locations',
+      mealPlanEntry_one: '{{count}} meal plan entry',
+      mealPlanEntry_other: '{{count}} meal plan entries',
+      mealPlanCandidate_one: '{{count}} meal plan candidate',
+      mealPlanCandidate_other: '{{count}} meal plan candidates',
+    },
+    errors: {
+      malformed:
+        "This file isn't an Inventory backup. Your inventory is unchanged.",
+      otherApp:
+        "This backup was made by <app>{{app}}</app>, not Inventory, so it can't be restored here. Your inventory is unchanged.",
+      newerSchema:
+        'This backup was made by a newer version of Inventory. Update the app, then restore it. Your inventory is unchanged.',
+      invalidRecords:
+        "This backup is damaged, so it can't be restored. Your inventory is unchanged.",
+      readFailed: "The file couldn't be read. Your inventory is unchanged.",
+      backupFailed: "The backup couldn't be made. Try again.",
+      restoreFailed:
+        "The backup couldn't be restored. Check your inventory, then try again.",
+    },
+  },
   sync: {
     heading: 'Cloud sync',
     configuredDescription:
