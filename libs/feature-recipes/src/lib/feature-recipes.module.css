@@ -2097,6 +2097,10 @@
   padding: 0 0.75rem 0.75rem;
 }
 
+/* No content-visibility here. Chromium lays out an idea it hasn't rendered at
+   a placeholder height, so when keyboard focus scrolled to an idea, the ideas
+   around it rendered taller a frame later and pushed the focused one out of
+   view (WCAG 2.4.11). */
 .mealIdeaList article {
   display: grid;
   gap: 0.2rem;
@@ -2105,8 +2109,6 @@
   border-radius: var(--wm-radius-md);
   background: var(--wm-color-surface);
   cursor: grab;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 6rem;
 }
 
 .mealIdeaList article:active {
