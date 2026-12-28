@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import {
+  fakeInventoryApiUrl,
+  localOnlyBaseUrl,
+  servesTestBuilds,
+  skipWithoutCloudSync,
+} from './test-builds';
+
 test('preserves preview fallback and breadcrumb navigation through canonical UI', async ({
   page,
 }) => {
@@ -779,7 +786,7 @@ interface FakeInventoryApiCalls {
 }
 
 /**
- * Routes `https://inventory-api.test` to a fake Inventory API for an account
+ * Routes {@link fakeInventoryApiUrl} to a fake Inventory API for an account
  * that starts empty. Like the real API, it gives every import its own ID,
  * counts the records it has accepted as the account's cloud records, and
  * accepts a repeated confirmation only if it carries mutations that were
@@ -802,7 +809,7 @@ async function routeFakeInventoryApi(
   let importCount = 0;
   let remainingFailures = failedPushes;
   let serverVersion = 0;
-  await page.route('https://inventory-api.test/**', async (route) => {
+  await page.route(`${fakeInventoryApiUrl}/**`, async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') {
       await route.fulfill({
@@ -960,10 +967,26 @@ async function routeFakeInventoryApi(
   return calls;
 }
 
-/** Opens Settings and previews importing the guest inventory. */
+/**
+ * Types the fake API's URL into Settings, which {@link routeFakeInventoryApi}
+ * answers. Each time Settings opens, the field shows the app's own Inventory
+ * API URL, which in a deployed app isn't the fake API's.
+ */
+async function chooseFakeApi(page: Page) {
+  await page.getByLabel('API base URL').fill(fakeInventoryApiUrl);
+}
+/**
+ * Opens Settings and previews importing the guest inventory, through the fake
+ * API that {@link routeFakeInventoryApi} answers. Skipped where Settings has
+ * no Cloud sync; see {@link skipWithoutCloudSync}.
+ */
 async function previewGuestImport(page: Page) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('API base URL').fill('https://inventory-api.test');
+  await expect(
+    page.getByRole('heading', { name: 'Settings', level: 1 })
+  ).toBeVisible();
+  await skipWithoutCloudSync(page);
+  await chooseFakeApi(page);
   await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
 
@@ -972,6 +995,44 @@ async function previewGuestImport(page: Page) {
     page.getByText('Cloud records already present: none.')
   ).toBeVisible();
 }
+
+test('shows Cloud sync with the configured Inventory API on Settings', async ({
+  page,
+}) => {
+  test.skip(
+    !servesTestBuilds,
+    "BASE_URL's app has its own Inventory API URL, or none."
+  );
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+
+  const cloudSync = page.getByRole('region', { name: 'Cloud sync' });
+  await expect(cloudSync).toContainText(
+    `Connect this browser to the configured Inventory API at ${fakeInventoryApiUrl}.`
+  );
+  await expect(cloudSync.getByLabel('API base URL')).toHaveValue(
+    fakeInventoryApiUrl
+  );
+  await expect(cloudSync.getByLabel('Access token')).toBeEditable();
+});
+
+test('leaves Cloud sync out of Settings in a build without an Inventory API', async ({
+  page,
+}) => {
+  test.skip(!localOnlyBaseUrl, 'BASE_URL leaves out the local-only build.');
+  await page.goto(`${localOnlyBaseUrl ?? ''}settings`);
+  await expect(
+    page.getByRole('heading', { name: 'Settings', level: 1 })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Install Inventory', level: 2 })
+  ).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'Cloud sync' })).toHaveCount(
+    0
+  );
+  await expect(page.getByLabel('API base URL')).toHaveCount(0);
+  await expect(page.getByLabel('Access token')).toHaveCount(0);
+});
 
 test('previews and confirms guest inventory import from settings', async ({
   page,
@@ -1058,6 +1119,7 @@ test('imports only the guest records added since an earlier import', async ({
   });
 
   await page.reload();
+  await chooseFakeApi(page);
   await page.getByLabel('Access token').fill('dev:e2e-user');
   await previewImport.click();
 
@@ -1077,6 +1139,7 @@ test('imports only the guest records added since an earlier import', async ({
   await addDialog.getByRole('button', { name: 'Save location' }).click();
   await expect(addDialog).toBeHidden();
   await settings.click();
+  await chooseFakeApi(page);
   await previewImport.click();
 
   await expect(
@@ -1121,6 +1184,7 @@ test('shows a name conflict instead of merging two different records', async ({
   await addDialog.getByRole('button', { name: 'Save location' }).click();
   await expect(addDialog).toBeHidden();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await chooseFakeApi(page);
   await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
 
@@ -1182,6 +1246,7 @@ test('adds a recipe the account has to a new local cookbook that lists it', asyn
   await expect(edit).toBeHidden();
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await chooseFakeApi(page);
   await page.getByLabel('Access token').fill('dev:e2e-user');
   await page.getByRole('button', { name: 'Preview guest import' }).click();
 

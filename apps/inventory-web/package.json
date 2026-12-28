@@ -15,6 +15,9 @@
           },
           {
             "env": "STORYBOOK_PREVIEW"
+          },
+          {
+            "env": "VITE_INVENTORY_API_URL"
           }
         ]
       }

@@ -18,8 +18,9 @@ Runtime state has two local persistence channels by default: IndexedDB holds
 inventory domain records and `localStorage` holds theme preferences
 ([data-access.ts:27](../libs/data-access/src/lib/data-access.ts#L27),
 [app.tsx:81](../apps/inventory-web/src/app/app.tsx#L81)). Account-backed sync is
-opt-in from Settings and only contacts the backend when an API URL and token are
-provided ([sync-settings.tsx:75](../apps/inventory-web/src/app/sync-settings.tsx#L75)).
+opt-in: only builds that set `VITE_INVENTORY_API_URL` show it on Settings, and
+it contacts the backend only when the reader enters an access token and starts a
+sync or import ([sync-settings.tsx:25](../apps/inventory-web/src/app/sync-settings.tsx#L25)).
 
 The workspace includes provider-neutral sync contracts, runtime validators,
 sync-capable IndexedDB partitions with an ordered outbox, a provider-neutral
@@ -103,6 +104,15 @@ IndexedDB. Builds without
 backend ([sync-settings.tsx](../apps/inventory-web/src/app/sync-settings.tsx),
 [sync-runtime.ts](../apps/inventory-web/src/app/sync-runtime.ts),
 [sync-client.ts](../apps/inventory-web/src/app/sync-client.ts)).
+
+Those builds, including the public GitHub Pages site, show no Cloud sync
+section at all, so Settings never asks for an API URL or an access token.
+Playwright checks both kinds of build: its main build sets
+`VITE_INVENTORY_API_URL` to a fake API that the sync tests answer with
+`page.route`, and a second production build without it checks that Settings
+leaves the section out
+([test-builds.ts](../apps/inventory-web-e2e/src/test-builds.ts),
+[playwright.config.ts](../apps/inventory-web-e2e/playwright.config.ts)).
 
 ## Architecture
 
