@@ -16,13 +16,14 @@ import { InventoryError, presetValue } from '@inventory/domain';
 import { pseudoLocalize } from '@inventory/i18n';
 import { uiMessages } from '@inventory/ui';
 import i18next from 'i18next';
-import { MemoryRouter } from 'react-router-dom';
-import { vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, vi } from 'vitest';
 import {
   CookingActionsPage,
   CookingToolsWikiPage,
   DiscoveryPage,
   HomePage,
+  RecipeBookDetailPage,
   RecipeDetailPage,
   RecipeEditorPage,
   RecipesDashboard,
@@ -707,6 +708,92 @@ describe('ShoppingListPage', () => {
     );
     expect(quantityDialog.close).toHaveBeenCalledOnce();
     expect(quantityDialog.hasAttribute('open')).toBe(false);
+  });
+  describe('when the day changes', () => {
+    const shoppingItem = (id: string, name: string): Ingredient => ({
+      id,
+      name,
+      normalizedName: name.toLocaleLowerCase(),
+      category: 'Dairy',
+      location: 'Fridge',
+      imageUrl: null,
+      tags: [],
+      measurementSystem: 'metric',
+      quantityUnit: 'g',
+      quantity: null,
+      remainingQuantity: null,
+      defrostTimeMinutes: null,
+      notes: '',
+      inKitchen: false,
+      present: false,
+      source: 'custom',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const renderWeek = () =>
+      render(
+        <MemoryRouter>
+          <ShoppingListPage
+            entries={[
+              {
+                id: 'entry-milk',
+                date: '2026-01-07',
+                itemType: 'ingredient',
+                itemId: 'ingredient-milk',
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+              {
+                id: 'entry-eggs',
+                date: '2026-01-14',
+                itemType: 'ingredient',
+                itemId: 'ingredient-eggs',
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]}
+            ingredients={[
+              shoppingItem('ingredient-milk', 'Milk'),
+              shoppingItem('ingredient-eggs', 'Eggs'),
+            ]}
+            recipes={[]}
+            onAddSuggestedIngredient={async () => undefined}
+            onSetIngredientQuantity={async () => undefined}
+          />
+        </MemoryRouter>
+      );
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      vi.setSystemTime(new Date(2026, 0, 7, 23, 59));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('moves the seven days on at midnight', () => {
+      renderWeek();
+      expect(screen.queryByRole('link', { name: 'Milk' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Eggs' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(2 * 60_000);
+      });
+
+      expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Eggs' })).toBeTruthy();
+    });
+
+    it('catches up when the page comes back into view after the computer slept', () => {
+      renderWeek();
+
+      // The clock moves on without the midnight timer firing, as in sleep.
+      vi.setSystemTime(new Date(2026, 0, 8, 7, 30));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      expect(screen.queryByRole('link', { name: 'Milk' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Eggs' })).toBeTruthy();
+    });
   });
 });
 
@@ -1661,6 +1748,198 @@ describe('RecipesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
       expect(onToggleFavorite).toHaveBeenCalledWith('recipe-1', true);
     });
+  });
+});
+
+/** Returns a recipe for the failure and empty-state tests. */
+function sampleRecipe(id: string, title: string): Recipe {
+  return {
+    id,
+    title,
+    category: 'Dinner',
+    description: '',
+    imageUrl: null,
+    instructions: ['Cook'],
+    servings: 2,
+    prepTimeMinutes: 10,
+    cookTimeMinutes: 20,
+    estimatedCostPerServing: 3,
+    favorite: false,
+    bookIds: [],
+    requiredIngredientIds: [],
+    optionalIngredientIds: [],
+    ingredientQuantities: [],
+    requiredToolIds: [],
+    tags: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+/** Returns a library cookbook for the failure tests. */
+function sampleBook(inCollection: boolean): RecipeBook {
+  return {
+    id: 'book-weeknights',
+    title: 'Weeknights',
+    normalizedTitle: 'weeknights',
+    description: 'Quick dinners.',
+    coverImageUrl: null,
+    category: 'Dinner',
+    tags: [],
+    chapters: [],
+    publication: null,
+    source: 'library',
+    inCollection,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+/** Returns a callback that fails, as a save does when storage is full. */
+function failingSave() {
+  return vi.fn(async () => {
+    throw new Error('The disk is full.');
+  });
+}
+
+describe('RecipesPage empty states and failures', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const renderRecipes = (
+    props: Partial<Parameters<typeof RecipesPage>[0]> = {}
+  ) =>
+    render(
+      <MemoryRouter>
+        <RecipesPage
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+          onDelete={async () => undefined}
+          onAddLibraryBook={async () => undefined}
+          onCreateBook={async () => undefined}
+          {...props}
+        />
+      </MemoryRouter>
+    );
+
+  it('says there are no recipes on an empty All recipes tab', () => {
+    renderRecipes();
+
+    expect(
+      screen.getByRole('heading', { name: 'No recipes yet', level: 2 })
+    ).toBeTruthy();
+  });
+
+  it('says no recipes match when a time limit hides them all', () => {
+    renderRecipes({ recipes: [sampleRecipe('recipe-stew', 'Stew')] });
+
+    fireEvent.change(screen.getByLabelText('Maximum minutes'), {
+      target: { value: '5' },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'No matching recipes', level: 2 })
+    ).toBeTruthy();
+  });
+
+  it('shows an error when deleting a recipe fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onDelete = failingSave();
+    renderRecipes({
+      recipes: [sampleRecipe('recipe-stew', 'Stew')],
+      onDelete,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Delete\s*Stew$/ }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Unable to delete recipe.'
+    );
+    expect(onDelete).toHaveBeenCalledWith('recipe-stew');
+  });
+
+  it('shows an error when adding a library cookbook fails', async () => {
+    const onAddLibraryBook = failingSave();
+    renderRecipes({
+      mode: 'cookbooks',
+      recipeBooks: [sampleBook(false)],
+      onAddLibraryBook,
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cookbook library' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Unable to add the cookbook to your collection.'
+    );
+    expect(onAddLibraryBook).toHaveBeenCalledWith('book-weeknights');
+  });
+});
+
+describe('RecipeBookDetailPage failures', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('stays on the cookbook and shows an error when removing it fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onRemove = failingSave();
+    render(
+      <MemoryRouter initialEntries={['/recipe-books/book-weeknights']}>
+        <Routes>
+          <Route
+            path="/recipe-books/:id"
+            element={
+              <RecipeBookDetailPage
+                book={sampleBook(true)}
+                recipes={[]}
+                onRemove={onRemove}
+                onSave={async () => undefined}
+              />
+            }
+          />
+          <Route path="/recipes/cookbooks" element={<p>Cookbooks page</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove from collection' })
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Unable to remove the cookbook from your collection.'
+    );
+    expect(onRemove).toHaveBeenCalledWith('book-weeknights');
+    expect(screen.queryByText('Cookbooks page')).toBeNull();
+  });
+});
+
+describe('RecipeDetailPage failures', () => {
+  it('shows an error when updating favorites fails', async () => {
+    const onToggleFavorite = failingSave();
+    render(
+      <MemoryRouter>
+        <RecipeDetailPage
+          recipe={sampleRecipe('recipe-stew', 'Stew')}
+          recipes={[]}
+          recipeBooks={[]}
+          ingredients={[]}
+          tools={[]}
+          onToggleFavorite={onToggleFavorite}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Unable to update favorites.'
+    );
+    expect(onToggleFavorite).toHaveBeenCalledWith('recipe-stew', true);
   });
 });
 

@@ -427,6 +427,7 @@ export const recipePageMessages = {
     addToMealPlan: 'Add to meal plan',
     favorite: 'Favorite',
     favorited: 'Favorited',
+    favoriteError: 'Unable to update favorites.',
     editRecipe: 'Edit recipe',
     recipeDetails: 'Recipe details',
     category: 'Category',
@@ -548,6 +549,11 @@ export const recipePageMessages = {
     noReadyTitle: 'No recipes are ready to cook',
     noReadyMessage:
       'Add the required ingredients and tools to make a recipe ready.',
+    noRecipesTitle: 'No recipes yet',
+    noRecipesMessage:
+      'Add a new recipe, or add a cookbook from the cookbook library.',
+    deleteError: 'Unable to delete recipe.',
+    addToCollectionError: 'Unable to add the cookbook to your collection.',
     buildCollection: 'Build your collection',
     closeCookbookDialog: 'Close cookbook dialog',
     createBookError: 'Unable to create recipe book.',
@@ -595,6 +601,8 @@ export const recipePageMessages = {
     emptyTitle: 'This recipe book is empty',
     emptyMessage: 'Edit a recipe to add it to this book.',
     updateError: 'Unable to update recipe book.',
+    removeError: 'Unable to remove the cookbook from your collection.',
+    deleteError: 'Unable to delete recipe book.',
     chapters: 'Chapters',
     chaptersDescription: "Organize this cookbook's recipes into sections.",
     addChapter: 'Add chapter',
