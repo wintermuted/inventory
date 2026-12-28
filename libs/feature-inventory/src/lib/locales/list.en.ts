@@ -280,6 +280,7 @@ export const listMessages = {
       'Mark a Containers-category tool as owned to assign it here.',
     update: 'Update',
     saveError: 'Unable to save leftovers.',
+    deleteError: 'Unable to delete leftovers.',
   },
   locations: {
     eyebrow: 'Kitchen organization',

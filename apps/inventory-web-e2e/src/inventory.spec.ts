@@ -2674,6 +2674,35 @@ test('shows a focused default preview for every starter ingredient', async ({
   }
 });
 
+test('starts an ingredient page afresh when search opens another ingredient', async ({
+  page,
+}) => {
+  await navigateToKitchenPage(page, 'Ingredients');
+  await page.getByRole('link', { name: 'Butter', exact: true }).click();
+  await page.getByRole('button', { name: 'Add to shopping list' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Added to shopping list' })
+  ).toBeDisabled();
+
+  await page
+    .getByRole('search', { name: 'Global search' })
+    .getByRole('combobox', { name: 'Global search' })
+    .fill('Eggs');
+  await page
+    .getByRole('listbox', { name: 'Search suggestions' })
+    .locator('a[href*="/ingredients/"]')
+    .filter({ hasText: 'Eggs' })
+    .first()
+    .click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Eggs' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add to shopping list' })
+  ).toBeEnabled();
+});
+
 test('links ingredient locations to location details', async ({ page }) => {
   await navigateToKitchenPage(page, 'Ingredients');
 
@@ -2808,6 +2837,33 @@ test('searches leftovers across dish and storage details', async ({ page }) => {
 
   await search.fill('not stored here');
   await expect(page.getByText('No matching leftovers')).toHaveCount(2);
+});
+
+test('shows an error when a leftover cannot be deleted', async ({ page }) => {
+  await navigateToKitchenPage(page, 'Leftovers');
+  // Stands in for a full disk: every write to the browser database fails.
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (
+      this: IDBDatabase,
+      ...args: Parameters<IDBDatabase['transaction']>
+    ) {
+      if (args[1] === 'readwrite') {
+        throw new DOMException('The disk is full.', 'QuotaExceededError');
+      }
+      return Reflect.apply(transaction, this, args);
+    };
+  });
+
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await page.getByRole('button', { name: 'Delete Garlic Butter Rice' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'Unable to delete leftovers.'
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Garlic Butter Rice' })
+  ).toBeVisible();
 });
 
 test('switches all leftovers between image grid and list layouts', async ({
@@ -3510,6 +3566,53 @@ test('manages locations, rooms, and assigned inventory', async ({ page }) => {
     page
       .getByRole('article')
       .filter({ hasText: 'Baking station' })
+      .getByText('Cocoa powder', { exact: true })
+  ).toBeVisible();
+});
+
+test('keeps an ingredient in a location renamed by case only', async ({
+  page,
+}) => {
+  await navigateToKitchenPage(page, 'Ingredients');
+  await page.getByRole('button', { name: 'Add ingredient' }).click();
+  const ingredientDialog = page.getByRole('dialog', {
+    name: 'Add ingredient',
+  });
+  await ingredientDialog
+    .getByRole('tab', { name: 'Custom ingredient' })
+    .click();
+  await ingredientDialog.getByLabel('Name').fill('Cocoa powder');
+  await ingredientDialog.getByLabel('Category').selectOption('Baking');
+  await ingredientDialog
+    .getByLabel('Location')
+    .selectOption({ label: 'Add a custom location...' });
+  await ingredientDialog
+    .getByLabel('Custom location', { exact: true })
+    .fill('Spice rack');
+  await ingredientDialog
+    .getByRole('button', { name: 'Add ingredient' })
+    .click();
+
+  // A rename that changes only the case leaves the ingredient's stored
+  // location as it was typed.
+  await navigateToKitchenPage(page, 'Locations');
+  await page.getByRole('button', { name: 'Edit Spice rack' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit location' });
+  await editDialog.getByLabel('Location name').fill('Spice Rack');
+  await editDialog.getByRole('button', { name: 'Save location' }).click();
+  await expect(editDialog).toBeHidden();
+
+  await navigateToKitchenPage(page, 'Ingredients');
+  await page.getByRole('link', { name: 'Cocoa powder', exact: true }).click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page.getByLabel('Location')).toHaveValue('Spice Rack');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await navigateToKitchenPage(page, 'Locations');
+  await expect(
+    page
+      .getByRole('article')
+      .filter({ hasText: 'Spice Rack' })
       .getByText('Cocoa powder', { exact: true })
   ).toBeVisible();
 });

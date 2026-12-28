@@ -105,6 +105,7 @@ export function LeftoversPage({
   );
   const [defrostTimeMinutes, setDefrostTimeMinutes] = useState('480');
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -229,6 +230,26 @@ export function LeftoversPage({
     }
   }
 
+  async function remove(leftover: Leftover) {
+    if (
+      !window.confirm(
+        t('inventory.leftovers.confirmDelete', {
+          name: isolate(leftover.name),
+        })
+      )
+    ) {
+      return;
+    }
+    setActionError('');
+    try {
+      await onDelete(leftover.id);
+    } catch (caught) {
+      setActionError(
+        errorMessage(caught, t('inventory.leftovers.deleteError'))
+      );
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -291,6 +312,12 @@ export function LeftoversPage({
           </button>
         </div>
       </FilterPanel>
+
+      {actionError ? (
+        <p className={styles.error} role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       <div
         className={`${styles.storageGrid} ${
@@ -394,17 +421,7 @@ export function LeftoversPage({
                           })}
                           className="btn btn-sm btn-secondary-neutral"
                           type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                t('inventory.leftovers.confirmDelete', {
-                                  name: isolate(leftover.name),
-                                })
-                              )
-                            ) {
-                              void onDelete(leftover.id);
-                            }
-                          }}
+                          onClick={() => void remove(leftover)}
                         >
                           <Trash2 aria-hidden="true" size={16} />
                         </button>
