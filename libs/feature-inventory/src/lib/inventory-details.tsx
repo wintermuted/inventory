@@ -231,6 +231,49 @@ function locationForName(
   );
 }
 
+/** Props for {@link LocationSelect}. */
+interface LocationSelectProps {
+  /** The location name the item is stored in, as the form holds it. */
+  value: string;
+  /** All managed storage locations, offered as choices. */
+  locations: KitchenLocation[];
+  /** Called with the chosen location's name. */
+  onChange: (value: string) => void;
+}
+
+/**
+ * Shows a dropdown of the managed storage locations with the item's location
+ * chosen. The item's location matches a managed location after normalizing,
+ * as on the detail pages, and is offered first when no managed location has
+ * its name, so the field never shows a location the item isn't stored in.
+ */
+function LocationSelect({ value, locations, onChange }: LocationSelectProps) {
+  const presetText = usePresetText();
+  const managed = locationForName(value, locations);
+  return (
+    <select
+      required
+      value={managed?.name ?? value}
+      onChange={(event) => onChange(event.currentTarget.value)}
+    >
+      {managed || !value ? null : (
+        <option {...userTextProps(value)} value={value}>
+          {presetText(value)}
+        </option>
+      )}
+      {locations.map((option) => (
+        <option
+          key={option.id}
+          {...userTextProps(option.name)}
+          value={option.name}
+        >
+          {presetText(option.name)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /**
  * Shows an ingredient's details and lets the user add it to the kitchen or the
  * shopping list, update its quantity, or open its editor.
@@ -252,6 +295,7 @@ export function IngredientDetailPage({
   const [quantity, setQuantity] = useState('0');
   const [remainingQuantity, setRemainingQuantity] = useState('0');
   const [actionError, setActionError] = useState('');
+  const [quantityError, setQuantityError] = useState('');
   const [addingToKitchen, setAddingToKitchen] = useState(false);
   const [addingToShoppingList, setAddingToShoppingList] = useState(false);
   const [addedToShoppingList, setAddedToShoppingList] = useState(false);
@@ -317,7 +361,7 @@ export function IngredientDetailPage({
     setQuantityUnit(resolvedIngredient.quantityUnit);
     setQuantity(String(resolvedIngredient.quantity ?? 0));
     setRemainingQuantity(String(resolvedIngredient.remainingQuantity ?? 0));
-    setActionError('');
+    setQuantityError('');
     quantityDialog.current?.showModal();
   }
 
@@ -359,7 +403,7 @@ export function IngredientDetailPage({
   async function submitQuantity(event: FormEvent) {
     event.preventDefault();
     setSavingQuantity(true);
-    setActionError('');
+    setQuantityError('');
     try {
       await onSetQuantity(
         resolvedIngredient.id,
@@ -370,7 +414,7 @@ export function IngredientDetailPage({
       );
       quantityDialog.current?.close();
     } catch (caught) {
-      setActionError(
+      setQuantityError(
         errorMessage(
           caught,
           t('inventory.details.ingredient.updateQuantityError')
@@ -564,7 +608,7 @@ export function IngredientDetailPage({
         aria-labelledby="ingredient-quantity-dialog-title"
         className={styles.actionDialog}
         ref={quantityDialog}
-        onClose={() => setActionError('')}
+        onClose={() => setQuantityError('')}
       >
         <form onSubmit={submitQuantity}>
           <div>
@@ -590,9 +634,9 @@ export function IngredientDetailPage({
             onQuantityUnitChange={setQuantityUnit}
             onRemainingQuantityChange={setRemainingQuantity}
           />
-          {actionError ? (
+          {quantityError ? (
             <p className={styles.actionError} role="alert">
-              {actionError}
+              {quantityError}
             </p>
           ) : null}
           <div className={styles.dialogActions}>
@@ -1547,21 +1591,11 @@ export function IngredientEditPage({
           </label>
           <label>
             {t('inventory.details.common.location')}
-            <select
-              required
+            <LocationSelect
               value={location}
-              onChange={(event) => setLocation(event.currentTarget.value)}
-            >
-              {locations.map((option) => (
-                <option
-                  key={option.id}
-                  {...userTextProps(option.name)}
-                  value={option.name}
-                >
-                  {presetText(option.name)}
-                </option>
-              ))}
-            </select>
+              locations={locations}
+              onChange={setLocation}
+            />
           </label>
           <label>
             {t('inventory.details.common.previewImageUrl')}
@@ -1782,21 +1816,11 @@ export function ToolEditPage({ tool, locations, onSave }: ToolEditPageProps) {
           </label>
           <label>
             {t('inventory.details.common.location')}
-            <select
-              required
+            <LocationSelect
               value={location}
-              onChange={(event) => setLocation(event.currentTarget.value)}
-            >
-              {locations.map((option) => (
-                <option
-                  key={option.id}
-                  {...userTextProps(option.name)}
-                  value={option.name}
-                >
-                  {presetText(option.name)}
-                </option>
-              ))}
-            </select>
+              locations={locations}
+              onChange={setLocation}
+            />
           </label>
           <label>
             {t('inventory.details.common.previewImageUrl')}

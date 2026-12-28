@@ -275,8 +275,6 @@ export function App() {
               <IngredientInventory
                 ingredients={snapshot.ingredients}
                 locations={snapshot.locations}
-                tools={snapshot.tools}
-                recipes={snapshot.recipes}
                 onAdd={(
                   name,
                   category,
@@ -800,8 +798,11 @@ function IngredientDetailRoute({
   ) => Promise<void>;
 }) {
   const { ingredientId } = useParams();
+  // Keyed by id, so moving to another ingredient, such as from the header
+  // search, starts the page afresh instead of keeping the last one's state.
   return (
     <IngredientDetailPage
+      key={ingredientId}
       ingredient={snapshot.ingredients.find(({ id }) => id === ingredientId)}
       locations={snapshot.locations}
       onAddToKitchen={onAddToKitchen}
