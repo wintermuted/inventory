@@ -255,6 +255,10 @@ textarea {
   margin-top: 0;
 }
 
+.backup-review {
+  margin-block-start: 1rem;
+}
+
 .install-platform-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

@@ -181,8 +181,14 @@ the Locations page while a room and location the user added stay as typed,
 inside `translate="no"`; and that leftover search finds the freezer's
 leftovers by the storage area's pseudo-localized name.
 
-In `en-Arab`, every page check, the refused-change check and every story also
-fail if a value isn't drawn in the order it's written, such as `#C084FC` drawn
+The backup checks run the page check on Settings in both pseudo-locales in
+each state its Back up and restore section reaches only by interaction: a
+backup downloading, with its file name in `<bdi translate="no">`; a backup's
+review before it replaces the inventory; and the refusal of a file another app
+made, whose name, `#2 sub-killer`, sits in `<bdi translate="no">` too.
+
+In `en-Arab`, every page check, the refused-change and backup checks and every
+story also fail if a value isn't drawn in the order it's written, such as `#C084FC` drawn
 as `C084FC#`: a value a message interpolates, or text the app writes without a
 message, such as a name. The page check runs corpo's `findReorderedValues()`,
 which compares where each of the value's characters is drawn, a line at a
@@ -306,7 +312,9 @@ section, such as:
 - **Text outside the checks.** Lint can't see text in constants, ternaries or
   props other than the listed attributes; the page check sees only what the
   route shows on load. States behind interaction, such as dialogs, validation
-  errors and toasts, rely on review and on the catalog check. One dialog's
+  errors and toasts, rely on review and on the catalog check, apart from the
+  refused location delete and Settings' backup messages and review, which the
+  page check sees. One dialog's
   layout is checked: an end-to-end test opens Edit quantity in English and
   both pseudo-locales, at desktop and phone widths down to 320 CSS pixels,
   and fails if a Quantity type or Enter remaining as choice runs out of its
