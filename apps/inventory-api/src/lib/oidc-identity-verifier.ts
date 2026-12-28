@@ -1,5 +1,6 @@
 import {
   createRemoteJWKSet,
+  errors,
   jwtVerify,
   type JWTVerifyGetKey,
   type JWTPayload,
@@ -48,65 +49,103 @@ export class OidcIdentityVerifier implements IdentityVerifier {
     this.audience = options.audience;
     this.requiredScopes = options.requiredScopes ?? [];
     this.clockToleranceSeconds = options.clockToleranceSeconds ?? 60;
-    this.getKey =
-      options.getKey ?? createRemoteJWKSet(new URL(options.jwksUrl));
+    this.getKey = reportUnavailableKeys(
+      options.getKey ?? createRemoteJWKSet(new URL(options.jwksUrl))
+    );
   }
 
   /**
    * Verifies an access token and returns the issuer and the token's subject.
    *
    * @throws `BackendApplicationError` with code `authentication_required` if
-   *   the token is not valid for any reason.
+   *   the token is not valid, `forbidden` if it is valid but lacks a required
+   *   scope, or `service_unavailable` if the signing keys can't be loaded.
    */
   async verify(credential: string): Promise<VerifiedIdentity> {
+    let payload: JWTPayload;
     try {
-      const { payload } = await jwtVerify(credential, this.getKey, {
+      ({ payload } = await jwtVerify(credential, this.getKey, {
         issuer: this.issuer,
         audience: this.audience,
         clockTolerance: this.clockToleranceSeconds,
-      });
-      const subject = readSubject(payload);
-      assertRequiredScopes(payload, this.requiredScopes);
-      return { issuer: this.issuer, subject };
-    } catch {
+      }));
+    } catch (error) {
+      if (error instanceof SigningKeysUnavailableError) {
+        throw new BackendApplicationError(
+          'service_unavailable',
+          'The identity provider signing keys could not be loaded.'
+        );
+      }
+      throw invalidTokenError();
+    }
+    const subject = readSubject(payload);
+    if (subject === undefined) {
+      throw invalidTokenError();
+    }
+    if (!hasRequiredScopes(payload, this.requiredScopes)) {
       throw new BackendApplicationError(
-        'authentication_required',
-        'A valid bearer access token is required.'
+        'forbidden',
+        'The access token does not have the required scopes.'
       );
     }
+    return { issuer: this.issuer, subject };
   }
 }
 
-/**
- * Returns a token's subject.
- *
- * @throws `Error` if the subject is missing or blank.
- */
-function readSubject(payload: JWTPayload): string {
-  if (typeof payload.sub !== 'string' || !payload.sub.trim()) {
-    throw new Error('OIDC access tokens must include a subject.');
-  }
-  return payload.sub;
-}
+/** An error for signing keys that could not be loaded from their source. */
+class SigningKeysUnavailableError extends Error {}
 
 /**
- * Checks that a token has every required scope.
- *
- * @throws `Error` if any required scope is missing.
+ * Wraps a key source so that a failure to load the keys, such as a network
+ * error, a timeout or a bad response from the JWKS URL, throws
+ * `SigningKeysUnavailableError`. Errors that mean the token names no usable
+ * key pass through unchanged.
  */
-function assertRequiredScopes(
+function reportUnavailableKeys(getKey: JWTVerifyGetKey): JWTVerifyGetKey {
+  return async (protectedHeader, token) => {
+    try {
+      return await getKey(protectedHeader, token);
+    } catch (error) {
+      if (
+        error instanceof errors.JWKSNoMatchingKey ||
+        error instanceof errors.JWKSMultipleMatchingKeys ||
+        error instanceof errors.JOSENotSupported
+      ) {
+        throw error;
+      }
+      throw new SigningKeysUnavailableError(
+        'The signing keys could not be loaded.',
+        { cause: error }
+      );
+    }
+  };
+}
+
+/** Returns the error for an access token that is not valid. */
+function invalidTokenError(): BackendApplicationError {
+  return new BackendApplicationError(
+    'authentication_required',
+    'A valid bearer access token is required.'
+  );
+}
+
+/** Returns a token's subject, or `undefined` if it is missing or blank. */
+function readSubject(payload: JWTPayload): string | undefined {
+  return typeof payload.sub === 'string' && payload.sub.trim()
+    ? payload.sub
+    : undefined;
+}
+
+/** Returns whether a token has every required scope. */
+function hasRequiredScopes(
   payload: JWTPayload,
   requiredScopes: string[]
-): void {
+): boolean {
   if (requiredScopes.length === 0) {
-    return;
+    return true;
   }
-
   const scopes = readScopes(payload);
-  const missingScopes = requiredScopes.filter((scope) => !scopes.has(scope));
-  if (missingScopes.length > 0) {
-    throw new Error('OIDC access token is missing required scopes.');
-  }
+  return requiredScopes.every((scope) => scopes.has(scope));
 }
 
 /**

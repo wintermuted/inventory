@@ -152,6 +152,17 @@ function throwValidation(errors: ContractValidationError[]): never {
 }
 
 /**
+ * Checks that a device ID is not empty, as the request validators do.
+ *
+ * @throws `BackendApplicationError` with code `validation_failed` if it is.
+ */
+function assertDeviceId(deviceId: string): void {
+  if (deviceId.length === 0) {
+    throwValidation([{ code: 'non_empty_string_required', path: 'deviceId' }]);
+  }
+}
+
+/**
  * Returns the pull cursor for a server version: `v1:` followed by the
  * version in base 36.
  *
@@ -387,12 +398,16 @@ export class InventoryApi {
   /**
    * Returns a device's pull cursor, the account's latest server version and
    * the supported sync schema versions.
+   *
+   * @throws `BackendApplicationError` with code `validation_failed` if
+   *   `deviceId` is empty.
    */
   async getStatus(
     identity: VerifiedIdentity,
     deviceId: string
   ): Promise<SyncStatusResponse> {
     validateIdentity(identity);
+    assertDeviceId(deviceId);
     const accountId = await this.store.resolveAccount(identity);
     return this.store.transact(accountId, (transaction) => {
       assertAccountActive(transaction);
@@ -544,6 +559,9 @@ export class InventoryApi {
   /**
    * Cancels an import that has not completed. Cancelling it again has no
    * further effect.
+   *
+   * @throws `BackendApplicationError` with code `validation_failed` if
+   *   `deviceId` is empty.
    */
   async cancelImport(
     identity: VerifiedIdentity,
@@ -551,6 +569,7 @@ export class InventoryApi {
     deviceId: string
   ): Promise<void> {
     validateIdentity(identity);
+    assertDeviceId(deviceId);
     const accountId = await this.store.resolveAccount(identity);
     await this.store.transact(accountId, (transaction) => {
       assertAccountActive(transaction);
