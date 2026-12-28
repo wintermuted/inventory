@@ -69,6 +69,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import styles from './feature-recipes.module.css';
 import type { mealPlanMessages } from './locales/meal-plan.en';
 import { ModalDialog } from './modal-dialog';
+import { useToday } from './use-today';
 
 /** The translate function for messages under `recipes.mealPlan`. */
 type MealPlanT = UseTranslationResponse<'translation', 'recipes.mealPlan'>['t'];
@@ -1334,7 +1335,8 @@ export function ShoppingListPage({
   const errorMessage = useErrorMessage();
   const { compare } = useFormatters();
   const quantityDialog = useRef<HTMLDialogElement>(null);
-  const dateKeys = useMemo(() => currentMealPlanDateKeys(), []);
+  const today = useToday();
+  const dateKeys = useMemo(() => currentMealPlanDateKeys(today), [today]);
   const [addingIngredientId, setAddingIngredientId] = useState<string>();
   const [suggestionError, setSuggestionError] = useState('');
   const [quantityTarget, setQuantityTarget] = useState<{
