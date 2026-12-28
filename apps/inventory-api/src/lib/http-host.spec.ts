@@ -170,6 +170,75 @@ describe('inventory HTTP host', () => {
     }
   });
 
+  it('rejects a badly encoded import ID as an invalid request', async () => {
+    const server = createTestServer();
+    const baseUrl = await listen(server);
+    const init = {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer dev:cook-one',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ deviceId: 'device-one' }),
+    };
+
+    try {
+      for (const action of ['cancel', 'confirm']) {
+        const response = await fetch(
+          new URL(`/v1/imports/%E0%A4%A/${action}`, baseUrl),
+          init
+        );
+
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toMatchObject({
+          code: 'validation_failed',
+          message: 'The import ID in the path is not validly percent-encoded.',
+        });
+      }
+    } finally {
+      server.close();
+    }
+  });
+
+  it('rejects an empty device ID as an invalid request', async () => {
+    const server = createTestServer();
+    const baseUrl = await listen(server);
+    const headers = {
+      authorization: 'Bearer dev:cook-one',
+      'content-type': 'application/json',
+    };
+
+    try {
+      await fetch(new URL('/v1/devices/register', baseUrl), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          deviceId: 'device-one',
+          displayName: 'Development browser',
+        }),
+      });
+      const cancel = await fetch(
+        new URL('/v1/imports/import-one/cancel', baseUrl),
+        { method: 'POST', headers, body: JSON.stringify({ deviceId: '' }) }
+      );
+      const status = await fetch(new URL('/v1/sync/status', baseUrl), {
+        headers,
+      });
+
+      for (const response of [cancel, status]) {
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toMatchObject({
+          code: 'validation_failed',
+          details: {
+            errors: [{ code: 'non_empty_string_required', path: 'deviceId' }],
+          },
+        });
+      }
+    } finally {
+      server.close();
+    }
+  });
+
   it('rejects oversized JSON bodies before routing', async () => {
     const server = createTestServer();
     const baseUrl = await listen(server);

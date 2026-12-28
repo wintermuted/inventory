@@ -352,8 +352,10 @@ export const SYNC_ERROR_CODES = [
  *
  * - `authentication_required`: no valid access token was sent (HTTP 401).
  * - `forbidden`: the caller may not use the resource, such as an
- *   unregistered device or an account pending deletion (HTTP 403).
- * - `validation_failed`: the request was malformed or not allowed (HTTP 400).
+ *   unregistered device, an account pending deletion or an access token
+ *   without a required scope (HTTP 403).
+ * - `validation_failed`: the request was malformed or not allowed (HTTP 400,
+ *   or 404 for an unknown route and 405 for an unsupported method).
  * - `unsupported_schema_version`: the sync schema version is not supported
  *   (HTTP 400).
  * - `batch_too_large`: too many mutations or records were asked for

@@ -14,9 +14,27 @@ import {
   type AccountDeviceSession,
 } from './sync-runtime';
 
+/**
+ * The local storage key where earlier versions saved the access token. Only
+ * {@link forgetSavedAccessToken} uses it now.
+ */
 const ACCESS_TOKEN_STORAGE_KEY = 'inventory-api-access-token';
 const API_URL_STORAGE_KEY = 'inventory-api-base-url';
 const DEVICE_ID_STORAGE_KEY = 'inventory-sync-device-id';
+
+/**
+ * Removes an access token that an earlier version saved in local storage.
+ * Access tokens now stay in memory, as ADR 0003 requires.
+ */
+export function forgetSavedAccessToken(): void {
+  localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+}
+
+/**
+ * The access token the reader entered. It lasts while the page is open, so
+ * moving between pages keeps it, but it is never written to storage.
+ */
+let accessTokenInMemory = '';
 
 /**
  * Returns the Inventory API URL set at build time through
@@ -97,8 +115,9 @@ function countSummary(
  * changes, and preview, confirm or cancel copying local guest data into
  * their account.
  *
- * Saves the API URL and access token in local storage when a sync or import
- * starts, and calls `onSyncComplete` after a sync or import changes local
+ * Saves the API URL in local storage when a sync or import starts, and keeps
+ * the access token in memory only, so the reader enters it again after the
+ * page reloads. Calls `onSyncComplete` after a sync or import changes local
  * data.
  */
 export function SyncSettings({
@@ -113,9 +132,7 @@ export function SyncSettings({
     () =>
       configuredApiBaseUrl ?? localStorage.getItem(API_URL_STORAGE_KEY) ?? ''
   );
-  const [accessToken, setAccessToken] = useState(
-    () => localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) ?? ''
-  );
+  const [accessToken, setAccessToken] = useState(() => accessTokenInMemory);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -143,7 +160,6 @@ export function SyncSettings({
       );
     }
     localStorage.setItem(API_URL_STORAGE_KEY, trimmedApiBaseUrl);
-    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
     return new InventorySyncClient({
       baseUrl: trimmedApiBaseUrl,
       accessToken,
@@ -311,9 +327,16 @@ export function SyncSettings({
         className="input"
         type="password"
         autoComplete="off"
+        aria-describedby="inventory-access-token-hint"
         value={accessToken}
-        onChange={(event) => setAccessToken(event.target.value)}
+        onChange={(event) => {
+          accessTokenInMemory = event.target.value;
+          setAccessToken(event.target.value);
+        }}
       />
+      <p id="inventory-access-token-hint" className="wm-field-hint">
+        {t('app.sync.accessTokenHint')}
+      </p>
       <button
         className="btn btn-sm btn-primary"
         type="button"

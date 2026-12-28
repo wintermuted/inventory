@@ -76,6 +76,12 @@ describe('parseInventoryServerConfig', () => {
     );
   });
 
+  it('names the variable when a boolean setting is invalid', () => {
+    expect(() =>
+      parseInventoryServerConfig({ INVENTORY_API_LOG_REQUESTS: 'yes' })
+    ).toThrow('INVENTORY_API_LOG_REQUESTS must be "true" or "false".');
+  });
+
   it('rejects out-of-range identity clock tolerance', () => {
     expect(() =>
       parseInventoryServerConfig({
