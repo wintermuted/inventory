@@ -5174,13 +5174,17 @@ test('describes the app for search results, link previews and installs', async (
     ['meta[property="og:site_name"]', 'Inventory'],
     ['meta[property="og:title"]', title],
     ['meta[property="og:description"]', description],
-    ['meta[property="og:url"]', 'https://wintermuted.github.io/inventory/'],
     ['meta[name="twitter:card"]', 'summary'],
     ['meta[name="twitter:title"]', title],
     ['meta[name="twitter:description"]', description],
   ];
   for (const [selector, content] of expectedTags) {
     await expect(page.locator(selector)).toHaveAttribute('content', content);
+  }
+  // og:url is the address a deployment's build is given in SITE_URL
+  // (site.spec.ts), so the test build, which has none, names no host.
+  if (servesTestBuilds) {
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(0);
   }
 
   const manifestLink = page.locator('link[rel="manifest"]');

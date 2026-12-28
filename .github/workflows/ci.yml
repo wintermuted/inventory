@@ -90,14 +90,17 @@ jobs:
           name: wcag-checks-badge
           path: badge/accessibility.json
 
-  # Builds the Pages site, the app and the Storybook catalog under the
-  # repository's base path. The Pages deploy publishes main's with this run's
-  # WCAG checks badge, so the live site always ships with the badge of the run
-  # that scanned it. Pull requests build it too, so the deploy's site job can
-  # be checked on them.
+  # Builds the Pages site, the app and the Storybook catalog, for the address
+  # in the repository's Pages settings. The Pages deploy publishes main's with
+  # this run's WCAG checks badge, so the live site always ships with the badge
+  # of the run that scanned it. Pull requests build it too, so the deploy's
+  # site job can be checked on them.
   pages-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -105,10 +108,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The build takes its base path and og:url from the site's address, so
+      # it follows a custom domain or a new address without a code change.
+      - name: Read the site's address
+        id: pages
+        uses: actions/configure-pages@v5
       - name: Build the app and the catalog for Pages
         run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
       - name: Keep the site for the Pages deploy
         uses: actions/upload-artifact@v4
         with:

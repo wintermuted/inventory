@@ -185,7 +185,8 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 
 | Runtime component    | Responsibility                                                                                                                                      | Evidence                                                                                                                                               |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and applies `BASE_PATH`.                                                    | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                          |
+| Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and serves the build under its base path.                                   | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                          |
+| Site address         | Takes the base path from `BASE_PATH` or `SITE_URL`, and gives the app's page the site's address as `og:url`.                                        | [`site.ts`](../apps/inventory-web/src/build/site.ts)                                                                                                   |
 | PWA plugin           | Generates auto-updating service-worker integration, install icons, shortcuts, and a standalone manifest scoped to the build base.                   | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                        |
 | Localized metadata   | Writes the page title, description and link-preview tags into `index.html`, and a web manifest for each language the build loads, from the catalog. | [`localized-metadata.ts`](../apps/inventory-web/src/build/localized-metadata.ts), [`web-manifest.ts`](../apps/inventory-web/src/build/web-manifest.ts) |
 | Install controller   | Captures Chromium install prompts, detects standalone sessions, and selects manual Safari guidance for Apple platforms.                             | [`install-app.ts`](../apps/inventory-web/src/app/install-app.ts)                                                                                       |
@@ -234,7 +235,7 @@ flowchart TD
     Affected[Nx affected lint typecheck test build]
     E2E[Playwright Chromium]
     Badge[WCAG checks badge]
-    Prod[Build app and Storybook with repository BASE_PATH]
+    Prod[Build app and Storybook for the Pages site's address]
     Gate[CI gate job]
     Combined[Site job: build and badge of the CI run]
     Main{CI run for a push to main}
@@ -431,8 +432,11 @@ Workflows that run on both push and pull request put the event in their
 concurrency group and cancel in progress only for pull requests, so a new commit
 cancels its pull request's superseded run while runs on `main` aren't cancelled.
 
-CI's `pages-build` job builds the app and Storybook with the app's
-`BASE_PATH=/<repository>/` on every run and keeps them as the `pages-site`
+CI's `pages-build` job builds the app and Storybook on every run with
+`SITE_URL` set to the address in the repository's Pages settings, which
+`actions/configure-pages` reads, so the build follows a custom domain or a new
+address without a code change (see [Site address](#site-address)). It keeps
+them as the `pages-site`
 artifact, and its `e2e` job keeps the WCAG checks badge from the page scans as
 `wcag-checks-badge` ([ci.yml](../.github/workflows/ci.yml)). The Pages publisher
 runs after every CI run that wasn't cancelled. Its `site` job downloads that
@@ -463,7 +467,9 @@ a stale production catalog or a closed pull request's preview. The `deploy` job
 lists the open pull requests just before it assembles, and the helper fails
 rather than guess when previews are staged without that list. Missing or emptied
 staging branches do not prevent production catalog publication.
-Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and stage files
+Pull-request previews are built under the Pages site's path plus
+`pr-preview/pr-<number>/`, such as `/inventory/pr-preview/pr-1/`, with the
+site's `SITE_URL`, so their link previews name the site, and stage files
 in the `gh-pages` branch only for branches in the same repository
 ([preview-pages.yml](../.github/workflows/preview-pages.yml)).
 
@@ -519,8 +525,9 @@ before opening the nested catalog, preventing either PWA from serving its
 app shell in place of Storybook. It selects an actual story from the deployed
 catalog index and checks renderer/content readiness before and after reload,
 without depending on main-branch story IDs or fixture text.
-The app build's Nx inputs include `BASE_PATH` and `STORYBOOK_PREVIEW`, so cached
-production and preview output cannot be interchanged.
+The app build's Nx inputs include `SITE_URL`, `BASE_PATH` and
+`STORYBOOK_PREVIEW`, so cached production and preview output cannot be
+interchanged.
 
 ## Implementation details
 
@@ -550,19 +557,63 @@ indicator ([web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts),
 [index.html](../apps/inventory-web/index.html),
 [ui.module.css](../libs/ui/src/lib/ui.module.css)).
 
-### Base-path contract
+### Site address
 
-`BASE_PATH` is read at Vite configuration time and controls Vite's `base`, the
-manifest ID, `start_url`, `scope`, icon URLs, and shortcut URLs
-([vite.config.ts:6](../apps/inventory-web/vite.config.ts#L6),
-[web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts)). Vite exposes the
-resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
+Two deploy settings, read at Vite configuration time, say where a build is
+served ([site.ts](../apps/inventory-web/src/build/site.ts)):
+
+- `SITE_URL` is the site's address, such as
+  `https://wintermuted.github.io/inventory/`. The build takes its base path
+  from it and gives the app's page the address as `og:url`, for link previews.
+  It's the one setting for absolute URLs: the app has no canonical link,
+  `og:image`, `twitter:image` or sitemap, and any it adds should come from
+  `SITE_URL` too.
+- `BASE_PATH` sets only the path, such as `/inventory/`, for a build whose
+  address isn't known, or one served below it, such as a pull request's
+  preview. With `SITE_URL` set, it has to be at or under that address's path.
+
+With neither, the build works at a domain's root, `/`, and has no `og:url`, as
+local builds, the Playwright build and the Azure Static Web Apps build
+(`BASE_PATH=/`) do. `index.html` names no host. The base path controls Vite's
+`base`, the manifest ID, `start_url`, `scope`, icon URLs, shortcut URLs and the
+paths the service worker leaves to the server
+([vite.config.ts](../apps/inventory-web/vite.config.ts),
+[web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts)). Vite exposes it
+as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 ([main.tsx:12](../apps/inventory-web/src/main.tsx#L12)).
+[`site.spec.ts`](../apps/inventory-web/src/build/site.spec.ts) checks the
+config at a domain's root, under a path and as a preview.
 
-| Environment input | Consumer                                        | Default or producer                                                                                                                                                           |
-| ----------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_PATH`       | Vite base and PWA manifest                      | `/` locally; deployment workflows set repository-specific paths ([vite.config.ts:7](../apps/inventory-web/vite.config.ts#L7), [ci.yml:110](../.github/workflows/ci.yml#L110)) |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                              |
+| Environment input | Consumer                                        | Default or producer                                                                                                                                                                          |
+| ----------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; the Pages workflows set the address in the repository's Pages settings ([ci.yml](../.github/workflows/ci.yml), [preview-pages.yml](../.github/workflows/preview-pages.yml))   |
+| `BASE_PATH`       | Vite base and PWA manifest                      | Unset locally, which means `/`; previews set the site's path plus `pr-preview/pr-<number>/` ([preview-pages.yml](../.github/workflows/preview-pages.yml)), and the Azure web deploy sets `/` |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                             |
+
+#### Allowing a new web origin
+
+The Inventory API answers browsers only from the origins it allows, and
+compares the `Origin` header exactly
+([http-host.ts:400](../apps/inventory-api/src/lib/http-host.ts#L400)). The
+infrastructure allows the Azure Static Web App's origin and the origins in
+`additionalAllowedOrigins`, which is `[]` in
+[`prod.bicepparam`](../infra/parameters/prod.bicepparam) and
+[`dev.bicepparam`](../infra/parameters/dev.bicepparam), and joins them into the
+API's `INVENTORY_API_ALLOWED_ORIGINS`
+([resources.bicep](../infra/resources.bicep)). For a build on another host to
+sync:
+
+1. Add the host's origin to `additionalAllowedOrigins` in the environment's
+   parameter file: the scheme and host, with a port only if it isn't the
+   default, and no path or trailing slash, such as `https://inventory.example`.
+2. Run **Deploy Azure Infrastructure** for that environment with **Run
+   what-if** checked, and check that the API's allowed origins are the only
+   change. Then run it again without it to apply the change
+   ([deploy-azure.yml](../.github/workflows/deploy-azure.yml)).
+3. Build the app for the host with its `SITE_URL` and the API's address in
+   `VITE_INVENTORY_API_URL`.
+
+No origin has been added: the new host isn't chosen yet.
 
 ### Test layers
 
