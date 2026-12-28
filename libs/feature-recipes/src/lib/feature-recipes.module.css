@@ -147,14 +147,18 @@
   border-color: var(--wm-color-accent);
 }
 
+/* The card's background switches at once when the theme changes, so its title
+   does too. Inheriting the page's fading color through the theme's own link
+   fade left the title dark on a dark card for a fifth of a second. */
 .discoveryCardLink {
   display: grid;
   align-content: start;
   flex: 1;
   gap: 0.75rem;
   min-width: 0;
-  color: inherit;
+  color: var(--wm-color-text);
   text-decoration: none;
+  transition: none;
 }
 
 .discoveryCard > button {

@@ -64,11 +64,25 @@ async function useFlavor(
  *
  * Waiting for them to finish instead hung until the test timed out on CI's
  * meal plan pages, where an animation sometimes never finishes.
+ *
+ * Finishing one transition can start another: a link whose color is inherited
+ * also fades its own color, and when the page's fade is finished the link
+ * starts a new fade from wherever it had got to. So this keeps finishing until
+ * no finite animation is left, up to a few rounds.
  */
 async function settleAnimations(page: Page): Promise<void> {
   await page.evaluate(() => {
-    for (const animation of document.getAnimations()) {
-      if (animation.effect?.getComputedTiming().endTime !== Infinity) {
+    for (let round = 0; round < 5; round++) {
+      const finite = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity
+        );
+      if (finite.length === 0) {
+        return;
+      }
+      for (const animation of finite) {
         animation.finish();
       }
     }
@@ -724,6 +738,142 @@ for (const viewport of [{ width: 1280, height: 720 }, NARROW_VIEWPORT]) {
     }
   });
 }
+
+/** The lowest contrast {@link lowestCardTitleContrast} has seen so far, kept in the page. */
+type ContrastRecord = { ratio: number; detail: string; done: boolean };
+
+/**
+ * Switches the app to `scheme` and returns the lowest contrast any discovery
+ * card title had against its card on any frame, from the switch until the
+ * theme's fades end.
+ *
+ * A card's fill is translucent, so it's measured over the theme's page
+ * background.
+ *
+ * @returns The lowest ratio and what it was measured between, such as
+ * `#0d0d0d on #1b1b1b, 1.06:1`.
+ */
+async function lowestCardTitleContrast(
+  page: Page,
+  scheme: (typeof colorSchemes)[number]
+): Promise<ContrastRecord> {
+  await page.evaluate((target) => {
+    const ink = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true });
+    if (!ink) {
+      throw new Error('No 2D canvas context');
+    }
+    type Rgba = { r: number; g: number; b: number; a: number };
+    // A canvas resolves any CSS color, including color-mix(), to sRGB.
+    const parse = (value: string): Rgba => {
+      ink.clearRect(0, 0, 1, 1);
+      ink.fillStyle = 'rgba(0, 0, 0, 0)';
+      ink.fillStyle = value;
+      ink.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ink.getImageData(0, 0, 1, 1).data;
+      return { r, g, b, a: a / 255 };
+    };
+    const over = (top: Rgba, bottom: Rgba): Rgba => ({
+      r: top.r * top.a + bottom.r * (1 - top.a),
+      g: top.g * top.a + bottom.g * (1 - top.a),
+      b: top.b * top.a + bottom.b * (1 - top.a),
+      a: 1,
+    });
+    const linear = (value: number) => {
+      const channel = value / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ({ r, g, b }: Rgba) =>
+      0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    const hex = ({ r, g, b }: Rgba) =>
+      `#${[r, g, b]
+        .map((value) => Math.round(value).toString(16).padStart(2, '0'))
+        .join('')}`;
+    const record: ContrastRecord = { ratio: Infinity, detail: '', done: false };
+    (
+      window as unknown as { cardTitleContrast: ContrastRecord }
+    ).cardTitleContrast = record;
+    let quietFrames = 0;
+    const sample = () => {
+      const backdrop = parse(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--wm-color-bg'
+        )
+      );
+      const titles = document.querySelectorAll('main article > a h3');
+      if (titles.length === 0) {
+        throw new Error('No discovery card titles');
+      }
+      for (const title of titles) {
+        const card = title.closest('article') as HTMLElement;
+        const fill = over(
+          parse(getComputedStyle(card).backgroundColor),
+          backdrop
+        );
+        const text = parse(getComputedStyle(title).color);
+        const [lighter, darker] = [luminance(text), luminance(fill)].sort(
+          (a, b) => b - a
+        );
+        const ratio = (lighter + 0.05) / (darker + 0.05);
+        if (ratio < record.ratio) {
+          record.ratio = ratio;
+          record.detail = `${hex(text)} on ${hex(fill)}, ${ratio.toFixed(2)}:1`;
+        }
+      }
+      const fading = document
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity
+        );
+      quietFrames =
+        document.documentElement.dataset['theme'] === target && !fading
+          ? quietFrames + 1
+          : 0;
+      if (quietFrames >= 3) {
+        record.done = true;
+      } else {
+        requestAnimationFrame(sample);
+      }
+    };
+    requestAnimationFrame(sample);
+  }, scheme);
+  await useColorScheme(page, scheme);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { cardTitleContrast: ContrastRecord })
+            .cardTitleContrast.done
+      )
+    )
+    .toBe(true);
+  return page.evaluate(
+    () =>
+      (window as unknown as { cardTitleContrast: ContrastRecord })
+        .cardTitleContrast
+  );
+}
+
+// WCAG 1.4.3: a card's fill switches at once when the theme changes, so its
+// title has to switch with it, not fade in after it. The scans only see the
+// colors once the fades end.
+test('discovery card titles keep their contrast while the theme changes', async ({
+  page,
+}) => {
+  await page.goto('discovery');
+  await expectHeading(page, 'Discovery');
+  await expect(page.locator('main article > a h3').first()).toBeVisible();
+  for (const scheme of ['dark', 'light'] as const) {
+    const lowest = await lowestCardTitleContrast(page, scheme);
+    expect
+      .soft(lowest.ratio, `switching to ${scheme}: ${lowest.detail}`)
+      .toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  }
+});
 
 /** The least contrast the checked quantity option's ring needs, WCAG 1.4.11. */
 const CHECKED_OPTION_CONTRAST = 3;
