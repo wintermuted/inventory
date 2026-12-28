@@ -3,6 +3,7 @@ const {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -61,7 +62,7 @@ test('stages the stable catalog and assets without replacing the root app or PR 
     'storybook/index.html',
     'stale staging catalog'
   );
-  stagePages(options);
+  stagePages({ ...options, openPullRequests: new Set([79]) });
   const read = (path) => readFileSync(join(options.appDirectory, path), 'utf8');
   assert.equal(read('404.html'), read('index.html'));
   assert.equal(read('assets/app.js'), 'app');
@@ -82,6 +83,50 @@ test('stages the stable catalog and assets without replacing the root app or PR 
     'preview catalog'
   );
   assert.equal(read('.nojekyll'), '');
+});
+
+test('publishes only the previews of open pull requests', (t) => {
+  const { options, write } = fixture(t);
+  write(options.previewDirectory, 'pr-preview/pr-247/index.html', 'open');
+  write(options.previewDirectory, 'pr-preview/pr-249/index.html', 'open');
+  write(options.previewDirectory, 'pr-preview/pr-3/index.html', 'closed');
+  write(options.previewDirectory, 'pr-preview/pr-237/.nojekyll', '');
+  write(options.previewDirectory, 'pr-preview/notes/index.html', 'other');
+
+  const result = stagePages({
+    ...options,
+    openPullRequests: new Set([247, 249, 250]),
+  });
+
+  assert.deepEqual(result.published.sort(), ['pr-247', 'pr-249']);
+  assert.deepEqual(result.leftOut.sort(), ['notes', 'pr-237', 'pr-3']);
+  assert.deepEqual(
+    readdirSync(join(options.appDirectory, 'pr-preview')).sort(),
+    ['pr-247', 'pr-249']
+  );
+  assert.equal(
+    readFileSync(
+      join(options.appDirectory, 'pr-preview/pr-247/index.html'),
+      'utf8'
+    ),
+    'open'
+  );
+});
+
+test('publishes no previews when no pull request is open', (t) => {
+  const { options, write } = fixture(t);
+  write(options.previewDirectory, 'pr-preview/pr-3/index.html', 'closed');
+  const result = stagePages({ ...options, openPullRequests: new Set() });
+  assert.deepEqual(result, { published: [], leftOut: ['pr-3'] });
+  assert.equal(existsSync(join(options.appDirectory, 'pr-preview')), false);
+  assert.equal(existsSync(join(options.appDirectory, '404.html')), true);
+});
+
+test('refuses to stage previews without the list of open pull requests', (t) => {
+  const { options, write } = fixture(t);
+  write(options.previewDirectory, 'pr-preview/pr-3/index.html', 'closed');
+  assert.throws(() => stagePages(options), /open pull requests are required/);
+  assert.equal(existsSync(join(options.appDirectory, '404.html')), false);
 });
 
 test('publishes the stable catalog without a staging branch or after all previews are removed', (t) => {

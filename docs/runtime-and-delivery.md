@@ -228,7 +228,7 @@ flowchart TD
     Preview[Build app preview and Storybook]
     Pages[GitHub Pages]
     PreviewBranch[gh-pages preview directory]
-    Deploy[Deploy job, queued in order: adds the staged previews]
+    Deploy[Deploy job, queued in order: adds open PRs' staged previews]
 
     Change --> CI
     CI --> Format --> Gate
@@ -424,7 +424,7 @@ artifact, and its `e2e` job keeps the WCAG checks badge from the page scans as
 runs after every CI run that wasn't cancelled. Its `site` job downloads that
 run's two artifacts, puts the badge at `badges/accessibility.json` and keeps
 the result as the `pages-main` artifact. The `deploy` job then adds the staged
-previews, copies `index.html` to `404.html` for client-side route fallback, and
+previews of open pull requests, copies `index.html` to `404.html` for client-side route fallback, and
 uploads the combined directory as the Pages artifact
 ([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). If the badge is
 missing because the scans stopped before writing it, the job writes
@@ -444,7 +444,10 @@ is merged and successfully deployed. The catalog keeps its independent
 relative-base Vite configuration.
 The [assembly helper](../.github/scripts/stage-pages.cjs) requires the catalog's
 manager, iframe, and index entry points, rejects symbolic links, and copies only
-`pr-preview/` from staging, never a stale production catalog. Missing or emptied
+the `pr-preview/pr-<number>/` folders of open pull requests from staging, never
+a stale production catalog or a closed pull request's preview. The `deploy` job
+lists the open pull requests just before it assembles, and the helper fails
+rather than guess when previews are staged without that list. Missing or emptied
 staging branches do not prevent production catalog publication.
 Pull-request previews use `/<repository>/pr-preview/pr-<number>/` and stage files
 in the `gh-pages` branch only for branches in the same repository
@@ -455,7 +458,7 @@ The preview workflow stages static files and a small PR-number/action context
 artifact. A successful preview run triggers the Pages publisher on `main`;
 that publisher republishes the site and badge of CI's newest finished push run
 on `main` that kept a `pages-site` artifact, never a pull request's build,
-copies the staged preview directories, and deploys one complete Pages
+copies the staged preview directories of open pull requests, and deploys one complete Pages
 artifact. If no such run exists, it skips with a notice. It skips the deploy
 if a newer `main` run with a site finishes first, whose own deploy includes the
 preview. Main's deploys use
@@ -474,8 +477,14 @@ artifact's claimed number. Live PR state determines the lifecycle action, and
 superseded head/lifecycle claims skip checks and comment updates with a notice.
 The publisher verifies the deployed app and
 catalog with Playwright, and updates the PR's combined preview links. Closure
-removes the staged directory and triggers another complete publication plus
-removal checks. The `github-pages` environment still permits only `main`;
+removes, in one commit to `gh-pages`, every staged preview whose pull request
+isn't open, the closing one included, so the next closure makes up for a
+removal that didn't run
+([prune-previews.cjs](../.github/scripts/prune-previews.cjs)). It doesn't use
+the preview action's own removal, whose rsync excludes `.nojekyll` from
+deletion and so kept every closed preview's folder. The push is retried from
+the branch's new head when another preview job pushes first. Closure then
+triggers another complete publication plus removal checks. The `github-pages` environment still permits only `main`;
 a `workflow_run` workflow runs from `main`'s copy, so changes to it take effect
 only after they're merged.
 An absent `gh-pages` ref permits production-only publication. Other API/ref or
@@ -551,7 +560,7 @@ resolved value as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 
 ### Static-host route fallback
 
-Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([stage-pages.cjs:34](../.github/scripts/stage-pages.cjs#L34), [preview-pages.yml:35](../.github/workflows/preview-pages.yml#L35)).
+Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([stage-pages.cjs:71](../.github/scripts/stage-pages.cjs#L71), [preview-pages.yml:40](../.github/workflows/preview-pages.yml#L40)).
 
 ## References
 
