@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { skipWithoutCloudSync } from './test-builds';
 
 /** Adds a location, in a room the starter catalog lacks. */
 async function addLocation(
@@ -216,6 +217,7 @@ test("says an account's inventory isn't in backups, and backs up this browser's 
   await addLocation(page, 'Garage shelf', 'Shed');
   await routeEmptyAccount(page);
   const section = await openBackupSection(page);
+  await skipWithoutCloudSync(page);
   const note = section.getByText("You're using your account's inventory");
   await expect(
     section.getByRole('button', { name: 'Back up all data' })
