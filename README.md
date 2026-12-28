@@ -71,7 +71,9 @@ changed or deleted stay that way when the same version of Inventory restores
 it. It leaves out your theme, and
 cloud sync's device, access token and pending changes. Backups cover the inventory the browser keeps without an
 account: an account's inventory is kept by the Inventory API, so sync before
-you move, and sync again from the new address. The format is in
+you move, and sync again from the new address. While an account's inventory is
+showing, the section says so, and that backing up and restoring use the
+browser's own inventory and switch to it. The format is in
 [Domain and data architecture](docs/domain-and-data.md#backup-files).
 
 ## Accessibility
