@@ -33,6 +33,21 @@ The default development server listens on `http://localhost:3333`, allows the lo
 
 The Swagger UI defaults to `http://localhost:3334` and serves the raw OpenAPI document at `http://localhost:3334/openapi.yaml`. Override its bind address with `INVENTORY_SWAGGER_HOST` and `INVENTORY_SWAGGER_PORT` ([serve-openapi-docs.mjs:14](./scripts/serve-openapi-docs.mjs#L14), [serve-openapi-docs.mjs:104](./scripts/serve-openapi-docs.mjs#L104)).
 
+### Try Cloud sync locally
+
+Start the web app and development API together from the repository root:
+
+```powershell
+$env:VITE_INVENTORY_API_URL = 'http://localhost:3333'
+npm run dev
+```
+
+Open `http://localhost:4200` and go to **Cloud sync** in **Settings**. Enter a
+development-only access token such as `dev:local-cook`, then select
+**Connect and sync**. The development API stores account data in memory, so
+restarting it clears the server's data. If `VITE_INVENTORY_API_URL` is unset
+when the web app starts, Settings hides Cloud sync.
+
 ## Durable database implementation
 
 The backend data-access library includes the first PostgreSQL durable-store foundation: an initial migration schema, migration runner, and `PostgreSQLBackendStore` implementation behind the same `BackendStore` port used by the local in-memory adapter. Production API composition now uses that store when production environment variables are provided ([postgres-backend-store.ts:185](../../libs/backend-data-access/src/lib/postgres-backend-store.ts#L185), [postgres-migrations.ts:46](../../libs/backend-data-access/src/lib/postgres-migrations.ts#L46), [production-runtime.ts:38](./src/lib/production-runtime.ts#L38)).

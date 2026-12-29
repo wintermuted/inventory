@@ -77,19 +77,10 @@ and a Bruno collection for exercising the local endpoints
 Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
 the Swagger UI locally.
 
-The provider-neutral [deployment options](./deployment-options.md) page compares
-Azure, Render, Railway, Fly.io, and split Jamstack deployments for this runtime
-shape, including approximate monthly cost ranges and the required release flow.
-The Azure reference path now has a checked-in [Bicep runbook](../infra/README.md)
-for Azure Static Web Apps, Container Apps, PostgreSQL Flexible Server, and Entra
-External ID configuration. Infrastructure, API, and web releases use separate
-workflows so application refreshes do not reconcile the complete Azure resource
-graph. Merges to `main` automatically release a changed API or web app and its
-workspace package dependencies to dev by default; the repository-level
-`AZURE_AUTO_DEPLOY_ENVIRONMENT` Actions variable can select another configured
-environment. Manual dispatch remains available for dev, prod, and
-infrastructure changes
-([0007-separate-infrastructure-and-application-deployments.md](./adr/0007-separate-infrastructure-and-application-deployments.md)).
+GitHub Pages publishes the public web app without a sync backend. The
+repository does not deploy the API. For hosted sync, see the provider-neutral
+[production API runbook](../apps/inventory-api/docs/production-deployment.md)
+and [deployment options](./deployment-options.md).
 
 The web app includes an opt-in cloud sync panel on Settings when
 `VITE_INVENTORY_API_URL` is configured. The panel accepts an access token from
@@ -264,8 +255,8 @@ flowchart TD
 
 The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
 [Node version policy](https://github.com/wintermuted/corpo/blob/main/docs/adr/0002-node-version-policy.md).
-`.nvmrc` holds the major line and is the only pin: CI, Pages/preview, and Azure
-web/infrastructure workflows read it with `actions/setup-node`'s
+`.nvmrc` holds the major line and is the only pin: CI and Pages/preview
+workflows read it with `actions/setup-node`'s
 `node-version-file: .nvmrc`, the root package's engine range starts at it
 (`>=26`), and the API Docker stages use `node:26-alpine`. Don't add Volta pins,
 `.node-version` files, or hard-coded `node-version` values. Each year, move to
@@ -426,8 +417,7 @@ CI follows the wintermuted
 Its last job, `CI`, needs every other job in the workflow, runs even when they
 fail, and fails unless each one succeeded or was skipped, so `CI` is the one
 check the default branch's "Green builds" ruleset requires. When you add a job
-to `ci.yml`, add it to `CI`'s `needs`. The Azure deploy workflows run only after
-merge and stay out of `CI`; Azure Infra CI is an extra check selected by path.
+to `ci.yml`, add it to `CI`'s `needs`.
 Workflows that run on both push and pull request put the event in their
 concurrency group and cancel in progress only for pull requests, so a new commit
 cancels its pull request's superseded run while runs on `main` aren't cancelled.
@@ -572,10 +562,9 @@ served ([site.ts](../apps/inventory-web/src/build/site.ts)):
   address isn't known, or one served below it, such as a pull request's
   preview. With `SITE_URL` set, it has to be at or under that address's path.
 
-With neither, the build works at a domain's root, `/`, and has no `og:url`, as
-local builds, the Playwright build and the Azure Static Web Apps build
-(`BASE_PATH=/`) do. `index.html` names no host. The base path controls Vite's
-`base`, the manifest ID, `start_url`, `scope`, icon URLs, shortcut URLs and the
+With neither, the build works at a domain's root, `/`, and has no `og:url`,
+as local and Playwright builds do. `index.html` names no host. The base path
+controls Vite's `base`, the manifest ID, `start_url`, `scope`, icon URLs, shortcut URLs and the
 paths the service worker leaves to the server
 ([vite.config.ts](../apps/inventory-web/vite.config.ts),
 [web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts)). Vite exposes it
@@ -584,36 +573,19 @@ as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 [`site.spec.ts`](../apps/inventory-web/src/build/site.spec.ts) checks the
 config at a domain's root, under a path and as a preview.
 
-| Environment input | Consumer                                        | Default or producer                                                                                                                                                                          |
-| ----------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; the Pages workflows set the address in the repository's Pages settings ([ci.yml](../.github/workflows/ci.yml), [preview-pages.yml](../.github/workflows/preview-pages.yml))   |
-| `BASE_PATH`       | Vite base and PWA manifest                      | Unset locally, which means `/`; previews set the site's path plus `pr-preview/pr-<number>/` ([preview-pages.yml](../.github/workflows/preview-pages.yml)), and the Azure web deploy sets `/` |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                             |
+| Environment input | Consumer                                        | Default or producer                                                                                                                                                                        |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; the Pages workflows set the address in the repository's Pages settings ([ci.yml](../.github/workflows/ci.yml), [preview-pages.yml](../.github/workflows/preview-pages.yml)) |
+| `BASE_PATH`       | Vite base and PWA manifest                      | Unset locally, which means `/`; previews set the site's path plus `pr-preview/pr-<number>/` ([preview-pages.yml](../.github/workflows/preview-pages.yml))                                  |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                           |
 
 #### Allowing a new web origin
 
 The Inventory API answers browsers only from the origins it allows, and
 compares the `Origin` header exactly
-([http-host.ts:400](../apps/inventory-api/src/lib/http-host.ts#L400)). The
-infrastructure allows the Azure Static Web App's origin and the origins in
-`additionalAllowedOrigins`, which is `[]` in
-[`prod.bicepparam`](../infra/parameters/prod.bicepparam) and
-[`dev.bicepparam`](../infra/parameters/dev.bicepparam), and joins them into the
-API's `INVENTORY_API_ALLOWED_ORIGINS`
-([resources.bicep](../infra/resources.bicep)). For a build on another host to
-sync:
-
-1. Add the host's origin to `additionalAllowedOrigins` in the environment's
-   parameter file: the scheme and host, with a port only if it isn't the
-   default, and no path or trailing slash, such as `https://inventory.example`.
-2. Run **Deploy Azure Infrastructure** for that environment with **Run
-   what-if** checked, and check that the API's allowed origins are the only
-   change. Then run it again without it to apply the change
-   ([deploy-azure.yml](../.github/workflows/deploy-azure.yml)).
-3. Build the app for the host with its `SITE_URL` and the API's address in
-   `VITE_INVENTORY_API_URL`.
-
-No origin has been added: the new host isn't chosen yet.
+([http-host.ts:400](../apps/inventory-api/src/lib/http-host.ts#L400)). To
+enable sync for a self-hosted web app, follow the
+[web deployment instructions](../apps/inventory-api/docs/production-deployment.md#enable-cloud-sync-on-a-web-deployment).
 
 ### Test layers
 
