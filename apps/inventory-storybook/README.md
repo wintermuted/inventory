@@ -22,70 +22,44 @@ The development catalog listens at `http://localhost:6006`. The static build
 lands in this project's ignored `dist` directory. Nx also exposes `lint` and
 `typecheck` targets. The `build` and `test` targets participate in existing
 affected validation. The CI validation job installs Chromium before running
-affected browser tests. Same-repository Pages previews publish the catalog
-alongside the app. Production Pages publishes the standalone catalog at
-`https://wintermuted.github.io/inventory/storybook/`, without replacing the
-Inventory app at `/inventory/`. This hosting becomes available after the
-production-publishing workflow is merged into `main` and deployed successfully.
+affected browser tests. CI assembles the catalog into the site under
+`storybook/`, so the deployed site serves it at
+`https://inventory.jnyeholt.io/storybook/`, beside the app, and each pull
+request's preview has its own.
 
-## Production Pages
+## Deployed catalog
 
-The main-only Pages publisher builds both the app and catalog from `main`.
-`.github/scripts/stage-pages.cjs` keeps the app at the artifact root, adds its
-`404.html` fallback and `.nojekyll`, and copies the catalog into `storybook/`
-with its relative manager, iframe, index, and asset URLs intact. Missing catalog
-entry points or symbolic links fail assembly. Only `pr-preview/` is copied from
-the staging branch, so a stale staged catalog cannot replace the production one.
-An absent staging branch or removal of every preview still publishes both
-production surfaces.
+CI's `site` job assembles the site from the app and the catalog that CI run
+built. `.github/scripts/stage-pages.cjs` keeps the app at the artifact root,
+adds its `404.html` fallback and `.nojekyll`, and copies the catalog into
+`storybook/` with its relative manager, iframe, index, and asset URLs intact.
+Missing catalog entry points or symbolic links fail assembly. The `cloudflare`
+job deploys that site from pushes to `main`, and `cloudflare-health` checks that
+the address serves `storybook/index.json`. Pull requests' Cloudflare previews
+publish the same site, so a preview's catalog is at `storybook/` on its host.
+The app service worker excludes `/storybook/` from navigation fallback, so it
+never serves the app in place of the catalog; offline product routes remain
+supported.
 
-Every Pages publication runs a deployed Playwright smoke check against the
-production catalog, including navigation after activating the app service
+## The old Pages address
+
+`https://wintermuted.github.io/inventory/storybook/` keeps its last deploy until
+the app's move to the new address is complete. The Pages publisher, which
+publishes only after a manual run of CI on `main`, copies only `pr-preview/`
+from the staging branch, so a stale staged catalog cannot replace the
+production one. Each Pages publication runs a deployed Playwright smoke check
+against the catalog, including navigation after activating the app service
 worker, slashless manager links, iframe rendering, asset responses, and reload.
-Run these checks manually with `PAGES_PRODUCTION_URL` set to
-`https://wintermuted.github.io/inventory/` using
+To run these checks manually, set `PAGES_PRODUCTION_URL` to a deployed app root
+and run
 `npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
-These checks do not start a local server. The app service worker excludes both
-`/storybook/` and `/pr-preview/` from navigation fallback; offline product routes
-remain supported.
+They don't start a local server, and they're separate from the local catalog
+suite. The config also accepts `PAGES_PREVIEW_URL` for an old Pages preview's
+root, with `PAGES_PREVIEW_ACTION=closed` to check its removal.
 
-## Pages previews
-
-The catalog lives at `/inventory/pr-preview/pr-<number>/storybook/`, using
-Storybook's relative static asset base. The preview workflow builds both
-applications and stages the catalog inside the app preview directory in
-`gh-pages`. Closing the PR removes that entire directory.
-
-Because Pages uses Actions deployments, a branch push alone is not publication.
-The main-branch Pages workflow reacts to successful preview runs and combines
-the production app with all staged previews before deploying. It checks out
-only `main` for executable build/test code; the PR run provides static preview
-files and claimed PR/action metadata. The publisher binds that claim to trusted
-workflow-run PR metadata or unique GitHub commit associations, excluding PRs
-created after the run when branches are reused. Live PR state and head checks
-prevent stale or false lifecycle claims from authorizing checks or comments.
-It never executes PR artifacts.
-The main-only Pages environment policy remains unchanged.
-
-The PR comment links both sites and changes from staged to published after
-the Pages smoke check passes. Those checks activate the production and preview
-service workers before navigating to Storybook, exercise its nested manager
-and iframe URLs, and verify cleanup on PR closure. The smoke check selects a
-story from the deployed `index.json`, rather than requiring a story or fixture
-from `main`. App navigation fallbacks
-exclude separately hosted previews/catalogs without disabling offline app
-routes.
-
-The publisher retains up to 100 pending runs with `queue: max`. Superseded
-heads/lifecycle events log a notice and skip outdated verification and comments.
-If `gh-pages` does not yet exist, production still publishes; other ref or
-checkout failures remain errors.
-
-The publisher workflow must first be merged into `main`. To run its deployed
-checks manually, set `PAGES_PREVIEW_URL` to the app preview root and run
-`npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
-Set `PAGES_PREVIEW_ACTION=closed` to check removal instead. These checks are
-separate from the local catalog suite and never start a local server.
+Pull requests no longer stage Pages previews under
+`/inventory/pr-preview/pr-<number>/`. Closing one still removes its old preview
+from `gh-pages`, and the next Pages publication leaves it out.
 
 ## Authoring
 

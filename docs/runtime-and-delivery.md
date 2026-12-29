@@ -1,6 +1,6 @@
 ---
 title: 'Runtime and Delivery Architecture'
-description: 'How Inventory starts, routes, persists, validates, and deploys as a GitHub Pages PWA.'
+description: 'How Inventory starts, routes, persists, validates, and deploys as a PWA on a Cloudflare Worker.'
 ---
 
 # Runtime and delivery architecture
@@ -9,10 +9,14 @@ description: 'How Inventory starts, routes, persists, validates, and deploys as 
 
 Inventory ships as static browser assets. Vite builds the React application,
 `vite-plugin-pwa` adds installable PWA behavior, React Router handles
-client-side routes, and GitHub Pages hosts production and pull-request builds
-under configurable base paths ([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1),
+client-side routes, and a Cloudflare Worker serves production at
+`https://inventory.jnyeholt.io/` and each pull request's preview at the root of
+its own host. Builds take their base path from the site's address, so the old
+GitHub Pages address, `/inventory/`, still gets a build of its own
+([vite.config.ts:1](../apps/inventory-web/vite.config.ts#L1),
 [main.tsx:1](../apps/inventory-web/src/main.tsx#L1),
-[ci.yml:110](../.github/workflows/ci.yml#L110)).
+[ci.yml](../.github/workflows/ci.yml),
+[ADR 0012](./adr/0012-host-the-web-app-on-a-cloudflare-worker.md)).
 
 Runtime state has two local persistence channels by default: IndexedDB holds
 inventory domain records and `localStorage` holds theme preferences
@@ -40,9 +44,9 @@ components with memory-only fixtures, routing, and theme controls.
 `npm run storybook:build` emits a standalone static site to
 `apps/inventory-storybook/dist`; `npm run storybook:test` runs its isolated
 desktop/mobile Playwright scenarios. The catalog has its own Vite configuration
-without PWA plugins. Production Pages hosts the standalone catalog at
-`https://wintermuted.github.io/inventory/storybook/`. PR previews stage it under the app preview's
-`storybook/` directory; the main-only Pages publisher deploys the combined site.
+without PWA plugins. The deployed site serves the standalone catalog at
+`https://inventory.jnyeholt.io/storybook/`, and each pull request's preview has
+its own under `storybook/`.
 See the [authoring guide](../apps/inventory-storybook/README.md).
 The CI validation job installs Chromium and its system dependencies before
 running affected targets, including the catalog's browser tests.
@@ -77,7 +81,7 @@ and a Bruno collection for exercising the local endpoints
 Run `npm run docs:api` or the VS Code `Start API Swagger docs` task to serve
 the Swagger UI locally.
 
-GitHub Pages publishes the public web app without a sync backend. The
+The public web app at `https://inventory.jnyeholt.io/` has no sync backend. The
 repository does not deploy the API. For hosted sync, see the provider-neutral
 [production API runbook](../apps/inventory-api/docs/production-deployment.md)
 and [deployment options](./deployment-options.md).
@@ -96,7 +100,7 @@ backend ([sync-settings.tsx](../apps/inventory-web/src/app/sync-settings.tsx),
 [sync-runtime.ts](../apps/inventory-web/src/app/sync-runtime.ts),
 [sync-client.ts](../apps/inventory-web/src/app/sync-client.ts)).
 
-Those builds, including the public GitHub Pages site, show no Cloud sync
+Those builds, including the public site, show no Cloud sync
 section at all, so Settings never asks for an API URL or an access token.
 Playwright checks both kinds of build: its main build sets
 `VITE_INVENTORY_API_URL` to a fake API that the sync tests answer with
@@ -139,7 +143,7 @@ React starts in `StrictMode`, wraps the app in `BrowserRouter`, and uses `import
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#161b22","primaryColor":"#2d333b","primaryBorderColor":"#6d5dfc","primaryTextColor":"#e6edf3","lineColor":"#8b949e","secondaryColor":"#161b22","tertiaryColor":"#2d333b"}}}%%
 flowchart TB
-    Host[GitHub Pages static host]
+    Host[Cloudflare Worker static assets]
 
     subgraph PWA[Inventory PWA]
         Worker[Generated service worker]
@@ -226,37 +230,34 @@ flowchart TD
     Affected[Nx affected lint typecheck test build]
     E2E[Playwright Chromium]
     Badge[WCAG checks badge]
-    Prod[Build app and Storybook for the Pages site's address]
+    Build[Build app and Storybook for inventory.jnyeholt.io]
+    Site[Site job: app, catalog and badge]
     Gate[CI gate job]
-    Combined[Site job: build and badge of the CI run]
-    Main{CI run for a push to main}
-    PR{Same-repository pull request}
-    Preview[Build app preview and Storybook]
-    Pages[GitHub Pages]
-    PreviewBranch[gh-pages preview directory]
-    Deploy[Deploy job, queued in order: adds open PRs' staged previews]
+    Main{Push to main}
+    Deploy[cloudflare job: Wrangler only, queued in order]
+    Health[cloudflare-health job]
+    Worker[Cloudflare Worker at inventory.jnyeholt.io]
+    PR{Open same-repository pull request}
+    Preview[Cloudflare preview workflow]
+    PreviewWorker[Worker preview for the pull request]
 
     Change --> CI
     CI --> Format --> Gate
     CI --> Affected --> Gate
-    CI --> E2E --> Gate
-    CI --> Prod --> Gate
-    E2E --> Badge --> Combined
-    Prod -->|CI workflow_run| Combined
-    Combined --> Main --> Deploy --> Pages
-    Change --> PR
-    PR --> Preview --> PreviewBranch
-    PreviewBranch -->|Successful preview workflow_run, with the newest CI run on main| Combined
-    PreviewBranch -.->|Read when the deploy runs| Deploy
+    CI --> E2E --> Badge --> Site
+    CI --> Build --> Site --> Gate
+    Site --> Main --> Deploy --> Worker
+    Deploy --> Health --> Gate
+    Site -->|CI workflow_run| PR --> Preview --> PreviewWorker
 
     classDef architecture fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
-    class Change,CI,Format,Affected,E2E,Badge,Gate,Main,PR,Prod,Preview,Pages,PreviewBranch,Combined,Deploy architecture
+    class Change,CI,Format,Affected,E2E,Badge,Build,Site,Gate,Main,Deploy,Health,Worker,PR,Preview,PreviewWorker architecture
 ```
 
 The workspace runs the current Active LTS line, Node.js 26, under the wintermuted
 [Node version policy](https://github.com/wintermuted/corpo/blob/main/docs/adr/0002-node-version-policy.md).
-`.nvmrc` holds the major line and is the only pin: CI and Pages/preview
-workflows read it with `actions/setup-node`'s
+`.nvmrc` holds the major line and is the only pin: CI and the deploy and
+preview workflows read it with `actions/setup-node`'s
 `node-version-file: .nvmrc`, the root package's engine range starts at it
 (`>=26`), and the API Docker stages use `node:26-alpine`. Don't add Volta pins,
 `.node-version` files, or hard-coded `node-version` values. Each year, move to
@@ -422,102 +423,100 @@ Workflows that run on both push and pull request put the event in their
 concurrency group and cancel in progress only for pull requests, so a new commit
 cancels its pull request's superseded run while runs on `main` aren't cancelled.
 
-CI's `pages-build` job builds the app and Storybook on every run with
-`SITE_URL` set to the address in the repository's Pages settings, which
-`actions/configure-pages` reads, so the build follows a custom domain or a new
-address without a code change (see [Site address](#site-address)). It keeps
-them as the `pages-site`
-artifact, and its `e2e` job keeps the WCAG checks badge from the page scans as
-`wcag-checks-badge` ([ci.yml](../.github/workflows/ci.yml)). The Pages publisher
-runs after every CI run that wasn't cancelled. Its `site` job downloads that
-run's two artifacts, puts the badge at `badges/accessibility.json` and keeps
-the result as the `pages-main` artifact. The `deploy` job then adds the staged
-previews of open pull requests, copies `index.html` to `404.html` for client-side route fallback, and
-uploads the combined directory as the Pages artifact
-([deploy-pages.yml](../.github/workflows/deploy-pages.yml)). If the badge is
-missing because the scans stopped before writing it, the job writes
-`failing · no scans ran` instead, so the site never ships without one. If the
-run kept no `pages-site` artifact, because it ran before CI built the site or
-its build failed, the job skips with a notice and nothing deploys. The `site` job
-only reads artifacts and never runs the run's code, so a pull request can't
-reach the default branch's caches through it. It runs after pull requests' CI
-runs too, so their `pages-main` artifact shows the badge they'd publish, but
-only a push to `main` deploys. The `deploy` job skips a run whose commit is no
-longer `main`'s head or whose run has a later attempt, so a slower, older run
-never replaces a newer site, and a re-run with another result publishes its
-own badge.
-The app remains at `/inventory/`; the stable catalog lives at
-`https://wintermuted.github.io/inventory/storybook/` after the updated publisher
-is merged and successfully deployed. The catalog keeps its independent
-relative-base Vite configuration.
-The [assembly helper](../.github/scripts/stage-pages.cjs) requires the catalog's
-manager, iframe, and index entry points, rejects symbolic links, and copies only
-the `pr-preview/pr-<number>/` folders of open pull requests from staging, never
-a stale production catalog or a closed pull request's preview. The `deploy` job
-lists the open pull requests just before it assembles, and the helper fails
-rather than guess when previews are staged without that list. Missing or emptied
-staging branches do not prevent production catalog publication.
-Pull-request previews are built under the Pages site's path plus
-`pr-preview/pr-<number>/`, such as `/inventory/pr-preview/pr-1/`, with the
-site's `SITE_URL`, so their link previews name the site, and stage files
-in the `gh-pages` branch only for branches in the same repository
-([preview-pages.yml](../.github/workflows/preview-pages.yml)).
+CI's `pages-build` job builds the app and Storybook on every run, pull
+requests included, with `SITE_URL` set to `https://inventory.jnyeholt.io/`, so
+CI checks the build production gets and a pull request's preview is that build
+(see [Site address](#site-address)). It keeps them as the `pages-site`
+artifact, and the `e2e` job keeps the WCAG checks badge from the page scans as
+`wcag-checks-badge`. The `site` job then assembles the site with the
+[assembly helper](../.github/scripts/stage-pages.cjs), which keeps the app at
+the root, adds a `404.html` copy of `index.html` and `.nojekyll` for GitHub
+Pages, requires the catalog's manager, iframe and index entry points, rejects
+symbolic links and copies the catalog into `storybook/`. The job puts the badge
+at `badges/accessibility.json`; if the badge is missing because the scans
+stopped before writing it, the job writes `failing · no scans ran` instead, so
+the site never ships without one. It keeps the result as the `site` artifact,
+which leaves out hidden files such as `.nojekyll`
+([ci.yml](../.github/workflows/ci.yml)).
 
-The preview directory includes a relative-base Storybook site under `storybook/`.
-The preview workflow stages static files and a small PR-number/action context
-artifact. A successful preview run triggers the Pages publisher on `main`;
-that publisher republishes the site and badge of CI's newest finished push run
-on `main` that kept a `pages-site` artifact, never a pull request's build,
-copies the staged preview directories of open pull requests, and deploys one complete Pages
-artifact. If no such run exists, it skips with a notice. It skips the deploy
-if a newer `main` run with a site finishes first, whose own deploy includes the
-preview. Main's deploys use
-the same assembly, so production releases do not discard previews. Preview
-staging retains its per-PR concurrency; all Pages deployments share the
-`deploy` job's `pages` concurrency group with `queue: max`, retaining up to
-100 pending deploys rather than replacing the previous pending one. The
-`deploy` job reads `gh-pages` inside that group, just before it deploys, so two
-overlapping publications can't deploy their snapshots in the wrong order: every
-`gh-pages` change starts another publication, which queues behind the current
-one and reads the newer commit.
-The publisher binds the context artifact to trusted workflow-run PR metadata
-or unique GitHub commit associations. PRs created after the run are excluded
-when a branch is reused; ambiguous associations fail rather than accepting the
-artifact's claimed number. Live PR state determines the lifecycle action, and
-superseded head/lifecycle claims skip checks and comment updates with a notice.
-The publisher verifies the deployed app and
-catalog with Playwright, and updates the PR's combined preview links. Closure
-removes, in one commit to `gh-pages`, every staged preview whose pull request
-isn't open, the closing one included, so the next closure makes up for a
-removal that didn't run
-([prune-previews.cjs](../.github/scripts/prune-previews.cjs)). It doesn't use
-the preview action's own removal, whose rsync excludes `.nojekyll` from
-deletion and so kept every closed preview's folder. The push is retried from
-the branch's new head when another preview job pushes first. Closure then
-triggers another complete publication plus removal checks. The `github-pages` environment still permits only `main`;
-a `workflow_run` workflow runs from `main`'s copy, so changes to it take effect
+On a push to `main`, the `cloudflare` job deploys that artifact with
+`wrangler deploy`, as corpo's
+[hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
+sets out. It's the only job in CI that can read the `cloudflare` environment,
+which only `main` can use and which holds the deploy token. It checks out only
+`wrangler.jsonc`, `package-lock.json` and `.nvmrc`, runs the Wrangler version
+the lockfile pins with `npx`, and runs nothing else: no install and none of the
+repository's scripts. Its first step skips the deploy when the run's commit is
+no longer `main`'s head or the run has a later attempt, so a slower, older run
+never replaces a newer site. Deploys share the `cloudflare` concurrency group
+with `queue: max`, so each waits its turn instead of replacing the one already
+waiting. To deploy again, re-run the latest run on `main`. The
+`cloudflare-health` job, which has no token, then checks that the address
+serves the home page, a deep link, the manifest, the statement, the catalog and
+the badge. The Worker answers a missing file with `index.html` and a 200, so
+each check looks for text only that file has, and it tries again after a
+connection error, such as one before the custom domain's certificate is ready.
+[`cloudflare-workflows.spec.cjs`](../.github/scripts/cloudflare-workflows.spec.cjs)
+checks these rules in the workflows and runs the health check's script against
+a stubbed `curl`.
+
+Pull requests from branches in this repository get a
+[Cloudflare preview](../.github/workflows/cloudflare-preview.yml) once their CI
+run finishes. It runs from `main`'s copy of the workflow and uploads that run's
+`site` artifact as the Worker preview `pr-<number>`, at
+`pr-<number>-inventory.wintermuted.workers.dev`, only while the pull request is
+open and at that commit, then posts or updates one comment with the link. It
+never checks out or runs the pull request's code. When the pull request closes,
+[`cloudflare-preview-cleanup.yml`](../.github/workflows/cloudflare-preview-cleanup.yml)
+deletes the preview. It runs on `pull_request_target`, which GitHub blocks in
+public repositories unless an Actions policy allows it, so the repository's
+policy allows that event for this workflow only. A pull request's previews and
+its cleanup share the `cloudflare-preview-<number>` concurrency group with
+`queue: max`, so they run one at a time, in order.
+
+#### The old GitHub Pages address
+
+`https://wintermuted.github.io/inventory/` keeps its last Pages deploy until a
+release there tells readers that the app has moved (corpo's hosting runbook,
+step 4; [#260](https://github.com/wintermuted/inventory/issues/260)). Only a
+manual run of CI on `main` (`workflow_dispatch`) builds for that address: its
+`pages-build` job reads the address from the repository's Pages settings with
+`actions/configure-pages`. The [Pages publisher](../.github/workflows/deploy-pages.yml)
+runs after every CI run but publishes only such a run
+([pages-source.cjs](../.github/scripts/pages-source.cjs)). Its `site` job
+downloads the run's `pages-site` and badge artifacts without running the run's
+code, and its `deploy` job skips a run whose commit is no longer `main`'s head
+or whose run has a later attempt. The deploy adds the staged previews of open
+pull requests from `gh-pages`, deploys, and verifies the published catalog with
+Playwright. It reads `gh-pages` inside the `pages` concurrency group, with
+`queue: max`, so two publications can't deploy their snapshots in the wrong
+order. The `github-pages` environment still permits only `main`, and a
+`workflow_run` workflow runs from `main`'s copy, so changes to it take effect
 only after they're merged.
-An absent `gh-pages` ref permits production-only publication. Other API/ref or
-checkout failures still stop deployment.
-Staged previews containing symbolic links fail publication rather than allowing
-the artifact uploader to follow links into the publisher's checkout.
 
-Production service-worker navigation fallback excludes `/pr-preview/`,
-`/storybook/` and the accessibility statement's `/accessibility/` paths. The
-statement is a page of its own that the app's build renders from
-[`docs/accessibility.md`](./accessibility.md). Every deployment verifies the stable catalog with the
-production app worker active, including slashless manager links, iframe/asset
-responses, and rendered story readiness after reload. The published checks
-accept `PAGES_PRODUCTION_URL` for the app root or `PAGES_PREVIEW_URL` for a PR root.
-Preview builds set `STORYBOOK_PREVIEW=true`, allowing their own app routes while
-excluding `/storybook/` paths. The deployed smoke check exercises both workers
-before opening the nested catalog, preventing either PWA from serving its
-app shell in place of Storybook. It selects an actual story from the deployed
-catalog index and checks renderer/content readiness before and after reload,
-without depending on main-branch story IDs or fixture text.
-The app build's Nx inputs include `SITE_URL`, `BASE_PATH` and
-`STORYBOOK_PREVIEW`, so cached production and preview output cannot be
-interchanged.
+Pull requests no longer stage Pages previews. Until step 4, closing one still
+runs [preview-pages.yml](../.github/workflows/preview-pages.yml), which removes,
+in one commit to `gh-pages`, every staged preview whose pull request isn't
+open, the closing one included, and deletes the pull request's old preview
+comment ([prune-previews.cjs](../.github/scripts/prune-previews.cjs)). It
+doesn't use the old preview action's removal, whose rsync excludes `.nojekyll`
+from deletion and so kept every closed preview's folder. The push is retried
+from the branch's new head when another job pushes first. A removed preview
+stays live at the old address until the publisher next deploys, which
+publishes only open pull requests' previews.
+
+Service-worker navigation fallback excludes `/pr-preview/`, `/storybook/` and
+the accessibility statement's `/accessibility/` paths, so the app's worker
+never serves its shell in place of the catalog or the statement. The statement
+is a page of its own that the app's build renders from
+[`docs/accessibility.md`](./accessibility.md). The Pages publisher verifies the
+catalog with the app's worker active, including slashless manager links,
+iframe and asset responses, and rendered story readiness after reload
+([playwright.preview.config.ts](../apps/inventory-storybook/playwright.preview.config.ts)).
+Builds that set `STORYBOOK_PREVIEW=true`, as the Pages previews did, leave
+`/pr-preview/` out of that list. The app build's Nx inputs include `SITE_URL`,
+`BASE_PATH` and `STORYBOOK_PREVIEW`, so cached output for one address can't be
+used for another.
 
 ## Implementation details
 
@@ -553,14 +552,14 @@ Two deploy settings, read at Vite configuration time, say where a build is
 served ([site.ts](../apps/inventory-web/src/build/site.ts)):
 
 - `SITE_URL` is the site's address, such as
-  `https://wintermuted.github.io/inventory/`. The build takes its base path
+  `https://inventory.jnyeholt.io/`. The build takes its base path
   from it and gives the app's page the address as `og:url`, for link previews.
   It's the one setting for absolute URLs: the app has no canonical link,
   `og:image`, `twitter:image` or sitemap, and any it adds should come from
   `SITE_URL` too.
 - `BASE_PATH` sets only the path, such as `/inventory/`, for a build whose
-  address isn't known, or one served below it, such as a pull request's
-  preview. With `SITE_URL` set, it has to be at or under that address's path.
+  address isn't known, or one served below it, as the old Pages previews were.
+  With `SITE_URL` set, it has to be at or under that address's path.
 
 With neither, the build works at a domain's root, `/`, and has no `og:url`,
 as local and Playwright builds do. `index.html` names no host. The base path
@@ -573,11 +572,11 @@ as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 [`site.spec.ts`](../apps/inventory-web/src/build/site.spec.ts) checks the
 config at a domain's root, under a path and as a preview.
 
-| Environment input | Consumer                                        | Default or producer                                                                                                                                                                        |
-| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; the Pages workflows set the address in the repository's Pages settings ([ci.yml](../.github/workflows/ci.yml), [preview-pages.yml](../.github/workflows/preview-pages.yml)) |
-| `BASE_PATH`       | Vite base and PWA manifest                      | Unset locally, which means `/`; previews set the site's path plus `pr-preview/pr-<number>/` ([preview-pages.yml](../.github/workflows/preview-pages.yml))                                  |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                                           |
+| Environment input | Consumer                                        | Default or producer                                                                                                                                                            |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; CI sets `https://inventory.jnyeholt.io/`, or, in a manual run on `main`, the address in the repository's Pages settings ([ci.yml](../.github/workflows/ci.yml)) |
+| `BASE_PATH`       | Vite base and PWA manifest                      | Unset, which means `/` or the path of `SITE_URL`; no workflow sets it                                                                                                          |
+| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7))                               |
 
 #### Allowing a new web origin
 
@@ -597,18 +596,22 @@ enable sync for a self-hosted web app, follow the
 
 ### Static-host route fallback
 
-Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([stage-pages.cjs:71](../.github/scripts/stage-pages.cjs#L71), [preview-pages.yml:40](../.github/workflows/preview-pages.yml#L40)).
+The Worker answers a path it has no file for with `index.html` and a 200
+(`not_found_handling` is `single-page-application`), so React Router resolves a
+deep link such as `/recipes` after startup ([wrangler.jsonc](../wrangler.jsonc)).
+The assembly helper also copies `index.html` to `404.html`, which gives GitHub
+Pages the same fallback at the old address
+([stage-pages.cjs:71](../.github/scripts/stage-pages.cjs#L71)).
 
 ### Cloudflare Worker configuration
 
-The app is moving from GitHub Pages to a Cloudflare Worker at
-`https://inventory.jnyeholt.io/`, following corpo's
+The app is served by a Cloudflare Worker at `https://inventory.jnyeholt.io/`,
+following corpo's
 [ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
 and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
 ([#260](https://github.com/wintermuted/inventory/issues/260)), as
-[ADR 0012](./adr/0012-host-the-web-app-on-a-cloudflare-worker.md) records. The
-configuration is in place, but no workflow deploys it yet, so Pages still
-serves production and previews.
+[ADR 0012](./adr/0012-host-the-web-app-on-a-cloudflare-worker.md) records. CI
+deploys it from pushes to `main`; see [Validation and delivery](#validation-and-delivery).
 
 - [`wrangler.jsonc`](../wrangler.jsonc) names the Worker `inventory` and
   attaches `inventory.jnyeholt.io` as its only custom domain, with
@@ -618,9 +621,10 @@ serves production and previews.
   `pr-<number>-inventory.wintermuted.workers.dev`.
 - `not_found_handling` is `single-page-application`: an unknown path gets
   `index.html` with a 200, and React Router resolves the route, as Pages'
-  `404.html` copy does today. The app has no catch-all route, so a path that
-  matches none shows the shell with an empty page. `404.html` is a plain copy
-  of `index.html`, not a redirect script, so the Worker may serve it at `/404`.
+  `404.html` copy does at the old address. The app has no catch-all route, so a
+  path that matches none shows the shell with an empty page. `404.html` is a
+  plain copy of `index.html`, not a redirect script, so the Worker may serve it
+  at `/404`.
 - [`_headers`](../apps/inventory-web/public/_headers), which Vite copies to the
   build's root, sets HSTS (`max-age=31536000`, without `includeSubDomains` or
   `preload`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, a
@@ -629,7 +633,7 @@ serves production and previews.
   payment and USB, none of which the app uses. Pages serves it as a plain file
   until the old address is frozen.
 - Wrangler is a root dev dependency, so the lockfile pins the version the
-  deploy and preview jobs will run. `allowScripts` denies `workerd`'s install
+  deploy and preview jobs run. `allowScripts` denies `workerd`'s install
   script, which only checks for the platform binary npm already installs.
 
 `npx wrangler dev` serves a local build from the same folder at
@@ -645,6 +649,8 @@ serves production and previews.
 - [`apps/inventory-web/src/app/app.tsx`](../apps/inventory-web/src/app/app.tsx) — route and state lifecycle.
 - [`apps/inventory-web/vite.config.ts`](../apps/inventory-web/vite.config.ts) — Vite/PWA behavior.
 - [`apps/inventory-web-e2e/playwright.config.ts`](../apps/inventory-web-e2e/playwright.config.ts) — browser-test runtime.
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — validation workflow.
-- [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) — production Pages deployment.
-- [`.github/workflows/preview-pages.yml`](../.github/workflows/preview-pages.yml) — pull-request previews.
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — validation, site assembly and the Cloudflare deploy.
+- [`.github/workflows/cloudflare-preview.yml`](../.github/workflows/cloudflare-preview.yml) — pull-request previews.
+- [`.github/workflows/cloudflare-preview-cleanup.yml`](../.github/workflows/cloudflare-preview-cleanup.yml) — pull-request preview removal.
+- [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) — Pages deployment to the old address, after a manual CI run.
+- [`.github/workflows/preview-pages.yml`](../.github/workflows/preview-pages.yml) — removal of the old Pages previews.

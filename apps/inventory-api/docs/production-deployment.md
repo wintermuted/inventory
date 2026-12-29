@@ -86,8 +86,8 @@ page.
 Set `INVENTORY_API_ALLOWED_ORIGINS` on the API to the exact browser origin
 (for example, `https://inventory.example`, with no path or trailing slash).
 Set `VITE_INVENTORY_API_URL` to the API's HTTPS base URL when building the web
-app. Builds without that setting, including the public GitHub Pages site,
-remain local-only.
+app. Builds without that setting, including the public site at
+`https://inventory.jnyeholt.io/`, remain local-only.
 
 ## Rolling updates
 

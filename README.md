@@ -184,34 +184,24 @@ created. Its **Run PWA** script starts the web app and opens the detected local
 URL in the integrated browser. Review and accept the repository configuration
 in the app before using these scripts.
 
-## GitHub Pages
-
-Merges to `main` publish the application to GitHub Pages. Pull requests from
-branches in this repository publish previews under
-`/inventory/pr-preview/pr-<number>/`, with the component catalog at
-`/inventory/pr-preview/pr-<number>/storybook/`. Both are removed when the pull
-request closes, and the PR comment links to both previews.
-
-Configure **Settings > Pages > Build and deployment** to use **GitHub Actions**.
-PR jobs stage preview files in `gh-pages`. CI builds the production app and
-catalog on every run, and the Pages publisher runs after CI finishes on `main`
-and after successful preview jobs. It combines that build, the WCAG checks badge
-from the same CI run and the staged previews of open pull requests in one Pages
-artifact, so the live
-site always ships with the badge of the run that scanned it. This keeps the
-production URL unchanged, preserves previews across production releases, and
-respects the `github-pages` environment's main-only deployment policy. The
-publisher runs from `main`'s copy of its workflow, so workflow changes take
-effect once they're merged.
-
 ## Cloudflare Worker
 
-Inventory is moving to its own Cloudflare Worker at
-`https://inventory.jnyeholt.io/`, following corpo's
+Merges to `main` deploy the app to its own Cloudflare Worker at
+<https://inventory.jnyeholt.io/>, following corpo's
 [ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
 and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
 ([#260](https://github.com/wintermuted/inventory/issues/260), [ADR 0012](docs/adr/0012-host-the-web-app-on-a-cloudflare-worker.md)).
-Nothing deploys there yet, and GitHub Pages still serves the app.
+CI builds the app and the component catalog for that address on every run,
+pull requests included, and its `site` job adds the catalog at `/storybook/`
+and the run's WCAG checks badge at `/badges/accessibility.json`. On a push to
+`main`, the `cloudflare` job deploys that site with Wrangler and nothing else,
+and `cloudflare-health` checks the live address.
+
+Pull requests from branches in this repository get a preview of the site their
+CI run built, at `pr-<number>-inventory.wintermuted.workers.dev`, and a comment
+that links to it. Closing the pull request deletes the preview
+([`cloudflare-preview.yml`](.github/workflows/cloudflare-preview.yml),
+[`cloudflare-preview-cleanup.yml`](.github/workflows/cloudflare-preview-cleanup.yml)).
 
 - [`wrangler.jsonc`](wrangler.jsonc) is the Worker's configuration. The Worker
   serves `apps/inventory-web/dist` as static assets, with no Worker script. It
@@ -220,14 +210,24 @@ Nothing deploys there yet, and GitHub Pages still serves the app.
 - [`apps/inventory-web/public/_headers`](apps/inventory-web/public/_headers)
   sets the security headers on every response.
 
-To check a build the way the Worker will serve it, build it for the new address
-and run Wrangler, which serves it at <http://localhost:8787> with those headers
-and needs no Cloudflare account:
+To check a build the way the Worker serves it, build it for the address and
+run Wrangler, which serves it at <http://localhost:8787> with those headers and
+needs no Cloudflare account:
 
 ```bash
 SITE_URL=https://inventory.jnyeholt.io/ npx nx build @inventory/inventory-web
 npx wrangler dev
 ```
+
+## GitHub Pages
+
+The old address, <https://wintermuted.github.io/inventory/>, keeps its last
+GitHub Pages deploy until a release there tells readers that the app has moved
+([#260](https://github.com/wintermuted/inventory/issues/260)). Only a manual run
+of CI on `main` builds for that address, and
+[Deploy Pages](.github/workflows/deploy-pages.yml) publishes only such a run.
+Pull requests no longer get Pages previews; closing one still removes its old
+Pages preview from the `gh-pages` branch.
 
 ## Data model
 
@@ -249,4 +249,4 @@ that validates OIDC/JWKS access tokens and stores data in PostgreSQL are
 implemented. The browser syncs only when someone uses the **Cloud sync** panel
 in Settings with an access token, and only builds that set
 `VITE_INVENTORY_API_URL` show that panel. There is no sign-in flow, background
-synchronization, sync panel or backend in the public GitHub Pages app.
+synchronization, sync panel or backend in the public app.

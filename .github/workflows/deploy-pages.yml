@@ -1,33 +1,30 @@
 name: Deploy Pages
 
-# Publishes one Pages artifact: the app and Storybook catalog a CI run built,
-# the WCAG checks badge from that run's page scans, and every staged pull
-# request preview. It runs after every CI run, so main's site always ships with
-# the badge of the run that scanned it, and after every preview staging run,
-# so a new preview goes live with main's current site.
+# Publishes one Pages artifact to the old address,
+# https://wintermuted.github.io/inventory/: the app and Storybook catalog a CI
+# run built, the WCAG checks badge from that run's page scans, and the staged
+# previews of open pull requests. Production moved to a Cloudflare Worker at
+# https://inventory.jnyeholt.io/ (ADR 0012), which ci.yml deploys, so this runs
+# only after a manual run of CI on main, which builds for the old address. The
+# old address keeps its last deploy until the release that tells readers the
+# app has moved (corpo's hosting runbook, step 4).
 on:
   workflow_run:
-    workflows: [CI, Deploy Pages preview]
+    workflows: [CI]
     types: [completed]
 
 permissions: {}
 
 jobs:
-  # Collects the CI run's site and badge without running any of its code,
-  # because a pull request's code could otherwise reach this default branch
-  # context's caches. It also runs after pull requests' CI runs, so the badge
-  # in their site can be checked; only `deploy` publishes. A cancelled CI run
-  # was superseded or stopped, so there's nothing to publish, and a run that
-  # kept no `pages-site` artifact, from before CI built the site or because
-  # its build failed, is skipped with a notice.
+  # Collects the CI run's site and badge without running any of its code. A
+  # cancelled CI run was superseded or stopped, so there's nothing to publish,
+  # and a run that kept no `pages-site` artifact, because its build failed, is
+  # skipped with a notice.
   site:
     if: >-
-      (github.event.workflow_run.name == 'CI' &&
-       github.event.workflow_run.conclusion != 'cancelled') ||
-      (github.event.workflow_run.name == 'Deploy Pages preview' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -57,10 +54,8 @@ jobs:
             for (const [key, value] of Object.entries(source)) core.setOutput(key, value);
             if (source.site) {
               core.notice(`Assembling the site from CI run ${source.runId}, attempt ${source.attempt}, for ${source.sha}.`);
-            } else if (source.runId) {
-              core.notice(`CI run ${source.runId} for ${source.sha} kept no pages-site artifact; nothing to publish.`);
             } else {
-              core.notice('No finished push run of CI on main kept a pages-site artifact; nothing to publish.');
+              core.notice(`CI run ${source.runId} for ${source.sha} kept no pages-site artifact; nothing to publish.`);
             }
       - name: Download the site
         if: steps.source.outputs.site == 'true'
@@ -101,7 +96,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Publishes main's site after a push to main, or after a preview is staged.
+  # Publishes the site after a manual run of CI on main.
   deploy:
     needs: site
     if: needs.site.outputs.publish == 'true'
@@ -112,7 +107,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-      pull-requests: write
     # Deploys queue in the order they arrive, and none that's waiting is
     # canceled when another arrives.
     concurrency:
@@ -128,8 +122,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      PREVIEW: ${{ github.event.workflow_run.name == 'Deploy Pages preview' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -150,7 +142,6 @@ jobs:
             const current = await isCurrentSource({
               github,
               repository: context.repo,
-              workflowRun: context.payload.workflow_run,
               source: {
                 runId: Number(process.env.RUN_ID),
                 sha: process.env.SHA,
@@ -158,31 +149,7 @@ jobs:
               },
             });
             core.setOutput('current', current);
-            if (!current) core.notice('A newer commit or attempt will publish instead; skipping this deploy.');
-      - name: Download preview context
-        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: pages-preview-context
-          path: tmp/preview-context
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-      - name: Validate preview context
-        id: context
-        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true'
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { readFileSync } = require('node:fs');
-            const { resolvePreviewContext } = require('./.github/scripts/pages-preview.cjs');
-            const result = await resolvePreviewContext({
-              github,
-              repository: { ...context.repo, id: context.payload.repository.id },
-              run: context.payload.workflow_run,
-              claimed: JSON.parse(readFileSync('tmp/preview-context/preview.json', 'utf8')),
-            });
-            for (const [key, value] of Object.entries(result)) core.setOutput(key, value);
-            if (!result.current) core.notice('Preview head or lifecycle changed; skipping its checks and comment update.');
+            if (!current) core.notice('Main moved on or the run was re-run; run CI on main again to publish.');
       - uses: actions/setup-node@v4
         if: steps.current.outputs.current == 'true'
         with:
@@ -193,11 +160,10 @@ jobs:
       - if: steps.current.outputs.current == 'true'
         run: npm ci
       # The staged previews are read here, inside the `pages` concurrency
-      # group, rather than in `site`. Two overlapping publications could
-      # otherwise read different gh-pages commits and deploy in the other
-      # order, dropping a new preview or bringing back a closed one. Every
-      # gh-pages change starts another publication, which queues behind this
-      # one and reads the newer commit.
+      # group, rather than in `site`, so two overlapping publications can't
+      # read different gh-pages commits and deploy in the other order. Nothing
+      # stages new previews any more; preview-pages.yml only removes the
+      # previews of pull requests that close.
       - name: Download the site
         if: steps.current.outputs.current == 'true'
         uses: actions/download-artifact@v4
@@ -251,37 +217,3 @@ jobs:
         run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
         env:
           PAGES_PRODUCTION_URL: ${{ steps.deployment.outputs.page_url }}
-      - name: Check preview freshness
-        id: freshness
-        if: steps.current.outputs.current == 'true' && env.PREVIEW == 'true' && steps.context.outputs.current == 'true'
-        uses: actions/github-script@v8
-        env:
-          PR_NUMBER: ${{ steps.context.outputs.number }}
-          PREVIEW_ACTION: ${{ steps.context.outputs.action }}
-        with:
-          script: |
-            const { isCurrentPreview } = require('./.github/scripts/pages-preview.cjs');
-            const { data: pullRequest } = await github.rest.pulls.get({
-              ...context.repo, pull_number: Number(process.env.PR_NUMBER),
-            });
-            const current = isCurrentPreview(context.payload.workflow_run, {
-              action: process.env.PREVIEW_ACTION,
-            }, pullRequest);
-            core.setOutput('current', current);
-            if (!current) core.notice('Preview changed during publication; skipping stale checks and comments.');
-      - name: Verify published preview
-        if: steps.freshness.outputs.current == 'true'
-        run: npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts
-        env:
-          PAGES_PREVIEW_URL: ${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}
-          PAGES_PREVIEW_ACTION: ${{ steps.context.outputs.action }}
-      - name: Update published preview links
-        if: steps.freshness.outputs.current == 'true'
-        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
-        with:
-          number: ${{ steps.context.outputs.number }}
-          header: pr-preview
-          delete: ${{ steps.context.outputs.action == 'closed' }}
-          message: |
-            [App preview](${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }})
-            · [Storybook preview](${{ steps.deployment.outputs.page_url }}${{ steps.context.outputs.path }}storybook/)

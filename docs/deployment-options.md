@@ -64,7 +64,9 @@ in the runtime image ([Dockerfile:10](../apps/inventory-api/Dockerfile#L10),
 need an explicit migration step before traffic shifts to the new version
 ([production runbook](../apps/inventory-api/docs/production-deployment.md#first-deployment)).
 
-GitHub Pages remains the repository's web deployment, without Cloud sync.
+A Cloudflare Worker at `https://inventory.jnyeholt.io/` is the repository's web
+deployment, without Cloud sync
+([ADR 0012](./adr/0012-host-the-web-app-on-a-cloudflare-worker.md)).
 The examples below are self-managed alternatives, not deployment targets
 maintained by this repository. See [ADR 0011](./adr/0011-retire-azure-deployment.md)
 for the project's hosting direction.
