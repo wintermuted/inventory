@@ -70,7 +70,6 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
   in its `needs`. It's the default branch's one required check, following the
   wintermuted
   [green builds standard](https://github.com/wintermuted/corpo/blob/main/docs/adr/0003-keep-pull-requests-and-default-branches-green.md).
-  Keep the Azure deploy workflows out of it.
 - Pin Node only in `.nvmrc`, as a major line such as `26`. Workflows read it
   with `node-version-file: .nvmrc`; keep `engines.node`, the API image and the
   `@types/node` major on the same line.
@@ -120,7 +119,7 @@ Scoped instructions exist in `libs/domain/`, `libs/data-access/`, and
 - Keep TypeScript strict and follow the Oxlint and Oxfmt configuration.
 - Run lint through Nx so module boundaries have a cached project graph.
   The local boundary plugin uses Nx graph data without installing ESLint.
-  Oxfmt handles formatting locally and in the infrastructure workflow.
+  Oxfmt handles formatting locally and in CI.
 - Use PascalCase for React components and domain interfaces, camelCase for
   functions and values, and stable prefixed IDs for persisted relationships.
 - Keep domain functions deterministic and framework-independent.

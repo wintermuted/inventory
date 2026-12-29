@@ -24,7 +24,9 @@ real values to the repository.
 
 | Variable                                      | Purpose                                                              |
 | --------------------------------------------- | -------------------------------------------------------------------- |
-| `INVENTORY_API_PORT`                          | Port the Node.js process listens on.                                 |
+| `INVENTORY_API_MODE`                          | Set to `production`; the container already sets it.                  |
+| `INVENTORY_API_HOST`                          | Non-loopback bind address, such as `0.0.0.0`.                        |
+| `INVENTORY_API_PORT`                          | Port the Node.js process listens on. Defaults to `3333`.             |
 | `INVENTORY_API_ALLOWED_ORIGINS`               | Comma-separated browser origins allowed by CORS.                     |
 | `INVENTORY_API_DATABASE_URL`                  | PostgreSQL connection string for application data.                   |
 | `INVENTORY_API_IDENTITY_ISSUER`               | Expected OIDC issuer URL.                                            |
@@ -38,8 +40,8 @@ real values to the repository.
 1. Provision PostgreSQL and create the application database.
 2. Store the production database URL and OIDC settings in the hosting platform's
    secret/configuration store.
-3. Build and publish the repository artifact using the standard npm/Nx pipeline
-   or the checked-in API Dockerfile:
+3. Check out the release revision and install its locked dependencies with
+   `npm ci`. If deploying as a container, build the image from the same revision:
 
    ```powershell
    docker build -f apps\inventory-api\Dockerfile -t inventory-api:local .
@@ -79,23 +81,13 @@ For provider comparison, platform fit, and rough monthly cost estimates, see
 the repository-level [deployment options](../../../docs/deployment-options.md)
 page.
 
-### Azure Bicep deployment
+### Enable Cloud sync on a web deployment
 
-The repository includes an Azure-specific Bicep implementation in
-[`infra/`](../../../infra/) for the reference stack:
-
-- Azure Static Web Apps for the frontend.
-- Azure Container Apps for the API container.
-- An Azure Container Apps manual job for `npm run db:migrate`.
-- Azure Database for PostgreSQL Flexible Server for durable account data.
-- Azure Container Registry for the API image.
-- Log Analytics for Container Apps diagnostics.
-
-Use [`infra/README.md`](../../../infra/README.md) for prerequisites, Entra
-External ID setup notes, local `az deployment` commands, and the GitHub Actions
-environment secrets and variables. Use the active infrastructure, API, and web
-deployment workflows in [`.github/workflows/`](../../../.github/workflows/) to
-reconcile Azure resources or release either application independently.
+Set `INVENTORY_API_ALLOWED_ORIGINS` on the API to the exact browser origin
+(for example, `https://inventory.example`, with no path or trailing slash).
+Set `VITE_INVENTORY_API_URL` to the API's HTTPS base URL when building the web
+app. Builds without that setting, including the public GitHub Pages site,
+remain local-only.
 
 ## Rolling updates
 

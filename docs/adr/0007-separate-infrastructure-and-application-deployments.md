@@ -1,9 +1,9 @@
 # 0007: Separate infrastructure and application deployments
 
-- Status: Accepted
-- Date: 2026-09-02
+- Status: Superseded
+- Date: 2026-12-28
 - Supersedes: None
-- Superseded by: None
+- Superseded by: [0011](0011-retire-azure-deployment.md)
 
 ## Context
 

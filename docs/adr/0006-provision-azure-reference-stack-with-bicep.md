@@ -1,9 +1,9 @@
 # 0006: Provision the Azure reference stack with Bicep
 
-- Status: Accepted
-- Date: 2026-08-30
+- Status: Superseded
+- Date: 2026-12-28
 - Supersedes: None
-- Superseded by: None
+- Superseded by: [0011](0011-retire-azure-deployment.md)
 
 ## Context
 
