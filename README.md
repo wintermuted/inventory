@@ -210,8 +210,8 @@ Inventory is moving to its own Cloudflare Worker at
 `https://inventory.jnyeholt.io/`, following corpo's
 [ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
 and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
-([#260](https://github.com/wintermuted/inventory/issues/260)). Nothing deploys
-there yet, and GitHub Pages still serves the app.
+([#260](https://github.com/wintermuted/inventory/issues/260), [ADR 0012](docs/adr/0012-host-the-web-app-on-a-cloudflare-worker.md)).
+Nothing deploys there yet, and GitHub Pages still serves the app.
 
 - [`wrangler.jsonc`](wrangler.jsonc) is the Worker's configuration. The Worker
   serves `apps/inventory-web/dist` as static assets, with no Worker script. It
