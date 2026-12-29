@@ -605,7 +605,8 @@ The app is moving from GitHub Pages to a Cloudflare Worker at
 `https://inventory.jnyeholt.io/`, following corpo's
 [ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
 and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
-([#260](https://github.com/wintermuted/inventory/issues/260)). The
+([#260](https://github.com/wintermuted/inventory/issues/260)), as
+[ADR 0012](./adr/0012-host-the-web-app-on-a-cloudflare-worker.md) records. The
 configuration is in place, but no workflow deploys it yet, so Pages still
 serves production and previews.
 

@@ -26,3 +26,4 @@ to this index.
 | [0009](./0009-share-one-i18next-setup.md)                             | Share one i18next setup across the web app and UI libraries | Proposed   |
 | [0010](./0010-store-preset-values-as-keys.md)                         | Store preset values as keys, not English text               | Proposed   |
 | [0011](./0011-retire-azure-deployment.md)                             | Retire the Azure deployment                                 | Accepted   |
+| [0012](./0012-host-the-web-app-on-a-cloudflare-worker.md)             | Host the web app on a Cloudflare Worker                     | Accepted   |
