@@ -1,13 +1,20 @@
-name: Deploy Pages preview
+name: Remove Pages previews
 
+# Removes the GitHub Pages previews of pull requests that close, and their
+# preview comments. Pull requests now get a Cloudflare preview instead
+# (cloudflare-preview.yml), so this stays only until the old address becomes a
+# notice (corpo's hosting runbook, step 4), for the Pages previews of pull
+# requests opened before the move. A removed preview stays live on the old
+# address until Deploy Pages next publishes it, which only a manual run of CI
+# on main does, and that publication includes only open pull requests'
+# previews.
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, closed]
+    types: [closed]
 
 permissions:
   contents: write
-  pages: read
   pull-requests: write
 
 concurrency:
@@ -15,58 +22,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  preview:
+  cleanup:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        if: github.event.action != 'closed'
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Install dependencies
-        if: github.event.action != 'closed'
-        run: npm ci
-      # A preview is served below the site's own path, and its link previews
-      # name the site, as the production build's do.
-      - name: Read the site's address
-        id: pages
-        if: github.event.action != 'closed'
-        uses: actions/configure-pages@v5
-      - name: Build
-        if: github.event.action != 'closed'
-        run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}/pr-preview/pr-${{ github.event.pull_request.number }}/
-          STORYBOOK_PREVIEW: 'true'
-      - name: Add Pages files
-        if: github.event.action != 'closed'
-        shell: bash
-        run: |
-          cp apps/inventory-web/dist/index.html apps/inventory-web/dist/404.html
-          touch apps/inventory-web/dist/.nojekyll
-          mkdir -p apps/inventory-web/dist/storybook
-          cp -a apps/inventory-storybook/dist/. apps/inventory-web/dist/storybook/
-      - name: Stage preview
-        id: preview
-        if: github.event.action != 'closed'
-        uses: rossjrw/pr-preview-action@v1
-        with:
-          source-dir: apps/inventory-web/dist
-          preview-branch: gh-pages
-          umbrella-dir: pr-preview
-          action: deploy
-          qr-code: false
-          comment: false
-      # The action's own removal keeps the preview's `.nojekyll`, because its
-      # rsync excludes that name from deletion, so the folder stayed. Each
-      # closing pull request instead removes every staged preview whose pull
-      # request isn't open, including any that an earlier run missed.
+      # rossjrw/pr-preview-action's own removal kept the preview's
+      # `.nojekyll`, because its rsync excludes that name from deletion, so
+      # the folder stayed. Each closing pull request instead removes every
+      # staged preview whose pull request isn't open, including any that an
+      # earlier run missed.
       - name: List open pull requests
         id: open
-        if: github.event.action == 'closed'
         uses: actions/github-script@v8
         with:
           script: |
@@ -75,35 +42,14 @@ jobs:
             const numbers = await openPullRequestNumbers(github, context.repo);
             core.setOutput('numbers', numbers.filter((number) => number !== closing).join(' '));
       - name: Remove previews of closed pull requests
-        if: github.event.action == 'closed'
         env:
           OPEN_PULL_REQUESTS: ${{ steps.open.outputs.numbers }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           node .github/scripts/prune-previews.cjs
-      - name: Record preview context
-        shell: bash
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_ACTION: ${{ github.event.action }}
-        run: |
-          mkdir -p tmp/preview-context
-          jq -n --argjson number "$PR_NUMBER" --arg action "$PR_ACTION" \
-            '{number: $number, action: $action}' > tmp/preview-context/preview.json
-      - name: Upload preview context
-        uses: actions/upload-artifact@v4
-        with:
-          name: pages-preview-context
-          path: tmp/preview-context/preview.json
-          retention-days: 7
-      - name: Update preview links
+      - name: Remove the preview comment
         uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
         with:
           header: pr-preview
-          delete: ${{ github.event.action == 'closed' }}
-          message: |
-            [App preview](${{ steps.preview.outputs.preview-url }})
-            · [Storybook preview](${{ steps.preview.outputs.preview-url }}storybook/)
-
-            Preview files are staged. The main-branch Pages publisher will make them available.
+          delete: true

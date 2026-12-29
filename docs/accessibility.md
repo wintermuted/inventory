@@ -12,7 +12,7 @@ Inventory should be usable by everyone, including people who use a keyboard, a
 screen reader, zoom or reduced motion. This statement says what we check, what
 we know doesn't work yet and how to tell us about a barrier.
 
-Last updated: December 28, 2026.
+Last updated: December 29, 2026.
 
 ## Target
 
@@ -33,8 +33,12 @@ them doesn't mean it conforms.
 
 These checks run on every pull request and every push to `main`, and any
 violation fails the run. The checks badge at the top shows whether the page
-scans passed on `main`, and
-[the latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
+scans passed for the build at the old address,
+`https://wintermuted.github.io/inventory/`. Pushes to `main` now deploy to
+`https://inventory.jnyeholt.io/` instead, so until the badge reads from there
+([#260](https://github.com/wintermuted/inventory/issues/260)), it describes the
+last build deployed to the old address.
+[The latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
 list each check. The repository is private, so that link opens only for people
 with access to it.
 
@@ -172,9 +176,14 @@ that go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
   Playwright's JSON report with
   [`scripts/a11y-badge.mjs`](../scripts/a11y-badge.mjs), a copy of the
   standard's badge script that stays unchanged, and fails when it says failing.
-  [Deploy Pages](../.github/workflows/deploy-pages.yml) publishes it with main's
-  site, from the CI run that built and scanned that site, at
-  <https://wintermuted.github.io/inventory/badges/accessibility.json>.
+  CI's `site` job puts it in the site that run built and scanned, at
+  `badges/accessibility.json`, and the `cloudflare` job deploys that site from
+  pushes to `main`, at
+  <https://inventory.jnyeholt.io/badges/accessibility.json>, so the badge always
+  describes the site that's live. The old address,
+  <https://wintermuted.github.io/inventory/badges/accessibility.json>, keeps the
+  badge of its last deploy; only a manual run of CI on `main` replaces it,
+  through [Deploy Pages](../.github/workflows/deploy-pages.yml).
 
 ### What the checks cover
 

@@ -4,7 +4,7 @@
 - Date: 2026-12-29
 - Supersedes: None
 - Superseded by: None
-- Status note: The Worker's configuration is in the repository, but nothing deploys it yet. GitHub Pages serves the app and its pull request previews until the deploy pull request in [#260](https://github.com/wintermuted/inventory/issues/260) merges.
+- Status note: CI deploys `main` to the Worker, and pull requests get Worker Previews. The old address keeps its last Pages deploy, without the moved notice, until steps 4 and 5 of [#260](https://github.com/wintermuted/inventory/issues/260).
 
 ## Context
 
