@@ -599,6 +599,41 @@ enable sync for a self-hosted web app, follow the
 
 Both deployment workflows duplicate `index.html` as `404.html`. On GitHub Pages, that gives an unknown static path the SPA document so React Router can resolve the client-side route after startup ([stage-pages.cjs:71](../.github/scripts/stage-pages.cjs#L71), [preview-pages.yml:40](../.github/workflows/preview-pages.yml#L40)).
 
+### Cloudflare Worker configuration
+
+The app is moving from GitHub Pages to a Cloudflare Worker at
+`https://inventory.jnyeholt.io/`, following corpo's
+[ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
+and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
+([#260](https://github.com/wintermuted/inventory/issues/260)). The
+configuration is in place, but no workflow deploys it yet, so Pages still
+serves production and previews.
+
+- [`wrangler.jsonc`](../wrangler.jsonc) names the Worker `inventory` and
+  attaches `inventory.jnyeholt.io` as its only custom domain, with
+  `workers_dev` off. It serves `apps/inventory-web/dist` as static assets, with
+  no Worker script and no `main` or `build`, so Wrangler runs nothing from the
+  repository. `preview_urls` is on for pull request previews at
+  `pr-<number>-inventory.wintermuted.workers.dev`.
+- `not_found_handling` is `single-page-application`: an unknown path gets
+  `index.html` with a 200, and React Router resolves the route, as Pages'
+  `404.html` copy does today. The app has no catch-all route, so a path that
+  matches none shows the shell with an empty page. `404.html` is a plain copy
+  of `index.html`, not a redirect script, so the Worker may serve it at `/404`.
+- [`_headers`](../apps/inventory-web/public/_headers), which Vite copies to the
+  build's root, sets HSTS (`max-age=31536000`, without `includeSubDomains` or
+  `preload`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, a
+  CSP limited to `frame-ancestors`, `base-uri`, `object-src` and `form-action`,
+  and a `Permissions-Policy` that turns off camera, microphone, geolocation,
+  payment and USB, none of which the app uses. Pages serves it as a plain file
+  until the old address is frozen.
+- Wrangler is a root dev dependency, so the lockfile pins the version the
+  deploy and preview jobs will run. `allowScripts` denies `workerd`'s install
+  script, which only checks for the platform binary npm already installs.
+
+`npx wrangler dev` serves a local build from the same folder at
+`http://localhost:8787` with the headers applied, without a Cloudflare account.
+
 ## References
 
 - [`README.md`](../README.md) — runtime scope and developer commands.

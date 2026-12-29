@@ -204,6 +204,31 @@ respects the `github-pages` environment's main-only deployment policy. The
 publisher runs from `main`'s copy of its workflow, so workflow changes take
 effect once they're merged.
 
+## Cloudflare Worker
+
+Inventory is moving to its own Cloudflare Worker at
+`https://inventory.jnyeholt.io/`, following corpo's
+[ADR 0008](https://github.com/wintermuted/corpo/blob/main/docs/adr/0008-host-each-app-on-cloudflare-workers-with-one-shared-deploy-token.md)
+and [hosting runbook](https://github.com/wintermuted/corpo/blob/main/hosting/README.md)
+([#260](https://github.com/wintermuted/inventory/issues/260)). Nothing deploys
+there yet, and GitHub Pages still serves the app.
+
+- [`wrangler.jsonc`](wrangler.jsonc) is the Worker's configuration. The Worker
+  serves `apps/inventory-web/dist` as static assets, with no Worker script. It
+  answers an unknown path with `index.html` and a 200, so a deep link such as
+  `/recipes` opens its page.
+- [`apps/inventory-web/public/_headers`](apps/inventory-web/public/_headers)
+  sets the security headers on every response.
+
+To check a build the way the Worker will serve it, build it for the new address
+and run Wrangler, which serves it at <http://localhost:8787> with those headers
+and needs no Cloudflare account:
+
+```bash
+SITE_URL=https://inventory.jnyeholt.io/ npx nx build @inventory/inventory-web
+npx wrangler dev
+```
+
 ## Data model
 
 Ingredient, tool, and recipe relationships use stable IDs. Display names are
