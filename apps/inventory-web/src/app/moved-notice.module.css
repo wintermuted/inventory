@@ -1,0 +1,17 @@
+/* The notice sits between the header and the page, as wide as the page. */
+.notice {
+  box-sizing: border-box;
+  width: min(100%, 88rem);
+  margin-inline: auto;
+  padding-block-start: clamp(1rem, 2vw, 2rem);
+  padding-inline: clamp(1rem, 2.5vw, 2.5rem);
+}
+
+.headline {
+  margin: 0;
+  font-weight: 700;
+}
+
+.details {
+  margin: 0.4rem 0 0;
+}

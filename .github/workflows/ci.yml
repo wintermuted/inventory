@@ -98,8 +98,8 @@ jobs:
   # on every run, pull requests included, so CI checks the build production
   # gets and a pull request's preview is that build (corpo ADR 0008). The
   # `site` job assembles them with this run's WCAG checks badge. A manual run
-  # on main builds for the old GitHub Pages address instead, for
-  # deploy-pages.yml.
+  # on main builds the old GitHub Pages address's last release instead, with
+  # the moved notice, for deploy-pages.yml.
   pages-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -120,10 +120,44 @@ jobs:
         id: pages
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
+      # That build is the old address's last release, which tells its readers
+      # the app has moved and that the old address stops serving it 90 days
+      # after the run (corpo's hosting runbook, step 4).
+      - name: Turn on the moved notice
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          echo "MOVED_TO=https://inventory.jnyeholt.io/" >> "$GITHUB_ENV"
+          echo "MOVED_STOP_DATE=$(date -u -d '+90 days' +%F)" >> "$GITHUB_ENV"
       - name: Build the app and the catalog
         run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url || 'https://inventory.jnyeholt.io/' }}
+      # A release without the notice must never reach the old address. The
+      # minifier writes a string in any of JavaScript's quotes, so each value
+      # is looked for as a whole string in each of them.
+      - name: Check the build has the moved notice
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          for value in "$MOVED_TO" "$MOVED_STOP_DATE"; do
+            found=
+            for quote in '"' "'" '`'; do
+              if grep -qF -- "$quote$value$quote" apps/inventory-web/dist/assets/*.js; then
+                found=yes
+              fi
+            done
+            if [ -z "$found" ]; then
+              echo "::error::The build's scripts don't have the moved notice's \"$value\"."
+              exit 1
+            fi
+          done
+          for tag in "<link rel=\"canonical\" href=\"$MOVED_TO\">" "<meta property=\"og:url\" content=\"$MOVED_TO\">"; do
+            if ! grep -qF -- "$tag" apps/inventory-web/dist/index.html; then
+              echo "::error::index.html doesn't have $tag"
+              exit 1
+            fi
+          done
+          echo "The notice links to $MOVED_TO and says the old address stops on $MOVED_STOP_DATE."
       - name: Keep the app and the catalog for the site
         uses: actions/upload-artifact@v4
         with:

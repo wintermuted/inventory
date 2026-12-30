@@ -282,23 +282,27 @@ const hasBash =
     .status === 0;
 
 /**
- * Writes `files` into `site/` in a new folder, then runs `script` there under
- * `bash -e`, as Actions does, with `stubs` defined first, and returns its exit
- * status and output.
+ * Writes `files` into `base`, `site/` by default, in a new folder, then runs
+ * `script` there under `bash -e`, as Actions does, with `stubs` defined first,
+ * and returns its exit status and output.
  */
-function runScript(t, script, files, stubs = '', env = {}) {
+function runScript(t, script, files, stubs = '', env = {}, base = 'site') {
   const folder = mkdtempSync(join(tmpdir(), 'inventory-cloudflare-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(folder, 'site', file)), { recursive: true });
-    writeFileSync(join(folder, 'site', file), text);
+    mkdirSync(dirname(join(folder, base, file)), { recursive: true });
+    writeFileSync(join(folder, base, file), text);
   }
   const result = spawnSync(
     'bash',
     ['--noprofile', '--norc', '-eo', 'pipefail', '-c', stubs + script],
     { cwd: folder, encoding: 'utf8', env: { ...process.env, ...env } }
   );
-  return { status: result.status, output: result.stdout + result.stderr };
+  return {
+    status: result.status,
+    output: result.stdout + result.stderr,
+    folder,
+  };
 }
 
 describe('the health check', () => {
@@ -367,6 +371,119 @@ describe('the health check', () => {
         assert.ok(
           output.includes(`::error::${address}${missing} didn't return 200`)
         );
+      }
+    }
+  );
+});
+
+// Only a manual run on main builds the old GitHub Pages address's last
+// release, which tells its readers the app has moved (corpo's hosting
+// runbook, step 4), and a release without the notice must never reach it.
+describe('the moved notice', () => {
+  const build = job(ci, 'pages-build');
+  const turnOn = stepScript(build, 'Turn on the moved notice');
+  const check = stepScript(build, 'Check the build has the moved notice');
+  const notice = {
+    'index.html': `<head><meta property="og:url" content="${address}"><link rel="canonical" href="${address}"></head>`,
+    'assets/main-abc.js':
+      'var a=`Inventory`,b={to:`' + address + '`,stopDate:`2027-03-29`};',
+  };
+  const settings = { MOVED_TO: address, MOVED_STOP_DATE: '2027-03-29' };
+  const runCheck = (t, files) =>
+    runScript(t, check, files, '', settings, 'apps/inventory-web/dist');
+
+  test('only a manual run on main turns it on, before the build, and checks it after', () => {
+    const steps = [
+      ...build.matchAll(/- name: (.+)\n {8}(?:id: .+\n {8})?if: (.+)\n/g),
+    ].map(([, name, condition]) => [name, condition]);
+    assert.deepEqual(
+      steps.filter(([name]) => /moved notice/.test(name)),
+      [
+        ['Turn on the moved notice', manualOnMain],
+        ['Check the build has the moved notice', manualOnMain],
+      ]
+    );
+    const order = [
+      'Turn on the moved notice',
+      'Build the app and the catalog',
+      'Check the build has the moved notice',
+    ].map((name) => build.indexOf(`- name: ${name}\n`));
+    assert.deepEqual(
+      order,
+      order.toSorted((a, b) => a - b)
+    );
+    assert.ok(turnOn.includes(`MOVED_TO=${address}`), turnOn);
+  });
+
+  test(
+    'says the old address stops 90 days after the run',
+    { skip: !hasBash },
+    (t) => {
+      const { status, output, folder } = runScript(t, turnOn, {}, '', {
+        GITHUB_ENV: 'github-env',
+      });
+      assert.equal(status, 0, output);
+      const day = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      assert.equal(
+        readFileSync(join(folder, 'github-env'), 'utf8'),
+        `MOVED_TO=${address}\nMOVED_STOP_DATE=${day}\n`
+      );
+    }
+  );
+
+  test(
+    'passes a build whose scripts have the notice in any quotes',
+    { skip: !hasBash },
+    (t) => {
+      for (const quote of ['`', '"', "'"]) {
+        const { status, output } = runCheck(t, {
+          ...notice,
+          'assets/main-abc.js': notice['assets/main-abc.js'].replaceAll(
+            '`',
+            quote
+          ),
+        });
+        assert.equal(status, 0, output);
+        assert.ok(
+          output.includes(
+            `The notice links to ${address} and says the old address stops on 2027-03-29.`
+          ),
+          output
+        );
+      }
+    }
+  );
+
+  test(
+    'fails a build without the notice, or without the new address as its canonical URL',
+    { skip: !hasBash },
+    (t) => {
+      const cases = [
+        [
+          { 'assets/main-abc.js': 'var a=`Inventory`;' },
+          `::error::The build's scripts don't have the moved notice's "${address}".`,
+        ],
+        [
+          { 'assets/main-abc.js': `var b={to:\`${address}\`};` },
+          `::error::The build's scripts don't have the moved notice's "2027-03-29".`,
+        ],
+        [
+          {
+            'assets/main-abc.js': `var b={to:\`${address}x\`,stopDate:\`2027-03-29\`};`,
+          },
+          `::error::The build's scripts don't have the moved notice's "${address}".`,
+        ],
+        [
+          { 'index.html': `<meta property="og:url" content="${address}">` },
+          `::error::index.html doesn't have <link rel="canonical" href="${address}">`,
+        ],
+      ];
+      for (const [change, error] of cases) {
+        const { status, output } = runCheck(t, { ...notice, ...change });
+        assert.equal(status, 1, output);
+        assert.ok(output.includes(error), output);
       }
     }
   );

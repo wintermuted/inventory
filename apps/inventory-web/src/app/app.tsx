@@ -89,6 +89,7 @@ import { Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { BackupSettings } from './backup-settings';
 import { useInstallApp, type InstallAppViewModel } from './install-app';
 import { InstallAction, InstallPage } from './install-page';
+import { MovedNotice } from './moved-notice';
 import { SyncSettings } from './sync-settings';
 import { SearchPage } from './search-page';
 import { createSearchItems } from './search-items';
@@ -140,7 +141,8 @@ function localDateKey(date: Date): string {
 
 /**
  * Shows the Inventory app: the shell and every route, backed by the local
- * inventory database.
+ * inventory database. In the old address's last release, every route also
+ * shows that the app has moved.
  *
  * Loads the inventory on mount and reloads it after each change. Saves the
  * theme and flavor in local storage and applies them to the document root.
@@ -209,6 +211,14 @@ export function App() {
       flavor={flavor}
       leftoverCount={snapshot?.leftovers.length ?? 0}
       searchItems={searchItems}
+      notice={
+        __INVENTORY_MOVED__ ? (
+          <MovedNotice
+            to={__INVENTORY_MOVED__.to}
+            stopDate={__INVENTORY_MOVED__.stopDate}
+          />
+        ) : undefined
+      }
       readyRecipeCount={
         snapshot?.recipes.filter(
           (recipe) =>

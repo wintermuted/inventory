@@ -211,6 +211,11 @@ interface AppShellProps extends PropsWithChildren {
   readyRecipeCount: number;
   /** The records offered by the header search. Defaults to none. */
   searchItems?: readonly SearchItem[];
+  /**
+   * A notice about the whole app, such as that it has moved, shown between the
+   * header and the page on every route. Defaults to none.
+   */
+  notice?: ReactNode;
   /** Called when the user switches between the light and dark themes. */
   onToggleTheme: () => void;
   /** Called when the user picks a theme flavor, with that flavor. */
@@ -365,6 +370,7 @@ export function AppShell({
   leftoverCount,
   readyRecipeCount,
   searchItems = [],
+  notice,
   onToggleTheme,
   onFlavorChange,
 }: AppShellProps) {
@@ -741,6 +747,8 @@ export function AppShell({
           </nav>
         </>
       ) : null}
+
+      {notice}
 
       <main
         className={`${styles.main} ${

@@ -117,6 +117,13 @@ export const appMessages = {
     resetButton: 'Reset inventory',
     resetConfirm: 'Reset all ingredients, tools, and recipes on this device?',
   },
+  // The old address's last release shows this above every page; see
+  // src/app/moved-notice.tsx.
+  moved: {
+    headline: 'Inventory has moved to <site>{{address}}</site>.',
+    details:
+      'Your inventory stays in this browser, at this address. To keep it, <backup>back it up here</backup> and restore it at the new address. This address stops serving the app on <date>{{date}}</date>.',
+  },
   backup: {
     heading: 'Back up and restore',
     description:

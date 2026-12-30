@@ -202,6 +202,14 @@ state opens from a fresh browser with the color scheme saved, then switches
 flavor on `<html>`, because an open modal makes the footer's flavor buttons
 inert.
 
+The old GitHub Pages address's last release shows a notice above every page
+that Inventory has moved
+([moved-notice.spec.ts](../apps/inventory-web-e2e/src/moved-notice.spec.ts)).
+The notice is a complementary landmark outside `main`, scanned in all 10
+themes, and fails if it makes the page scroll sideways at 320 CSS pixels. Its
+link to Settings moves focus to the Back up and restore section and keeps it in
+view, so a keyboard or screen reader user lands where the link says.
+
 Switching theme fades text colors for 0.2 seconds, so before each scan the
 test jumps every fade to its end, and repeats until none is left. A link that
 takes its color from its parent also fades it itself, and when the parent's

@@ -84,28 +84,115 @@ export function basePath(env: SiteEnv): string {
 }
 
 /**
+ * The build settings for the old address's last release, which tells readers
+ * the app has moved (corpo's hosting runbook, step 4).
+ */
+export interface MovedEnv {
+  /** The app's new address, such as `https://inventory.jnyeholt.io/`. */
+  MOVED_TO?: string;
+  /** The last day the old address serves the app, as `YYYY-MM-DD`. */
+  MOVED_STOP_DATE?: string;
+}
+
+/** Where the app has moved, which the old address's last release shows. */
+export interface MovedSettings {
+  /** The app's new address, with a trailing slash. */
+  to: string;
+  /** The last day the old address serves the app, as `YYYY-MM-DD`. */
+  stopDate: string;
+}
+
+/**
+ * Returns where the app has moved, for the release that tells readers at the
+ * old address.
+ *
+ * @returns The settings, or `undefined` when neither is set, as in every
+ *   build except that release.
+ * @throws `Error` if only one setting is set, if `MOVED_TO` isn't an absolute
+ *   `https` URL without a query or fragment, or if `MOVED_STOP_DATE` isn't a
+ *   real day written as `YYYY-MM-DD`.
+ */
+export function movedSettings(env: MovedEnv): MovedSettings | undefined {
+  const to = env.MOVED_TO?.trim();
+  const stopDate = env.MOVED_STOP_DATE?.trim();
+  if (!to && !stopDate) {
+    return undefined;
+  }
+  if (!to || !stopDate) {
+    throw new Error('Set MOVED_TO and MOVED_STOP_DATE together, or neither.');
+  }
+  let url: URL;
+  try {
+    url = new URL(to);
+  } catch {
+    throw new Error(
+      `MOVED_TO must be an absolute URL, such as https://inventory.jnyeholt.io/: "${env.MOVED_TO}"`
+    );
+  }
+  if (url.protocol !== 'https:' || url.search || url.hash) {
+    throw new Error(
+      `MOVED_TO must be an https URL without a query or fragment: "${env.MOVED_TO}"`
+    );
+  }
+  if (!url.pathname.endsWith('/')) {
+    url.pathname += '/';
+  }
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(stopDate)
+    ? new Date(`${stopDate}T00:00:00Z`)
+    : undefined;
+  if (
+    !day ||
+    Number.isNaN(day.getTime()) ||
+    !day.toISOString().startsWith(stopDate)
+  ) {
+    throw new Error(
+      `MOVED_STOP_DATE must be a real day written as YYYY-MM-DD: "${env.MOVED_STOP_DATE}"`
+    );
+  }
+  return { to: url.href, stopDate };
+}
+
+/**
  * Returns a Vite plugin that gives the app's page the site's address as
  * `og:url`, for link previews.
  *
- * It adds nothing when the address isn't known, as in development, and leaves
- * the build's other pages, such as the accessibility statement, as they are.
+ * In the old address's last release, the page names the new address instead,
+ * as both `og:url` and its canonical URL, so search engines prefer it (corpo's
+ * search standard). It adds nothing when the address isn't known, as in
+ * development, and leaves the build's other pages, such as the accessibility
+ * statement, as they are.
  *
  * @param url - The site's address from {@link siteUrl}, or `undefined` when it
  *   isn't known.
+ * @param moved - Where the app has moved, from {@link movedSettings}, in the
+ *   old address's last release only.
  */
-export function siteUrlTag(url: string | undefined): Plugin {
+export function siteUrlTag(
+  url: string | undefined,
+  moved?: MovedSettings
+): Plugin {
   return {
     name: 'inventory-site-url',
     transformIndexHtml(_html, { path }) {
-      if (url === undefined || path !== '/index.html') {
+      const address = moved?.to ?? url;
+      if (address === undefined || path !== '/index.html') {
         return undefined;
       }
       return [
         {
           tag: 'meta',
-          attrs: { property: 'og:url', content: url },
+          attrs: { property: 'og:url', content: address },
           injectTo: 'head',
         },
+        ...(moved
+          ? [
+              {
+                tag: 'link',
+                attrs: { rel: 'canonical', href: moved.to },
+                injectTo: 'head' as const,
+              },
+            ]
+          : []),
       ];
     },
   };

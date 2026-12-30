@@ -481,7 +481,24 @@ release there tells readers that the app has moved (corpo's hosting runbook,
 step 4; [#260](https://github.com/wintermuted/inventory/issues/260)). Only a
 manual run of CI on `main` (`workflow_dispatch`) builds for that address: its
 `pages-build` job reads the address from the repository's Pages settings with
-`actions/configure-pages`. The [Pages publisher](../.github/workflows/deploy-pages.yml)
+`actions/configure-pages`. That run is the old address's last release, so it
+also sets `MOVED_TO` to `https://inventory.jnyeholt.io/` and `MOVED_STOP_DATE`
+to 90 days after the run, and fails if the built scripts lack either value or
+`index.html` lacks the new address as its canonical URL and og:url.
+
+With both set, the build ([site.ts](../apps/inventory-web/src/build/site.ts))
+shows a notice above every page that the app has moved, with a link to the new
+address that the reader chooses to follow, a link to Settings' backup section
+and the date the old address stops serving the app
+([moved-notice.tsx](../apps/inventory-web/src/app/moved-notice.tsx)). It
+doesn't redirect, and its pages name the new address as their canonical URL and
+og:url, as corpo's search standard asks of an old copy. The build refuses one
+setting without the other, an address that isn't `https` or has a query or
+fragment, and a date that isn't `YYYY-MM-DD`. Installed copies get the release
+through their auto-updating service worker, which checks for an update every
+hour and reloads into it.
+
+The [Pages publisher](../.github/workflows/deploy-pages.yml)
 runs after every CI run but publishes only such a run
 ([pages-source.cjs](../.github/scripts/pages-source.cjs)). Its `site` job
 downloads the run's `pages-site` and badge artifacts without running the run's
@@ -515,8 +532,9 @@ iframe and asset responses, and rendered story readiness after reload
 ([playwright.preview.config.ts](../apps/inventory-storybook/playwright.preview.config.ts)).
 Builds that set `STORYBOOK_PREVIEW=true`, as the Pages previews did, leave
 `/pr-preview/` out of that list. The app build's Nx inputs include `SITE_URL`,
-`BASE_PATH` and `STORYBOOK_PREVIEW`, so cached output for one address can't be
-used for another.
+`BASE_PATH` and `STORYBOOK_PREVIEW`, as well as `MOVED_TO` and
+`MOVED_STOP_DATE`, so cached output for one address or release can't be used
+for another.
 
 ## Implementation details
 
