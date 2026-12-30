@@ -5,7 +5,7 @@ description: 'How accessible Inventory is, what it checks, what does not work ye
 
 # Accessibility statement for Inventory
 
-[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Fwintermuted.github.io%2Finventory%2Fbadges%2Faccessibility.json)](https://wintermuted.github.io/inventory/badges/accessibility.json)
+[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Finventory.jnyeholt.io%2Fbadges%2Faccessibility.json)](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
 [![Manual accessibility check: not yet](https://img.shields.io/badge/manual_check-not_yet-6e7781)](#manual-checks)
 
 Inventory should be usable by everyone, including people who use a keyboard, a
@@ -33,14 +33,10 @@ them doesn't mean it conforms.
 
 These checks run on every pull request and every push to `main`, and any
 violation fails the run. The checks badge at the top shows whether the page
-scans passed for the build at the old address,
-`https://wintermuted.github.io/inventory/`. Pushes to `main` now deploy to
-`https://inventory.jnyeholt.io/` instead, so until the badge reads from there
-([#260](https://github.com/wintermuted/inventory/issues/260)), it describes the
-last build deployed to the old address.
-[The latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain)
-list each check. The repository is private, so that link opens only for people
-with access to it.
+scans passed for the build that's live at `https://inventory.jnyeholt.io/`, and
+links to
+[the latest results](https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain),
+which list each check.
 
 | Check       | What it covers                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,23 +124,20 @@ browser and assistive technology.
 
 ## Report a barrier
 
-If something in Inventory stops you from using it, please tell us:
-
-- [Open an issue](https://github.com/wintermuted/inventory/issues/new?labels=a11y&title=Accessibility%20barrier%3A%20),
-  if you have access to the repository. Say what you were trying to do, on
-  which page, and which browser and assistive technology you use.
-- If you don't, contact the owner through
-  [their GitHub profile](https://github.com/wintermuted).
+If something in Inventory stops you from using it, please
+[open an issue](https://github.com/wintermuted/inventory/issues/new?labels=a11y&title=Accessibility%20barrier%3A%20).
+Say what you were trying to do, on which page, and which browser and assistive
+technology you use.
 
 We'll add it to Known limitations and track the fix there.
 
 ## For contributors
 
-The links in this section go to the repository, so they open only for people
-with access to it. Inventory follows the wintermuted accessibility standard,
+Inventory follows the wintermuted accessibility standard,
 `accessibility/STANDARD.md` in
-[wintermuted/corpo](https://github.com/wintermuted/corpo), and the agent rules
-that go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
+[wintermuted/corpo](https://github.com/wintermuted/corpo), a private repository
+whose links open only for people with access to it, and the agent rules that go
+with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
 
 ### Where the checks are
 
@@ -168,10 +161,10 @@ that go with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
   [`accessibility/index.html`](../apps/inventory-web/accessibility/index.html)
   with
   [`accessibility-statement.ts`](../apps/inventory-web/src/build/accessibility-statement.ts),
-  so it's published at <https://wintermuted.github.io/inventory/accessibility/>
-  for people without access to the repository, and the app's footer links to
-  it. Update it, and its `Last updated` date, in the pull request that changes
-  what the checks cover or fixes or finds a barrier.
+  so it's also published at <https://inventory.jnyeholt.io/accessibility/>. The
+  app's footer links to this file on GitHub. Update it, and its `Last updated`
+  date, in the pull request that changes what the checks cover or fixes or
+  finds a barrier.
 - **The checks badge:** CI's `e2e` job writes it from the page scans in
   Playwright's JSON report with
   [`scripts/a11y-badge.mjs`](../scripts/a11y-badge.mjs), a copy of the

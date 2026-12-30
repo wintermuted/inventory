@@ -1,10 +1,11 @@
 # Inventory
 
-[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Fwintermuted.github.io%2Finventory%2Fbadges%2Faccessibility.json)](docs/accessibility.md)
+[![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Finventory.jnyeholt.io%2Fbadges%2Faccessibility.json)](docs/accessibility.md)
 [![Manual accessibility check: not yet](https://img.shields.io/badge/manual_check-not_yet-6e7781)](docs/accessibility.md#manual-checks)
 
 A local-first cooking inventory that tracks ingredients and kitchen tools, then
-shows which manually authored recipes are ready to cook.
+shows which manually authored recipes are ready to cook. It's at
+<https://inventory.jnyeholt.io/>.
 
 ## MVP behavior
 
@@ -80,9 +81,8 @@ browser's own inventory and switch to it. The format is in
 
 Inventory aims to meet WCAG 2.2 Level AA. The
 [accessibility statement](docs/accessibility.md) says what's checked, what
-doesn't work yet and how to report a barrier. The site publishes it at
-<https://wintermuted.github.io/inventory/accessibility/>, linked from the app's
-footer.
+doesn't work yet and how to report a barrier. The app's footer links to it, and
+the site also publishes it at <https://inventory.jnyeholt.io/accessibility/>.
 
 ## Workspace
 
