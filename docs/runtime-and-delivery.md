@@ -281,7 +281,7 @@ Review a new script with `npm install-scripts ls`, then
 Dependency updates use npm to regenerate `package-lock.json`, followed by
 `npm ci` to reproduce the locked install. A successful install is not a
 substitute for framework migration steps or CI validation. All direct Nx
-packages are aligned at 24.0.6. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
+packages are aligned at 24.1.1. Vite 8.3, the React plugin 6.3, PWA plugin 2.0,
 and Vitest/UI/V8 coverage 5.1 form the coordinated bundling/test toolchain;
 the API and PostgreSQL migration commands use vite-node 6.0. TypeScript uses
 the dual-compiler setup below. React Router DOM 7.18 retains the existing
@@ -301,6 +301,15 @@ through a private registry mirror records the mirror's tarball URLs, and
 the public npm registry without changing integrity hashes. npm's default
 `replace-registry-host=npmjs` setting still lets a mirror-configured machine
 install the normalized lockfile.
+
+When a security fix is blocked because a parent package pins a vulnerable
+transitive dependency, upgrade the parent if a release allows the fix.
+Otherwise add an `overrides` entry scoped to that parent in the root
+`package.json`. JSON has no comments, so add a line to the `"//"` array that
+names the parent and the advisory and says when to remove the override. The
+current entries move minimatch under `nx`, `@nx/devkit` and `@swc/cli`, and
+glob under `@joshwooding/vite-plugin-react-docgen-typescript` and
+`workbox-build`.
 
 Following [Nx's dual-compiler guidance](https://nx.dev/docs/kb/typescript-7),
 `typescript` aliases `@typescript/typescript6` for the JavaScript compiler API

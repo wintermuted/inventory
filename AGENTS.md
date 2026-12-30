@@ -77,6 +77,10 @@ Start with the narrowest relevant files and follow any nearer `AGENTS.md`.
   script in `allowScripts` (approve build tools by name with
   `npm install-scripts approve --no-allow-scripts-pin <name>`) instead of
   turning the setting off.
+- When Dependabot can't fix an alert because a parent pins the vulnerable
+  transitive package, upgrade the parent, or add an `overrides` entry scoped to
+  that parent in the root `package.json` with a line in its `"//"` array that
+  names the parent and advisory and says when to remove it.
 
 ## Definition of Done
 
