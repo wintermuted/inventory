@@ -11,6 +11,7 @@ import {
   localizedPages,
   sourcePage,
 } from './src/build/localized-metadata';
+import { searchFiles } from './src/build/search';
 import { basePath, movedSettings, siteUrl, siteUrlTag } from './src/build/site';
 
 export default defineConfig(async ({ mode }) => {
@@ -21,12 +22,16 @@ export default defineConfig(async ({ mode }) => {
   // Only the old address's last release sets these, to tell its readers the
   // app has moved (corpo's hosting runbook, step 4).
   const moved = movedSettings(process.env);
-  // The accessibility statement is a page of its own, and badges/ holds the
-  // checks badge's JSON, both outside the app's routes, so the service worker
-  // mustn't answer either with the app.
+  // The accessibility statement is a page of its own, badges/ holds the checks
+  // badge's JSON, and robots.txt and sitemap.xml are for search engines, all
+  // outside the app's routes, so the service worker mustn't answer any of them
+  // with the app.
   const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const statementPath = new RegExp(`^${escapedBase}accessibility(?:[/?]|$)`);
   const badgesPath = new RegExp(`^${escapedBase}badges(?:[/?]|$)`);
+  const searchFilesPath = new RegExp(
+    `^${escapedBase}(?:robots\\.txt|sitemap\\.xml)(?:\\?|$)`
+  );
   // The page metadata and web manifests come from the catalog. A catalog
   // without text for one of them fails here, before anything is built.
   const localized = localizedPages(
@@ -58,6 +63,9 @@ export default defineConfig(async ({ mode }) => {
         documentUrl:
           'https://github.com/wintermuted/inventory/blob/main/docs/accessibility.md',
       }),
+      // The old address's notice release lists no pages there, since its
+      // canonical address is the new one.
+      searchFiles(moved ? undefined : site),
       VitePWA({
         registerType: 'autoUpdate',
         // Registration is handled explicitly via the `virtual:pwa-register/react`
@@ -77,6 +85,7 @@ export default defineConfig(async ({ mode }) => {
             /\/storybook(?:[/?]|$)/,
             statementPath,
             badgesPath,
+            searchFilesPath,
           ],
         },
         includeAssets: [
