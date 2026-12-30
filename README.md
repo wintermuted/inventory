@@ -237,10 +237,19 @@ Builds without it, such as local and Playwright builds, have neither.
   statement, `/accessibility/`. Every other route shows the reader's own
   kitchen, recipes, plans or settings, or a form, so it's left out.
 
+The server sends every route the same `index.html`, which can't say
+`noindex` itself, because Home uses it too. So on every route the sitemap
+doesn't list, unknown paths included, the app adds
+`<meta name="robots" content="noindex">`, and it removes the tag on one the
+sitemap does list
+([`src/app/search-indexing.ts`](apps/inventory-web/src/app/search-indexing.ts)).
+
 `SITE_PAGES` in `search.ts` has every page, each with the files its content
 comes from or the reason it's left out. Add each new route there:
 `search.spec.ts` fails on a route in `app.tsx` that it doesn't have, and the
-build fails on an HTML page that it doesn't have.
+build fails on an HTML page that it doesn't have. A listed route also goes in
+`INDEXABLE_ROUTES` in `search-indexing.ts`, and `search.spec.ts` checks that
+the two agree.
 
 Each page's `lastmod` is the date of the last commit to its files. A shallow
 clone can't tell, so a build in one leaves `lastmod` out, and CI's `build` job

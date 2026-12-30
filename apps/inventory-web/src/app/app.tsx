@@ -93,6 +93,7 @@ import { MovedNotice } from './moved-notice';
 import { SyncSettings } from './sync-settings';
 import { SearchPage } from './search-page';
 import { createSearchItems } from './search-items';
+import { useSearchIndexing } from './search-indexing';
 import { sortSnapshotForReader } from './sort-snapshot';
 
 /** The color scheme the app uses. */
@@ -146,10 +147,12 @@ function localDateKey(date: Date): string {
  *
  * Loads the inventory on mount and reloads it after each change. Saves the
  * theme and flavor in local storage and applies them to the document root.
+ * Marks every route the sitemap doesn't list `noindex`.
  */
 export function App() {
   const { t } = useTranslation();
   const formatters = useFormatters();
+  useSearchIndexing();
   const [loadedSnapshot, setSnapshot] = useState<InventorySnapshot>();
   const snapshot = useMemo(
     () =>

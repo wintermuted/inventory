@@ -45,6 +45,7 @@ src/accessibility.spec.ts  axe WCAG 2.2 AA scans of every page in every theme
 src/backup.spec.ts         Backing up, restoring and refusing a backup in Settings
 src/dialogs.spec.ts        Keyboard paths through the cookbook and meal plan dialogs
 src/routes.ts              Every page reachable without signing in, shared by page checks
+src/search-indexing.spec.ts Which pages search engines may index, and the noindex on the rest
 src/service-worker.spec.ts What the app's service worker leaves to the site, such as the badge
 src/test-builds.ts         The fake Inventory API URL and the builds without one
 src/pseudo-locale.spec.ts  Every page in both pseudo-locales
