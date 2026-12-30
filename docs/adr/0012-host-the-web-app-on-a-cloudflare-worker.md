@@ -4,7 +4,7 @@
 - Date: 2026-12-29
 - Supersedes: None
 - Superseded by: None
-- Status note: CI deploys `main` to the Worker, and pull requests get Worker Previews. The old address keeps its last Pages deploy, without the moved notice, until steps 4 and 5 of [#260](https://github.com/wintermuted/inventory/issues/260).
+- Status note: CI deploys `main` to the Worker, and pull requests get Worker Previews. A manual CI run on `main` builds the old address's last release, with the moved notice; until it's published, the old address keeps its last Pages deploy, without the notice ([#260](https://github.com/wintermuted/inventory/issues/260)).
 
 ## Context
 

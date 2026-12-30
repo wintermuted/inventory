@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
-import { fakeInventoryApiUrl, localOnlyPort } from './src/test-builds';
+import {
+  fakeInventoryApiUrl,
+  localOnlyPort,
+  movedBuild,
+  movedPort,
+} from './src/test-builds';
 
 // For CI, you may want to set BASE_URL to the deployed application. The
 // pseudo-locale checks need a non-production build, so they can't run against
@@ -17,6 +22,7 @@ const useExistingBaseUrl = Boolean(process.env['BASE_URL']);
 // production build in apps/inventory-web/dist.
 const e2eOutDir = '../../node_modules/.cache/inventory-web-e2e';
 const localOnlyOutDir = '../../node_modules/.cache/inventory-web-local-only';
+const movedOutDir = '../../node_modules/.cache/inventory-web-moved';
 
 /**
  * Read environment variables from file.
@@ -82,6 +88,17 @@ export default defineConfig({
           reuseExistingServer: !process.env['CI'],
           cwd: `${workspaceRoot}/apps/inventory-web`,
           env: { VITE_INVENTORY_API_URL: '' },
+          timeout: 240_000,
+        },
+        // The old GitHub Pages address's last release, which says the app has
+        // moved, built as CI builds it, without an Inventory API URL. The
+        // `e2e` mode keeps the pseudo-locales, so they check the notice too.
+        {
+          command: `npx vite build --mode e2e --outDir ${movedOutDir} --emptyOutDir && npx vite preview --outDir ${movedOutDir} --port ${movedPort.toString()} --strictPort`,
+          url: `http://localhost:${movedPort.toString()}/inventory/`,
+          reuseExistingServer: !process.env['CI'],
+          cwd: `${workspaceRoot}/apps/inventory-web`,
+          env: { ...movedBuild, VITE_INVENTORY_API_URL: '' },
           timeout: 240_000,
         },
       ],

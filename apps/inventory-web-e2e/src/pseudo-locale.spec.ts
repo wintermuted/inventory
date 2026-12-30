@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectPseudoLocalized, type PseudoLocale } from './pseudo-locale-page';
 import { appRoutes, resolveRoutePath } from './routes';
+import { movedBaseUrl } from './test-builds';
 
 // Both pseudo-locales, which non-production builds generate from the English
 // catalog. Each page must show only pseudo-localized text outside
@@ -71,6 +72,38 @@ for (const locale of locales) {
       await expect(statement).toHaveAttribute('lang', 'en');
       await expect(statement).toHaveAttribute('dir', 'ltr');
       await expect(statement).toHaveAttribute('translate', 'no');
+      expect(await generatedWords(page)).toEqual([]);
+    });
+  }
+}
+
+// The old GitHub Pages address's last release shows a notice above every page
+// that Inventory has moved. Its new address stays left to right, and its
+// stop date is formatted for the reader's language.
+for (const locale of locales) {
+  for (const narrow of [false, true]) {
+    test(`the moved notice is localized and fits in ${locale}${narrow ? ' at 320px wide' : ''}`, async ({
+      page,
+    }) => {
+      test.skip(
+        !movedBaseUrl,
+        "BASE_URL's deployment isn't the old address's last release."
+      );
+      if (narrow) await page.setViewportSize(NARROW_VIEWPORT);
+      await expectPseudoLocalized(page, `${movedBaseUrl}settings`, {
+        locale,
+        ready: async (readyPage) => {
+          await readyPage
+            .getByRole('link', { name: 'inventory.jnyeholt.io' })
+            .waitFor();
+          await readyPage.getByRole('heading', { level: 1 }).first().waitFor();
+          await readyPage.waitForLoadState('networkidle');
+        },
+      });
+      const address = page.getByRole('link', {
+        name: 'inventory.jnyeholt.io',
+      });
+      await expect(address).toHaveAttribute('translate', 'no');
       expect(await generatedWords(page)).toEqual([]);
     });
   }

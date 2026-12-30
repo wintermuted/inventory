@@ -29,6 +29,30 @@ export const localOnlyBaseUrl = servesTestBuilds
   : undefined;
 
 /**
+ * The port of the old GitHub Pages address's last release, which says the app
+ * has moved, served under `/inventory/` as Pages serves it.
+ */
+export const movedPort = 4304;
+
+/**
+ * The build settings of the release on {@link movedPort}: the old address,
+ * the new one, and the day the old one stops serving the app.
+ */
+export const movedBuild = {
+  SITE_URL: 'https://wintermuted.github.io/inventory/',
+  MOVED_TO: 'https://inventory.jnyeholt.io/',
+  MOVED_STOP_DATE: '2027-03-29',
+} as const;
+
+/**
+ * The address of the release on {@link movedPort}, or `undefined` when
+ * `BASE_URL` points the tests at a deployed app.
+ */
+export const movedBaseUrl = servesTestBuilds
+  ? `http://localhost:${movedPort.toString()}/inventory/`
+  : undefined;
+
+/**
  * Skips the running test when the deployed app `BASE_URL` points at leaves
  * Cloud sync out of Settings, as a build without an Inventory API URL does.
  * Playwright's own build always shows it, so there the test runs, and fails

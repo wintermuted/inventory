@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 
 /**
  * How long a backup file's object URL is kept after its download starts, in
@@ -144,19 +145,35 @@ function backupSummary(
  * section says so, and that the account's changes are kept by syncing them,
  * not in a backup. Restoring a file another app made, or a newer version of
  * Inventory, is refused with a message saying why, and nothing changes.
+ *
+ * A link to `#backup`, such as the moved notice's, scrolls the section into
+ * view and moves focus to it.
  */
 export function BackupSettings({ onInventoryChange }: BackupSettingsProps) {
   const { t } = useTranslation();
   const { formatDate, formatList } = useFormatters();
+  const { hash, key } = useLocation();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<InventoryBackup>();
   const [notice, setNotice] = useState<BackupNotice>();
   const [failure, setFailure] = useState<BackupFailure>();
+  const section = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const restoreButton = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   // Set when a restore ends, so focus returns to its button once enabled.
   const returnFocus = useRef(false);
+
+  // Each link to #backup is a new location, so following one again, from
+  // Settings itself too, focuses the section again. Focus waits a frame for
+  // the shell, which scrolls to the top of a newly opened page after this.
+  useEffect(() => {
+    if (hash !== '#backup') {
+      return;
+    }
+    const frame = requestAnimationFrame(() => section.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [hash, key]);
 
   useEffect(() => {
     if (pending) {
@@ -290,6 +307,9 @@ export function BackupSettings({ onInventoryChange }: BackupSettingsProps) {
 
   return (
     <section
+      ref={section}
+      id="backup"
+      tabIndex={-1}
       className="wm-card settings-card"
       aria-labelledby="backup-inventory"
     >

@@ -5,7 +5,14 @@ import {
   type InventoryBackup,
   type InventoryPartition,
 } from '@inventory/data-access';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { BackupSettings } from './backup-settings';
 
 vi.mock('@inventory/data-access', async (importOriginal) => ({
@@ -52,11 +59,16 @@ const backup: InventoryBackup = {
   },
 };
 
-/** Renders the section with a spy for its inventory change callback. */
-function renderSection() {
+/**
+ * Renders the section on Settings, or at another address such as
+ * `/settings#backup`, with a spy for its inventory change callback.
+ */
+function renderSection(address = '/settings') {
   const onInventoryChange = vi.fn(async () => undefined);
   const { container } = render(
-    <BackupSettings onInventoryChange={onInventoryChange} />
+    <MemoryRouter initialEntries={[address]}>
+      <BackupSettings onInventoryChange={onInventoryChange} />
+    </MemoryRouter>
   );
   const fileInput =
     container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -84,6 +96,19 @@ describe('BackupSettings', () => {
       kind: 'guest',
     }));
     vi.restoreAllMocks();
+  });
+
+  it('takes focus when a link opens it at #backup, and only then', async () => {
+    renderSection('/settings#backup');
+    const section = screen.getByRole('region', { name: 'Back up and restore' });
+    await waitFor(() => expect(document.activeElement).toBe(section));
+    section.blur();
+
+    renderSection('/settings');
+    await act(
+      () => new Promise((resolve) => requestAnimationFrame(() => resolve(0)))
+    );
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("says an account's inventory isn't backed up while it's active", async () => {

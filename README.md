@@ -224,10 +224,11 @@ npx wrangler dev
 The old address, <https://wintermuted.github.io/inventory/>, keeps its last
 GitHub Pages deploy until a release there tells readers that the app has moved
 ([#260](https://github.com/wintermuted/inventory/issues/260)). Only a manual run
-of CI on `main` builds for that address, and
-[Deploy Pages](.github/workflows/deploy-pages.yml) publishes only such a run.
-Pull requests no longer get Pages previews; closing one still removes its old
-Pages preview from the `gh-pages` branch.
+of CI on `main` builds for that address, with the notice that Inventory has
+moved and the date, 90 days later, that the old address stops serving the app,
+and [Deploy Pages](.github/workflows/deploy-pages.yml) publishes only such a
+run. Pull requests no longer get Pages previews; closing one still removes its
+old Pages preview from the `gh-pages` branch.
 
 ## Data model
 

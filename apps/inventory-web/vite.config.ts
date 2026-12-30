@@ -11,13 +11,16 @@ import {
   localizedPages,
   sourcePage,
 } from './src/build/localized-metadata';
-import { basePath, siteUrl, siteUrlTag } from './src/build/site';
+import { basePath, movedSettings, siteUrl, siteUrlTag } from './src/build/site';
 
 export default defineConfig(async ({ mode }) => {
   // Deploy settings say where the build is served; without them it works at a
   // domain's root.
   const site = siteUrl(process.env.SITE_URL);
   const base = basePath(process.env);
+  // Only the old address's last release sets these, to tell its readers the
+  // app has moved (corpo's hosting runbook, step 4).
+  const moved = movedSettings(process.env);
   // The accessibility statement is a page of its own, outside the app's
   // routes, so the service worker mustn't answer it with the app.
   const statementPath = new RegExp(
@@ -33,6 +36,9 @@ export default defineConfig(async ({ mode }) => {
   return {
     root: import.meta.dirname,
     base,
+    define: {
+      __INVENTORY_MOVED__: JSON.stringify(moved ?? null),
+    },
     cacheDir: '../../node_modules/.vite/apps/inventory-web',
     server: {
       port: 4200,
@@ -45,7 +51,7 @@ export default defineConfig(async ({ mode }) => {
     plugins: [
       react(),
       localizedMetadata(localized),
-      siteUrlTag(site),
+      siteUrlTag(site, moved),
       accessibilityStatement({
         source: `${import.meta.dirname}/../../docs/accessibility.md`,
         documentUrl:
