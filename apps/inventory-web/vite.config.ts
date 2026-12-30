@@ -73,15 +73,11 @@ export default defineConfig(async ({ mode }) => {
         workbox: {
           skipWaiting: true,
           clientsClaim: true,
-          navigateFallbackDenylist:
-            process.env.STORYBOOK_PREVIEW === 'true'
-              ? [/\/storybook(?:[/?]|$)/, statementPath, badgesPath]
-              : [
-                  /\/pr-preview(?:[/?]|$)/,
-                  /\/storybook(?:[/?]|$)/,
-                  statementPath,
-                  badgesPath,
-                ],
+          navigateFallbackDenylist: [
+            /\/storybook(?:[/?]|$)/,
+            statementPath,
+            badgesPath,
+          ],
         },
         includeAssets: [
           'icon.svg',

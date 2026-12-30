@@ -4,9 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # A manual run on main builds for the old GitHub Pages address, which
-  # deploy-pages.yml then publishes (corpo's hosting runbook, step 4).
-  workflow_dispatch:
 
 permissions:
   actions: read
@@ -47,15 +44,9 @@ jobs:
         run: npm run format:check
       - name: Test workflow helpers
         run: |
-          node --test .github/scripts/pages-preview.spec.cjs
-          node --test .github/scripts/pages-source.spec.cjs
-          node --test .github/scripts/stage-pages.spec.cjs
-          node --test .github/scripts/prune-previews.spec.cjs
+          node --test .github/scripts/stage-site.spec.cjs
           node --test .github/scripts/playwright-image.spec.cjs
           node --test .github/scripts/cloudflare-workflows.spec.cjs
-          npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts --grep 'selects a deployed|rejects missing'
-        env:
-          PAGES_PREVIEW_URL: https://pages-preview.invalid/
       - name: Test JSDoc lint fixtures
         run: node --test tools/*.test.mjs
       - uses: nrwl/nx-set-shas@v4
@@ -97,15 +88,12 @@ jobs:
   # Builds the app and the Storybook catalog for https://inventory.jnyeholt.io/
   # on every run, pull requests included, so CI checks the build production
   # gets and a pull request's preview is that build (corpo ADR 0008). The
-  # `site` job assembles them with this run's WCAG checks badge. A manual run
-  # on main builds the old GitHub Pages address's last release instead, with
-  # the moved notice, for deploy-pages.yml.
-  pages-build:
+  # `site` job assembles them with this run's WCAG checks badge.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -113,55 +101,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The build takes its base path and og:url from the site's address. Only
-      # a manual run on main reads the old address from the repository's Pages
-      # settings.
-      - name: Read the old GitHub Pages address
-        id: pages
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        uses: actions/configure-pages@v5
-      # That build is the old address's last release, which tells its readers
-      # the app has moved and that the old address stops serving it 90 days
-      # after the run (corpo's hosting runbook, step 4).
-      - name: Turn on the moved notice
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        run: |
-          echo "MOVED_TO=https://inventory.jnyeholt.io/" >> "$GITHUB_ENV"
-          echo "MOVED_STOP_DATE=$(date -u -d '+90 days' +%F)" >> "$GITHUB_ENV"
+      # The build takes its base path and og:url from the site's address.
       - name: Build the app and the catalog
         run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url || 'https://inventory.jnyeholt.io/' }}
-      # A release without the notice must never reach the old address. The
-      # minifier writes a string in any of JavaScript's quotes, so each value
-      # is looked for as a whole string in each of them.
-      - name: Check the build has the moved notice
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          for value in "$MOVED_TO" "$MOVED_STOP_DATE"; do
-            found=
-            for quote in '"' "'" '`'; do
-              if grep -qF -- "$quote$value$quote" apps/inventory-web/dist/assets/*.js; then
-                found=yes
-              fi
-            done
-            if [ -z "$found" ]; then
-              echo "::error::The build's scripts don't have the moved notice's \"$value\"."
-              exit 1
-            fi
-          done
-          for tag in "<link rel=\"canonical\" href=\"$MOVED_TO\">" "<meta property=\"og:url\" content=\"$MOVED_TO\">"; do
-            if ! grep -qF -- "$tag" apps/inventory-web/dist/index.html; then
-              echo "::error::index.html doesn't have $tag"
-              exit 1
-            fi
-          done
-          echo "The notice links to $MOVED_TO and says the old address stops on $MOVED_STOP_DATE."
+          SITE_URL: https://inventory.jnyeholt.io/
       - name: Keep the app and the catalog for the site
         uses: actions/upload-artifact@v4
         with:
-          name: pages-site
+          name: app-and-catalog
           path: |
             apps/inventory-web/dist
             apps/inventory-storybook/dist
@@ -174,8 +122,8 @@ jobs:
   # request. It runs when the page scans failed too, so the site ships with a
   # failing badge, and without the badge it writes "failing · no scans ran".
   site:
-    needs: [pages-build, e2e]
-    if: ${{ !cancelled() && needs.pages-build.result == 'success' }}
+    needs: [build, e2e]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -190,7 +138,7 @@ jobs:
       - name: Download the app and the catalog
         uses: actions/download-artifact@v4
         with:
-          name: pages-site
+          name: app-and-catalog
           path: tmp/site
       - name: Download the WCAG checks badge
         continue-on-error: true
@@ -199,9 +147,9 @@ jobs:
           name: wcag-checks-badge
           path: tmp/badge
       # Adds the catalog under storybook/, after checking it has its entry
-      # points, with no pull request previews.
+      # points.
       - name: Assemble the site
-        run: node .github/scripts/stage-pages.cjs tmp/site/inventory-web/dist tmp/site/inventory-storybook/dist "" ""
+        run: node .github/scripts/stage-site.cjs tmp/site/inventory-web/dist tmp/site/inventory-storybook/dist
       - name: Add the badge to the site
         shell: bash
         run: |
@@ -212,8 +160,7 @@ jobs:
           cp tmp/badge/accessibility.json tmp/site/inventory-web/dist/badges/accessibility.json
           cat tmp/site/inventory-web/dist/badges/accessibility.json
       # The site goes to apps/inventory-web/dist, assets.directory in
-      # wrangler.jsonc. upload-artifact leaves out hidden files, such as the
-      # .nojekyll that only GitHub Pages reads.
+      # wrangler.jsonc.
       - name: Keep the site for the deploy and previews
         uses: actions/upload-artifact@v4
         with:
@@ -364,7 +311,7 @@ jobs:
       - validate
       - e2e
       - pseudo-locale
-      - pages-build
+      - build
       - site
       - cloudflare
       - cloudflare-health
