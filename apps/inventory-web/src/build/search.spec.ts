@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { INDEXABLE_ROUTES } from '../app/search-indexing';
 import {
   filePath,
   isListed,
@@ -83,6 +84,14 @@ describe("the site's pages", () => {
     for (const page of SITE_PAGES.filter((candidate) => !isListed(candidate))) {
       expect(page).toHaveProperty('leftOut', expect.stringMatching(/\.$/));
     }
+  });
+
+  it('are the routes the app lets search engines index, and the statement', () => {
+    expect(
+      SITE_PAGES.filter(isListed)
+        .map(({ path }) => path)
+        .filter((path) => path !== '/accessibility/')
+    ).toEqual(INDEXABLE_ROUTES);
   });
 
   it('are dated from files that exist', () => {

@@ -229,7 +229,7 @@ This repo's site follows the wintermuted search standard, described in `search/S
 
 <!-- End search instruction snippet -->
 
-In this repository the build writes `robots.txt` and `sitemap.xml` from `apps/inventory-web/src/build/search.ts`. Its `SITE_PAGES` has every page, each listed or left out with a reason, so add each new route there.
+In this repository the build writes `robots.txt` and `sitemap.xml` from `apps/inventory-web/src/build/search.ts`. Its `SITE_PAGES` has every page, each listed or left out with a reason, so add each new route there. The app marks every route outside `INDEXABLE_ROUTES` in `apps/inventory-web/src/app/search-indexing.ts` `noindex`, so add a listed route there too.
 
 <!-- Begin ADR instruction snippet -->
 

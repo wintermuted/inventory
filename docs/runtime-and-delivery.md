@@ -658,6 +658,13 @@ with `index.html`.
   and `/accessibility/`, and leaves out each view of the reader's own data and
   each form, with the reason. A first visit, and so a crawler, sees the starter
   catalog on `/cooking-tools`.
+- Every route gets the same `index.html`, which can't carry `noindex`, since
+  the home page uses it too. The app adds `<meta name="robots" content="noindex">`
+  to the head on every route outside `INDEXABLE_ROUTES`, unknown paths included,
+  and removes it on a listed one, as the standard asks of a single-page app
+  ([search-indexing.ts](../apps/inventory-web/src/app/search-indexing.ts),
+  [search-indexing.spec.ts](../apps/inventory-web-e2e/src/search-indexing.spec.ts)).
+  `search.spec.ts` checks that `INDEXABLE_ROUTES` matches the sitemap.
 - Each `lastmod` is the newest first-parent commit to the page's sources, never
   the build's date. A shallow clone has none, so CI's `build` job checks out
   the full history and the `site` job fails a sitemap without them.

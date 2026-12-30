@@ -10,7 +10,9 @@ import { STATEMENT_PAGE } from './accessibility-statement';
 // catalog under storybook/. Each is either listed in the sitemap or left out
 // with the reason. search.spec.ts fails when app.tsx has a path that isn't
 // there, and the build fails when it writes an HTML page that isn't, so no page
-// is listed or left out by accident.
+// is listed or left out by accident. The app marks every route it doesn't list
+// noindex (INDEXABLE_ROUTES in src/app/search-indexing.ts), and the spec checks
+// the two lists agree.
 
 /** A page search engines may index, so the sitemap lists it. */
 export interface ListedPage {
