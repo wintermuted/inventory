@@ -30,9 +30,9 @@ request's preview has its own.
 ## Deployed catalog
 
 CI's `site` job assembles the site from the app and the catalog that CI run
-built. `.github/scripts/stage-pages.cjs` keeps the app at the artifact root,
-adds its `404.html` fallback and `.nojekyll`, and copies the catalog into
-`storybook/` with its relative manager, iframe, index, and asset URLs intact.
+built. `.github/scripts/stage-site.cjs` keeps the app at the artifact root and
+copies the catalog into `storybook/` with its relative manager, iframe, index,
+and asset URLs intact.
 Missing catalog entry points or symbolic links fail assembly. The `cloudflare`
 job deploys that site from pushes to `main`, and `cloudflare-health` checks that
 the address serves `storybook/index.json`. Pull requests' Cloudflare previews
@@ -43,23 +43,9 @@ supported.
 
 ## The old Pages address
 
-`https://wintermuted.github.io/inventory/storybook/` keeps its last deploy until
-the app's move to the new address is complete. The Pages publisher, which
-publishes only after a manual run of CI on `main`, copies only `pr-preview/`
-from the staging branch, so a stale staged catalog cannot replace the
-production one. Each Pages publication runs a deployed Playwright smoke check
-against the catalog, including navigation after activating the app service
-worker, slashless manager links, iframe rendering, asset responses, and reload.
-To run these checks manually, set `PAGES_PRODUCTION_URL` to a deployed app root
-and run
-`npx playwright test --config apps/inventory-storybook/playwright.preview.config.ts`.
-They don't start a local server, and they're separate from the local catalog
-suite. The config also accepts `PAGES_PREVIEW_URL` for an old Pages preview's
-root, with `PAGES_PREVIEW_ACTION=closed` to check its removal.
-
-Pull requests no longer stage Pages previews under
-`/inventory/pr-preview/pr-<number>/`. Closing one still removes its old preview
-from `gh-pages`, and the next Pages publication leaves it out.
+`https://wintermuted.github.io/inventory/storybook/` keeps the catalog of the
+old address's last GitHub Pages release, which nothing in this repository
+replaces.
 
 ## Authoring
 

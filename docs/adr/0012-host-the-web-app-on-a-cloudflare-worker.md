@@ -4,7 +4,7 @@
 - Date: 2026-12-29
 - Supersedes: None
 - Superseded by: None
-- Status note: CI deploys `main` to the Worker, and pull requests get Worker Previews. A manual CI run on `main` builds the old address's last release, with the moved notice; until it's published, the old address keeps its last Pages deploy, without the notice ([#260](https://github.com/wintermuted/inventory/issues/260)).
+- Status note: CI deploys `main` to the Worker, and pull requests get Worker Previews. The old address serves its last Pages release, with the moved notice, published on December 30, 2026 ([run 52646798546](https://github.com/wintermuted/inventory/actions/runs/52646798546)), until March 30, 2027, and nothing in the repository publishes to Pages any more ([#260](https://github.com/wintermuted/inventory/issues/260)).
 
 ## Context
 

@@ -2,7 +2,6 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: /pages-preview\.spec\.ts/,
   outputDir: './test-output/playwright/output',
   fullyParallel: true,
   timeout: 90_000,

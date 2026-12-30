@@ -175,8 +175,7 @@ with it are in the Accessibility section of [`AGENTS.md`](../AGENTS.md).
   <https://inventory.jnyeholt.io/badges/accessibility.json>, so the badge always
   describes the site that's live. The old address,
   <https://wintermuted.github.io/inventory/badges/accessibility.json>, keeps the
-  badge of its last deploy; only a manual run of CI on `main` replaces it,
-  through [Deploy Pages](../.github/workflows/deploy-pages.yml).
+  badge of its last GitHub Pages release, which nothing replaces.
 
 ### What the checks cover
 
