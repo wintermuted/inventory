@@ -21,6 +21,7 @@ const meta = {
   title: 'Product/App shell',
   component: AppShell,
   argTypes: {
+    brandIconSrc: { control: false },
     theme: { control: false },
     flavor: { control: false },
   },
@@ -34,6 +35,7 @@ const meta = {
     },
   },
   args: {
+    brandIconSrc: './inventory-assets/icon.svg',
     theme: 'light',
     flavor: 'neutral',
     leftoverCount: 2,

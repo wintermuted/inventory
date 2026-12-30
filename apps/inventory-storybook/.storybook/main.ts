@@ -7,6 +7,7 @@ const config: StorybookConfig = {
     '../../../libs/**/*.stories.@(ts|tsx)',
   ],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
+  staticDirs: [{ from: '../../inventory-web/public', to: '/inventory-assets' }],
   framework: {
     name: '@storybook/react-vite',
     options: {

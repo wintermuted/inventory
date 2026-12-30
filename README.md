@@ -1,5 +1,7 @@
 # Inventory
 
+<img src="apps/inventory-web/public/icon.svg" width="96" height="96" alt="" />
+
 [![WCAG 2.2 AA checks](https://img.shields.io/endpoint?url=https%3A%2F%2Finventory.jnyeholt.io%2Fbadges%2Faccessibility.json)](docs/accessibility.md)
 [![Manual accessibility check: not yet](https://img.shields.io/badge/manual_check-not_yet-6e7781)](docs/accessibility.md#manual-checks)
 

@@ -210,6 +210,7 @@ export function App() {
 
   return (
     <AppShell
+      brandIconSrc={`${import.meta.env.BASE_URL}icon.svg`}
       theme={theme}
       flavor={flavor}
       leftoverCount={snapshot?.leftovers.length ?? 0}

@@ -541,7 +541,12 @@ The manifest supplies scalable, raster, and maskable icons plus shortcuts for
 common routes. Its name, description and shortcut names come from the catalog,
 with one manifest for each language the build loads (see
 [Internationalization](./internationalization.md)). Apple-specific metadata and a 180-pixel touch icon support iOS home
-screen installation. The fixed shell footer and main-content clearance include
+screen installation. The [fridge SVG](../apps/inventory-web/public/icon.svg) is
+the source for the browser, shell, Storybook shell and install artwork. The
+maskable PNG uses an opaque green background and keeps the fridge inside the
+central maskable safe zone.
+
+The fixed shell footer and main-content clearance include
 safe-area insets so installed iPhone and iPad sessions do not overlap the home
 indicator ([web-manifest.ts](../apps/inventory-web/src/build/web-manifest.ts),
 [index.html](../apps/inventory-web/index.html),
