@@ -21,11 +21,12 @@ export default defineConfig(async ({ mode }) => {
   // Only the old address's last release sets these, to tell its readers the
   // app has moved (corpo's hosting runbook, step 4).
   const moved = movedSettings(process.env);
-  // The accessibility statement is a page of its own, outside the app's
-  // routes, so the service worker mustn't answer it with the app.
-  const statementPath = new RegExp(
-    `^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}accessibility(?:[/?]|$)`
-  );
+  // The accessibility statement is a page of its own, and badges/ holds the
+  // checks badge's JSON, both outside the app's routes, so the service worker
+  // mustn't answer either with the app.
+  const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const statementPath = new RegExp(`^${escapedBase}accessibility(?:[/?]|$)`);
+  const badgesPath = new RegExp(`^${escapedBase}badges(?:[/?]|$)`);
   // The page metadata and web manifests come from the catalog. A catalog
   // without text for one of them fails here, before anything is built.
   const localized = localizedPages(
@@ -74,11 +75,12 @@ export default defineConfig(async ({ mode }) => {
           clientsClaim: true,
           navigateFallbackDenylist:
             process.env.STORYBOOK_PREVIEW === 'true'
-              ? [/\/storybook(?:[/?]|$)/, statementPath]
+              ? [/\/storybook(?:[/?]|$)/, statementPath, badgesPath]
               : [
                   /\/pr-preview(?:[/?]|$)/,
                   /\/storybook(?:[/?]|$)/,
                   statementPath,
+                  badgesPath,
                 ],
         },
         includeAssets: [
