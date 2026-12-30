@@ -208,7 +208,9 @@ that links to it. Closing the pull request deletes the preview
   answers an unknown path with `index.html` and a 200, so a deep link such as
   `/recipes` opens its page.
 - [`apps/inventory-web/public/_headers`](apps/inventory-web/public/_headers)
-  sets the security headers on every response.
+  sets the security headers on every response, and `X-Robots-Tag: noindex` on
+  every `workers.dev` address, which keeps previews out of search results, and
+  on the catalog under `/storybook/`.
 
 To check a build the way the Worker serves it, build it for the address and
 run Wrangler, which serves it at <http://localhost:8787> with those headers and
@@ -218,6 +220,35 @@ needs no Cloudflare account:
 SITE_URL=https://inventory.jnyeholt.io/ npx nx build @inventory/inventory-web
 npx wrangler dev
 ```
+
+## Search engines
+
+The site follows corpo's
+[search standard](https://github.com/wintermuted/corpo/blob/main/search/STANDARD.md)
+([#265](https://github.com/wintermuted/inventory/issues/265)). A build with
+`SITE_URL` writes two files at the site's root, from
+[`apps/inventory-web/src/build/search.ts`](apps/inventory-web/src/build/search.ts).
+Builds without it, such as local and Playwright builds, have neither.
+
+- **`robots.txt`** lets every crawler read every page, for search results and
+  AI answers, and names the sitemap. A preview's names the production sitemap.
+- **`sitemap.xml`** lists the pages search engines may index: Home at `/`, the
+  cooking actions and cooking tools wikis, `/download` and the accessibility
+  statement, `/accessibility/`. Every other route shows the reader's own
+  kitchen, recipes, plans or settings, or a form, so it's left out.
+
+`SITE_PAGES` in `search.ts` has every page, each with the files its content
+comes from or the reason it's left out. Add each new route there:
+`search.spec.ts` fails on a route in `app.tsx` that it doesn't have, and the
+build fails on an HTML page that it doesn't have.
+
+Each page's `lastmod` is the date of the last commit to its files. A shallow
+clone can't tell, so a build in one leaves `lastmod` out, and CI's `build` job
+checks out the full history. Nx's cache doesn't track commits, so a cached local
+build can have older dates; CI always builds afresh.
+
+The app's service worker leaves both files to the site, so opening one in a
+browser with the app installed shows the file, not the app.
 
 ## GitHub Pages
 

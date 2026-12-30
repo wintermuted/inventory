@@ -201,8 +201,21 @@ describe('the Cloudflare workflows', () => {
     assert.ok(
       health.includes(`check "" 'property="og:url" content="${address}"'`)
     );
+    assert.ok(
+      health.includes(`check robots.txt 'Sitemap: ${address}sitemap.xml'`)
+    );
+    assert.ok(health.includes(`check sitemap.xml '<loc>${address}</loc>'`));
     assert.match(health, /permissions: \{\}/);
     assert.doesNotMatch(health, /environment:|secrets\./);
+  });
+
+  // A shallow clone dates every file to the newest commit, so the build would
+  // leave lastmod out.
+  test("build from the full history, for the sitemap's lastmod", () => {
+    assert.match(
+      job(ci, 'build'),
+      /- uses: actions\/checkout@v4\n {8}with:\n {10}fetch-depth: 0\n/
+    );
   });
 
   test('the health check retries connection errors and checks each file for its own text', () => {
@@ -273,10 +286,94 @@ function runScript(t, script, files, stubs = '', env = {}) {
   return { status: result.status, output: result.stdout + result.stderr };
 }
 
+describe("the search files' check", () => {
+  const site = job(ci, 'site');
+  const script = stepScript(site, 'Check robots.txt and the sitemap');
+  const env = { SITE_URL: /\n {10}SITE_URL: (\S+)\n/.exec(site)?.[1] };
+  // The step runs in the folder the site artifact keeps, and runScript writes
+  // the files into site/.
+  const inSite = 'cd site\n';
+  const page = (
+    path,
+    lastmod = '    <lastmod>2026-12-29T11:01:03-08:00</lastmod>\n'
+  ) => `  <url>\n    <loc>${address}${path}</loc>\n${lastmod}  </url>\n`;
+  const listed = [
+    '',
+    'cooking-actions',
+    'cooking-tools',
+    'download',
+    'accessibility/',
+  ];
+  const files = {
+    'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${address}sitemap.xml\n`,
+    'sitemap.xml': `<urlset>\n${listed.map((path) => page(path)).join('')}</urlset>\n`,
+  };
+
+  test('checks the folder the site artifact keeps', () => {
+    const folder = /\n {10}path: (\S+)\n {10}if-no-files-found/.exec(
+      site.slice(site.indexOf('- name: Keep the site'))
+    )[1];
+    assert.ok(
+      site.includes(
+        `- name: Check robots.txt and the sitemap\n        working-directory: ${folder}\n`
+      )
+    );
+  });
+
+  test(
+    "passes the files the build writes for the site's address",
+    { skip: !hasBash },
+    (t) => {
+      assert.equal(env.SITE_URL, address);
+      const { status, output } = runScript(t, script, files, inSite, env);
+      assert.equal(status, 0, output);
+    }
+  );
+
+  test(
+    'fails a wrong sitemap address, a missing page or date',
+    { skip: !hasBash },
+    (t) => {
+      for (const [change, message] of [
+        [
+          { 'robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' },
+          "robots.txt doesn't name",
+        ],
+        [
+          {
+            'sitemap.xml': listed
+              .slice(0, -1)
+              .map((path) => page(path))
+              .join(''),
+          },
+          `doesn't list ${address}accessibility/`,
+        ],
+        [
+          { 'sitemap.xml': listed.map((path) => page(path, '')).join('') },
+          'dates 0 of its 5 pages',
+        ],
+      ]) {
+        const { status, output } = runScript(
+          t,
+          script,
+          { ...files, ...change },
+          inSite,
+          env
+        );
+        assert.equal(status, 1, output);
+        assert.ok(
+          output.includes('::error::') && output.includes(message),
+          output
+        );
+      }
+    }
+  );
+});
+
 describe('the health check', () => {
   const script = stepScript(
     job(ci, 'cloudflare-health'),
-    'Check the home page, a deep link, the manifest, the statement, the catalog and the badge'
+    'Check the home page, a deep link, the manifest, the statement, the catalog, the badge and the search files'
   );
   const site = {
     'index.html': `<meta property="og:url" content="${address}">`,
@@ -285,6 +382,8 @@ describe('the health check', () => {
       '<title>Accessibility statement | Inventory</title>',
     'storybook/index.json': '{"v":5,"entries":{}}',
     'badges/accessibility.json': '{"schemaVersion":1}',
+    'robots.txt': `User-agent: *\nSitemap: ${address}sitemap.xml\n`,
+    'sitemap.xml': `<urlset><url><loc>${address}</loc></url></urlset>\n`,
   };
 
   // Serves site/ the way wrangler.jsonc does: a path with no file gets
@@ -328,6 +427,8 @@ describe('the health check', () => {
       for (const missing of [
         'storybook/index.json',
         'badges/accessibility.json',
+        'robots.txt',
+        'sitemap.xml',
       ]) {
         const files = { ...site };
         delete files[missing];

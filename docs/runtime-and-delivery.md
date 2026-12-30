@@ -184,6 +184,7 @@ The shell owns global navigation and theme controls; the meal-plan route receive
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Vite                 | Serves on port 4200, previews on 4300, emits `apps/inventory-web/dist`, and serves the build under its base path.                                   | [`vite.config.ts:6`](../apps/inventory-web/vite.config.ts#L6)                                                                                          |
 | Site address         | Takes the base path from `BASE_PATH` or `SITE_URL`, and gives the app's page the site's address as `og:url`.                                        | [`site.ts`](../apps/inventory-web/src/build/site.ts)                                                                                                   |
+| Search files         | Writes `robots.txt` and a sitemap of the indexable pages for `SITE_URL`, each dated by the last commit to its sources.                              | [`search.ts`](../apps/inventory-web/src/build/search.ts)                                                                                               |
 | PWA plugin           | Generates auto-updating service-worker integration, install icons, shortcuts, and a standalone manifest scoped to the build base.                   | [`vite.config.ts:21`](../apps/inventory-web/vite.config.ts#L21)                                                                                        |
 | Localized metadata   | Writes the page title, description and link-preview tags into `index.html`, and a web manifest for each language the build loads, from the catalog. | [`localized-metadata.ts`](../apps/inventory-web/src/build/localized-metadata.ts), [`web-manifest.ts`](../apps/inventory-web/src/build/web-manifest.ts) |
 | Install controller   | Captures Chromium install prompts, detects standalone sessions, and selects manual Safari guidance for Apple platforms.                             | [`install-app.ts`](../apps/inventory-web/src/app/install-app.ts)                                                                                       |
@@ -428,16 +429,19 @@ cancels its pull request's superseded run while runs on `main` aren't cancelled.
 CI's `build` job builds the app and Storybook on every run, pull
 requests included, with `SITE_URL` set to `https://inventory.jnyeholt.io/`, so
 CI checks the build production gets and a pull request's preview is that build
-(see [Site address](#site-address)). It keeps them as the `app-and-catalog`
-artifact, and the `e2e` job keeps the WCAG checks badge from the page scans as
+(see [Site address](#site-address)). It checks out the full history, which
+dates the sitemap's pages (see [Search engines](#search-engines)). It keeps them
+as the `app-and-catalog` artifact, and the `e2e` job keeps the WCAG checks badge from the page scans as
 `wcag-checks-badge`. The `site` job then assembles the site with the
 [assembly helper](../.github/scripts/stage-site.cjs), which keeps the app at
 the root, requires the catalog's manager, iframe and index entry points,
 rejects symbolic links and copies the catalog into `storybook/`. The job puts
 the badge at `badges/accessibility.json`; if the badge is missing because the
 scans stopped before writing it, the job writes `failing · no scans ran`
-instead, so the site never ships without one. It keeps the result as the `site`
-artifact ([ci.yml](../.github/workflows/ci.yml)).
+instead, so the site never ships without one. It fails if `robots.txt` doesn't
+name the sitemap, or if `sitemap.xml` misses a listed page or a page's date,
+and keeps the result as the `site` artifact
+([ci.yml](../.github/workflows/ci.yml)).
 
 On a push to `main`, the `cloudflare` job deploys that artifact with
 `wrangler deploy`, as corpo's
@@ -452,8 +456,8 @@ never replaces a newer site. Deploys share the `cloudflare` concurrency group
 with `queue: max`, so each waits its turn instead of replacing the one already
 waiting. To deploy again, re-run the latest run on `main`. The
 `cloudflare-health` job, which has no token, then checks that the address
-serves the home page, a deep link, the manifest, the statement, the catalog and
-the badge. The Worker answers a missing file with `index.html` and a 200, so
+serves the home page, a deep link, the manifest, the statement, the catalog,
+the badge, `robots.txt` and `sitemap.xml`. The Worker answers a missing file with `index.html` and a 200, so
 each check looks for text only that file has, and it tries again after a
 connection error, such as one before the custom domain's certificate is ready.
 [`cloudflare-workflows.spec.cjs`](../.github/scripts/cloudflare-workflows.spec.cjs)
@@ -505,9 +509,9 @@ through their auto-updating service worker, which checks for an update every
 hour and reloads into it.
 
 Service-worker navigation fallback excludes `/storybook/`, the accessibility
-statement's `/accessibility/` and the checks badge's `/badges/` paths, so the
-app's worker never serves its shell in place of the catalog, the statement or
-the badge's JSON
+statement's `/accessibility/`, the checks badge's `/badges/` paths,
+`/robots.txt` and `/sitemap.xml`, so the app's worker never serves its shell in
+place of the catalog, the statement, the badge's JSON or the search files
 ([service-worker.spec.ts](../apps/inventory-web-e2e/src/service-worker.spec.ts)).
 The statement is a page of its own that the app's build renders from
 [`docs/accessibility.md`](./accessibility.md). The app build's Nx inputs
@@ -551,9 +555,10 @@ served ([site.ts](../apps/inventory-web/src/build/site.ts)):
 - `SITE_URL` is the site's address, such as
   `https://inventory.jnyeholt.io/`. The build takes its base path
   from it and gives the app's page the address as `og:url`, for link previews.
-  It's the one setting for absolute URLs: the app has no canonical link,
-  `og:image`, `twitter:image` or sitemap, and any it adds should come from
-  `SITE_URL` too.
+  The build also writes `robots.txt` and `sitemap.xml` for it (see
+  [Search engines](#search-engines)). It's the one setting for absolute URLs:
+  the app has no canonical link, `og:image` or `twitter:image`, and any it
+  adds should come from `SITE_URL` too.
 - `BASE_PATH` sets only the path, such as `/inventory/`, for a build whose
   address isn't known, or one served below it, as the old Pages previews were.
   With `SITE_URL` set, it has to be at or under that address's path.
@@ -569,11 +574,11 @@ as `import.meta.env.BASE_URL`, which `BrowserRouter` consumes
 [`site.spec.ts`](../apps/inventory-web/src/build/site.spec.ts) checks the
 config at a domain's root, under a path and as a preview.
 
-| Environment input | Consumer                                        | Default or producer                                                                                                                              |
-| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SITE_URL`        | Vite base, PWA manifest and `og:url`            | Unset locally; CI sets `https://inventory.jnyeholt.io/` ([ci.yml](../.github/workflows/ci.yml))                                                  |
-| `BASE_PATH`       | Vite base and PWA manifest                      | Unset, which means `/` or the path of `SITE_URL`; no workflow sets it                                                                            |
-| `BASE_URL`        | Playwright test navigation and server selection | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7)) |
+| Environment input | Consumer                                               | Default or producer                                                                                                                              |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SITE_URL`        | Vite base, PWA manifest, `og:url` and the search files | Unset locally; CI sets `https://inventory.jnyeholt.io/` ([ci.yml](../.github/workflows/ci.yml))                                                  |
+| `BASE_PATH`       | Vite base and PWA manifest                             | Unset, which means `/` or the path of `SITE_URL`; no workflow sets it                                                                            |
+| `BASE_URL`        | Playwright test navigation and server selection        | `http://localhost:4300`; callers may target an existing deployment ([playwright.config.ts:7](../apps/inventory-web-e2e/playwright.config.ts#L7)) |
 
 #### Allowing a new web origin
 
@@ -624,7 +629,9 @@ deploys it from pushes to `main`; see [Validation and delivery](#validation-and-
   `preload`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, a
   CSP limited to `frame-ancestors`, `base-uri`, `object-src` and `form-action`,
   and a `Permissions-Policy` that turns off camera, microphone, geolocation,
-  payment and USB, none of which the app uses. The old address's last Pages
+  payment and USB, none of which the app uses. It also sends
+  `X-Robots-Tag: noindex` on every `workers.dev` address, which keeps previews
+  out of search results, and on the catalog under `/storybook/`. The old address's last Pages
   release serves it as a plain file.
 - Wrangler is a root dev dependency, so the lockfile pins the version the
   deploy and preview jobs run. `allowScripts` denies `workerd`'s install
@@ -632,6 +639,32 @@ deploys it from pushes to `main`; see [Validation and delivery](#validation-and-
 
 `npx wrangler dev` serves a local build from the same folder at
 `http://localhost:8787` with the headers applied, without a Cloudflare account.
+It doesn't apply the `workers.dev` rule, so check that one on a preview.
+
+### Search engines
+
+A build with `SITE_URL` writes `robots.txt` and `sitemap.xml` at the site's
+root, following corpo's
+[search standard](https://github.com/wintermuted/corpo/blob/main/search/STANDARD.md)
+([search.ts](../apps/inventory-web/src/build/search.ts)). The Worker serves them
+as files; without them, its single-page-application fallback would answer both
+with `index.html`.
+
+- `robots.txt` lets every crawler read every page, with
+  `Content-Signal: search=yes, ai-input=yes`, and names the sitemap. It has no
+  `Disallow`.
+- `SITE_PAGES` has every path of the router, the statement and `/storybook/`.
+  The sitemap lists `/`, `/cooking-actions`, `/cooking-tools`, `/download`
+  and `/accessibility/`, and leaves out each view of the reader's own data and
+  each form, with the reason. A first visit, and so a crawler, sees the starter
+  catalog on `/cooking-tools`.
+- Each `lastmod` is the newest first-parent commit to the page's sources, never
+  the build's date. A shallow clone has none, so CI's `build` job checks out
+  the full history and the `site` job fails a sitemap without them.
+- The build fails on an HTML page that `SITE_PAGES` doesn't have, and
+  [search.spec.ts](../apps/inventory-web/src/build/search.spec.ts) fails on a
+  route in `app.tsx` that it doesn't have. The old address's notice release has
+  neither file.
 
 ## References
 

@@ -95,13 +95,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The full history, so the sitemap's lastmod says when each page's
+      # sources last changed. A shallow clone dates every file to the newest
+      # commit, so the build would leave lastmod out.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The build takes its base path and og:url from the site's address.
+      # The build takes its base path and og:url from the site's address, and
+      # writes robots.txt and sitemap.xml for it.
       - name: Build the app and the catalog
         run: npx nx run-many -t build -p @inventory/inventory-web @inventory/inventory-storybook --parallel=2
         env:
@@ -159,6 +165,26 @@ jobs:
           mkdir -p tmp/site/inventory-web/dist/badges
           cp tmp/badge/accessibility.json tmp/site/inventory-web/dist/badges/accessibility.json
           cat tmp/site/inventory-web/dist/badges/accessibility.json
+      # The build writes both for SITE_URL (apps/inventory-web/src/build/search.ts).
+      # This checks the files the site serves, with the dates the full history
+      # gives the sitemap.
+      - name: Check robots.txt and the sitemap
+        working-directory: tmp/site/inventory-web/dist
+        env:
+          SITE_URL: https://inventory.jnyeholt.io/
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          grep -qxF "Sitemap: ${SITE_URL}sitemap.xml" robots.txt ||
+            fail "robots.txt doesn't name ${SITE_URL}sitemap.xml."
+          for page in "" cooking-actions cooking-tools download accessibility/; do
+            grep -qF "<loc>$SITE_URL$page</loc>" sitemap.xml ||
+              fail "sitemap.xml doesn't list $SITE_URL$page."
+          done
+          pages="$(grep -c '<loc>' sitemap.xml)"
+          dates="$(grep -c '<lastmod>' sitemap.xml || true)"
+          [ "$pages" = "$dates" ] ||
+            fail "sitemap.xml dates $dates of its $pages pages, as in a shallow clone."
+          cat robots.txt sitemap.xml
       # The site goes to apps/inventory-web/dist, assets.directory in
       # wrangler.jsonc.
       - name: Keep the site for the deploy and previews
@@ -261,7 +287,7 @@ jobs:
       # direct 200. `|| true` keeps a connection error, such as one before the
       # custom domain's certificate is ready, from ending the job under
       # Actions' `bash -e` instead of trying again.
-      - name: Check the home page, a deep link, the manifest, the statement, the catalog and the badge
+      - name: Check the home page, a deep link, the manifest, the statement, the catalog, the badge and the search files
         run: |
           check() {
             url="https://inventory.jnyeholt.io/$1"
@@ -282,6 +308,8 @@ jobs:
           check accessibility/ '<title>Accessibility statement | Inventory</title>'
           check storybook/index.json '"entries"'
           check badges/accessibility.json '"schemaVersion"'
+          check robots.txt 'Sitemap: https://inventory.jnyeholt.io/sitemap.xml'
+          check sitemap.xml '<loc>https://inventory.jnyeholt.io/</loc>'
 
   pseudo-locale:
     runs-on: ubuntu-latest
