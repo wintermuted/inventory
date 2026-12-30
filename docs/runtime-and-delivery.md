@@ -522,10 +522,12 @@ from the branch's new head when another job pushes first. A removed preview
 stays live at the old address until the publisher next deploys, which
 publishes only open pull requests' previews.
 
-Service-worker navigation fallback excludes `/pr-preview/`, `/storybook/` and
-the accessibility statement's `/accessibility/` paths, so the app's worker
-never serves its shell in place of the catalog or the statement. The statement
-is a page of its own that the app's build renders from
+Service-worker navigation fallback excludes `/pr-preview/`, `/storybook/`, the
+accessibility statement's `/accessibility/` and the checks badge's `/badges/`
+paths, so the app's worker never serves its shell in place of the catalog, the
+statement or the badge's JSON
+([service-worker.spec.ts](../apps/inventory-web-e2e/src/service-worker.spec.ts)).
+The statement is a page of its own that the app's build renders from
 [`docs/accessibility.md`](./accessibility.md). The Pages publisher verifies the
 catalog with the app's worker active, including slashless manager links,
 iframe and asset responses, and rendered story readiness after reload
