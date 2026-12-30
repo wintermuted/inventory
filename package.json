@@ -45,12 +45,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@nx/devkit": "24.0.6",
-    "@nx/js": "24.0.6",
-    "@nx/vite": "24.0.6",
-    "@nx/vitest": "24.0.6",
-    "@nx/web": "24.0.6",
-    "@nx/workspace": "24.0.6",
+    "@nx/devkit": "24.1.1",
+    "@nx/js": "24.1.1",
+    "@nx/vite": "24.1.1",
+    "@nx/vitest": "24.1.1",
+    "@nx/web": "24.1.1",
+    "@nx/workspace": "24.1.1",
     "@playwright/test": "^1.65.1",
     "@storybook/addon-a11y": "10.6.7",
     "@storybook/addon-docs": "10.6.7",
@@ -74,7 +74,7 @@
     "jiti": "2.7.0",
     "jsdom": "~31.0.1",
     "marked": "18.4.2",
-    "nx": "24.0.6",
+    "nx": "24.1.1",
     "oxfmt": "0.79.0",
     "oxlint": "1.94.0",
     "storybook": "10.6.7",
@@ -87,6 +87,29 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.0",
     "wrangler": "^4.177.0"
+  },
+  "//": [
+    "overrides: nx 24.1.1 and @nx/devkit 24.1.1 pin minimatch 11.0.8, which is vulnerable (GHSA-3924-r96c-gp9w). Remove these overrides when nx depends on a patched minimatch. nx 24.0.6 pinned minimatch 10.2.5 (alerts 1 and 5, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), which the 24.1.1 upgrade fixed.",
+    "overrides: @swc/cli 0.8.2, its latest release, depends on minimatch ^9.0.3, which is vulnerable (alerts 1 and 5). It only calls minimatch(path, pattern), which minimatch 11 keeps. Remove this override when @swc/cli allows a patched minimatch.",
+    "overrides: @joshwooding/vite-plugin-react-docgen-typescript 0.7.0 (via @storybook/react-vite 10.6.7) depends on glob ^13.0.1, which is vulnerable (alert 3, GHSA-qxr8-q827-836c) and pulls in a vulnerable minimatch 10. Remove this override when Storybook 11, which drops the plugin, is adopted or the plugin allows glob >=14.0.6.",
+    "overrides: workbox-build 7.4.1 (via vite-plugin-pwa), its latest release, depends on glob ^11.0.1, which pulls in a vulnerable minimatch 10 (alerts 1 and 5). It only calls globSync(pattern, { cwd, follow, ignore }), which glob 14 keeps. Remove this override when workbox-build allows glob >=14.0.6."
+  ],
+  "overrides": {
+    "nx": {
+      "minimatch": "^11.0.22"
+    },
+    "@nx/devkit": {
+      "minimatch": "^11.0.22"
+    },
+    "@swc/cli": {
+      "minimatch": "^11.0.22"
+    },
+    "@joshwooding/vite-plugin-react-docgen-typescript": {
+      "glob": "^14.0.9"
+    },
+    "workbox-build": {
+      "glob": "^14.0.9"
+    }
   },
   "workspaces": [
     "apps/*",
