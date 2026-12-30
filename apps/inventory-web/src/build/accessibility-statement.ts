@@ -84,7 +84,7 @@ export function renderStatement(markdown: string, documentUrl: string): string {
 /**
  * Returns a Vite plugin that renders the accessibility statement into the
  * statement page, {@link STATEMENT_PAGE}, which the app publishes with the
- * site so people without access to the repository can read it. The dev
+ * site, so the statement can be read there as well as on GitHub. The dev
  * server reloads the page when the Markdown changes.
  *
  * @throws `Error` while building the statement page if it has no placeholder

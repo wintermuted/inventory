@@ -167,6 +167,10 @@ function findNavigationItem(
 /** The accent color palettes the user can choose for the app theme. */
 export type ThemeFlavor = 'neutral' | 'herb' | 'citrus' | 'tomato' | 'oat';
 
+/** The accessibility statement, `docs/accessibility.md`, on GitHub. */
+const STATEMENT_URL =
+  'https://github.com/wintermuted/inventory/blob/main/docs/accessibility.md';
+
 const themeFlavors = [
   {
     id: 'neutral',
@@ -763,10 +767,10 @@ export function AppShell({
           <div className={styles.footerSummary}>
             <p>{t('ui.shell.footerSummary')}</p>
             <Link to="/download">{t('ui.shell.installApp')}</Link>
-            {/* The accessibility statement is a page of its own, outside the
-                app's routes, written only in English. The relative URL
-                resolves against the <base> in the app's index.html. */}
-            <a href="accessibility/" hrefLang="en">
+            {/* The repository is public, so the footer links to the
+                accessibility statement on GitHub, as corpo's accessibility
+                standard asks. It's written only in English. */}
+            <a href={STATEMENT_URL} hrefLang="en">
               {t('ui.shell.accessibility')}
             </a>
           </div>

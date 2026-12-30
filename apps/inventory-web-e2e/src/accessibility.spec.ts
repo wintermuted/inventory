@@ -592,19 +592,31 @@ async function stubBadges(page: Page): Promise<void> {
   );
 }
 
-// The accessibility statement is a page of its own, outside the app's routes,
-// that the build renders from docs/accessibility.md.
-test('the footer links to the accessibility statement', async ({ page }) => {
-  await stubBadges(page);
+// The repository is public, so the footer links to the accessibility statement
+// on GitHub (corpo's accessibility standard).
+test('the footer links to the accessibility statement on GitHub', async ({
+  page,
+}) => {
   await page.goto('/');
   await expectHeading(page, "Let's eat!");
   const link = page
     .getByRole('contentinfo')
     .getByRole('link', { name: 'Accessibility', exact: true });
+  await expect(link).toHaveAttribute(
+    'href',
+    'https://github.com/wintermuted/inventory/blob/main/docs/accessibility.md'
+  );
   await expect(link).toHaveAttribute('hreflang', 'en');
-  await link.click();
+});
 
-  await expect(page).toHaveURL(/\/accessibility\/$/);
+// The site also publishes the statement as a page of its own, outside the
+// app's routes, that the build renders from docs/accessibility.md.
+test('the site publishes the accessibility statement as a page', async ({
+  page,
+}) => {
+  await stubBadges(page);
+  await page.goto('accessibility/');
+
   await expect(page).toHaveTitle('Accessibility statement | Inventory');
   await expect(
     page.getByRole('heading', {
@@ -612,6 +624,17 @@ test('the footer links to the accessibility statement', async ({ page }) => {
       name: 'Accessibility statement for Inventory',
     })
   ).toBeVisible();
+  // The checks badge links to the latest results, which say the result in
+  // text, and reads its JSON from the site's address.
+  const checksBadge = page.getByRole('link', { name: 'WCAG 2.2 AA checks' });
+  await expect(checksBadge).toHaveAttribute(
+    'href',
+    'https://github.com/wintermuted/inventory/actions/workflows/ci.yml?query=branch%3Amain'
+  );
+  await expect(checksBadge.getByRole('img')).toHaveAttribute(
+    'src',
+    'https://img.shields.io/endpoint?url=https%3A%2F%2Finventory.jnyeholt.io%2Fbadges%2Faccessibility.json'
+  );
   // Headings get GitHub's ids, so the manual check badge's link to its
   // section works here as it does on GitHub.
   await page
