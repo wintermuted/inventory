@@ -205,6 +205,8 @@ const themeFlavors = [
 
 /** Props for {@link AppShell}. */
 interface AppShellProps extends PropsWithChildren {
+  /** The decorative image URL for the home link, when the host supplies one. */
+  brandIconSrc?: string;
   /** The active color scheme, which picks the theme toggle's label. */
   theme: 'light' | 'dark';
   /** The selected theme flavor, shown as pressed in the footer. */
@@ -369,6 +371,7 @@ function isInFixedLayer(element: Element): boolean {
  */
 export function AppShell({
   children,
+  brandIconSrc,
   theme,
   flavor,
   leftoverCount,
@@ -663,7 +666,11 @@ export function AppShell({
             to="/"
             aria-label={t('ui.shell.home', { brand: t('ui.shell.brand') })}
           >
-            <ChefHat aria-hidden="true" size={18} />
+            {brandIconSrc ? (
+              <img src={brandIconSrc} alt="" width={18} height={18} />
+            ) : (
+              <ChefHat aria-hidden="true" size={18} />
+            )}
             <strong>{t('ui.shell.brand')}</strong>
           </NavLink>
           <nav
