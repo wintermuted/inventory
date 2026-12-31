@@ -4,6 +4,7 @@ import {
   PageHeader as SharedPageHeader,
   PreviewImage as SharedPreviewImage,
 } from '@wintermuted/ui-react';
+import { defineAppSwitcher } from '@wintermuted/ui-app-switcher';
 import {
   BookOpen,
   CalendarDays,
@@ -29,6 +30,7 @@ import {
   ReactElement,
   ReactNode,
   RefObject,
+  createElement,
   useEffect,
   useId,
   useRef,
@@ -46,6 +48,8 @@ import {
 import { useDocumentTitle } from './document-title';
 import { SearchItem, SearchTypeahead } from './search';
 import styles from './ui.module.css';
+
+defineAppSwitcher();
 
 const navigation = [
   { to: '/', labelKey: 'ui.navigation.home', icon: ChefHat, end: true },
@@ -363,7 +367,7 @@ function isInFixedLayer(element: Element): boolean {
 /**
  * Shows the app frame around the current page: the header with navigation
  * menus and global search, the mobile menu, and the footer with theme
- * controls. `children` is shown in the main content area.
+ * controls and an app switcher. `children` is shown in the main content area.
  *
  * Scrolls to the top on forward navigation, closes open menus when the route
  * changes, opens the search page when the user submits a search, and keeps
@@ -772,6 +776,7 @@ export function AppShell({
       <footer ref={footerRef} className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerSummary}>
+            {createElement('wm-app-switcher', { label: t('ui.shell.apps') })}
             <p>{t('ui.shell.footerSummary')}</p>
             <Link to="/download">{t('ui.shell.installApp')}</Link>
             {/* The repository is public, so the footer links to the

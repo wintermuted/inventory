@@ -13,6 +13,40 @@ const locales: PseudoLocale[] = ['en-XA', 'en-Arab'];
 /** The narrowest supported viewport: WCAG 1.4.10 reflow at 320 CSS pixels. */
 const NARROW_VIEWPORT = { width: 320, height: 568 };
 
+for (const locale of locales) {
+  test(`the app switcher uses a localized label in ${locale}`, async ({
+    page,
+  }) => {
+    await page.route('https://jnyeholt.io/apps.json', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 'example',
+            name: 'Example app',
+            url: 'https://example.jnyeholt.io/',
+          },
+        ],
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      })
+    );
+    await page.goto(`?lng=${locale}`);
+    await expect(
+      page.getByRole('heading', { name: /./, level: 1 }).first()
+    ).toBeVisible();
+    const element = page.locator('wm-app-switcher');
+    const label = await element.getAttribute('label');
+    expect(label).toBeTruthy();
+    expect(label).not.toBe('Apps');
+    const button = element.getByRole('button');
+    await expect(button).toHaveAccessibleName(label!);
+    await button.click();
+    await expect(element.getByRole('navigation')).toHaveAccessibleName(label!);
+    await expect(
+      element.getByRole('link', { name: 'Example app' })
+    ).toBeVisible();
+  });
+}
+
 for (const route of appRoutes) {
   for (const locale of locales) {
     for (const narrow of [false, true]) {
