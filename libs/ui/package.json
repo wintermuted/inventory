@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@inventory/i18n": "*",
+    "@wintermuted/ui-app-switcher": "0.2.1",
     "@wintermuted/ui-react": "1.2.1",
     "lucide-react": "^1.74.0",
     "react-i18next": "^18.0.3",

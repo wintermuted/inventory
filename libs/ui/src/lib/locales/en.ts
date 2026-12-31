@@ -40,6 +40,7 @@ export const uiMessages = {
     closeMenu: 'Close menu',
     footerSummary:
       'Cook with what you have. Your inventory stays in this browser.',
+    apps: 'Apps',
     installApp: 'Install app',
     accessibility: 'Accessibility',
     themeFlavor: 'Theme flavor',

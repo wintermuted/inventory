@@ -31,6 +31,7 @@
     "node": ">=26"
   },
   "dependencies": {
+    "@wintermuted/ui-app-switcher": "0.2.1",
     "@wintermuted/ui-react": "https://github.com/wintermuted/wintermuted-ui/releases/download/ui-react%401.2.1/wintermuted-ui-react-1.2.1.tgz",
     "@wintermuted/ui-theme": "https://github.com/wintermuted/wintermuted-ui/releases/download/ui-theme%401.0.4/wintermuted-ui-theme-1.0.4.tgz",
     "i18next": "^27.2.12",

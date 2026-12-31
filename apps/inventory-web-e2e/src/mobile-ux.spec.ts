@@ -25,6 +25,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 });
 
+test('opens the app switcher at 320px', async ({ page }) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.route('https://jnyeholt.io/apps.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'example',
+          name: 'Example app',
+          url: 'https://example.jnyeholt.io/',
+        },
+      ],
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  );
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: 'Apps' })
+    .click();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Apps' })
+      .getByRole('link', { name: 'Example app' })
+  ).toBeVisible();
+});
+
 test('opens global search from the top bar', async ({ page }) => {
   await page.setViewportSize(NARROW_VIEWPORT);
 

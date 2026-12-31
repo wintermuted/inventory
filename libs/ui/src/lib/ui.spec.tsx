@@ -197,6 +197,11 @@ describe('AppShell', () => {
         .getAttribute('href')
     ).toBe('/search');
     expect(screen.getByRole('contentinfo')).toBeTruthy();
+    const switcher = screen
+      .getByRole('contentinfo')
+      .querySelector('wm-app-switcher');
+    expect(switcher?.getAttribute('label')).toBe('Apps');
+    expect(switcher?.hasAttribute('built-in-only')).toBe(false);
     expect(
       screen.getByRole('button', { name: 'Use Dark theme' }).closest('footer')
     ).toBeTruthy();

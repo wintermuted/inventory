@@ -28,6 +28,10 @@ opt-in: only builds that set `VITE_INVENTORY_API_URL` show it on Settings, and
 it contacts the backend only when the reader enters an access token and starts a
 sync or import ([sync-settings.tsx:25](../apps/inventory-web/src/app/sync-settings.tsx#L25)).
 
+The footer's shared app switcher requests `https://jnyeholt.io/apps.json` on
+first interaction to show the current app list. If the request fails, it keeps
+its bundled list and retries on a later interaction.
+
 The workspace includes provider-neutral sync contracts, runtime validators,
 sync-capable IndexedDB partitions with an ordered outbox, a provider-neutral
 backend application core, a development HTTP adapter, and a production runtime

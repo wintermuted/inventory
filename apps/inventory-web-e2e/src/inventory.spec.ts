@@ -100,6 +100,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: "Let's eat!" })).toBeVisible();
 });
 
+test('opens the footer app switcher with the current app list and closes with Escape', async ({
+  page,
+}) => {
+  await page.route('https://jnyeholt.io/apps.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'example',
+          name: 'Example app',
+          url: 'https://example.jnyeholt.io/',
+        },
+      ],
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  );
+  const switcher = page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: 'Apps' });
+  await switcher.focus();
+  await switcher.press('Enter');
+  await expect(switcher).toHaveAttribute('aria-expanded', 'true');
+  const list = page.getByRole('navigation', { name: 'Apps' });
+  await expect(list.getByRole('link', { name: 'Example app' })).toHaveAttribute(
+    'href',
+    'https://example.jnyeholt.io/'
+  );
+  await switcher.press('Escape');
+  await expect(switcher).toHaveAttribute('aria-expanded', 'false');
+  await expect(switcher).toBeFocused();
+});
+
 test('uses global search from the desktop top bar and preserves browser history', async ({
   page,
 }) => {
