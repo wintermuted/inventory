@@ -12,7 +12,7 @@ Inventory should be usable by everyone, including people who use a keyboard, a
 screen reader, zoom or reduced motion. This statement says what we check, what
 we know doesn't work yet and how to tell us about a barrier.
 
-Last updated: December 29, 2026.
+Last updated: January 1, 2027.
 
 ## Target
 
@@ -62,7 +62,8 @@ The page scans also check what axe can't measure:
 - that every page names itself in the browser tab (WCAG 2.4.2);
 - that pages, the top bar, the meal plan and the dialogs reflow without
   scrolling sideways at 320 CSS pixels wide and in short windows (WCAG 1.4.10);
-- the keyboard paths through the tabs, the search suggestions and the dialogs.
+- the keyboard paths through the tabs, the search suggestions, the footer app
+  switcher and the dialogs.
 
 Automated checks find only some barriers. They don't check:
 
@@ -362,6 +363,17 @@ panel, which sit above the header. A test in
 [`accessibility.spec.ts`](../apps/inventory-web-e2e/src/accessibility.spec.ts)
 presses Shift+Tab from the footer to the header on every page at 375 × 667 and
 800 × 600, and fails if the header overlaps any focused element.
+
+The footer app switcher's button and navigation use the same translated
+accessible label. A flow test in
+[`inventory.spec.ts`](../apps/inventory-web-e2e/src/inventory.spec.ts) opens it
+with Enter from the footer button, checks the current app list, dismisses it
+with Escape and verifies that focus returns to the button.
+[`mobile-ux.spec.ts`](../apps/inventory-web-e2e/src/mobile-ux.spec.ts) opens the
+switcher and its app list at 320 CSS pixels, and
+[`pseudo-locale.spec.ts`](../apps/inventory-web-e2e/src/pseudo-locale.spec.ts)
+checks the translated label, accessible names and app list in `en-XA` and
+`en-Arab`.
 
 The footer's flavor buttons mark the selected flavor with a check mark and a
 bold label, not only with color (WCAG 1.4.1 Use of Color). The check stays in
